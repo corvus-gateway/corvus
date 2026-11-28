@@ -63,3 +63,6 @@ nav:
       - 성능: reference/performance.md
       - 문제 해결: reference/troubleshooting.md
       - 자주 묻는 질문: faq.md
+  - 커뮤니티:
+      - 어디로 가면 되나요: community.md
+      - 기여하기: contributing.md

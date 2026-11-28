@@ -144,3 +144,6 @@ nav:
       - Performance: reference/performance.md
       - Troubleshooting: reference/troubleshooting.md
       - FAQ: faq.md
+  - Community:
+      - Where to go: community.md
+      - Contributing: contributing.md

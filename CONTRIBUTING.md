@@ -6,6 +6,12 @@ first time; small and imperfect contributions are fine, and we're happy to help 
 
 Please be kind to each other — see the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+New here? The **[contributor guide](https://corvusgateway.org/docs/contributing/)** explains how
+the gateway, control plane and console fit together, how to run the checks locally as CI does,
+and how to translate the console. Where to ask, report and follow the project is on the
+[community page](https://corvusgateway.org/docs/community/); small starter tasks are labelled
+[good first issue](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue).
+
 ## Asking and reporting
 
 - **Questions, ideas, showing your setup:** [Discussions](https://github.com/corvus-gateway/corvus/discussions).

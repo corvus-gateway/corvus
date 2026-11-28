@@ -221,6 +221,8 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 | `deploy/` | Dockerfile、検証済み OpenResty ビルド、Compose ファイル、結合テスト |
 | `tools/` | 負荷テストおよびルールバンドル署名ツール |
 
+質問、バグ報告、アイデア、コントリビューションについては、[コミュニティ案内](https://corvusgateway.org/docs/community/)と[コントリビューターガイド](https://corvusgateway.org/docs/contributing/)(英語)をご覧ください。
+
 ## セキュリティ
 
 脆弱性は非公開でご報告ください。詳細は [SECURITY.md](../../SECURITY.md) をご覧ください。

@@ -59,6 +59,8 @@ Corvus가 80·443 포트로 요청을 받아 뒤에 있는 알맞은 앱이나 �
 - **비교:** [Corvus와 다른 리버스 프록시·WAF](compare/index.md): Nginx Proxy Manager, NPMplus, Caddy,
   Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, 그리고 Corvus가 맞지 않는 경우
 - **[자주 묻는 질문](faq.md):** 라이선스, 요구 사항, Corvus가 하는 일과 하지 않는 일
+- **[커뮤니티](community.md):** 질문, 버그·오탐 신고, 아이디어는 어디에 올리는지, 새 소식은 어디서
+  보는지, 그리고 [기여하는 방법](contributing.md)
 
 !!! tip "안전한 기본값"
     시작할 때 규칙을 하나도 쓸 필요가 없습니다. 새 호스트마다 기본 공격 탐지가 켜져 있고,

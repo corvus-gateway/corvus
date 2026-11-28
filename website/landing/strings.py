@@ -174,6 +174,8 @@ EN = {
     "foot_install": "Install",
     "foot_security": "Security",
     "foot_discussions": "Discussions",
+    "foot_where": "Where to go",
+    "foot_contribute": "Contributing",
     "foot_license": "License",
     "foot_ai": "AI declaration",
     "foot_releases": "Release notes",
