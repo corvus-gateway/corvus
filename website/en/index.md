@@ -62,6 +62,8 @@ server you already run.
   NPMplus, Caddy, Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, and when Corvus is the
   wrong choice
 - **[FAQ](faq.md):** license, requirements, what Corvus does and does not do
+- **[Community](community.md):** where to ask questions, report bugs and false positives, share
+  ideas and follow news, and [how to contribute](contributing.md)
 
 !!! tip "Safe defaults"
     You don't need to write a single rule to get started. Basic attack detection is on for every new

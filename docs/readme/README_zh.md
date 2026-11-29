@@ -207,6 +207,8 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 | `deploy/` | Dockerfile、经验证的 OpenResty 构建、Compose 文件、集成测试 |
 | `tools/` | 压力测试与规则包签名工具 |
 
+提问、报告缺陷、提出想法或参与贡献，请参阅[社区指南](https://corvusgateway.org/docs/community/)和[贡献者指南](https://corvusgateway.org/docs/contributing/)（英文）。
+
 ## 安全
 
 请通过私密渠道报告漏洞——参见 [SECURITY.md](../../SECURITY.md)。
