@@ -41,8 +41,10 @@ A few things we look for before merging — we can help with any of them:
   `gofmt`; `gofmt` and `go vet` run in CI and must pass. TypeScript is compiled in strict mode
   (`npm run build` fails on type errors); follow the style of the surrounding code. Lua files must
   compile with LuaJIT (checked in CI).
-- **Text in the console:** add new strings to the dictionaries in `web/src/locales/`. English is
-  enough — other languages are welcome but optional.
+- **Text in the console:** define new keys in the Korean source dictionaries in `web/src/locales/`
+  (`ko.ts` or a `*.i18n.ts` module; an English text there is fine) and add the English text to`
+  `en.ts` / `en/*.ts` (the type check requires it). Other languages are welcome but optional; they fall
+  back to English. See [Translating](https://corvusgateway.org/docs/contributing/#translating).
 - **License:** by contributing you agree that your contribution is licensed under the
   [Apache License 2.0](LICENSE).
 
