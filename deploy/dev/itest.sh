@@ -154,8 +154,10 @@ chk "$(code "$G/itest-list")" 403 "block: client IP in IP list"
 c -o /dev/null -X PUT $A/api/ip-lists/$L -d '{"name":"itest-list","items":["10.9.0.0/16"]}'
 chk "$(code "$G/itest-list")" 200 "IP list update applies"
 chk "$(c -o /dev/null -w '%{http_code}' -X DELETE $A/api/ip-lists/$L)" 409 "IP list in use cannot be deleted"
-# country
-chk "$(c $A/api/security-rules/geoip | js "d['available'] and d['ranges']>100000")" True "country database available"
+# country (the database is installed in the background after start: wait for it, up to 90 s)
+geo() { c $A/api/security-rules/geoip | js "d['available'] and d['ranges']>100000"; }
+for _ in $(seq 1 45); do [ "$(geo)" = True ] && break; sleep 2; done
+chk "$(geo)" True "country database available"
 B5=$(rule "$(cond itest-geo block '' '{"field":"ip.country","operator":"in","value":["XX"]},{"field":"http.path","operator":"eq","value":["/itest-geo"]}')")
 chk "$(code "$G/itest-geo")" 403 "block: country (private address = XX)"
 c -o /dev/null -X PUT $A/api/security-rules/$B5 -d "$(cond itest-geo block '' '{"field":"ip.country","operator":"in","value":["US"]},{"field":"http.path","operator":"eq","value":["/itest-geo"]}')"
