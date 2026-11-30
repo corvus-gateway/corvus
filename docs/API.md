@@ -479,6 +479,46 @@ tested, deployed and rolled back with the rest of the configuration.
 | GET | `/api/waitrooms/{id}/live` | viewer | Live active and waiting counts |
 | GET | `/preview/wait/{room}` | viewer | Preview the waiting page |
 
+The create and update requests accept the fields below. Time values are in seconds.
+See the [access queue guide](../website/en/access-queue.md) for what each
+setting controls.
+
+| Field | Default | Accepted values |
+|---|---|---|
+| `name` | Required | 1–32 lowercase letters, digits, or hyphens, starting with a letter or digit. On create the API trims whitespace and lowercases the name. |
+| `enabled` | `true` | Boolean |
+| `capacity` | Required | 1–10,000,000 |
+| `active_ttl` | `120` | 10–86,400 |
+| `grant_ttl` | `30` | 5–3,600 |
+| `queue_ttl` | `120` | 10–86,400. The console's new-queue form instead starts at `300`. |
+| `refresh` | `15` | 1–3,600, and at most half of `active_ttl` |
+| `admit_rate` | `0` | 0–100,000 |
+| `fail_mode` | `open` | `open` or `closed` |
+| `max_queue` | `100000` | 0–5,000,000; explicit `0` means unlimited |
+| `max_new_per_ip` | `60` | 0–100,000; explicit `0` means unlimited |
+| `bind_ip` | `false` | Boolean |
+
+Omitting a field uses its listed default. Explicit `0` also uses the listed
+default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
+`fail_mode` uses `open`. The queue representation adds read-only `id`,
+`created_at`, and `updated_at` fields.
+
+- `POST` returns `201` and `PUT` returns `200`, both with `{ "waitroom": ..., "version": ... }`.
+  `PUT` replaces the configuration, so omitted fields are defaulted rather than
+  copied from the stored queue. Send the existing stored `name` exactly.
+- Validation failures return `422` with a field and code. Numeric values outside
+  their allowed ranges use `range`, and a refresh interval above half of
+  `active_ttl` uses `too_long` on `refresh`. A duplicate name uses `duplicate`
+  on `name`; trying to rename an existing queue uses `immutable` on `name`.
+- `DELETE` returns `409 conflict` while a proxy host references the queue.
+- The queue list includes a `live` object for each entry, and the live endpoint
+  returns that object directly. It has `name`, `available`, `active`, `waiting`,
+  and `capacity`. If the cache is unavailable, `available` is false and the
+  counts should not be read as live measurements.
+- On a proxy host, `waitroom_id` selects the queue. `waitroom_path` defaults to
+  `/`. It must start with `/`, use only letters, digits, or `._~/-`, and may
+  not include `//` or `/../` or start with `/__corvus`.
+
 ### Traffic and alerts
 
 | Method | Path | Role | Description |
