@@ -17,7 +17,7 @@ import { useI18n, type Key } from "../i18n";
 import { useDnsProviders } from "../hooks/useDnsProviders";
 import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice } from "../components/DnsFields";
 import { useApp } from "../lib/app";
-import { cn, fmtDateTime, relTime } from "../lib/utils";
+import { cn, copyText, fmtDateTime, relTime } from "../lib/utils";
 
 interface CertReq { email: string; dns: boolean; dnsc: DnsChoice; staging: boolean; agree: boolean }
 
@@ -158,7 +158,7 @@ export default function RedirectionHosts() {
                       <Td className="text-right">
                         <RowMenu items={[
                           { label: t("edit"), icon: Pencil, onSelect: () => open(h) },
-                          { label: t("copyDomain"), icon: Copy, onSelect: () => { navigator.clipboard?.writeText(h.domains[0]); toast.success(t("copied")); } },
+                          { label: t("copyDomain"), icon: Copy, onSelect: async () => { if (await copyText(h.domains[0])) toast.success(t("copied")); else toast.error(t("copyFailed")); } },
                           ...(can ? [{ label: t("delete"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => setDeleting(h) }] : []),
                         ]} />
                       </Td>

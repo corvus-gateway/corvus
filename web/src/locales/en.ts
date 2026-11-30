@@ -34,7 +34,7 @@ export const en: Record<keyof typeof ko, string> = {
   // common
   save: "Save", cancel: "Cancel", delete: "Delete", edit: "Edit", close: "Close", back: "Back", next: "Next", remove: "Remove",
   enabled: "Enabled", disabled: "Disabled", on: "On", off: "Off", actions: "Actions", status: "Status", name: "Name", message: "Message",
-  search: "Search", clear: "Clear", copy: "Copy", copied: "Copied to clipboard", copyAll: "Copy all", download: "Download",
+  search: "Search", clear: "Clear", copy: "Copy", copied: "Copied to clipboard", copyFailed: "Couldn't copy to the clipboard", copyAll: "Copy all", download: "Download",
   upload: "Upload", select: "Select", selectAll: "Select all", selectNone: "Clear selection", details: "Details", when: "Time", who: "Actor",
   action: "Action", target: "Target", host: "Host", request: "Request", size: "Size", rows: "Rows", category: "Category",
   allCategories: "All categories", nItems: "{n} items", lastN: "Last {n}", unavailable: "Unavailable", range: "Range", ranges: "ranges",

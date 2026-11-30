@@ -32,7 +32,7 @@ export const ko = {
   // common
   save: "저장", cancel: "취소", delete: "삭제", edit: "편집", close: "닫기", back: "이전", next: "다음", remove: "제거",
   enabled: "사용", disabled: "사용 안 함", on: "켜짐", off: "꺼짐", actions: "작업", status: "상태", name: "이름", message: "메시지",
-  search: "검색", clear: "지우기", copy: "복사", copied: "클립보드에 복사했습니다", copyAll: "모두 복사", download: "다운로드",
+  search: "검색", clear: "지우기", copy: "복사", copied: "클립보드에 복사했습니다", copyFailed: "클립보드에 복사하지 못했습니다", copyAll: "모두 복사", download: "다운로드",
   upload: "업로드", select: "선택", selectAll: "모두 선택", selectNone: "선택 해제", details: "상세", when: "시각", who: "작업자",
   action: "작업", target: "대상", host: "호스트", request: "요청", size: "크기", rows: "표시 개수", category: "분류",
   allCategories: "모든 분류", nItems: "{n}개", lastN: "최근 {n}건", unavailable: "조회 불가", range: "기간", ranges: "대역",
