@@ -4,7 +4,7 @@ import { api, type RateLimit } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
-import { FormSection, IdField, Input, NumberInput, SearchInput, Switch, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
+import { FormSection, IdField, Input, NumberInput, SearchInput, Select, Switch, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
 import { ConfirmDialog, RowMenu, Sheet } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
@@ -14,6 +14,14 @@ import { useI18n } from "../i18n";
 type Form = Omit<RateLimit, "id" | "hosts">;
 const blank: Form = { name: "", requests_per_second: 10, burst: 20, max_connections: 0, status_code: 429, dry_run: false, exempt_cidrs: [], enabled: true };
 const pick = (r: RateLimit): Form => ({ name: r.name, requests_per_second: r.requests_per_second, burst: r.burst, max_connections: r.max_connections, status_code: r.status_code, dry_run: r.dry_run, exempt_cidrs: r.exempt_cidrs ?? [], enabled: r.enabled });
+
+// The only status codes the control plane accepts when a request is rate limited
+// (control/internal/validate/validate.go — RateLimit). Keep this list in sync with that rule.
+const STATUS_CODES: { code: number; label: string }[] = [
+  { code: 429, label: "429 · Too Many Requests" },
+  { code: 503, label: "503 · Service Unavailable" },
+  { code: 403, label: "403 · Forbidden" },
+];
 
 export default function RateLimits() {
   const { t } = useI18n();
@@ -93,7 +101,7 @@ export default function RateLimits() {
               <IdField label={t("rpsLimit")} required hint={t("rpsHint")} error={fieldErr(error, "requests_per_second")}>{(id) => <NumberInput id={id} min={1} value={f.requests_per_second} onChange={(v) => set({ requests_per_second: v })} suffix="r/s" />}</IdField>
               <IdField label={t("burst")} hint={t("burstHint")} error={fieldErr(error, "burst")}>{(id) => <NumberInput id={id} min={0} value={f.burst} onChange={(v) => set({ burst: v })} />}</IdField>
               <IdField label={t("maxConnPerIp")} hint={t("maxConnHint")} error={fieldErr(error, "max_connections")}>{(id) => <NumberInput id={id} min={0} value={f.max_connections} onChange={(v) => set({ max_connections: v })} />}</IdField>
-              <IdField label={t("statusCode")} hint={t("statusCodeHint")} error={fieldErr(error, "status_code")}>{(id) => <NumberInput id={id} min={400} max={599} value={f.status_code} onChange={(v) => set({ status_code: v })} />}</IdField>
+              <IdField label={t("statusCode")} hint={t("statusCodeHint")} error={fieldErr(error, "status_code")}>{(id) => <Select id={id} value={String(f.status_code)} onChange={(e) => set({ status_code: Number(e.target.value) })}>{STATUS_CODES.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}</Select>}</IdField>
             </div>
           </FormSection>
           <FormSection title={t("secMode")}>

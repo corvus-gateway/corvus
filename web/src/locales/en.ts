@@ -137,7 +137,7 @@ export const en: Record<keyof typeof ko, string> = {
   rpsLimit: "Requests / s", burst: "Burst", maxConn: "Connections", mode: "Mode", dryRunBadge: "Observe", enforcing: "Enforce · {code}", exemptN: "{n} exempt ranges",
   deleteRateLimitTitle: "Delete policy", inUseWarn: "Used by {n} host(s). Deleting may detach it from those hosts or be refused.",
   secThreshold: "Thresholds", secThresholdDesc: "Limits a single IP cannot exceed.", rpsHint: "Average allowed rate per IP", burstHint: "Extra requests allowed in a short spike",
-  maxConnPerIp: "Concurrent connections per IP", maxConnHint: "0 disables the limit.", statusCode: "Status when limited", statusCodeHint: "Usually 429",
+  maxConnPerIp: "Concurrent connections per IP", maxConnHint: "0 disables the limit.", statusCode: "Status when limited", statusCodeHint: "Sent to clients that exceed the limit. 429 is the usual choice.",
   secMode: "Behavior", dryRun: "Observe mode (log only, don't block)", dryRunDesc: "Nothing is blocked; would-be blocks are recorded in traffic monitoring.",
   dryRunNote: "Use this to measure impact before enforcing. Turn it off once you are confident.",
   secExempt: "Exempt ranges", secExemptDesc: "IPs in these ranges are never limited (office network, monitoring, etc.).", exemptCidrs: "Exempt CIDRs",
