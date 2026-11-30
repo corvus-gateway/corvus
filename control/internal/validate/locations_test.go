@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -64,5 +65,59 @@ func TestProxyHostLocations(t *testing.T) {
 	many := make([]store.Location, MaxLocations+1)
 	if err := ProxyHost(base(many...)); err == nil || !strings.Contains(err.Error(), "locations:") {
 		t.Errorf("too many locations accepted: %v", err)
+	}
+}
+
+func TestLocation(t *testing.T) {
+	loc := &store.Location{
+		Path:          " /api ",
+		ForwardScheme: "HTTPS",
+		ForwardHost:   " App ",
+		ForwardPort:   8080,
+	}
+	if err := Location(loc); err != nil {
+		t.Fatal(err)
+	}
+	if loc.Path != "/api" || loc.ForwardScheme != "https" || loc.ForwardHost != "app" || loc.ForwardPort != 8080 {
+		t.Fatalf("not normalized: %+v", loc)
+	}
+
+	defaultScheme := &store.Location{
+		Path:        "/api",
+		ForwardHost: "app",
+		ForwardPort: 8080,
+	}
+	if err := Location(defaultScheme); err != nil {
+		t.Fatal(err)
+	}
+	if defaultScheme.ForwardScheme != "http" {
+		t.Fatalf("default scheme = %q, want http", defaultScheme.ForwardScheme)
+	}
+
+	cases := map[string]struct {
+		mod   func(l *store.Location)
+		field string
+		code  string
+	}{
+		"port zero":     {func(l *store.Location) { l.ForwardPort = 0 }, "forward_port", "invalid"},
+		"port too high": {func(l *store.Location) { l.ForwardPort = 65536 }, "forward_port", "invalid"},
+		"empty host":    {func(l *store.Location) { l.ForwardHost = "" }, "forward_host", "invalid"},
+		"invalid host":  {func(l *store.Location) { l.ForwardHost = "a;b" }, "forward_host", "invalid"},
+		"ipv6 host":     {func(l *store.Location) { l.ForwardHost = "::1" }, "forward_host", "ipv6_unsupported"},
+		"bad scheme":    {func(l *store.Location) { l.ForwardScheme = "ftp" }, "forward_scheme", "invalid"},
+		"bad path":      {func(l *store.Location) { l.Path = "api" }, "path", "invalid"},
+	}
+	for name, tc := range cases {
+		l := store.Location{Path: "/api", ForwardHost: "app", ForwardPort: 8080}
+		tc.mod(&l)
+		err := Location(&l)
+		var errs Errors
+		if !errors.As(err, &errs) {
+			t.Errorf("%s: expected Errors, got %v", name, err)
+			continue
+		}
+		if len(errs) != 1 || errs[0].Field != tc.field || errs[0].Code != tc.code {
+			t.Errorf("%s: got %+v, want single error on %s (%s)", name, errs, tc.field, tc.code)
+		}
 	}
 }
