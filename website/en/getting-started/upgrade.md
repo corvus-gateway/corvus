@@ -26,7 +26,7 @@ an hour, only the 5-minute statistics and events are kept.
 instead:
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.10.4'
+    image: 'ghcr.io/corvus-gateway/gateway:1.10.5'
 ```
 
 Release notes: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
