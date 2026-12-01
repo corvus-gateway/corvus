@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api, ApiError, type User } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { errorText } from "../components/ErrorHint";
+import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, Select, fieldErr } from "../components/ui/form";
@@ -14,6 +15,7 @@ import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { useApp } from "../lib/app";
 import { roleKey, useCan, type Role } from "../lib/rbac";
+import { sortUsers, toggleSort, type UserSort } from "../lib/userSort";
 import { copyText, genPassword, relTime } from "../lib/utils";
 
 const ROLES: Role[] = ["admin", "operator", "viewer"];
@@ -41,10 +43,14 @@ export default function Users() {
   const row = useSubmit();
   const pwSub = useSubmit();
 
+  const [sort, setSort] = useState<UserSort | null>(null);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (list.data ?? []).filter((u) => !s || `${u.name} ${u.email}`.toLowerCase().includes(s));
-  }, [list.data, q]);
+    const matched = (list.data ?? []).filter((u) => !s || `${u.name} ${u.email}`.toLowerCase().includes(s));
+    if (sort) matched.sort((a, b) => sortUsers(a, b, sort));
+    return matched;
+  }, [list.data, q, sort]);
+  const onSort = (key: UserSort["key"]) => setSort((cur) => toggleSort(cur, key));
 
   if (!isAdmin) {
     return (<><PageHeader title={t("navUsers")} description={t("usersDesc")} />
@@ -100,7 +106,7 @@ export default function Users() {
             <EmptyState icon={UsersIcon} title={t("noUsers")} description={t("noUsersDesc")} action={<Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addUser")}</Button>} />
           ) : !rows.length ? <EmptyState icon={UsersIcon} title={t("noResults")} description={t("noResultsDesc")} /> : (
             <Table>
-              <THead><tr><Th>{t("name")}</Th><Th className="hidden md:table-cell">{t("email")}</Th><Th>{t("role")}</Th><Th className="hidden sm:table-cell">{t("mfaState")}</Th><Th>{t("status")}</Th><Th className="hidden lg:table-cell">{t("lastLogin")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
+              <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={onSort} /><Th className="hidden md:table-cell">{t("email")}</Th><SortTh label={t("role")} k="role" sort={sort} onSort={onSort} /><Th className="hidden sm:table-cell">{t("mfaState")}</Th><Th>{t("status")}</Th><SortTh label={t("lastLogin")} k="lastLogin" sort={sort} onSort={onSort} className="hidden lg:table-cell" /><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
               <tbody>
                 {rows.map((u) => {
                   const self = u.id === me.id;
