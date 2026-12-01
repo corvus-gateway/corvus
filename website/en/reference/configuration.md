@@ -21,6 +21,9 @@ services:
 | Variable | Description |
 |---|---|
 | `CORVUS_ADMIN_HOSTS` | Extra names/IPs for the admin console certificate, e.g. `corvus.example.com,203.0.113.10` |
+| `CORVUS_ADMIN_LISTEN` | Address and port for the admin console and API (default `:9443`). If changed, update the `ports:` mapping in `docker-compose.yml`; streams cannot use this port |
+| `CORVUS_ADMIN_CERT` | PEM path inside the container for the admin TLS certificate (default `/data/certs/default/fullchain.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
+| `CORVUS_ADMIN_KEY` | PEM path inside the container for the admin TLS private key (default `/data/certs/default/privkey.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_DB_URL` | Use PostgreSQL instead of SQLite, e.g. `postgres://corvus:…@db:5432/corvus` |
 | `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_PASSWORD`. Default: built-in |
 | `CORVUS_REDIS_PORT` | Port of the built-in access-queue store on 127.0.0.1 (default `6379`). Change it with `network_mode: host` if the host already uses 6379 |
