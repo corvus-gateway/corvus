@@ -1,6 +1,7 @@
 // Security-rule metadata, validation and human/expression rendering.
 import type { IpList, RuleCondition, RuleField, RuleOperator, SecurityRule } from "../api";
 import { localeOf, localeTag, type Lang } from "../i18n";
+import { isIpOrCidr, isListRef } from "./ip";
 
 export const LIMITS = { rules: 200, groups: 10, conds: 10, valueLen: 1024, values: 1000, regex: 512, listItems: 50000, uaItems: 10000, uaEntryMin: 3, uaEntryMax: 256 } as const;
 
@@ -114,31 +115,8 @@ export function flag(code?: string): string {
   return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
 
-// ---- IP validation -------------------------------------------------------
-const v4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-function isV6(raw: string) {
-  if (!/^[0-9a-fA-F:.]+$/.test(raw) || !raw.includes(":")) return false;
-  let s = raw;
-  const lc = s.lastIndexOf(":");
-  const last = s.slice(lc + 1);
-  if (last.includes(".")) { if (!v4.test(last)) return false; s = s.slice(0, lc + 1) + "0:0"; }
-  const halves = s.split("::");
-  if (halves.length > 2) return false;
-  const parts = halves.flatMap((h) => (h ? h.split(":") : []));
-  if (!parts.every((p) => /^[0-9a-fA-F]{1,4}$/.test(p))) return false;
-  return halves.length === 2 ? parts.length < 8 : parts.length === 8;
-}
-export function isIpOrCidr(raw: string): boolean {
-  const s = raw.trim();
-  const [ip, bits, extra] = s.split("/");
-  if (extra !== undefined || !ip) return false;
-  const six = ip.includes(":");
-  if (six ? !isV6(ip) : !v4.test(ip)) return false;
-  if (bits === undefined) return true;
-  if (!/^\d{1,3}$/.test(bits)) return false;
-  return Number(bits) <= (six ? 128 : 32);
-}
-export const isListRef = (v: string) => /^list:\d+$/.test(v);
+// ---- IP validation (web/src/lib/ip.ts) -----------------------------------
+export { isIpOrCidr, isListRef };
 export const listKind = (l: IpList) => l.kind ?? "ip";
 /** User-Agent list entry: plain substring (no patterns), 3-256 bytes, no control characters. */
 export const isUaEntry = (v: string) => { const n = new TextEncoder().encode(v).length; return n >= LIMITS.uaEntryMin && n <= LIMITS.uaEntryMax && !/[\u0000-\u001f\u007f]/.test(v); };
