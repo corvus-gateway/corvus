@@ -85,7 +85,7 @@ Role: **public** = no authentication · **viewer** = any signed-in user or token
 | POST | `/api/auth/logout`, `/api/auth/password` | viewer (session) | Sign out, change password (`{ "current", "new" }`: ends your other sessions and deletes the API tokens you created; wrong current passwords count against the sign-in limits) |
 | POST | `/api/auth/mfa/setup`, `/enable`, `/disable` | viewer (session) | Manage TOTP for the current user (`/disable` takes `{ "password", "code" }`; failures count against the sign-in limits) |
 | GET | `/api/overview` | viewer | Dashboard summary |
-| GET | `/api/audit` | viewer | Audit log (entries are kept for 365 days, at most the newest 500,000; targets over 256 bytes are cut and details over 32 KB are replaced by a `{"truncated": true, …}` preview) |
+| GET | `/api/audit` | viewer | Audit log (`limit` defaults to `100`, max `500`; values `<= 0` or `> 500` fall back to `100`. Entries are kept for 365 days, at most the newest 500,000; targets over 256 bytes are cut and details over 32 KB are replaced by a `{"truncated": true, …}` preview) |
 
 ### Proxy hosts, redirection hosts, streams, certificates, deployments
 
@@ -492,7 +492,7 @@ tested, deployed and rolled back with the rest of the configuration.
 | PUT / DELETE | `/api/alerts/channels/{id}` | operator | Update / delete |
 | POST | `/api/alerts/channels/{id}/test` | operator | Send a test alert |
 | GET / PUT | `/api/alerts/rules` | viewer / operator | Alert rules |
-| GET | `/api/alerts/history`, `/api/alerts/active` | viewer | Alert history / currently firing |
+| GET | `/api/alerts/history`, `/api/alerts/active` | viewer | Alert history (`limit` defaults to `100`, max `500`; values `<= 0` or `> 500` fall back to `100`) / currently firing |
 
 **Traffic statistics** (`/api/traffic/*`):
 
@@ -505,6 +505,10 @@ tested, deployed and rolled back with the rest of the configuration.
 | `/api/traffic/events` | `kind` (e.g. `rate_limited`, `banned`), `limit` (default `100`, max `500`) | Array of `{ "ts", "kind", "host", "path", "ip", "rule"?, "count" }`, newest first (merged per minute); `ip` is masked when `Mask IPs in logs` is on |
 
 `range` accepts `5m`, `15m` (default, and fallback for any unknown value), `1h`, `6h` or `24h`. `host` filters `summary`, `timeseries` and `top-paths` to one host.
+
+**Alert channel fields** (`/api/alerts/channels`): `name` (1–64 characters, unique; duplicate returns `422` with code `duplicate`), `kind` (`slack`, `mattermost`, `discord`, `teams`, `telegram` or `webhook`), `enabled` (omitted means `true`), `min_severity` (`info`, `warning` [default] or `critical`), `events` (list of rule IDs; an unknown ID returns `422`), and destination fields for the chosen `kind`: `url` (an `http://` or `https://` URL without credentials, loopback or link-local hosts; used by all kinds except `telegram`), `username` / `channel` (`mattermost` overrides; omitted keeps the stored value, empty clears it), `bot_token` / `chat_id` (`telegram`), and `secret` / `clear_secret` (`webhook`; `secret` is write-only and `clear_secret: true` removes it). Empty `url`, `bot_token`, `chat_id` or `secret` values keep the stored value on update; changing `kind` on `PUT` clears the stored destination, and fields belonging to other kinds are cleared. `GET /api/alerts/channels` returns a JSON array while `POST` and `PUT` return `{ "channel": { … } }` with `id`, `name`, `kind`, `target_hint`, `enabled`, `min_severity`, `events`, optional `username` / `channel`, `has_secret`, `created_at` and `updated_at` (the destination itself is never returned).
+
+**Alert settings** (`GET` / `PUT /api/alerts/rules`): returns `{ "settings": { … }, "rules": [ … ] }` where `rules` is the read-only catalog (`id`, `default`, `params`, `unit`). `settings` holds `cooldown_s` (60–86400, default `900`), `send_resolved` (default `true`), `language` (`ko` or `en`, default `en`), `public_url` (an `http://` or `https://` URL or empty) and `rules` (map of rule ID → `enabled`, `severity`, `threshold` 0–1e9, `window_s` 0 or 60–86400, `min_requests` 0–1e9). `PUT` replaces the whole `settings` object (so `cooldown_s` and `language` must be sent; omitted rules get their defaults and an unknown rule ID returns `422`).
 
 Each currently firing alert from `/api/alerts/active`:
 
