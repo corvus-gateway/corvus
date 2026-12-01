@@ -33,25 +33,30 @@ refused; private network addresses are allowed for self-hosted Mattermost and si
 **Detection rules** lists what Corvus watches. Each rule can be turned off and has its own
 threshold.
 
-| Rule | Fires when |
-|---|---|
-| 5xx error rate | A host's share of 5xx responses exceeds the threshold |
-| Latency (p95) | A host's p95 response time exceeds the threshold |
-| Traffic spike | Requests per second jump to a multiple of the 1-hour average |
-| Rate-limit surge | Many requests of a host are rate-limited |
-| Exploit attempts | Many attack patterns are detected or blocked on a host |
-| Security events | Many security-rule and body-inspection detections on a host |
-| Repeated attack source | One IP triggers detections again and again, failed sign-ins on login pages included (the alert shows the IP; **Ban for 24 h** is one click) |
-| Possible scanner | One IP gets many 4xx responses in a short time |
-| Access queue backlog | The number of waiting visitors reaches the threshold |
-| Cache DB disconnected | The access-queue store can't be reached |
-| Certificate expiring / issuance failed | A certificate expires soon or its renewal failed |
-| Deployment failed | The gateway rejected a configuration |
-| Admin login failures | Many failed sign-ins to the console |
-| Under attack | [Under attack mode](../security/challenge.md) turned on or off automatically |
+| Rule | Fires when | Default |
+|---|---|---|
+| 5xx error rate | A host's share of 5xx responses exceeds the threshold | `critical` · 5 % over 5 min, at least 50 requests |
+| Latency (p95) | A host's p95 response time exceeds the threshold | `warning` · 2000 ms over 5 min, at least 50 requests |
+| Traffic spike | Requests per second jump to a multiple of the 1-hour average | `warning` · 5× the 1-hour average over the last minute, at least 20 requests per second (checked once 15 min of traffic has been collected) |
+| Rate-limit surge | Many requests of a host are rate-limited | `warning` · 100 rate-limited requests in 5 min |
+| Exploit attempts | Many attack patterns are detected or blocked on a host | `warning` · 20 in 5 min |
+| Security events | Many security-rule and body-inspection detections on a host | `warning` · 20 in 5 min |
+| Repeated attack source | One IP triggers detections again and again, failed sign-ins on login pages included (the alert shows the IP; **Ban for 24 h** is one click) | `warning` · 10 from one IP in 10 min |
+| Possible scanner | One IP gets many 4xx responses in a short time | `warning` · 100 4xx responses from one IP in 5 min, when they are at least half of its requests |
+| Access queue backlog | The number of waiting visitors reaches the threshold | `info` · 1 waiting visitor |
+| Cache DB disconnected | The access-queue store can't be reached | `critical` · no threshold |
+| Certificate expiring / issuance failed | A certificate expires soon or its renewal failed | `warning` · 14 days before expiry / on each failure |
+| Deployment failed | The gateway rejected a configuration | `warning` · on each failure |
+| Admin login failures | Many failed sign-ins to the console | `warning` · 10 failed sign-ins (MFA included) in 10 min |
+| Under attack | [Under attack mode](../security/challenge.md) turned on or off automatically | `warning` · on each switch |
 
-**Global settings**: how often to repeat while a problem persists, whether to send a message when it
-clears, the alert language, and the **Console URL** used for links in messages.
+All rules are on by default. Thresholds and windows can be changed per rule: a window must be
+between 60 seconds and 24 hours (86400 s), and values can't be negative.
+
+**Global settings**: how often to repeat while a problem persists (default 15 min, from 1 min to
+24 h), whether to send a message when it clears (on by default), the alert language (`en` or
+`ko`, default `en`), and the **Console URL** used for links in messages (empty by default; an
+`http(s)` address).
 
 ## History
 
