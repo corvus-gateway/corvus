@@ -21,8 +21,12 @@ services:
 |---|---|
 | `CORVUS_ADMIN_HOSTS` | 관리 콘솔 인증서에 추가할 이름/IP. 예: `corvus.example.com,203.0.113.10` |
 | `CORVUS_DB_URL` | SQLite 대신 PostgreSQL 사용. 예: `postgres://corvus:…@db:5432/corvus` |
-| `CORVUS_REDIS_HOST` | 접속 대기열에 외부 Redis/Valkey 사용(여러 게이트웨이가 대기열 하나를 공유할 때). `CORVUS_REDIS_PASSWORD`와 함께 씁니다. 기본값: 내장 저장소 |
+| `CORVUS_REDIS_HOST` | 접속 대기열에 외부 Redis/Valkey를 사용합니다(여러 게이트웨이가 하나의 대기열을 공유할 때). 인증에는 `CORVUS_REDIS_USER` 및 `CORVUS_REDIS_PASSWORD`를 사용합니다. 기본값: 내장 저장소 |
+| `CORVUS_REDIS_USER` | 외부 Redis/Valkey 인증에 사용되는 사용자 이름. 기본값: `corvus` |
 | `CORVUS_REDIS_PORT` | 127.0.0.1에서 동작하는 내장 접속 대기열 저장소의 포트(기본값 `6379`). `network_mode: host`에서 호스트가 이미 6379를 쓰고 있다면 바꾸세요 |
+| `CORVUS_REDIS_MAXMEMORY` | 내장 접속 대기열 저장소(Valkey)의 메모리 제한. 기본값: `256mb` |
+| `CORVUS_GEOIP` | `off`로 설정하여 보안 규칙의 국가 조건에 사용되는 DB-IP Lite 국가 데이터베이스의 월별 다운로드를 비활성화합니다. 기본값: `on` |
+| `CORVUS_GEOIP_URL` | 기본 월별 URL 대신 이 URL에서 DB-IP Lite 국가 CSV(`.csv.gz`)를 다운로드합니다. 미러 서버나 인터넷에 접속할 수 없는 설치 환경에서 유용합니다. 기본값: 월별 DB-IP Lite URL |
 | `CORVUS_IMPORT_DIR` | [NPM 가져오기](../getting-started/migrate-npm.md)에 쓸, 읽기 전용 NPM 볼륨이 있는 디렉터리 |
 | `CORVUS_RULES_URL` | 선택 사항. 서명된 관리형 규칙 번들의 URL |
 | `CORVUS_SETUP_TOKEN` | 로그에서 무작위 값을 찾는 대신 일회용 [설정 토큰](../getting-started/install.md)을 직접 정합니다(12자 이상). 관리자가 아직 없을 때만 쓰입니다 |
@@ -46,7 +50,7 @@ services:
 | `certs/` | 인증서 |
 | `nginx/` | 생성된 설정 버전 |
 | `history/` | 트래픽 기록과 요청 로그 |
-| `geoip/` | 국가 DB(내려받음) |
+| `geoip/` | DB-IP Lite 국가 데이터베이스(월별 다운로드, 업데이트를 비활성화하려면 `CORVUS_GEOIP=off`로 설정) |
 
 컨테이너는 권한 없는 사용자 `10001`(또는 `PUID`)로 실행되며, 처음 시작할 때 `./data`의 소유권을
 가져옵니다.

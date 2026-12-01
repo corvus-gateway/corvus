@@ -22,8 +22,12 @@ services:
 |---|---|
 | `CORVUS_ADMIN_HOSTS` | Extra names/IPs for the admin console certificate, e.g. `corvus.example.com,203.0.113.10` |
 | `CORVUS_DB_URL` | Use PostgreSQL instead of SQLite, e.g. `postgres://corvus:…@db:5432/corvus` |
-| `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_PASSWORD`. Default: built-in |
+| `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_USER` and `CORVUS_REDIS_PASSWORD` for authentication. Default: built-in |
+| `CORVUS_REDIS_USER` | Username for external Redis/Valkey authentication. Default: `corvus` |
 | `CORVUS_REDIS_PORT` | Port of the built-in access-queue store on 127.0.0.1 (default `6379`). Change it with `network_mode: host` if the host already uses 6379 |
+| `CORVUS_REDIS_MAXMEMORY` | Memory limit of the built-in access-queue store (Valkey). Default: `256mb` |
+| `CORVUS_GEOIP` | Disable monthly downloads of the DB-IP Lite country database used by country conditions in security rules by setting to `off`. Default: `on` |
+| `CORVUS_GEOIP_URL` | Download the DB-IP Lite country CSV (`.csv.gz`) from this URL instead of the default monthly URLs. Useful for mirrors or installations without internet access. Default: monthly DB-IP Lite URLs |
 | `CORVUS_IMPORT_DIR` | Directory with read-only NPM volumes for [Import from NPM](../getting-started/migrate-npm.md) |
 | `CORVUS_RULES_URL` | Optional URL of a signed managed-rules bundle |
 | `CORVUS_SETUP_TOKEN` | Choose the one-time [setup token](../getting-started/install.md#3-read-the-setup-token) yourself (at least 12 characters) instead of reading a random one from the logs. Only used while no administrator exists |
@@ -47,7 +51,7 @@ services:
 | `certs/` | Certificates |
 | `nginx/` | Generated configuration versions |
 | `history/` | Traffic history and request logs |
-| `geoip/` | Country database (downloaded) |
+| `geoip/` | DB-IP Lite country database (downloaded monthly; set `CORVUS_GEOIP=off` to disable updates) |
 
 The container runs as the unprivileged user `10001` (or `PUID`) and takes ownership of `./data` on
 first start.
