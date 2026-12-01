@@ -93,10 +93,10 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 Go 테스트는 콘솔 빌드 디렉터리가 있어야 합니다. 콘솔을 빌드하지 않았다면 먼저 만들어 두세요.
 `mkdir -p control/internal/webui/dist && touch control/internal/webui/dist/.gitkeep`
 
-콘솔 테스트는 Node에 들어 있는 테스트 도구를 쓰므로 따로 설치할 것이 없습니다. 검사할 로직을`
-web/src/lib/` 아래의 작은 순수 함수로 떼어 내고(`alertHistory.ts` 참고), `web/tests/<이름>.test.mjs`에서`
-node:test`와 `node:assert`로 검사하세요. 테스트 파일은 `.ts` 모듈을 그대로 import합니다. `
-web/tests/`의 모든 `*.test.mjs` 파일이 CI에서 실행됩니다.
+콘솔 테스트는 Node에 들어 있는 테스트 도구를 쓰므로 따로 설치할 것이 없습니다. 검사할 로직을
+`web/src/lib/` 아래의 작은 순수 함수로 떼어 내고(`alertHistory.ts` 참고),
+`web/tests/<이름>.test.mjs`에서 `node:test`와 `node:assert`로 검사하세요. 테스트 파일은
+`.ts` 모듈을 그대로 import합니다. `web/tests/`의 모든 `*.test.mjs` 파일이 CI에서 실행됩니다.
 
 Lua 테스트는 `ngx`를 흉내 낸 스텁(`gateway/test/stub.lua`)으로 순수 함수만 검사하므로 LuaJIT만
 있으면 됩니다. OpenResty는 필요 없습니다.

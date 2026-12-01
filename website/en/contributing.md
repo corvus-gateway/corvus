@@ -94,8 +94,9 @@ Go tests need the console build directory to exist. Without a console build, cre
 `mkdir -p control/internal/webui/dist && touch control/internal/webui/dist/.gitkeep`.
 
 Console tests use Node's built-in test runner, with no extra dependencies. Put the logic you want to
-test in a small pure function under `web/src/lib/` (see `alertHistory.ts`), and test it in`
-web/tests/<name>.test.mjs` with `node:test` and `node:assert`; the test file imports the`n`.ts` module directly. Every `*.test.mjs` file in `web/tests/` runs in CI.
+test in a small pure function under `web/src/lib/` (see `alertHistory.ts`), and test it in
+`web/tests/<name>.test.mjs` with `node:test` and `node:assert`; the test file imports the
+`.ts` module directly. Every `*.test.mjs` file in `web/tests/` runs in CI.
 
 The Lua tests cover the pure helpers with a stubbed `ngx` (`gateway/test/stub.lua`), so plain
 LuaJIT is enough; no OpenResty needed.
