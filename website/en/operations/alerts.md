@@ -37,7 +37,7 @@ threshold.
 |---|---|---|
 | 5xx error rate | A host's share of 5xx responses exceeds the threshold | `critical` · 5 % over 5 min, at least 50 requests |
 | Latency (p95) | A host's p95 response time exceeds the threshold | `warning` · 2000 ms over 5 min, at least 50 requests |
-| Traffic spike | Requests per second jump to a multiple of the 1-hour average | `warning` · 5× the 1-hour average over the last minute, at least 20 requests per second (checked once 15 min of traffic has been collected) |
+| Traffic spike | Requests per second jump to a multiple of the 1-hour average | `warning` · 5× the 1-hour average (current rate = last 10 s), at least 20 requests per second (starts 15 min after the control plane starts) |
 | Rate-limit surge | Many requests of a host are rate-limited | `warning` · 100 rate-limited requests in 5 min |
 | Exploit attempts | Many attack patterns are detected or blocked on a host | `warning` · 20 in 5 min |
 | Security events | Many security-rule and body-inspection detections on a host | `warning` · 20 in 5 min |
@@ -45,7 +45,7 @@ threshold.
 | Possible scanner | One IP gets many 4xx responses in a short time | `warning` · 100 4xx responses from one IP in 5 min, when they are at least half of its requests |
 | Access queue backlog | The number of waiting visitors reaches the threshold | `info` · 1 waiting visitor |
 | Cache DB disconnected | The access-queue store can't be reached | `critical` · no threshold |
-| Certificate expiring / issuance failed | A certificate expires soon or its renewal failed | `warning` · 14 days before expiry / on each failure |
+| Certificate expiring / issuance failed | A certificate expires soon or its renewal failed | `warning` · 14 days before expiry / while renewal keeps failing |
 | Deployment failed | The gateway rejected a configuration | `warning` · on each failure |
 | Admin login failures | Many failed sign-ins to the console | `warning` · 10 failed sign-ins (MFA included) in 10 min |
 | Under attack | [Under attack mode](../security/challenge.md) turned on or off automatically | `warning` · on each switch |
