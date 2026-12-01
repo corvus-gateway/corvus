@@ -86,12 +86,16 @@ control plane (`CORVUS_API`, default `https://localhost:9443`).
 |---|---|
 | Go (`go`) | `gofmt -l control` (must print nothing), `go vet ./...`, `go test -race ./...` |
 | Go coverage | `go test -race -coverpkg=./control/... -coverprofile=cover.out ./...` then `go tool cover -func=cover.out`: the control plane must stay at 80% or more |
-| Console (`web`) | `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
+| Console (`web`) | `npm --prefix web test` (unit tests), then `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
 | Lua (`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null` |
 | Integration (`integration`) | see below |
 
 Go tests need the console build directory to exist. Without a console build, create it first:
 `mkdir -p control/internal/webui/dist && touch control/internal/webui/dist/.gitkeep`.
+
+Console tests use Node's built-in test runner, with no extra dependencies. Put the logic you want to
+test in a small pure function under `web/src/lib/` (see `alertHistory.ts`), and test it in`
+web/tests/<name>.test.mjs` with `node:test` and `node:assert`; the test file imports the`n`.ts` module directly. Every `*.test.mjs` file in `web/tests/` runs in CI.
 
 The Lua tests cover the pure helpers with a stubbed `ngx` (`gateway/test/stub.lua`), so plain
 LuaJIT is enough; no OpenResty needed.
