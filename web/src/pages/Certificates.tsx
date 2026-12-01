@@ -101,17 +101,20 @@ export default function Certificates() {
   const step1Ok = !!wf && (wf.challenge === "http-01" ? !wildcard : dnsReady(wf.dnsc));
   const setW = (p: Partial<Acme>) => setWizard((x) => (x ? { ...x, form: { ...x.form, ...p } } : x));
   const steps = [t("acmeStepDomains"), t("acmeStepChallenge"), t("acmeStepReview")];
+  // Shared by the header and the empty state: each opens its form without an earlier error.
+  const openUpload = () => { up.setError(null); setUpload({ name: "", certificate: "", private_key: "" }); };
+  const openAcme = () => { ac.setError(null); setWizard({ step: 0, form: { ...acmeBlank } }); };
 
   return (
     <>
       <PageHeader title={t("navCerts")} description={t("certsDesc")} actions={can && <>
-        <Button onClick={() => { up.setError(null); setUpload({ name: "", certificate: "", private_key: "" }); }}><Upload className="h-4 w-4" />{t("uploadCert")}</Button>
-        <Button variant="primary" onClick={() => { ac.setError(null); setWizard({ step: 0, form: { ...acmeBlank } }); }}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button>
+        <Button onClick={openUpload}><Upload className="h-4 w-4" />{t("uploadCert")}</Button>
+        <Button variant="primary" onClick={openAcme}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button>
       </>} />
       <Card>
         <Toolbar><SearchInput className="w-full sm:w-64" value={q} onChange={setQ} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
         {list.loading ? <TableSkeleton cols={5} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
-          <EmptyState icon={ShieldCheck} title={t("noCerts")} description={t("noCertsDesc")} action={<div className="flex gap-2"><Button onClick={() => setUpload({ name: "", certificate: "", private_key: "" })}><Upload className="h-4 w-4" />{t("uploadCert")}</Button><Button variant="primary" onClick={() => setWizard({ step: 0, form: { ...acmeBlank } })}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button></div>} />
+          <EmptyState icon={ShieldCheck} title={t("noCerts")} description={t("noCertsDesc")} action={can ? <div className="flex gap-2"><Button onClick={openUpload}><Upload className="h-4 w-4" />{t("uploadCert")}</Button><Button variant="primary" onClick={openAcme}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button></div> : undefined} />
         ) : !rows.length ? <EmptyState icon={ShieldCheck} title={t("noResults")} description={t("noResultsDesc")} /> : (
           <Table>
             <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={toggleSort} /><Th className="hidden md:table-cell">{t("domains")}</Th><Th>{t("status")}</Th><SortTh label={t("expires")} k="expires" sort={sort} onSort={toggleSort} className="hidden sm:table-cell" /><Th className="hidden lg:table-cell">{t("autoRenew")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
