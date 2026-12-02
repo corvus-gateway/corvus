@@ -25,3 +25,17 @@ export function fmtUptime(s: number): string {
   if (h) return `${h}h ${m}m`;
   return `${m}m ${Math.floor(s % 60)}s`;
 }
+
+export function fmtNum(n: number | null | undefined, digits = 0, locale = "en-US"): string {
+  if (n == null || Number.isNaN(n)) return "–";
+  return n.toLocaleString(locale, { maximumFractionDigits: digits });
+}
+
+export function fmtCompact(n: number | null | undefined, locale = "en-US"): string {
+  if (n == null || Number.isNaN(n)) return "–";
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+  if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (a >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return fmtNum(n, a < 10 && n % 1 ? 1 : 0, locale);
+}

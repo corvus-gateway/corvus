@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fmtBytes, fmtMs, fmtUptime, toMs } from "../src/lib/units.ts";
+import { fmtBytes, fmtCompact, fmtMs, fmtNum, fmtUptime, toMs } from "../src/lib/units.ts";
 
 describe("toMs", () => {
   it("treats numbers <= 1e12 as seconds and converts to milliseconds", () => {
@@ -86,5 +86,54 @@ describe("fmtUptime", () => {
         assert.equal(fmtUptime(input), expected);
       });
     }
+  });
+});
+
+describe("fmtNum", () => {
+  it("shows the empty values as a dash", () => {
+    assert.equal(fmtNum(null), "–");
+    assert.equal(fmtNum(undefined), "–");
+    assert.equal(fmtNum(NaN), "–");
+  });
+
+  it("groups thousands and rounds to the digits given", () => {
+    assert.equal(fmtNum(0), "0");
+    assert.equal(fmtNum(9999), "9,999");
+    assert.equal(fmtNum(1234.567, 2), "1,234.57");
+    assert.equal(fmtNum(2.5, 1), "2.5");
+    assert.equal(fmtNum(-25000), "-25,000");
+  });
+
+  it("uses the locale it is given", () => {
+    assert.equal(fmtNum(12345, 0, "de-DE"), "12.345");
+  });
+});
+
+describe("fmtCompact", () => {
+  it("shows the empty values as a dash", () => {
+    assert.equal(fmtCompact(null), "–");
+    assert.equal(fmtCompact(undefined), "–");
+    assert.equal(fmtCompact(NaN), "–");
+  });
+
+  it("keeps small numbers in full, with one decimal below 10", () => {
+    assert.equal(fmtCompact(0), "0");
+    assert.equal(fmtCompact(9.5), "9.5");
+    assert.equal(fmtCompact(9999), "9,999");
+  });
+
+  it("switches to K, M and B at each threshold", () => {
+    assert.equal(fmtCompact(10000), "10K");
+    assert.equal(fmtCompact(12345), "12.3K");
+    assert.equal(fmtCompact(1500000), "1.5M");
+    assert.equal(fmtCompact(3e9), "3B");
+  });
+
+  it("keeps the sign on negative numbers", () => {
+    assert.equal(fmtCompact(-25000), "-25K");
+  });
+
+  it("uses the locale it is given for numbers below 10000", () => {
+    assert.equal(fmtCompact(1234, "de-DE"), "1.234");
   });
 });

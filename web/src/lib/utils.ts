@@ -1,24 +1,18 @@
 import { localeTag, numberLocale, type Lang } from "../i18n";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { toMs } from "./units";
+import { toMs, fmtNum as fmtNumIn, fmtCompact as fmtCompactIn } from "./units";
 
 export { toMs, fmtBytes, fmtMs, fmtUptime } from "./units";
 
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 
 export function fmtNum(n: number | null | undefined, digits = 0): string {
-  if (n == null || Number.isNaN(n)) return "–";
-  return n.toLocaleString(numberLocale(), { maximumFractionDigits: digits });
+  return fmtNumIn(n, digits, numberLocale());
 }
 
 export function fmtCompact(n: number | null | undefined): string {
-  if (n == null || Number.isNaN(n)) return "–";
-  const a = Math.abs(n);
-  if (a >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
-  if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
-  if (a >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
-  return fmtNum(n, a < 10 && n % 1 ? 1 : 0);
+  return fmtCompactIn(n, numberLocale());
 }
 
 export function relTime(iso: string | undefined, lang: Lang): string {
