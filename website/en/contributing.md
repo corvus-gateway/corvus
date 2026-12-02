@@ -125,6 +125,11 @@ mkdocs serve -f website/mkdocs.yml       # live preview of the English docs
 
 `build.sh` runs MkDocs in strict mode, so a broken internal link fails the build, as it does in CI.
 
+CI also checks the accessibility of the built site (WCAG 2.1 A and AA with axe-core on every page,
+keyboard use, a visible focus indicator, reflow at 320 px). Run the same checks after a build with
+`website/tools/a11y/run.sh` (needs Docker). Give images an alt text that says what they show, and
+keep headings in order (one `#` title, then `##`, `###`).
+
 ## Pull requests
 
 1. **Start with an issue** (or comment on an existing one) for anything bigger than a typo, so we
