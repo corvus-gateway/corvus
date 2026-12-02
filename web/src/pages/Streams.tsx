@@ -5,6 +5,7 @@ import { api, type Certificate, type NetworkSettings, type Stream } from "../api
 import { ppTrustedError } from "../components/ErrorHint";
 import { NoteLine, NotesSection, notesMatch } from "../components/NotesField";
 import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
+import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, Mono, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, Segmented, Select, SearchInput, Switch, SwitchRow, fieldErr } from "../components/ui/form";
@@ -12,6 +13,8 @@ import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../compone
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
+import { toggleSort } from "../lib/sort";
+import { sortStreams, type StreamSort } from "../lib/streamSort";
 import { useI18n } from "../i18n";
 import { relTime } from "../lib/utils";
 
@@ -43,11 +46,14 @@ export default function Streams() {
 
   const cert = (id: number | null) => certs.data?.find((c) => c.id === id);
 
+  const [sort, setSort] = useState<StreamSort | null>(null);
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return streams.data ?? [];
-    return (streams.data ?? []).filter((x) => String(x.incoming_port).includes(s) || x.forward_host.toLowerCase().includes(s) || String(x.forward_port).includes(s) || notesMatch(x.notes, s));
-  }, [streams.data, q]);
+    const rows = (streams.data ?? []).filter((x) => !s || String(x.incoming_port).includes(s) || x.forward_host.toLowerCase().includes(s) || String(x.forward_port).includes(s) || notesMatch(x.notes, s));
+    if (sort) rows.sort((a, b) => sortStreams(a, b, sort));
+    return rows;
+  }, [streams.data, q, sort]);
+  const onSort = (key: StreamSort["key"]) => setSort((cur) => toggleSort(cur, key));
 
   const open = (s?: Stream) => { setError(null); setEditing({ id: s?.id ?? null, form: s ? toForm(s) : { ...blank } }); };
   const f = editing?.form;
@@ -96,7 +102,7 @@ export default function Streams() {
           ) : (
             <Table>
               <THead><tr>
-                <Th>{t("incomingPort")}</Th><Th className="hidden md:table-cell">{t("forwardTo")}</Th><Th className="hidden sm:table-cell">{t("sslCol")}</Th>
+                <SortTh label={t("incomingPort")} k="incoming" sort={sort} onSort={onSort} /><SortTh label={t("forwardTo")} k="forward" sort={sort} onSort={onSort} className="hidden md:table-cell" /><Th className="hidden sm:table-cell">{t("sslCol")}</Th>
                 <Th>{t("status")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th>
               </tr></THead>
               <tbody>
