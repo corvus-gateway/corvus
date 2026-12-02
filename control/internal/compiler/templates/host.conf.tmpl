@@ -59,7 +59,14 @@
 {{- end}}
 {{- if eq .Scheme "https"}}
             proxy_ssl_server_name on;
-            proxy_ssl_name {{.Addr}};   # SNI: the forward host (an IP address sends none)
+            proxy_ssl_name {{.TLSName}};   # SNI: the forward host (an IP address sends none)
+{{- with .VerifyDirectives}}
+            # The backend's certificate must chain to the trusted CAs and be issued for the
+            # name above; if not, the connection is closed before the request is sent (502).
+{{- range .}}
+            {{.}}
+{{- end}}
+{{- end}}
 {{- end}}
 {{- if .Websocket}}
             proxy_set_header Upgrade $corvus_upgrade;

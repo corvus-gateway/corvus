@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/pem"
 	"fmt"
 	"net"
 	"net/http"
@@ -45,7 +46,7 @@ func TestCheckConnection(t *testing.T) {
 	tlsPort := tlsSrv.Listener.Addr().(*net.TCPAddr).Port
 
 	var looked string
-	e.s.ConnCheck = &conncheck.Checker{Timeout: 200 * time.Millisecond,
+	e.s.ConnCheck = &conncheck.Checker{Timeout: time.Second,
 		Lookup: func(_ context.Context, _, host string) ([]net.IP, error) {
 			looked = host
 			if host == "app.lan." {
@@ -83,7 +84,31 @@ func TestCheckConnection(t *testing.T) {
 	if m := check("http", "nas", 80); m["ok"] != false || m["kind"] != "dns" || looked != "nas." {
 		t.Fatalf("dns: %v", m)
 	}
-	if m := check("https", "127.0.0.1", tlsPort); m["ok"] != true {
+	// https: the certificate is checked the way the host's setting says. Omitted = a new
+	// host (verify): the test server's certificate is not from a public CA.
+	checkTLS := func(b map[string]any) map[string]any {
+		t.Helper()
+		return e.must(200, "POST", "/api/proxy-hosts/check", map[string]any{"forward_scheme": "https", "forward_host": "127.0.0.1", "forward_port": tlsPort, "backend_tls": b})
+	}
+	if m := check("https", "127.0.0.1", tlsPort); m["ok"] != false || m["kind"] != "certificate" {
+		t.Fatalf("https, default (verify): %v", m)
+	}
+	if m := checkTLS(map[string]any{"verify": false}); m["ok"] != true {
+		t.Fatalf("https, verification off: %v", m)
+	}
+	caPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tlsSrv.Certificate().Raw}))
+	if m := checkTLS(map[string]any{"verify": true, "ca": caPEM}); m["ok"] != true { // the certificate has 127.0.0.1
+		t.Fatalf("https, own CA: %v", m)
+	}
+	if m := checkTLS(map[string]any{"verify": true, "ca": caPEM, "name": "example.com"}); m["ok"] != true { // ... and example.com
+		t.Fatalf("https, own CA and name: %v", m)
+	}
+	if m := checkTLS(map[string]any{"verify": true, "ca": caPEM, "name": "other.example.net"}); m["ok"] != false || m["kind"] != "certificate" {
+		t.Fatalf("https, wrong name: %v", m)
+	}
+	e.must(422, "POST", "/api/proxy-hosts/check", map[string]any{"forward_scheme": "https", "forward_host": "127.0.0.1", "forward_port": tlsPort,
+		"backend_tls": map[string]any{"verify": true, "ca": "not a certificate"}})
+	if m := checkTLS(map[string]any{"verify": false}); m["ok"] != true {
 		t.Fatalf("https: %v", m)
 	}
 	if m := check("https", "127.0.0.1", open); m["ok"] != false || m["kind"] != "tls" {

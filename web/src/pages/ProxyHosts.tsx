@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type UnderAttackStatus, type UpstreamError, type Waitroom } from "../api";
 import { ConnCheck, UpstreamBadge, UpstreamCallout } from "../components/ConnCheck";
+import { BackendTlsFields, defaultBackendTls, legacyBackendTls } from "../components/BackendTlsFields";
 import { UnderAttackFields, uaConfig, UA_DEFAULTS } from "../components/UnderAttackFields";
 import { LocationsBadge, LocationsFields } from "../components/LocationsFields";
 import { StaticPageFields, blankPage, hostSearchText, pageLabel, pageOf } from "../components/StaticPageFields";
@@ -53,7 +54,7 @@ const blank: Form = {
   body_inspection: "log", body_max_kb: 1024, security_headers: "off",
   max_upload_mb: null, upstream_timeout_s: null, gzip: true, notes: "",
   under_attack: "off", under_attack_config: { ...UA_DEFAULTS }, locations: [], extra_targets: [],
-  content: "forward", page: { ...blankPage }, login: { ...blankLogin },
+  content: "forward", page: { ...blankPage }, login: { ...blankLogin }, backend_tls: { ...defaultBackendTls },
 };
 
 /** Backends per host, including the forward host (validate.MaxTargets). */
@@ -62,7 +63,7 @@ const MAX_TARGETS = 32;
 function toForm(h: ProxyHost): Form {
   const { id: _i, created_at: _c, updated_at: _u, ...rest } = h;
   return { ...blank, ...rest, under_attack: rest.under_attack ?? "off", under_attack_config: uaConfig(rest.under_attack_config), locations: rest.locations ?? [], extra_targets: rest.extra_targets ?? [],
-    content: rest.content ?? "forward", page: pageOf(rest.page), login: loginOf(rest.login),
+    content: rest.content ?? "forward", page: pageOf(rest.page), login: loginOf(rest.login), backend_tls: { ...legacyBackendTls, ...rest.backend_tls },
     // a page host without a forward target: the form starts with the defaults for switching
     ...(rest.content === "page" && !rest.forward_host ? { forward_port: 80, forward_scheme: "http" } : {}) };
 }
@@ -337,13 +338,16 @@ export default function ProxyHosts() {
               <IdField label={t("forwardPort")} required error={fieldErr(error, "forward_port")}>{(id) => <NumberInput id={id} min={1} max={65535} value={f.forward_port} onChange={(v) => set({ forward_port: v })} />}</IdField>
             </div>
             {showPool && <PoolFields value={f.extra_targets ?? []} onChange={(v) => set({ extra_targets: v })} error={error} port={f.forward_port} />}
-            {can && <ConnCheck scheme={f.forward_scheme} host={f.forward_host} port={f.forward_port} extra={(f.extra_targets ?? []).map((x) => ({ host: x.forward_host, port: x.forward_port }))} />}
+            {(f.forward_scheme === "https" || (f.locations ?? []).some((l) => l.forward_scheme === "https")) && (
+              <BackendTlsFields value={f.backend_tls ?? legacyBackendTls} onChange={(backend_tls) => set({ backend_tls })} error={error} />
+            )}
+            {can && <ConnCheck scheme={f.forward_scheme} host={f.forward_host} port={f.forward_port} extra={(f.extra_targets ?? []).map((x) => ({ host: x.forward_host, port: x.forward_port }))} tls={f.backend_tls} />}
             {editing?.id != null && upErrById.has(editing.id) && <UpstreamCallout err={upErrById.get(editing.id)!} />}
             <SwitchRow label={t("websocket")} description={t("websocketDesc")} checked={f.websocket} onChange={(v) => set({ websocket: v })} />
             </>)}
           </FormSection>
 
-          {showLocations && <LocationsFields value={f.locations ?? []} onChange={(v) => set({ locations: v })} error={error} isAdmin={isAdmin} can={can} />}
+          {showLocations && <LocationsFields value={f.locations ?? []} onChange={(v) => set({ locations: v })} error={error} isAdmin={isAdmin} can={can} tls={f.backend_tls} />}
 
           <FormSection title={t("secTls")}>
             <IdField label={t("certificate")} error={fieldErr(error, "certificate_id")}>

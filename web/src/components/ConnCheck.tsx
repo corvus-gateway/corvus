@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, PlugZap, XCircle } from "lucide-react";
-import { api, ApiError, type ConnCheckResult, type ConnFailKind, type UpstreamError } from "../api";
+import { api, ApiError, type BackendTLS, type ConnCheckResult, type ConnFailKind, type UpstreamError } from "../api";
 import { useI18n, type Key } from "../i18n";
 import { relTime } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -8,10 +8,10 @@ import { Badge, Callout, Mono } from "./ui/display";
 import { Tip, tipTrigger } from "./ui/overlay";
 
 const TITLE: Record<ConnFailKind, Key> = {
-  dns: "ccDnsTitle", refused: "ccRefusedTitle", timeout: "ccTimeoutTitle", unreachable: "ccUnreachableTitle", tls: "ccTlsTitle", other: "ccOtherTitle",
+  dns: "ccDnsTitle", refused: "ccRefusedTitle", timeout: "ccTimeoutTitle", unreachable: "ccUnreachableTitle", tls: "ccTlsTitle", certificate: "ccCertificateTitle", other: "ccOtherTitle",
 };
 const HINT: Record<ConnFailKind, Key> = {
-  dns: "ccDnsHint", refused: "ccRefusedHint", timeout: "ccTimeoutHint", unreachable: "ccUnreachableHint", tls: "ccTlsHint", other: "ccOtherHint",
+  dns: "ccDnsHint", refused: "ccRefusedHint", timeout: "ccTimeoutHint", unreachable: "ccUnreachableHint", tls: "ccTlsHint", certificate: "ccCertificateHint", other: "ccOtherHint",
 };
 const kindOf = (k?: string): ConnFailKind => (k && k in TITLE ? (k as ConnFailKind) : "other");
 
@@ -24,11 +24,13 @@ export interface CheckTarget { host: string; port: number }
  * backends (a pool), every one is checked and the result is shown per backend. The result
  * belongs to the targets it was made for and disappears when the fields change.
  */
-export function ConnCheck({ scheme, host, port, extra = [] }: { scheme: string; host: string; port: number; extra?: CheckTarget[] }) {
+export function ConnCheck({ scheme, host, port, extra = [], tls }: { scheme: string; host: string; port: number; extra?: CheckTarget[]; tls?: BackendTLS }) {
   const { t } = useI18n();
   const norm = (h: string) => h.trim().toLowerCase();
   const all = [{ host, port }, ...extra];
-  const target = `${scheme}://${all.map((x) => `${norm(x.host)}:${x.port}`).join(",")}`;
+  // the host's certificate check is part of what was checked (https only)
+  const tlsKey = scheme === "https" && tls ? `#${tls.verify ? `verify:${tls.name.trim()}:${tls.ca.length}` : "noverify"}` : "";
+  const target = `${scheme}://${all.map((x) => `${norm(x.host)}:${x.port}`).join(",")}${tlsKey}`;
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<{ for: string; r?: ConnCheckResult; err?: string } | null>(null);
   const run = async () => {
@@ -36,6 +38,7 @@ export function ConnCheck({ scheme, host, port, extra = [] }: { scheme: string; 
     try {
       const body: Record<string, unknown> = { forward_scheme: scheme, forward_host: host, forward_port: port };
       if (extra.length) body.extra_targets = extra.map((x) => ({ forward_host: x.host, forward_port: x.port }));
+      if (scheme === "https" && tls) body.backend_tls = tls;
       const r = await api.post<ConnCheckResult>("/api/proxy-hosts/check", body);
       setRes({ for: target, r });
     } catch (e) {

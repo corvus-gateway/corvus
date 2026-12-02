@@ -104,6 +104,8 @@ export interface ProxyHost {
   locations?: ProxyLocation[];
   /** Further backends, round-robin with forward_host/forward_port (the first one); same scheme. */
   extra_targets?: ProxyTarget[];
+  /** Certificate check for HTTPS backends; omitted when saving = unchanged (new hosts: verify). */
+  backend_tls?: BackendTLS;
   /** Read-only: usernames of the host's password protection (HTTP Basic auth). */
   basic_auth_users?: string[];
   /** "page": the host serves `page` instead of forwarding (forward_* optional). Default "forward". */
@@ -143,6 +145,15 @@ export interface StaticPage {
 /** One more backend of a proxy host (see ProxyHost.extra_targets). */
 export interface ProxyTarget { forward_host: string; forward_port: number }
 
+/** How the gateway checks an HTTPS backend's certificate (store.BackendTLS). */
+export interface BackendTLS {
+  verify: boolean;
+  /** Name expected in the certificate, also sent as SNI; "" = the forward host. */
+  name: string;
+  /** PEM CA bundle trusted instead of the public CAs; "" = public CAs. */
+  ca: string;
+}
+
 /** Custom location of a proxy host: a path prefix routed to its own upstream. */
 export interface ProxyLocation {
   path: string; forward_scheme: "http" | "https"; forward_host: string; forward_port: number;
@@ -161,7 +172,7 @@ export interface UnderAttackStatus {
 }
 
 /** Why a forward target can't be reached: "Check connection" and the gateway log. */
-export type ConnFailKind = "dns" | "refused" | "timeout" | "unreachable" | "tls" | "other";
+export type ConnFailKind = "dns" | "refused" | "timeout" | "unreachable" | "tls" | "certificate" | "other";
 
 /** POST /api/proxy-hosts/check: the forward target tried the way the gateway reaches it. */
 export interface ConnCheckResult {

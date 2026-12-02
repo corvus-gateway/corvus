@@ -19,7 +19,7 @@ finish() { [ -z "${KEEP_STACK:-}" ] && dc down -v --remove-orphans >/dev/null 2>
 die() { echo "ci-itest: $*"; logs; exit 1; }
 trap finish EXIT
 
-[ -s pebble-ca.pem ] && [ -s import/npm/data/database.sqlite ] && [ -s fixtures/www/blocklist-in.txt ] || sh setup-fixtures.sh || die "fixtures"
+[ -s pebble-ca.pem ] && [ -s import/npm/data/database.sqlite ] && [ -s fixtures/www/blocklist-in.txt ] && grep -q 'location /probe' fixtures/nginx.conf || sh setup-fixtures.sh || die "fixtures"
 dc down -v --remove-orphans >/dev/null 2>&1
 dc up -d --no-build --quiet-pull --wait --wait-timeout 180 || die "stack did not start"
 TOK=""
@@ -42,6 +42,9 @@ sleep 3
 
 # large IP list feed checks: served by the fixtures service, memory read with docker stats
 export CORVUS_FIXTURE_FEEDS=https://fixtures:8443 CORVUS_CONTAINER=$(dc ps -q corvus)
+# backend certificate verification: the fixtures server as an HTTPS backend with a
+# certificate from the test CA; its log shows which requests reached it
+export CORVUS_FIXTURES_CONTAINER=$(dc ps -q fixtures) CORVUS_FIXTURE_CA=$PWD/fixtures/tls/ca.pem
 # backend pool failover: the backend container stopped and started again by itest.sh
 export CORVUS_POOL_B_CONTAINER=$(dc ps -q pool-b)
 bash ./itest.sh; rc=$?

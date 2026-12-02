@@ -1,12 +1,15 @@
 package api
 
 import (
+	"crypto/x509"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"corvus/control/internal/compiler"
 	"corvus/control/internal/conncheck"
 	"corvus/control/internal/store"
 	"corvus/control/internal/validate"
@@ -29,6 +32,49 @@ type connCheckInput struct {
 	// A proxy host's further backends (see store.ProxyHost.ExtraTargets): each one is
 	// checked too, with the same scheme, and the answer lists them all under "targets".
 	ExtraTargets []store.Target `json:"extra_targets"`
+	// The host's certificate check for HTTPS backends (store.BackendTLS); omitted = as
+	// a new host: verify against the system CAs.
+	BackendTLS *store.BackendTLS `json:"backend_tls"`
+}
+
+// connVerify is how the connection check verifies an HTTPS backend's certificate for a
+// host with these settings, the same way the rendered configuration does (see
+// compiler target.VerifyDirectives); nil = not verified.
+func (s *Server) connVerify(b store.BackendTLS, targets []store.Target) (*conncheck.Verify, error) {
+	if !b.Verify {
+		return nil, nil
+	}
+	h := store.ProxyHost{Domains: []string{"check.invalid"}, ForwardScheme: "https", ForwardHost: targets[0].ForwardHost, ForwardPort: targets[0].ForwardPort, BackendTLS: b}
+	if err := validate.ProxyHost(&h); err != nil {
+		var out validate.Errors
+		for _, f := range err.(validate.Errors) {
+			if strings.HasPrefix(f.Field, "backend_tls") {
+				out = append(out, f)
+			}
+		}
+		if len(out) > 0 {
+			return nil, out
+		}
+	}
+	v := &conncheck.Verify{Name: h.BackendTLS.Name}
+	ca := h.BackendTLS.CA
+	if cp := s.compiler(); cp != nil {
+		if ca == "" && v.Name == "" && len(targets) == 1 && s.Paths.ConsoleCert != "" && cp.ConsoleTarget(targets[0].ForwardHost, targets[0].ForwardPort) {
+			// the console itself: the gateway trusts exactly its self-signed certificate
+			if pem, err := os.ReadFile(s.Paths.ConsoleCert); err == nil {
+				ca, v.Name = string(pem), "localhost"
+			}
+		}
+		if v.Name == "" {
+			// one name for every backend of the host, as in the rendered configuration
+			v.Name = cp.VerifyName(h.BackendTLS, targets[0].ForwardHost)
+		}
+	}
+	if ca != "" {
+		v.Roots = x509.NewCertPool()
+		v.Roots.AppendCertsFromPEM([]byte(ca))
+	}
+	return v, nil
 }
 
 // connCheckResult answers a check with several backends: the fields of the first failing
@@ -37,6 +83,14 @@ type connCheckInput struct {
 type connCheckResult struct {
 	conncheck.Result
 	Targets []conncheck.Result `json:"targets"`
+}
+
+// compiler returns the configuration compiler in use (nil in tests without one).
+func (s *Server) compiler() *compiler.Compiler {
+	if s.Deployer == nil {
+		return nil
+	}
+	return s.Deployer.Compiler
 }
 
 // POST /api/proxy-hosts/check — tries a forward target the way the gateway reaches it
@@ -106,6 +160,18 @@ func (s *Server) checkConnection(w http.ResponseWriter, r *http.Request) {
 	c := conncheck.Checker{Resolver: s.Paths.Resolver, IPv6: s.Paths.ResolverIPv6}
 	if s.ConnCheck != nil {
 		c = *s.ConnCheck
+	}
+	if l.ForwardScheme == "https" {
+		b := store.BackendTLS{Verify: true}
+		if in.BackendTLS != nil {
+			b = *in.BackendTLS
+		}
+		v, err := s.connVerify(b, targets)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		c.Verify = v
 	}
 	// ... nor through a name that resolves to loopback
 	c.Refuse = func(ip string, port int) string { return s.Paths.InternalTarget(ip, port) }

@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"corvus/control/internal/store"
 )
 
 // StaticHosts reads a hosts file (normally /etc/hosts) into name → IP.
@@ -86,6 +88,29 @@ func (c *Compiler) ForwardAddr(host string) string {
 		hostGW = c.HostGateway()
 	}
 	return upstreamAddr(host, static, hostGW)
+}
+
+// ConsoleTarget reports whether a forward target is the admin console itself (see
+// consoleAddr): its port on loopback, on the Docker host, or on this container.
+func (c *Compiler) ConsoleTarget(host string, port int) bool {
+	hostGW := ""
+	if c.HostGateway != nil {
+		hostGW = c.HostGateway()
+	}
+	return c.P.AdminPort > 0 && port == c.P.AdminPort && consoleAddr(host, c.ForwardAddr(host), hostGW, c.self())
+}
+
+// VerifyName is the name a verified HTTPS backend's certificate must be issued for, as
+// in the rendered configuration (target.TLSName): the host's setting, else the forward
+// host as entered when it is a name, else the address the gateway connects to.
+func (c *Compiler) VerifyName(b store.BackendTLS, host string) string {
+	if b.Name != "" {
+		return b.Name
+	}
+	if !isIP(host) && !isLoopback(host) {
+		return host
+	}
+	return strings.Trim(c.ForwardAddr(host), "[]")
 }
 
 // isIP reports whether an upstream address (IPv6 bracketed) is an IP literal.

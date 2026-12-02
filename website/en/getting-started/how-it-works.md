@@ -130,8 +130,10 @@ Internet ──► :80 / :443  gateway server (Corvus)  ──►  10.0.0.21:808
 
 Enter the other server's address as the **Forward host**: a private IP address such as
 `10.0.0.21` or `192.168.1.20`, or a DNS name. Private addresses are allowed. A service that uses
-HTTPS with a self-signed certificate works too: choose the `https` scheme; Corvus does not check
-the backend's certificate.
+HTTPS works too: choose the `https` scheme. Corvus then
+[verifies the backend's certificate](../proxy/proxy-hosts.md#https-backends-certificate-verification);
+for a self-signed certificate or a private CA, paste it under **Trusted CA certificate**, or turn
+verification off for that host if you trust the network in between.
 
 **DNS names.** Corvus looks names up through DNS at request time (and again every 30 seconds, so a
 changed address is picked up). Two things work differently from typing the name on the server:

@@ -65,6 +65,9 @@ served() { # label
   chk "$(curl -s -o /dev/null -w '%{http_code}' $h $u "http://$H:$PH/.env")" 403 "$1: exploit blocking on"
   curl -s -m 5 --http1.0 "http://$H:$PT/stream-check" | grep '^GET /stream-check' >/dev/null \
     && ok "$1: TCP stream forwards to the backend" || bad "$1: TCP stream does not forward"
+  # an HTTPS backend with a certificate no public CA issued (the console's self-signed one)
+  local st; st=$(curl -s -o /dev/null -m 20 -w '%{http_code}' -H "Host:tls-$DOM" "http://$H:$PH/")
+  [ "$st" != 502 ] && [ "$st" != 000 ] && ok "$1: host with a self-signed HTTPS backend reaches it ($st)" || bad "$1: host with a self-signed HTTPS backend: $st"
 }
 
 echo "[old image: $OLD]"
@@ -79,6 +82,10 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 -set_serial 4242 -subj "/CN=$
 CID=$(c -X POST "$A/api/certificates" -d "$($PY -c "import json,sys; print(json.dumps({'name':'upgrade-cert','certificate':open(sys.argv[1]).read(),'private_key':open(sys.argv[2]).read()}))" "$T/cert.pem" "$T/key.pem")" | js "d['id']")
 ACL=$(c -X POST "$A/api/access-lists" -d '{"name":"upgrade-office","users":[{"username":"ann","password":"ann-pass-1234"}]}' | js "d['access_list']['id']")
 HID=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"$DOM\"],\"forward_host\":\"demo\",\"forward_port\":80,\"block_exploits\":true,\"certificate_id\":$CID,\"access_list_id\":$ACL}" | js "d['proxy_host']['id']")
+# A host with an HTTPS backend whose certificate is self-signed (the console): created by
+# the old image, it must keep working after the upgrade (backend certificate verification
+# is a per-host setting that existing hosts get as "off").
+TID=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"tls-$DOM\"],\"forward_scheme\":\"https\",\"forward_host\":\"$P-gw\",\"forward_port\":9443}" | js "d['proxy_host']['id']")
 RID=$(c -X POST "$A/api/security-rules" -d '{"name":"upgrade-block","action":"block","status_code":410,"expression":{"groups":[[{"field":"http.path","operator":"starts_with","value":["/upgrade-blocked"]}]]}}' | js "d['rule']['id']")
 SID=$(c -X POST "$A/api/streams" -d '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}' | js "d['stream']['id']")
 RET='{"log_mode":"notable","log_days":21,"log_max_mb":512,"stats_days":40,"events_days":45}'
@@ -102,6 +109,11 @@ curl -sk "$A/" | grep -i '<div id="root"' >/dev/null && ok "console page served"
 chk "$(c "$A/api/certificates" | js "[(x['name'], x['domains']) for x in d if x['id']==$CID]")" "[('upgrade-cert', ['$DOM'])]" "certificate kept"
 chk "$(c "$A/api/access-lists" | js "[x['name'] for x in d if x['id']==$ACL]")" "['upgrade-office']" "access list kept"
 chk "$(c "$A/api/proxy-hosts/$HID" | js "(d['domains'], d['certificate_id'], d['access_list_id'], d['block_exploits'])")" "(['$DOM'], $CID, $ACL, True)" "proxy host kept"
+case "$(migrations old)" in
+  *0037_backend_tls*) echo "  the old image already has backend certificate verification: nothing to migrate" ;;
+  *) chk "$(c "$A/api/proxy-hosts/$TID" | js "d['backend_tls']['verify']")" False "existing HTTPS host: backend verification explicitly off after the upgrade"
+     chk "$(c "$A/api/proxy-hosts/$HID" | js "d['backend_tls']['verify']")" False "existing HTTP host: the same" ;;
+esac
 chk "$(c "$A/api/security-rules" | js "[(r['name'], r['action'], r['status_code']) for r in d if r['id']==$RID]")" "[('upgrade-block', 'block', 410)]" "security rule kept"
 chk "$(c "$A/api/streams" | js "[(s['incoming_port'], s['forward_host'], s['forward_port']) for s in d if s['id']==$SID]")" "[(8090, 'demo', 80)]" "stream kept"
 chk "$(c "$A/api/settings/retention" | js "(d['settings']['log_days'], d['settings']['stats_days'], d['settings']['events_days'])")" "(21, 40, 45)" "retention settings kept"
