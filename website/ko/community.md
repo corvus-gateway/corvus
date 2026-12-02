@@ -4,8 +4,12 @@ description: "Corvus AWPG 사용 질문, 버그와 오탐 신고, 보안 문제 
 
 # 커뮤니티
 
-Corvus는 메인테이너 한 사람이 공개적으로 만들고 있으며, 모든 소통은 GitHub에서 이루어집니다.
-이 페이지는 무엇을 하려면 어디로 가면 되는지 정리한 안내입니다. 어디서든
+Corvus는 메인테이너 한 사람이 기여자들과 함께 공개적으로 만들고 있습니다. 지금까지 20명이 넘는
+사람이 보낸 PR이 병합되었고, 대부분
+[good first issue](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue)에서
+시작했습니다. 기여자 이름은 릴리스 노트에 적어 감사를 전하며, 전체 목록은
+[GitHub](https://github.com/corvus-gateway/corvus/graphs/contributors)에서 볼 수 있습니다. 모든
+소통은 GitHub에서 이루어지며, 이 페이지는 무엇을 하려면 어디로 가면 되는지 정리한 안내입니다. 어디서든
 [행동 강령](https://github.com/corvus-gateway/corvus/blob/main/CODE_OF_CONDUCT.md)을 지켜 서로
 존중해 주세요.
 

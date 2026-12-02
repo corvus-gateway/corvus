@@ -4,8 +4,12 @@ description: "Where to ask questions about Corvus AWPG, report a bug or a false 
 
 # Community
 
-Corvus is built by a single maintainer in the open, and everything happens on GitHub. This page
-tells you where to go for what. Please be kind to each other: the
+Corvus is built in the open by a single maintainer together with contributors: more than 20 people
+have had pull requests merged, most of them starting from a
+[good first issue](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue). Release
+notes thank them by name, and the full list is on
+[GitHub](https://github.com/corvus-gateway/corvus/graphs/contributors). Everything happens on
+GitHub; this page tells you where to go for what. Please be kind to each other: the
 [Code of Conduct](https://github.com/corvus-gateway/corvus/blob/main/CODE_OF_CONDUCT.md) applies
 everywhere.
 

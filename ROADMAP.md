@@ -15,22 +15,28 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
   candidate before the final version.
 - **Tests.** Keep statement coverage of the control plane at 80% or more (enforced in CI, about
   90% today) and extend the integration suite (`deploy/dev/itest.sh`) to more gateway scenarios.
-- **Release integrity.** SBOM, build provenance and signed checksums attached to every GitHub
-  release, next to the signed container images.
+- **Help for contributors.** Smaller console fixes, tests and docs collected in issues labelled
+  [`good first issue`](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue), with
+  quick reviews. More than 20 people have had pull requests merged since November 2026.
 
 ## Next
 
-- **Installation guides** for more platforms (Synology, Unraid, a plain `docker run`).
 - **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh).
 - **Migration from Nginx Proxy Manager:** cover more of the settings people bring over, based on
   reports from real migrations.
-- **Smaller console fixes** collected in issues labelled
-  [`good first issue`](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue).
 
 ## Later
 
 - Better tuning help for security rules and the access queue, driven by false-positive reports.
 - A second maintainer, so that reviews and releases do not depend on one person.
+
+## Done recently
+
+- **Login page** in front of any proxy host: one PIN, or sign-in users in groups with optional
+  two-step verification (1.10.0).
+- **Release integrity:** signed container images, and an SBOM, SLSA Build Level 3 provenance and
+  signed checksums attached to every GitHub release.
+- **Installation guides** for TrueNAS SCALE, Unraid, Synology and a plain `docker run`.
 
 ## Not planned
 
