@@ -14,7 +14,9 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
-import { LIMITS, isIpOrCidr, isUaEntry, listKind } from "../lib/rules";
+import { isIpOrCidr } from "../lib/ip";
+import { LIMITS, isUaEntry, listKind } from "../lib/rules";
+import { toggleSort } from "../lib/sort";
 import { cn, fmtDateTime, fmtNum, relTime } from "../lib/utils";
 
 type Source = "manual" | "url";
@@ -65,7 +67,7 @@ export default function IpLists() {
     if (sort) rows.sort((a, b) => sortIpLists(a, b, sort));
     return rows;
   }, [list.data, q, sort]);
-  const toggleSort = (key: IpListSort["key"]) => setSort((cur) => (cur?.key !== key ? { key, dir: 1 } : cur.dir === 1 ? { key, dir: -1 } : null));
+  const onSort = (key: IpListSort["key"]) => setSort((cur) => toggleSort(cur, key));
   const open = (r?: IpList) => {
     setError(null);
     setEditing({
@@ -154,7 +156,7 @@ export default function IpLists() {
             <EmptyState icon={ListChecks} title={t("noIpLists")} description={t("noIpListsDesc")} action={can ? <Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addIpList")}</Button> : undefined} />
           ) : !filtered.length ? <EmptyState icon={ListChecks} title={t("noResults")} description={t("noResultsDesc")} /> : (
             <Table>
-              <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={toggleSort} /><SortTh label={t("entries")} k="entries" sort={sort} onSort={toggleSort} className="text-right" /><Th className="hidden sm:table-cell">{t("usedByRules")}</Th><SortTh label={t("updated")} k="updated" sort={sort} onSort={toggleSort} className="hidden md:table-cell" /><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
+              <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={onSort} /><SortTh label={t("entries")} k="entries" sort={sort} onSort={onSort} className="text-right" /><Th className="hidden sm:table-cell">{t("usedByRules")}</Th><SortTh label={t("updated")} k="updated" sort={sort} onSort={onSort} className="hidden md:table-cell" /><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
               <tbody>
                 {filtered.map((r) => {
                   const upd = updatedOf(r);

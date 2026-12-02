@@ -24,9 +24,3 @@ export function sortUsers(a: User, b: User, s: UserSort): number {
   if (!la || !lb) return (la ? 0 : 1) - (lb ? 0 : 1);
   return (la < lb ? -1 : la > lb ? 1 : 0) * s.dir;
 }
-
-/** Ascending -> descending -> original order. */
-export function toggleSort(cur: UserSort | null, key: UserSort["key"]): UserSort | null {
-  if (cur?.key !== key) return { key, dir: 1 };
-  return cur.dir === 1 ? { key, dir: -1 } : null;
-}

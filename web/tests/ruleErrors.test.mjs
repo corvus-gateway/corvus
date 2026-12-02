@@ -8,13 +8,11 @@ const rows = [{ or: false }, { or: false }, { or: true }];
 const one = (field, message = "X") => mapServerErrors([{ field, message }], rows);
 
 describe("mapServerErrors", () => {
-  it("maps both API path formats onto the flat editor row", async (t) => {
+  it("maps expression.groups.G.C onto the flat editor row", async (t) => {
     const cases = [
-      ["bracket format", "expression.groups[1][0].value", { "row:2": "X" }],
-      ["dotted format", "expression.groups.1.0.value", { "row:2": "X" }],
-      ["bracket name", "expression.groups[1][0].name", { "rowName:2": "X" }],
-      ["dotted name", "expression.groups.1.0.name", { "rowName:2": "X" }],
-      ["no trailing part", "expression.groups[1][0]", { "row:2": "X" }],
+      ["first group, first condition", "expression.groups.0.0", { "row:0": "X" }],
+      ["first group, second condition", "expression.groups.0.1", { "row:1": "X" }],
+      ["second group, first condition", "expression.groups.1.0", { "row:2": "X" }],
     ];
 
     for (const [label, field, expected] of cases) {
@@ -24,25 +22,10 @@ describe("mapServerErrors", () => {
     }
   });
 
-  it("adds the group offset to the condition index", async (t) => {
+  it("falls back to the expression key when the path names no editor row", async (t) => {
     const cases = [
-      ["first group, first row", "expression.groups[0][0].value", { "row:0": "X" }],
-      ["first group, second row", "expression.groups[0][1].value", { "row:1": "X" }],
-      ["second group, first row", "expression.groups[1][0].value", { "row:2": "X" }],
-      ["second group, dotted", "expression.groups.1.1.value", { expression: "X" }],
-    ];
-
-    for (const [label, field, expected] of cases) {
-      await t.test(label, () => {
-        assert.deepEqual(one(field), expected);
-      });
-    }
-  });
-
-  it("falls back to the expression key for out-of-range indexes", async (t) => {
-    const cases = [
-      ["unknown group", "expression.groups[5][0].value"],
-      ["unknown row in the last group", "expression.groups[1][9].value"],
+      ["unknown group", "expression.groups.5.0"],
+      ["unknown condition in the last group", "expression.groups.1.1"],
       ["no indexes at all", "expression.groups"],
       ["plain expression key", "expression"],
     ];
@@ -57,10 +40,10 @@ describe("mapServerErrors", () => {
   it("maps the host_ids and top-level fallbacks", async (t) => {
     const cases = [
       ["scope", "scope", { host_ids: "X" }],
-      ["host_ids with index", "host_ids[0]", { host_ids: "X" }],
-      ["host_ids with dotted index", "host_ids.2", { host_ids: "X" }],
+      ["host_ids", "host_ids", { host_ids: "X" }],
       ["name", "name", { name: "X" }],
-      ["description path", "description.text", { description: "X" }],
+      ["status_code", "status_code", { status_code: "X" }],
+      ["nested path", "description.text", { description: "X" }],
     ];
 
     for (const [label, field, expected] of cases) {
@@ -84,6 +67,6 @@ describe("mapServerErrors", () => {
 
   it("works without any rows for top-level fields", () => {
     assert.deepEqual(mapServerErrors([{ field: "name", message: "X" }], []), { name: "X" });
-    assert.deepEqual(mapServerErrors([{ field: "expression.groups[0][0].value", message: "X" }], []), { expression: "X" });
+    assert.deepEqual(mapServerErrors([{ field: "expression.groups.0.0", message: "X" }], []), { expression: "X" });
   });
 });

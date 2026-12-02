@@ -7,7 +7,9 @@ export const LIMITS = { rules: 200, groups: 10, conds: 10, valueLen: 1024, value
 
 export type FieldKind = "ip" | "country" | "method" | "scheme" | "string" | "header" | "ualist";
 
-export const FIELDS: { id: RuleField; kind: FieldKind; exists?: boolean }[] = [
+export interface FieldMeta { id: RuleField; kind: FieldKind; exists?: boolean }
+
+export const FIELDS: FieldMeta[] = [
   { id: "ip.src", kind: "ip" },
   { id: "ip.country", kind: "country" },
   { id: "http.host", kind: "string" },
@@ -21,7 +23,7 @@ export const FIELDS: { id: RuleField; kind: FieldKind; exists?: boolean }[] = [
   { id: "http.scheme", kind: "scheme" },
   { id: "http.body", kind: "string" },
 ];
-export const fieldMeta = (f: RuleField) => FIELDS.find((x) => x.id === f) ?? FIELDS[3];
+export const fieldMeta = (f: RuleField): FieldMeta => FIELDS.find((x) => x.id === f) ?? { id: f, kind: "string" };
 
 const SET_OPS: RuleOperator[] = ["in", "not_in"];
 const STRING_OPS: RuleOperator[] = ["eq", "ne", "contains", "not_contains", "starts_with", "ends_with", "matches", "not_matches", "in", "not_in"];
@@ -115,8 +117,6 @@ export function flag(code?: string): string {
   return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
 
-// ---- IP validation (web/src/lib/ip.ts) -----------------------------------
-export { isIpOrCidr, isListRef };
 export const listKind = (l: IpList) => l.kind ?? "ip";
 /** User-Agent list entry: plain substring (no patterns), 3-256 bytes, no control characters. */
 export const isUaEntry = (v: string) => { const n = new TextEncoder().encode(v).length; return n >= LIMITS.uaEntryMin && n <= LIMITS.uaEntryMax && !/[\u0000-\u001f\u007f]/.test(v); };
@@ -195,8 +195,6 @@ export function validateRule(form: { name: string; scope: string; host_ids: numb
   });
   return e;
 }
-
-export { mapServerErrors } from "./ruleErrors";
 
 // ---- rendering -----------------------------------------------------------
 const cfField: Record<RuleField, string> = {

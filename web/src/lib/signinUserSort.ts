@@ -13,9 +13,3 @@ export function sortSigninUsers(a: SigninUser, b: SigninUser, s: SigninUserSort)
   if (!la || !lb) return (la ? 0 : 1) - (lb ? 0 : 1);
   return (la < lb ? -1 : la > lb ? 1 : 0) * s.dir;
 }
-
-/** Ascending -> descending -> original order. */
-export function toggleSort(cur: SigninUserSort | null, key: SigninUserSort["key"]): SigninUserSort | null {
-  if (cur?.key !== key) return { key, dir: 1 };
-  return cur.dir === 1 ? { key, dir: -1 } : null;
-}

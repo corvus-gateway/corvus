@@ -14,6 +14,7 @@ import { DnsCredentialsCard } from "../components/DnsCredentialsCard";
 import { SortTh } from "../components/hosts";
 import { useCan } from "../lib/rbac";
 import { localeTag, useI18n } from "../i18n";
+import { toggleSort } from "../lib/sort";
 import { cn, daysUntil } from "../lib/utils";
 import { ErrorHint } from "../components/ErrorHint";
 
@@ -61,7 +62,7 @@ export default function Certificates() {
     if (sort) r.sort((a, b) => sortCerts(a, b, sort));
     return r;
   }, [list.data, q, sort]);
-  const toggleSort = (key: CertSort["key"]) => setSort((cur) => (cur?.key !== key ? { key, dir: 1 } : cur.dir === 1 ? { key, dir: -1 } : null));
+  const onSort = (key: CertSort["key"]) => setSort((cur) => toggleSort(cur, key));
   const acmeMissing = isMissing(ac.error);
 
   const doUpload = async () => {
@@ -117,7 +118,7 @@ export default function Certificates() {
           <EmptyState icon={ShieldCheck} title={t("noCerts")} description={t("noCertsDesc")} action={can ? <div className="flex gap-2"><Button onClick={openUpload}><Upload className="h-4 w-4" />{t("uploadCert")}</Button><Button variant="primary" onClick={openAcme}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button></div> : undefined} />
         ) : !rows.length ? <EmptyState icon={ShieldCheck} title={t("noResults")} description={t("noResultsDesc")} /> : (
           <Table>
-            <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={toggleSort} /><Th className="hidden md:table-cell">{t("domains")}</Th><Th>{t("status")}</Th><SortTh label={t("expires")} k="expires" sort={sort} onSort={toggleSort} className="hidden sm:table-cell" /><Th className="hidden lg:table-cell">{t("autoRenew")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
+            <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={onSort} /><Th className="hidden md:table-cell">{t("domains")}</Th><Th>{t("status")}</Th><SortTh label={t("expires")} k="expires" sort={sort} onSort={onSort} className="hidden sm:table-cell" /><Th className="hidden lg:table-cell">{t("autoRenew")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
             <tbody>
               {rows.map((c) => {
                 const st = statusOf(c);

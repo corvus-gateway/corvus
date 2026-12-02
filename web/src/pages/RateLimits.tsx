@@ -10,6 +10,7 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { SortTh } from "../components/hosts";
 import { useCan } from "../lib/rbac";
+import { toggleSort } from "../lib/sort";
 import { useI18n } from "../i18n";
 
 type Form = Omit<RateLimit, "id" | "hosts">;
@@ -50,7 +51,7 @@ export default function RateLimits() {
     if (sort) rows.sort((a, b) => sortRateLimits(a, b, sort));
     return rows;
   }, [list.data, q, sort]);
-  const toggleSort = (key: RateLimitSort["key"]) => setSort((cur) => (cur?.key !== key ? { key, dir: 1 } : cur.dir === 1 ? { key, dir: -1 } : null));
+  const onSort = (key: RateLimitSort["key"]) => setSort((cur) => toggleSort(cur, key));
   const open = (r?: RateLimit) => { setError(null); setEditing({ id: r?.id ?? null, form: r ? pick(r) : { ...blank } }); };
   const done = () => { list.reload(); window.dispatchEvent(new Event("corvus:refresh")); };
 
@@ -83,7 +84,7 @@ export default function RateLimits() {
             <EmptyState icon={Gauge} title={t("noRateLimits")} description={t("noRateLimitsDesc")} action={can ? <Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addRateLimit")}</Button> : undefined} />
           ) : !filtered.length ? <EmptyState icon={Gauge} title={t("noResults")} description={t("noResultsDesc")} /> : (
             <Table>
-              <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={toggleSort} /><SortTh label={t("rpsLimit")} k="rps" sort={sort} onSort={toggleSort} /><Th className="hidden md:table-cell">{t("burst")}</Th><Th className="hidden lg:table-cell">{t("maxConn")}</Th><Th className="hidden md:table-cell">{t("mode")}</Th><SortTh label={t("navHosts")} k="hosts" sort={sort} onSort={toggleSort} className="hidden sm:table-cell" /><Th>{t("status")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
+              <THead><tr><SortTh label={t("name")} k="name" sort={sort} onSort={onSort} /><SortTh label={t("rpsLimit")} k="rps" sort={sort} onSort={onSort} /><Th className="hidden md:table-cell">{t("burst")}</Th><Th className="hidden lg:table-cell">{t("maxConn")}</Th><Th className="hidden md:table-cell">{t("mode")}</Th><SortTh label={t("navHosts")} k="hosts" sort={sort} onSort={onSort} className="hidden sm:table-cell" /><Th>{t("status")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
               <tbody>
                 {filtered.map((r) => (
                   <Tr key={r.id}>

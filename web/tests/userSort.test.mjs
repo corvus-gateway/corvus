@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sortUsers, toggleSort } from "../src/lib/userSort.ts";
+import { sortUsers } from "../src/lib/userSort.ts";
 
 const user = (id, name, email, role, lastLogin) => ({
   id, name, email, role, ...(lastLogin === undefined ? {} : { last_login_at: lastLogin }),
@@ -40,18 +40,5 @@ describe("sortUsers", () => {
   it("keeps users that never signed in in their original order", () => {
     const rows = [user(1, "A", "a@example.com", "viewer", undefined), user(2, "B", "b@example.com", "viewer", undefined)];
     assert.deepEqual(ids([...rows].sort((a, b) => sortUsers(a, b, { key: "lastLogin", dir: -1 }))), [1, 2]);
-  });
-});
-
-describe("toggleSort", () => {
-  it("goes ascending -> descending -> original order", () => {
-    const asc = toggleSort(null, "name");
-    assert.deepEqual(asc, { key: "name", dir: 1 });
-    assert.deepEqual(toggleSort(asc, "name"), { key: "name", dir: -1 });
-    assert.equal(toggleSort({ key: "name", dir: -1 }, "name"), null);
-  });
-
-  it("starts ascending when another column is active", () => {
-    assert.deepEqual(toggleSort({ key: "name", dir: -1 }, "lastLogin"), { key: "lastLogin", dir: 1 });
   });
 });

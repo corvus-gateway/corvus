@@ -4,8 +4,9 @@ import type { IpList, RuleField, RuleOperator } from "../api";
 import { useI18n } from "../i18n";
 import {
   COUNTRIES, FIELDS, LIMITS, METHODS, SCHEMES, changeField, changeOperator, countryName, fieldLabelFor, fieldMeta, flag, isExistsOp,
-  isIpOrCidr, isListRef, isSetOp, isStringField, listKind, listName, newRow, opLabelFor, operatorsFor, toGroups, type CondRow, type RuleErrors,
+  isSetOp, isStringField, listKind, listName, newRow, opLabelFor, operatorsFor, toGroups, type CondRow, type RuleErrors,
 } from "../lib/rules";
+import { isIpOrCidr, isListRef } from "../lib/ip";
 import { cn } from "../lib/utils";
 import { Button, IconButton } from "./ui/button";
 import { Input, Select, TagInput } from "./ui/form";

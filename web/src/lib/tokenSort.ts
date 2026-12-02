@@ -18,9 +18,3 @@ export function sortTokens(a: SortableToken, b: SortableToken, s: TokenSort): nu
   if (!av || !bv) return (av ? 0 : 1) - (bv ? 0 : 1);
   return (av < bv ? -1 : av > bv ? 1 : 0) * s.dir;
 }
-
-/** Ascending -> descending -> original order. */
-export function toggleTokenSort(cur: TokenSort | null, key: TokenSort["key"]): TokenSort | null {
-  if (cur?.key !== key) return { key, dir: 1 };
-  return cur.dir === 1 ? { key, dir: -1 } : null;
-}

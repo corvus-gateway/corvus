@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sortTokens, toggleTokenSort } from "../src/lib/tokenSort.ts";
+import { sortTokens } from "../src/lib/tokenSort.ts";
 
 const tok = (id, name, lastUsed, expires) => ({
   id, name, last_used_at: lastUsed, expires_at: expires,
@@ -35,18 +35,5 @@ describe("sortTokens", () => {
     const rows = [tok(10, "A", null, null), tok(20, "B", null, null)];
     assert.deepEqual(ids([...rows].sort((a, b) => sortTokens(a, b, { key: "lastUsed", dir: -1 }))), [10, 20]);
     assert.deepEqual(ids([...rows].sort((a, b) => sortTokens(a, b, { key: "expires", dir: -1 }))), [10, 20]);
-  });
-});
-
-describe("toggleTokenSort", () => {
-  it("goes ascending -> descending -> original order", () => {
-    const asc = toggleTokenSort(null, "name");
-    assert.deepEqual(asc, { key: "name", dir: 1 });
-    assert.deepEqual(toggleTokenSort(asc, "name"), { key: "name", dir: -1 });
-    assert.equal(toggleTokenSort({ key: "name", dir: -1 }, "name"), null);
-  });
-
-  it("starts ascending when switching to another column", () => {
-    assert.deepEqual(toggleTokenSort({ key: "name", dir: -1 }, "expires"), { key: "expires", dir: 1 });
   });
 });

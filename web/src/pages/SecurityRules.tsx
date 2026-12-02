@@ -18,9 +18,10 @@ import { useResource, type Resource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n, type Key, type TFn } from "../i18n";
 import {
-  LIMITS, STATUS_CODES, expressionText, flag, mapServerErrors, summarize, toGroups, toRows, usesCountry, validateRule, newRow,
+  LIMITS, STATUS_CODES, expressionText, flag, summarize, toGroups, toRows, usesCountry, validateRule, newRow,
   type CondRow, type RuleErrors,
 } from "../lib/rules";
+import { mapServerErrors } from "../lib/ruleErrors";
 import { cn, fmtCompact, fmtDateTime, fmtNum, relTime } from "../lib/utils";
 
 type Form = Pick<SecurityRule, "name" | "description" | "enabled" | "action" | "status_code" | "skip_basic_auth" | "scope" | "host_ids"

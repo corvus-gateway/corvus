@@ -12,7 +12,8 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { roleKey, useCan, type Role } from "../lib/rbac";
-import { sortTokens, toggleTokenSort, type TokenSort } from "../lib/tokenSort";
+import { toggleSort } from "../lib/sort";
+import { sortTokens, type TokenSort } from "../lib/tokenSort";
 import { copyText, fmtDateTime, relTime } from "../lib/utils";
 
 export interface ApiToken {
@@ -76,7 +77,7 @@ export default function ApiTokens() {
     if (sort) r.sort((a, b) => sortTokens(a, b, sort));
     return r;
   }, [list.data, q, sort]);
-  const toggleSort = (key: TokenSort["key"]) => setSort((cur) => toggleTokenSort(cur, key));
+  const onSort = (key: TokenSort["key"]) => setSort((cur) => toggleSort(cur, key));
 
   if (!isAdmin) {
     return (<><PageHeader title={t("navApiTokens")} description={t("tokensDesc")} />
@@ -109,8 +110,8 @@ export default function ApiTokens() {
           ) : !rows.length ? <EmptyState icon={KeySquare} title={t("noResults")} description={t("noResultsDesc")} /> : (
             <Table>
               <THead><tr>
-                <SortTh label={t("tokName")} k="name" sort={sort} onSort={toggleSort} /><Th className="hidden sm:table-cell">{t("tokPrefix")}</Th><Th>{t("role")}</Th>
-                <Th className="hidden lg:table-cell">{t("tokCreatedBy")}</Th><SortTh label={t("tokLastUsed")} k="lastUsed" sort={sort} onSort={toggleSort} className="hidden md:table-cell" /><SortTh label={t("tokExpires")} k="expires" sort={sort} onSort={toggleSort} />
+                <SortTh label={t("tokName")} k="name" sort={sort} onSort={onSort} /><Th className="hidden sm:table-cell">{t("tokPrefix")}</Th><Th>{t("role")}</Th>
+                <Th className="hidden lg:table-cell">{t("tokCreatedBy")}</Th><SortTh label={t("tokLastUsed")} k="lastUsed" sort={sort} onSort={onSort} className="hidden md:table-cell" /><SortTh label={t("tokExpires")} k="expires" sort={sort} onSort={onSort} />
                 <Th className="w-12"><span className="sr-only">{t("actions")}</span></Th>
               </tr></THead>
               <tbody>

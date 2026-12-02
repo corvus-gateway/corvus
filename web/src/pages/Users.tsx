@@ -15,7 +15,8 @@ import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { useApp } from "../lib/app";
 import { roleKey, useCan, type Role } from "../lib/rbac";
-import { sortUsers, toggleSort, type UserSort } from "../lib/userSort";
+import { toggleSort } from "../lib/sort";
+import { sortUsers, type UserSort } from "../lib/userSort";
 import { copyText, genPassword, relTime } from "../lib/utils";
 
 const ROLES: Role[] = ["admin", "operator", "viewer"];

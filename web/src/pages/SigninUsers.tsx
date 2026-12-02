@@ -13,7 +13,8 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { useCan } from "../lib/rbac";
-import { sortSigninUsers, toggleSort, type SigninUserSort } from "../lib/signinUserSort";
+import { sortSigninUsers, type SigninUserSort } from "../lib/signinUserSort";
+import { toggleSort } from "../lib/sort";
 import { copyText, fmtDateTime, genPassword, relTime } from "../lib/utils";
 
 interface UserForm { username: string; password: string; totp_required: boolean; enabled: boolean; note: string; group_ids: number[] }
