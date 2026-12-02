@@ -394,8 +394,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 // decodeLimit is decode with its own body limit in bytes.
-func decodeLimit(w http.ResponseWriter, r *http.Request, v any, max int64) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, max)
+func decodeLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
