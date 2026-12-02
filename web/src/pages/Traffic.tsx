@@ -79,20 +79,19 @@ export default function Traffic() {
         ))}
       </div>
 
-      {tab === "overview" && <Overview qs={qs} poll={poll} summary={summary.data} loading={summary.loading} error={summary.error} hosts={hostsRes.data} hostsLoading={hostsRes.loading} onHost={setHost} />}
+      {tab === "overview" && <Overview qs={qs} filtered={!!host} poll={poll} summary={summary.data} loading={summary.loading} error={summary.error} hosts={hostsRes.data} hostsLoading={hostsRes.loading} onHost={setHost} />}
       {tab === "logs" && <Logs qs={qs} poll={poll} initialQ={initialQ} />}
       {tab === "events" && <Events qs={qs} poll={poll} />}
     </>
   );
 }
 
-function Overview({ qs, poll, summary, loading, error, hosts, hostsLoading, onHost }: {
-  qs: string; poll: number; summary: TrafficSummary | null; loading: boolean; error: unknown; hosts: HostTraffic[] | null; hostsLoading: boolean; onHost: (h: string) => void;
+function Overview({ qs, filtered, poll, summary, loading, error, hosts, hostsLoading, onHost }: {
+  qs: string; filtered: boolean; poll: number; summary: TrafficSummary | null; loading: boolean; error: unknown; hosts: HostTraffic[] | null; hostsLoading: boolean; onHost: (h: string) => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const ts = useResource<Timeseries>(`/api/traffic/timeseries?${qs}`, { poll });
   const paths = useResource<PathTraffic[]>(`/api/traffic/top-paths?${qs}`, { poll });
-  const host = qs.includes("&host=");
   const points = ts.data?.points ?? [];
   const step = ts.data?.step_s || 1;
 
@@ -124,11 +123,11 @@ function Overview({ qs, poll, summary, loading, error, hosts, hostsLoading, onHo
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader icon={Activity} title={t("requestsByStatus")} description={t("perStep", { s: step })} actions={<ChartLegend series={statusSeries} />} />
-          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart points={statusPts} series={statusSeries} lang={lang} format={fmtCompact} empty={t("noTrafficYet")} />}</div>
+          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart points={statusPts} series={statusSeries} format={fmtCompact} empty={t("noTrafficYet")} />}</div>
         </Card>
         <Card>
           <CardHeader icon={TimerReset} title={t("latency")} description={t("latencyDesc")} actions={<ChartLegend series={latSeries} />} />
-          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart mode="lines" points={latPts} series={latSeries} lang={lang} format={(n) => fmtMs(n)} empty={t("noTrafficYet")} />}</div>
+          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart mode="lines" points={latPts} series={latSeries} format={(n) => fmtMs(n)} empty={t("noTrafficYet")} />}</div>
         </Card>
       </div>
 
@@ -167,7 +166,7 @@ function Overview({ qs, poll, summary, loading, error, hosts, hostsLoading, onHo
                   <li key={`${p.host} ${p.path}`} className="relative px-4 py-2.5">
                     <div aria-hidden className="absolute inset-y-0 left-0 bg-brand/[0.06]" style={{ width: `${(p.requests / max) * 100}%` }} />
                     <div className="relative flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate font-mono text-xs" title={host ? p.path : p.host + p.path}>{!host && <span className="text-fg-subtle">{p.host}</span>}{p.path}</span>
+                      <span className="min-w-0 truncate font-mono text-xs" title={filtered ? p.path : p.host + p.path}>{!filtered && <span className="text-fg-subtle">{p.host}</span>}{p.path}</span>
                       <span className="flex shrink-0 items-center gap-3 text-xs">
                         {p.errors > 0 && <span className="num text-danger">{fmtNum(p.errors)} err</span>}
                         <span className="num text-fg-subtle">{fmtMs(p.p95)}</span>

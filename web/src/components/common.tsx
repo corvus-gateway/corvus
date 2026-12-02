@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Rocket, ShieldAlert } from "lucide-react";
 import { ApiError, api, deployedVersion } from "../api";
-import { useI18n } from "../i18n";
+import { useI18n, type TFn } from "../i18n";
 import { cn } from "../lib/utils";
 import { Callout, CodeBlock } from "./ui/display";
 import { ErrorHint, errorText, hintOf, useErrorToast } from "./ErrorHint";
@@ -60,6 +60,12 @@ export function RefreshError({ res, className }: { res: { data: unknown; error: 
   );
 }
 
+/** A success message with the version a mutation deployed appended, when its response carries one. */
+export function withVersion(t: TFn, message: string, res: unknown): string {
+  const v = deployedVersion(res);
+  return v != null ? `${message} · ${t("versionN", { n: v })}` : message;
+}
+
 /** Wraps a mutation: busy flag, error capture, success toast with deployed version.
  *  Validation and "configuration rejected" errors are left to the page's ErrorBox; pass
  *  toastAll for actions that have no ErrorBox (table row switches, delete confirmations,
@@ -73,8 +79,7 @@ export function useSubmit({ toastAll = false }: { toastAll?: boolean } = {}) {
     setBusy(true); setError(null);
     try {
       const res = await fn();
-      const v = o.deployed === false ? null : deployedVersion(res);
-      if (o.success) toast.success(v != null ? `${o.success} · ${t("versionN", { n: v })}` : o.success);
+      if (o.success) toast.success(o.deployed === false ? o.success : withVersion(t, o.success, res));
       return res;
     } catch (e) {
       setError(e);

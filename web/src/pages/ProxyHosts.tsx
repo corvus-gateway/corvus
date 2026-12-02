@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Copy, FileText, Globe, Lock, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2, Users, Zap, Gauge, Server, KeyRound, ExternalLink, UserPlus, X, Siren, ShieldOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
-import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type RateLimit, type SecurityHeaders, type UnderAttackStatus, type UpstreamError, type Waitroom } from "../api";
+import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type UnderAttackStatus, type UpstreamError, type Waitroom } from "../api";
 import { ConnCheck, UpstreamBadge, UpstreamCallout } from "../components/ConnCheck";
 import { UnderAttackFields, uaConfig, UA_DEFAULTS } from "../components/UnderAttackFields";
 import { LocationsBadge, LocationsFields } from "../components/LocationsFields";
@@ -22,7 +22,7 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
 import { useDnsProviders } from "../hooks/useDnsProviders";
-import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice } from "../components/DnsFields";
+import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice, type DnsRequest } from "../components/DnsFields";
 import { useApp } from "../lib/app";
 import { cn, copyText, fmtDateTime, relTime } from "../lib/utils";
 
@@ -97,8 +97,6 @@ export default function ProxyHosts() {
   const roomById = useMemo(() => new Map((rooms.data ?? []).map((r) => [r.id, r])), [rooms.data]);
   const limitById = useMemo(() => new Map((limits.data ?? []).map((r) => [r.id, r])), [limits.data]);
   const certName = (id: number | null) => (id == null ? undefined : certById.get(id)?.name);
-  const roomName = (id: number | null) => (id == null ? undefined : roomById.get(id)?.name);
-  const limitName = (id?: number | null) => (id == null ? undefined : limitById.get(id)?.name);
 
   // Fields introduced after the base API are hidden when the backend does not return them.
   const sample = hosts.data?.[0];
@@ -118,7 +116,6 @@ export default function ProxyHosts() {
   const signinGroups = useResource<SigninGroup[]>(showLogin ? "/api/signin-groups" : null);
 
   const list = useHostList(hosts.data, q, (h) => hostSearchText(h, t));
-  const filtered = list.rows;
 
   const openSeq = useRef(0);
   const open = async (h?: ProxyHost) => {
@@ -139,7 +136,11 @@ export default function ProxyHosts() {
   const save = async () => {
     if (!editing) return;
     const { id, form, req, auth } = editing;
-    const body: Record<string, unknown> = { ...form };
+    const body: Partial<Omit<Form, "page">> & {
+      page?: Partial<StaticPage>;
+      basic_auth?: { enabled: boolean; users: { username: string; password: string }[] };
+      certificate_request?: { email: string; dns_challenge: boolean; staging: boolean } & Partial<DnsRequest>;
+    } = { ...form };
     delete body.basic_auth_users;
     delete body.access_list_id;
     body.basic_auth = { enabled: auth.enabled, users: auth.enabled ? auth.users.map(({ username, password }) => ({ username: username.trim(), password })) : [] };
@@ -166,10 +167,10 @@ export default function ProxyHosts() {
     if (!showLimits) { delete body.rate_limit_id; }
     if (!showLists) { delete body.basic_auth; }
     // login: pin is write-only ("" keeps the stored one), pin_set is read-only
-    const L = form.login;
-    if (!showLogin || !L || (!L.enabled && !editing.hadLogin)) delete body.login;
-    else body.login = { enabled: L.enabled, mode: L.mode, group_ids: L.group_ids, session_hours: L.session_hours, exclude_paths: L.exclude_paths,
-      pass_user: L.mode === "users" && L.pass_user, ...(L.mode === "pin" && L.pin ? { pin: L.pin } : {}) };
+    const hl = form.login;
+    if (!showLogin || !hl || (!hl.enabled && !editing.hadLogin)) delete body.login;
+    else body.login = { enabled: hl.enabled, mode: hl.mode, group_ids: hl.group_ids, session_hours: hl.session_hours, exclude_paths: hl.exclude_paths,
+      pass_user: hl.mode === "users" && hl.pass_user, ...(hl.mode === "pin" && hl.pin ? { pin: hl.pin } : {}) };
     const r = await run(() => (id ? api.put(`/api/proxy-hosts/${id}`, body) : api.post("/api/proxy-hosts", body)), { success: req ? undefined : t("savedDeployed") });
     if (r !== undefined) { if (req) toast.success(t("savedIssuing")); setEditing(null); certs.reload(); hosts.reload(); window.dispatchEvent(new Event("corvus:refresh")); }
   };
@@ -217,13 +218,13 @@ export default function ProxyHosts() {
       <Card>
         <Toolbar>
           <SearchInput className="w-full sm:w-72" value={q} onChange={setQ} placeholder={t("searchHosts")} />
-          <span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: filtered.length })}</span>
+          <span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: list.rows.length })}</span>
         </Toolbar>
         <RefreshError res={hosts} className="m-3" />
         {hosts.loading ? <TableSkeleton cols={5} /> : hosts.error && !hosts.data ? <div className="p-4"><ErrorBox error={hosts.error} /></div> :
           !hosts.data?.length ? (
             <EmptyState icon={Globe} title={t("noHosts")} description={t("noHostsDesc")} action={can ? <Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addHost")}</Button> : undefined} />
-          ) : !filtered.length ? (
+          ) : !list.rows.length ? (
             <EmptyState icon={Globe} title={t("noResults")} description={t("noResultsDesc")} />
           ) : (
             <Table>
@@ -234,7 +235,7 @@ export default function ProxyHosts() {
               </tr></THead>
               <tbody>
                 {list.shown.map((h) => {
-                  const cn_ = certName(h.certificate_id);
+                  const certLabel = certName(h.certificate_id);
                   const uaSt = uaOf(h.id);
                   return (
                     <Tr key={h.id}>
@@ -249,7 +250,7 @@ export default function ProxyHosts() {
                           {servesConsole(h.domains) && <Tip label={t("consoleHostTitle")}><span tabIndex={0} className={tipTrigger}><Badge tone="info">{t("consoleHostBadge")}</Badge></span></Tip>}
                         </div>
                         <div className="mt-0.5 flex items-center gap-2 text-xs text-fg-subtle">
-                          {cn_ ? <span className="inline-flex items-center gap-1"><Lock className="h-3 w-3 text-ok" aria-hidden />{cn_}</span> : <span>{t("noTls")}</span>}
+                          {certLabel ? <span className="inline-flex items-center gap-1"><Lock className="h-3 w-3 text-ok" aria-hidden />{certLabel}</span> : <span>{t("noTls")}</span>}
                           <span className="hidden sm:inline xl:hidden">· {relTime(h.updated_at, lang)}</span>
                         </div>
                         <NoteLine notes={h.notes} />
@@ -272,8 +273,8 @@ export default function ProxyHosts() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {h.ssl_forced && <Badge tone="ok" icon={Lock}>HTTPS</Badge>}
                           {h.websocket && <Badge icon={Zap}>WS</Badge>}
-                          {h.waitroom_id != null && <Badge tone="brand" icon={Users}>{roomName(h.waitroom_id) ?? t("navRooms")}</Badge>}
-                          {h.rate_limit_id != null && <Badge tone="info" icon={Gauge}>{limitName(h.rate_limit_id) ?? t("rateLimitShort")}</Badge>}
+                          {h.waitroom_id != null && <Badge tone="brand" icon={Users}>{roomById.get(h.waitroom_id)?.name ?? t("navRooms")}</Badge>}
+                          {h.rate_limit_id != null && <Badge tone="info" icon={Gauge}>{limitById.get(h.rate_limit_id)?.name ?? t("rateLimitShort")}</Badge>}
                           {(h.basic_auth_users?.length ?? 0) > 0 && <Badge tone="info" icon={KeyRound}>{t("basicAuthBadge")}</Badge>}
                           {h.login?.enabled && <Badge tone="info" icon={LogIn}>{h.login.mode === "users" ? t("hlBadgeUsers") : t("hlBadgePin")}</Badge>}
                           {h.block_exploits && <Badge tone="warn" icon={ShieldAlert}>{t("exploitShort")}</Badge>}

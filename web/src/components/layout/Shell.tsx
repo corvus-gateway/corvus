@@ -232,8 +232,7 @@ function UserMenu({ name, email, onLogout }: { name: string; email: string; onLo
   const { role } = useCan();
   const { mode, setMode } = useTheme();
   const initial = (name || email).trim().charAt(0).toUpperCase();
-  const themeIcon = mode === "dark" ? Moon : mode === "light" ? Sun : Monitor;
-  const TI = themeIcon;
+  const ThemeIcon = mode === "dark" ? Moon : mode === "light" ? Sun : Monitor;
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
@@ -241,7 +240,7 @@ function UserMenu({ name, email, onLogout }: { name: string; email: string; onLo
           className="flex h-9 items-center gap-2 px-2 text-white hover:bg-[#2a2d31] data-[state=open]:bg-[#2a2d31]">
           <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2b9af3] text-xs font-semibold text-[#151515]">{initial}</span>
           <span className="hidden max-w-[10rem] truncate text-sm text-white sm:block">{name}</span>
-          <TI className="hidden h-3.5 w-3.5 text-[#a3a6a9] sm:block" aria-hidden />
+          <ThemeIcon className="hidden h-3.5 w-3.5 text-[#a3a6a9] sm:block" aria-hidden />
         </button>
       </Menu.Trigger>
       <Menu.Portal>

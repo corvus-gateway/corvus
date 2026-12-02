@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Activity, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, CornerDownRight, Eye, Globe, GripVertical, ListFilter, Loader2, Pencil, Plus, RefreshCw, ShieldBan, Trash2, FileStack } from "lucide-react";
-import { ApiError, api, deployedVersion, type ChallengeBind, type ChallengeMode, type GeoipStatus, type IpList, type ProxyHost, type RuleAction, type RuleEvent, type RuleEventAction, type SecurityRule } from "../api";
+import { ApiError, api, type ChallengeBind, type ChallengeMode, type GeoipStatus, type IpList, type ProxyHost, type RuleAction, type RuleEvent, type RuleEventAction, type SecurityRule } from "../api";
 import { ErrorHint, useErrorToast } from "../components/ErrorHint";
-import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit, withVersion } from "../components/common";
 import { RuleExpression } from "../components/RuleExpression";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, CodeBlock, ComingSoon, EmptyState, Mono, TableSkeleton, type Tone } from "../components/ui/display";
@@ -151,8 +151,7 @@ function RulesTab({ list, lists, hosts, geo, onEdit, onEvents }: {
     try {
       const r = await api.put("/api/security-rules/order", { ids });
       if (!queued.current) {
-        const v = deployedVersion(r);
-        toast.success(v != null ? `${t("orderSaved")} · ${t("versionN", { n: v })}` : t("orderSaved"));
+        toast.success(withVersion(t, t("orderSaved"), r));
       }
     } catch (e) {
       queued.current = null;
@@ -420,7 +419,7 @@ function EventsTab({ rules, ruleId, setRuleId }: { rules: SecurityRule[]; ruleId
           <tbody>
             {rows.map((e, i) => (
               <Tr key={`${e.t}-${i}`}>
-                <Td className="whitespace-nowrap"><div className="text-sm">{relTime(typeof e.t === "number" ? new Date(e.t > 1e12 ? e.t : e.t * 1000).toISOString() : e.t, lang)}</div><div className="num text-xs text-fg-subtle">{fmtDateTime(e.t, lang)}</div></Td>
+                <Td className="whitespace-nowrap"><div className="text-sm">{relTime(e.t, lang)}</div><div className="num text-xs text-fg-subtle">{fmtDateTime(e.t, lang)}</div></Td>
                 <Td className="max-w-[12rem] truncate font-medium">{e.rule?.startsWith("body:") ? `${t("bodyEventPrefix")} · ${e.rule.slice(5)}` : e.rule || `#${e.rule_id}`}</Td>
                 <Td><ActionBadge action={e.action} code={e.action === "block" ? e.status : undefined} /></Td>
                 <Td className="hidden max-w-[12rem] truncate text-xs text-fg-muted md:table-cell">{e.host || "–"}</Td>

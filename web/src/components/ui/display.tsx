@@ -18,7 +18,6 @@ const toneBadge: Record<Tone, string> = {
 const toneDot: Record<Tone, string> = {
   neutral: "bg-fg-subtle", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", brand: "bg-brand",
 };
-export const toneColor = toneText;
 
 export function StatusDot({ tone = "neutral", pulse, className }: { tone?: Tone; pulse?: boolean; className?: string }) {
   return <span aria-hidden className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", toneDot[tone], pulse && "live-dot", className)} />;
@@ -124,10 +123,6 @@ export function CodeBlock({ code, lines, className, maxHeight = "28rem", copy = 
       </div>
     </div>
   );
-}
-
-export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="inline-grid h-5 min-w-5 place-items-center rounded border border-line-strong bg-surface-2 px-1 text-2xs text-fg-subtle">{children}</kbd>;
 }
 
 export function Mono({ children, className }: { children: ReactNode; className?: string }) {

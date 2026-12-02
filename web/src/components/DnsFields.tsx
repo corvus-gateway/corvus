@@ -11,7 +11,8 @@ export interface DnsChoice { credential?: number | null; provider: string; creds
 export const newDnsChoice = (p: DnsProvider): DnsChoice => ({ provider: p.id, creds: p.credentials_template, name: "" });
 
 /** Request fields for a DNS-01 order (certificate_request or /api/certificates/acme). */
-export function dnsRequest(c: DnsChoice): Record<string, unknown> {
+export type DnsRequest = { dns_credential_id: number } | { dns_provider: string; dns_credentials: string; dns_credential_name: string };
+export function dnsRequest(c: DnsChoice): DnsRequest {
   return c.credential ? { dns_credential_id: c.credential } : { dns_provider: c.provider, dns_credentials: c.creds, dns_credential_name: c.name.trim() };
 }
 export const dnsReady = (c: DnsChoice) => !!c.credential || c.creds.trim().length > 0;

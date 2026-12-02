@@ -1,4 +1,3 @@
-import type { Lang } from "../i18n";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn, fmtClock, toMs } from "../lib/utils";
 
@@ -17,15 +16,20 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-const smooth = (pts: [number, number][]): string => {
-  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : "";
-  let d = `M${pts[0][0]},${pts[0][1]}`;
+/** The curve segments through pts, without the leading move to pts[0]. */
+const curves = (pts: [number, number][]): string => {
+  const segs: string[] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
     const cx = (x0 + x1) / 2;
-    d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+    segs.push(`C${cx},${y0} ${cx},${y1} ${x1},${y1}`);
   }
-  return d;
+  return segs.join(" ");
+};
+
+const smooth = (pts: [number, number][]): string => {
+  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : "";
+  return `M${pts[0][0]},${pts[0][1]} ${curves(pts)}`;
 };
 
 /** Tiny trend line with soft area fill. Colour comes from `color` (CSS colour, e.g. rgb(var(--chart-1))). */
@@ -66,7 +70,7 @@ export interface ChartPoint { t: number | string; v: Record<string, number> }
 /** Time chart: stacked areas or overlaid lines, hover crosshair + tooltip, responsive. */
 export function TimeChart({ points, series, mode = "stacked", height = 220, format = (n) => String(Math.round(n * 10) / 10), empty }: {
   points: ChartPoint[]; series: Series[]; mode?: "stacked" | "lines"; height?: number;
-  format?: (n: number) => string; lang?: Lang; empty?: string;
+  format?: (n: number) => string; empty?: string;
 }) {
   const uid = useId();
   const [ref, w] = useWidth<HTMLDivElement>();
@@ -95,7 +99,7 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
         const top = points.map((_, i): [number, number] => [x(i), y(base[i])]);
         const bot = lo.map((v, i): [number, number] => [x(i), y(v)]).reverse();
         const line = smooth(top);
-        const area = `${line} L${bot[0][0]},${bot[0][1]} ${smooth(bot).replace(/^M[^C]*/, "")} Z`;
+        const area = `${line} L${bot[0][0]},${bot[0][1]} ${curves(bot)} Z`;
         return { s, line, area };
       });
     } else {
@@ -110,7 +114,6 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
   if (points.length < 2) {
     return <div className="grid place-items-center text-sm text-fg-subtle" style={{ height }}>{empty}</div>;
   }
-  const fmtT = (ms: number, long = false) => fmtClock(ms, long);
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!geo) return;
@@ -142,7 +145,7 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
           ))}
           {[0, 0.25, 0.5, 0.75, 1].map((f) => {
             const i = Math.round(f * (points.length - 1));
-            return <text key={f} x={geo.x(i)} y={height - 6} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"} className="fill-fg-subtle text-[10px]">{fmtT(geo.times[i])}</text>;
+            return <text key={f} x={geo.x(i)} y={height - 6} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"} className="fill-fg-subtle text-[10px]">{fmtClock(geo.times[i], false)}</text>;
           })}
           {geo.layers.map((l, i) => (
             <g key={l.s.key}>
@@ -161,7 +164,7 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
       {hp && geo && (
         <div className="pointer-events-none absolute top-1 z-10 min-w-[9rem] rounded-[3px] border border-line bg-surface px-3 py-2 text-xs shadow-pop"
           style={{ left: Math.min(Math.max(tipLeft + 12, 4), Math.max(w - 170, 4)) }}>
-          <div className="mb-1 font-medium text-fg num">{fmtT(geo.times[hover!], true)}</div>
+          <div className="mb-1 font-medium text-fg num">{fmtClock(geo.times[hover!])}</div>
           {series.map((s) => (
             <div key={s.key} className="flex items-center justify-between gap-4 py-px">
               <span className="flex items-center gap-1.5 text-fg-muted"><span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />{s.label}</span>

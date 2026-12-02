@@ -15,7 +15,7 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n, type Key } from "../i18n";
 import { useDnsProviders } from "../hooks/useDnsProviders";
-import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice } from "../components/DnsFields";
+import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice, type DnsRequest } from "../components/DnsFields";
 import { useApp } from "../lib/app";
 import { cn, copyText, fmtDateTime, relTime } from "../lib/utils";
 
@@ -78,7 +78,7 @@ export default function RedirectionHosts() {
   const save = async () => {
     if (!editing) return;
     const { id, form, req } = editing;
-    const body: Record<string, unknown> = { ...form };
+    const body: Form & { certificate_request?: { email: string; dns_challenge: boolean; staging: boolean } & Partial<DnsRequest> } = { ...form };
     if (req) {
       const dns = wildcard || req.dns;
       body.certificate_id = null;

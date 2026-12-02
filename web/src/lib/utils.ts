@@ -17,7 +17,9 @@ export function fmtCompact(n: number | null | undefined): string {
   return fmtCompactIn(n, numberLocale());
 }
 
-export function relTime(iso: string | undefined, lang: Lang): string {
+/** Relative time of an ISO string or a numeric timestamp (seconds or ms, as toMs reads it). */
+export function relTime(t: string | number | undefined, lang: Lang): string {
+  const iso = typeof t === "number" ? new Date(toMs(t)).toISOString() : t;
   return relTimeIn(iso, localeTag(lang), Date.now());
 }
 

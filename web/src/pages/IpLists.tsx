@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ChevronDown, Eye, Link2, ListChecks, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2, XCircle } from "lucide-react";
-import { ApiError, api, deployedVersion, type IpList, type IpListCheck, type IpListEntries, type ListKind } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ApiError, api, type IpList, type IpListCheck, type IpListEntries, type ListKind } from "../api";
+import { ErrorBox, PageHeader, Toolbar, useSubmit, withVersion } from "../components/common";
 import { ErrorHint, useErrorToast, useHintText } from "../components/ErrorHint";
 import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
@@ -340,8 +340,7 @@ function DeleteIpList({ target, onClose, onDone }: { target: IpList | null; onCl
     if (!target) return;
     try {
       const r = await api.del(`/api/ip-lists/${target.id}`);
-      const v = deployedVersion(r);
-      toast.success(v != null ? `${t("deletedDeployed")} · ${t("versionN", { n: v })}` : t("deletedDeployed"));
+      toast.success(withVersion(t, t("deletedDeployed"), r));
       onDone();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) toast.error(t("ipListInUse", { name: target.name }), { description: t("ipListInUseDesc") });

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Lock, AlertTriangle, ArrowRight, CheckCircle2, FileInput, FolderSearch, ListChecks, ShieldCheck, Globe, Signpost, Cable } from "lucide-react";
 import { toast } from "sonner";
 import { api, deployedVersion, isMissing, type NpmPreview } from "../api";
-import { ErrorBox, PageHeader, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, useSubmit, withVersion } from "../components/common";
 import { ErrorHint, hintOf } from "../components/ErrorHint";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, EmptyState } from "../components/ui/display";
@@ -69,7 +69,7 @@ function ImportNpmInner() {
     if (!r) return;
     const v = deployedVersion(r);
     setResult({ imported: r.imported ?? {}, skipped: r.skipped ?? [], version: v });
-    toast.success(v != null ? `${t("importDone")} · ${t("versionN", { n: v })}` : t("importDone"));
+    toast.success(withVersion(t, t("importDone"), r));
     setPv(null);
     window.dispatchEvent(new Event("corvus:refresh"));
   };

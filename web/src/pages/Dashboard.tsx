@@ -126,7 +126,7 @@ export default function Dashboard() {
             {ts.loading ? <Skeleton className="h-[220px]" /> : ts.missing || (!hasSeries && !ts.data) ? (
               <EmptyState icon={Activity} className="py-12" title={ts.missing ? t("comingSoon") : t("noTrafficYet")} description={ts.missing ? t("comingSoonDesc") : t("noTrafficYetDesc")} />
             ) : (<>
-              <TimeChart points={chartPoints} series={series} height={220} lang={lang} format={(n) => fmtCompact(n)} empty={t("noTrafficYet")} />
+              <TimeChart points={chartPoints} series={series} height={220} format={(n) => fmtCompact(n)} empty={t("noTrafficYet")} />
               <div className="mt-2 flex items-center justify-between"><ChartLegend series={series} /><span className="text-xs text-fg-subtle">{t("perStep", { s: step })}</span></div>
             </>)}
           </div>

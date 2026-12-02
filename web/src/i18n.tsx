@@ -18,7 +18,7 @@ export const LANG_NAMES: Record<Lang, string> = {
 export const LOCALE_TAG: Record<Lang, string> = {
   en: "en-US", ko: "ko-KR", zh: "zh-CN", ja: "ja-JP", ru: "ru-RU", fr: "fr-FR", de: "de-DE", es: "es-ES",
 };
-export const localeTag = (l: Lang) => LOCALE_TAG[l] ?? "en-US";
+export const localeTag = (l: Lang) => LOCALE_TAG[l];
 
 // Number formatting follows the console language (set by I18nProvider on render, so
 // plain helpers such as fmtNum need no language argument).
