@@ -6,24 +6,33 @@ import (
 	"time"
 )
 
+// tracked reports how many keys l holds.
+func tracked(l *Limiter) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.fails)
+}
+
 // Keys whose failures expired are swept, not only when the same key is seen again.
 func TestLimiterSweep(t *testing.T) {
 	l := NewLimiter(3, 50*time.Millisecond)
 	for i := 0; i < 100; i++ {
 		l.Fail(fmt.Sprintf("acct:user%d@example.com", i))
 	}
-	if n := l.Len(); n != 100 {
+	if n := tracked(l); n != 100 {
 		t.Fatalf("keys = %d", n)
 	}
 	time.Sleep(60 * time.Millisecond)
 	l.Fail("fresh") // a Fail after a window sweeps the expired keys
-	if n := l.Len(); n != 1 {
+	if n := tracked(l); n != 1 {
 		t.Fatalf("keys after the window = %d, want 1", n)
 	}
 	time.Sleep(60 * time.Millisecond)
-	l.Sweep()
-	if n := l.Len(); n != 0 {
-		t.Fatalf("keys after Sweep = %d", n)
+	l.mu.Lock()
+	l.sweep(time.Now())
+	l.mu.Unlock()
+	if n := tracked(l); n != 0 {
+		t.Fatalf("keys after a sweep = %d", n)
 	}
 }
 
@@ -39,7 +48,7 @@ func TestLimiterCap(t *testing.T) {
 		if i%10 == 0 {
 			l.Fail("attacker") // still active
 		}
-		if n := l.Len(); n > 100 {
+		if n := tracked(l); n > 100 {
 			t.Fatalf("keys = %d after %d", n, i)
 		}
 	}

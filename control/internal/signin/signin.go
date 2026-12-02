@@ -6,7 +6,6 @@ package signin
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -295,9 +294,7 @@ func hostLabel(name string, h *store.ProxyHost) string {
 // ------------------------------------------------------------------ pending second steps
 
 func (s *Service) put(p *pending) string {
-	b := make([]byte, 24)
-	_, _ = rand.Read(b)
-	tok := base64.RawURLEncoding.EncodeToString(b)
+	tok := auth.RandomToken(24)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.steps == nil {

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -36,14 +37,7 @@ type Target struct {
 
 var Kinds = []string{"slack", "mattermost", "discord", "teams", "telegram", "webhook"}
 
-func ValidKind(k string) bool {
-	for _, v := range Kinds {
-		if v == k {
-			return true
-		}
-	}
-	return false
-}
+func ValidKind(k string) bool { return slices.Contains(Kinds, k) }
 
 // CheckTarget validates the destination for a channel kind.
 func CheckTarget(kind string, t Target) error {
@@ -241,15 +235,13 @@ var client = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// Send delivers m to one channel. It returns the HTTP status (0 on transport errors).
-func Send(ctx context.Context, kind string, t Target, m Message) (int, error) {
-	a := send(ctx, kind, t, m)
-	return a.code, a.err
+// Send delivers m to one channel, in one attempt.
+func Send(ctx context.Context, kind string, t Target, m Message) error {
+	return send(ctx, kind, t, m).err
 }
 
 // attempt is the outcome of one delivery attempt.
 type attempt struct {
-	code       int
 	err        error
 	retry      bool          // worth retrying: transport error, 408, 429 or 5xx
 	retryAfter time.Duration // from a 429 response's Retry-After header
@@ -281,7 +273,6 @@ var (
 
 // delivery is the outcome of a delivery with retries.
 type delivery struct {
-	code       int
 	err        error
 	retryAfter time.Duration // Retry-After of the last attempt (429)
 }
@@ -308,7 +299,7 @@ func sendRetry(ctx context.Context, kind string, t Target, m Message, sem chan s
 		if sem != nil {
 			<-sem
 		}
-		last = delivery{code: a.code, err: a.err, retryAfter: a.retryAfter}
+		last = delivery{err: a.err, retryAfter: a.retryAfter}
 		if a.err == nil || !a.retry || i >= len(retryDelays) {
 			return last
 		}
@@ -370,7 +361,7 @@ func send(ctx context.Context, kind string, t Target, m Message) attempt {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10)) // lets the connection be reused
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		// The response body is not reported: it may echo request details.
-		a := attempt{code: resp.StatusCode, err: fmt.Errorf("HTTP %d", resp.StatusCode)}
+		a := attempt{err: fmt.Errorf("HTTP %d", resp.StatusCode)}
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests:
 			a.retry, a.retryAfter = true, parseRetryAfter(resp.Header.Get("Retry-After"), clockNow())
@@ -379,7 +370,7 @@ func send(ctx context.Context, kind string, t Target, m Message) attempt {
 		}
 		return a
 	}
-	return attempt{code: resp.StatusCode}
+	return attempt{}
 }
 
 // transportError describes a failed request without the destination's path or

@@ -163,13 +163,7 @@ func limiterKey(key string) string {
 	return (&net.IPNet{IP: ip.Mask(net.CIDRMask(64, 128)), Mask: net.CIDRMask(64, 128)}).String()
 }
 
-// Sweep removes the keys whose failures have all expired.
-func (l *Limiter) Sweep() {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.sweep(time.Now())
-}
-
+// sweep removes the keys whose failures have all expired.
 func (l *Limiter) sweep(now time.Time) {
 	l.lastSweep = now
 	for k, list := range l.fails {
@@ -214,13 +208,6 @@ func (l *Limiter) makeRoom(now time.Time) {
 func (l *Limiter) forget(key string) {
 	delete(l.fails, key)
 	delete(l.lastFail, key)
-}
-
-// Len reports how many keys are tracked.
-func (l *Limiter) Len() int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return len(l.fails)
 }
 
 func (l *Limiter) prune(key string, now time.Time) []time.Time {

@@ -159,7 +159,7 @@ func TestPayloadsPerKind(t *testing.T) {
 func TestWebhookSignatureAndSSRF(t *testing.T) {
 	_, _, h, srv := setup(t)
 	m := Message{Rule: "test", Severity: "info", Status: "test", Title: "t", Time: time.Now()}
-	if _, err := Send(context.Background(), "webhook", Target{URL: srv.URL, Secret: "s3cret"}, m); err != nil {
+	if err := Send(context.Background(), "webhook", Target{URL: srv.URL, Secret: "s3cret"}, m); err != nil {
 		t.Fatal(err)
 	}
 	if sig := h.hdr[0].Get("X-Corvus-Signature"); !strings.HasPrefix(sig, "sha256=") || h.hdr[0].Get("X-Corvus-Timestamp") == "" {
@@ -167,10 +167,10 @@ func TestWebhookSignatureAndSSRF(t *testing.T) {
 	}
 	allowLoopback.Store(false)
 	client.CloseIdleConnections() // the check runs when a connection is dialed
-	if _, err := Send(context.Background(), "slack", Target{URL: srv.URL}, m); err == nil {
+	if err := Send(context.Background(), "slack", Target{URL: srv.URL}, m); err == nil {
 		t.Fatal("loopback destination must be refused")
 	}
-	if _, err := Send(context.Background(), "slack", Target{URL: "http://169.254.169.254/latest/meta-data"}, m); err == nil || !strings.Contains(err.Error(), "not allowed") {
+	if err := Send(context.Background(), "slack", Target{URL: "http://169.254.169.254/latest/meta-data"}, m); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("metadata address must be refused: %v", err)
 	}
 	_ = fmt.Sprint

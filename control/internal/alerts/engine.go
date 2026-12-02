@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -437,10 +438,6 @@ func humanDuration(d time.Duration, lang string) string {
 
 // ---------------------------------------------------------------- delivery
 
-func (e *Engine) targets(ctx context.Context) ([]store.AlertChannel, error) {
-	return e.Store.ListAlertChannels(ctx)
-}
-
 func (e *Engine) open(c store.AlertChannel) (Target, error) {
 	var t Target
 	raw, err := seal.Open(e.Key, c.Target)
@@ -455,7 +452,7 @@ func (e *Engine) open(c store.AlertChannel) (Target, error) {
 // notification got through: to at least one channel, or there was no channel to
 // deliver to; and otherwise the longest Retry-After a receiver answered with.
 func (e *Engine) dispatch(ctx context.Context, m Message, logFail bool) (bool, time.Duration) {
-	chans, err := e.targets(ctx)
+	chans, err := e.Store.ListAlertChannels(ctx)
 	if err != nil {
 		slog.Error("alerts: list channels", "err", err)
 		return false, 0
@@ -466,7 +463,7 @@ func (e *Engine) dispatch(ctx context.Context, m Message, logFail bool) (bool, t
 		if !c.Enabled || !atLeast(m.Severity, c.MinSeverity) && m.Status != "resolved" {
 			continue
 		}
-		if len(c.Events) > 0 && !contains(c.Events, m.Rule) {
+		if len(c.Events) > 0 && !slices.Contains(c.Events, m.Rule) {
 			continue
 		}
 		to = append(to, c)
@@ -511,7 +508,7 @@ func (e *Engine) deliver(ctx context.Context, c store.AlertChannel, m Message, s
 		err, after = d.err, d.retryAfter
 	} else if err == nil {
 		sctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		_, err = Send(sctx, c.Kind, t, m)
+		err = Send(sctx, c.Kind, t, m)
 		cancel()
 	}
 	if err != nil {
@@ -532,13 +529,4 @@ func (e *Engine) Test(ctx context.Context, c store.AlertChannel) store.DeliveryR
 	res, _ := e.deliver(ctx, c, m, nil) // one attempt: the console waits for the answer
 	_ = e.Store.AddAlert(ctx, &store.AlertRecord{Rule: "test", Severity: "info", Status: "test", Title: m.Title, Message: m.Text, Results: []store.DeliveryResult{res}})
 	return res
-}
-
-func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }

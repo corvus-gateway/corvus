@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -19,10 +20,9 @@ func evalWait(e *Engine, ctx context.Context, now time.Time) {
 	e.wait()
 }
 
-// sendR is sendRetry without a concurrency bound, as (code, error).
-func sendR(ctx context.Context, kind string, t Target, m Message) (int, error) {
-	d := sendRetry(ctx, kind, t, m, nil)
-	return d.code, d.err
+// sendR is sendRetry without a concurrency bound.
+func sendR(ctx context.Context, kind string, t Target, m Message) error {
+	return sendRetry(ctx, kind, t, m, nil).err
 }
 
 // fastRetries shortens the delivery retry delays for a test.
@@ -55,14 +55,13 @@ func flaky(t *testing.T, header http.Header, codes ...int) (*httptest.Server, *a
 func TestRetryFailsTwiceThenSucceeds(t *testing.T) {
 	fastRetries(t)
 	srv, n := flaky(t, nil, 502, 503)
-	code, err := sendR(context.Background(), "slack", Target{URL: srv.URL}, Message{Title: "t", Time: time.Now()})
-	if err != nil || code != 200 || n.Load() != 3 {
-		t.Fatalf("code=%d err=%v attempts=%d", code, err, n.Load())
+	if err := sendR(context.Background(), "slack", Target{URL: srv.URL}, Message{Title: "t", Time: time.Now()}); err != nil || n.Load() != 3 {
+		t.Fatalf("err=%v attempts=%d", err, n.Load())
 	}
 	// three failures: the last error is reported
 	srv, n = flaky(t, nil, 500, 500, 500, 500)
-	if code, err := sendR(context.Background(), "slack", Target{URL: srv.URL}, Message{Time: time.Now()}); err == nil || code != 500 || n.Load() != 3 {
-		t.Fatalf("code=%d err=%v attempts=%d", code, err, n.Load())
+	if err := sendR(context.Background(), "slack", Target{URL: srv.URL}, Message{Time: time.Now()}); err == nil || err.Error() != "HTTP 500" || n.Load() != 3 {
+		t.Fatalf("err=%v attempts=%d", err, n.Load())
 	}
 }
 
@@ -70,12 +69,12 @@ func TestRetryNotForClientErrors(t *testing.T) {
 	fastRetries(t)
 	for _, c := range []int{400, 401, 404} {
 		srv, n := flaky(t, nil, c)
-		if code, err := sendR(context.Background(), "discord", Target{URL: srv.URL}, Message{Time: time.Now()}); err == nil || code != c || n.Load() != 1 {
-			t.Fatalf("%d: code=%d err=%v attempts=%d", c, code, err, n.Load())
+		if err := sendR(context.Background(), "discord", Target{URL: srv.URL}, Message{Time: time.Now()}); err == nil || err.Error() != fmt.Sprintf("HTTP %d", c) || n.Load() != 1 {
+			t.Fatalf("%d: err=%v attempts=%d", c, err, n.Load())
 		}
 	}
 	srv, n := flaky(t, nil, 408)
-	if _, err := sendR(context.Background(), "discord", Target{URL: srv.URL}, Message{Time: time.Now()}); err != nil || n.Load() != 2 {
+	if err := sendR(context.Background(), "discord", Target{URL: srv.URL}, Message{Time: time.Now()}); err != nil || n.Load() != 2 {
 		t.Fatalf("408 must be retried: err=%v attempts=%d", err, n.Load())
 	}
 }
@@ -86,7 +85,7 @@ func TestRetryHonoursRetryAfter(t *testing.T) {
 	maxRetryAfter = 50 * time.Millisecond               // and it is capped
 	srv, n := flaky(t, http.Header{"Retry-After": {"3600"}}, 429)
 	start := time.Now()
-	if _, err := sendR(context.Background(), "slack", Target{URL: srv.URL}, Message{Time: time.Now()}); err != nil || n.Load() != 2 {
+	if err := sendR(context.Background(), "slack", Target{URL: srv.URL}, Message{Time: time.Now()}); err != nil || n.Load() != 2 {
 		t.Fatalf("err=%v attempts=%d", err, n.Load())
 	}
 	if d := time.Since(start); d < 40*time.Millisecond || d > 10*time.Second {
@@ -97,7 +96,7 @@ func TestRetryHonoursRetryAfter(t *testing.T) {
 	srv, n = flaky(t, nil, 503, 503, 503)
 	retryDelays = []time.Duration{time.Hour}
 	time.AfterFunc(20*time.Millisecond, cancel)
-	if _, err := sendR(ctx, "slack", Target{URL: srv.URL}, Message{Time: time.Now()}); err == nil || n.Load() != 1 {
+	if err := sendR(ctx, "slack", Target{URL: srv.URL}, Message{Time: time.Now()}); err == nil || n.Load() != 1 {
 		t.Fatalf("cancelled: err=%v attempts=%d", err, n.Load())
 	}
 }

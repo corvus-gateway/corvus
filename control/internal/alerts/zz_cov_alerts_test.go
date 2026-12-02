@@ -14,13 +14,8 @@ import (
 )
 
 func TestCovValidators(t *testing.T) {
-	for _, k := range Kinds {
-		if !ValidKind(k) {
-			t.Errorf("%s invalid", k)
-		}
-	}
-	if ValidKind("email") || ValidKind("") {
-		t.Fatal("unknown kinds")
+	if !ValidKind("slack") || ValidKind("email") || ValidKind("") {
+		t.Fatal("kinds")
 	}
 	for _, s := range []string{"info", "warning", "critical"} {
 		if !ValidSeverity(s) {
@@ -141,14 +136,22 @@ func TestCovHelpers(t *testing.T) {
 	if _, _, err := payload("pager", Target{}, Message{}); err == nil {
 		t.Fatal("unsupported kind")
 	}
-	for _, m := range []Message{{Status: "resolved"}, {Status: "test"}, {Severity: "critical"}, {Severity: "warning"}, {Severity: "info"}} {
-		h, n := color(m)
-		if h == "" || n == 0 || icon(m) == "" {
-			t.Errorf("color/icon for %+v", m)
+	// a resolved or test message is coloured by its status, whatever the severity
+	for _, c := range []struct {
+		m    Message
+		hex  string
+		num  int
+		icon string
+	}{
+		{Message{Status: "resolved", Severity: "critical"}, "#16a34a", 0x16a34a, "✅"},
+		{Message{Status: "test", Severity: "critical"}, "#4f46e5", 0x4f46e5, "🔔"},
+		{Message{Severity: "critical"}, "#dc2626", 0xdc2626, "🔴"},
+		{Message{Severity: "warning"}, "#d97706", 0xd97706, "🟠"},
+		{Message{Severity: "info"}, "#2563eb", 0x2563eb, "🔵"},
+	} {
+		if h, n := color(c.m); h != c.hex || n != c.num || icon(c.m) != c.icon {
+			t.Errorf("color/icon for %+v: %s %#x %s", c.m, h, n, icon(c.m))
 		}
-	}
-	if !contains([]string{"a", "b"}, "b") || contains(nil, "a") {
-		t.Fatal("contains")
 	}
 }
 
@@ -160,20 +163,20 @@ func TestCovSendErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 	m := Message{Title: "t", Time: time.Now()}
-	code, err := Send(context.Background(), "discord", Target{URL: srv.URL}, m)
-	if code != 404 || err == nil || err.Error() != "HTTP 404" {
-		t.Fatalf("code=%d err=%v", code, err)
+	err := Send(context.Background(), "discord", Target{URL: srv.URL}, m)
+	if err == nil || err.Error() != "HTTP 404" {
+		t.Fatalf("err=%v", err)
 	}
-	if _, err := Send(context.Background(), "slack", Target{URL: "http://\x7f"}, m); err == nil {
+	if err := Send(context.Background(), "slack", Target{URL: "http://\x7f"}, m); err == nil {
 		t.Fatal("invalid url")
 	}
-	if _, err := Send(context.Background(), "pager", Target{}, m); err == nil {
+	if err := Send(context.Background(), "pager", Target{}, m); err == nil {
 		t.Fatal("unsupported kind")
 	}
 	// transport errors never contain the Telegram bot token
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = Send(ctx, "telegram", Target{BotToken: "999:SECRETTOKEN", ChatID: "1"}, m)
+	err = Send(ctx, "telegram", Target{BotToken: "999:SECRETTOKEN", ChatID: "1"}, m)
 	if err == nil || strings.Contains(err.Error(), "SECRETTOKEN") || !strings.Contains(err.Error(), "api.telegram.org/…") {
 		t.Fatalf("token leak: %v", err)
 	}

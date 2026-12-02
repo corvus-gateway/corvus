@@ -190,7 +190,7 @@ func sameCA(regURI, dir string) bool {
 	return err1 == nil && err2 == nil && strings.EqualFold(a.Host, b.Host)
 }
 
-func (s *Service) client(ctx context.Context, email string, staging bool, domains []string) (*lego.Client, *account, error) {
+func (s *Service) client(ctx context.Context, email string, staging bool, domains []string) (*lego.Client, error) {
 	// Concurrent orders for the same email must not each register a new account:
 	// the first registers and stores it, the others then load it.
 	s.accountMu.Lock()
@@ -201,14 +201,14 @@ func (s *Service) client(ctx context.Context, email string, staging bool, domain
 	if err == nil {
 		pemKey, err := seal.Open(s.Key, stored.KeyPEM)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		blk, _ := pem.Decode([]byte(pemKey))
 		if blk == nil {
-			return nil, nil, errors.New("stored ACME account key is corrupt")
+			return nil, errors.New("stored ACME account key is corrupt")
 		}
 		if acc.key, err = x509.ParseECPrivateKey(blk.Bytes); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if stored.Registration != "" {
 			var reg registration.Resource
@@ -221,18 +221,18 @@ func (s *Service) client(ctx context.Context, email string, staging bool, domain
 		if acc.reg != nil && !sameCA(acc.reg.URI, dir) {
 			k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			acc.key, acc.reg = k, nil
 		}
 	} else if errors.Is(err, store.ErrNotFound) {
 		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		acc.key = k
 	} else {
-		return nil, nil, err
+		return nil, err
 	}
 
 	cfg := lego.NewConfig(acc)
@@ -242,28 +242,28 @@ func (s *Service) client(ctx context.Context, email string, staging bool, domain
 	cfg.UserAgent = "corvus"
 	cl, err := lego.NewClient(cfg)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if acc.reg == nil {
 		reg, err := cl.Registration.Register(registration.RegisterOptions{TermsOfServiceAgreed: true})
 		if err != nil {
-			return nil, nil, fmt.Errorf("ACME account registration: %w", err)
+			return nil, fmt.Errorf("ACME account registration: %w", err)
 		}
 		acc.reg = reg
 		der, err := x509.MarshalECPrivateKey(acc.key.(*ecdsa.PrivateKey))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		sealed, err := seal.Seal(s.Key, string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		regJSON, _ := json.Marshal(reg)
 		if err := s.Store.SaveACMEAccount(ctx, &store.ACMEAccount{Email: email, Staging: staging, KeyPEM: sealed, Registration: string(regJSON)}); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
-	return cl, acc, nil
+	return cl, nil
 }
 
 // ---------------------------------------------------------------- issuance
@@ -527,7 +527,7 @@ func (s *Service) issue(ctx context.Context, id int64) error {
 // obtain orders the certificate (account, challenge provider, lego Obtain).
 func (s *Service) obtain(ctx context.Context, c *store.Certificate) obtained {
 	var r obtained
-	cl, _, err := s.client(ctx, c.ACME.Email, c.ACME.Staging, c.Domains)
+	cl, err := s.client(ctx, c.ACME.Email, c.ACME.Staging, c.Domains)
 	if err != nil {
 		r.err = err
 		return r

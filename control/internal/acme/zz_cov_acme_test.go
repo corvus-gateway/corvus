@@ -365,7 +365,7 @@ func TestCovCorruptStoredAccount(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := s.client(ctx, "notpem@example.com", false, nil); err == nil || !strings.Contains(err.Error(), "corrupt") {
+	if _, err := s.client(ctx, "notpem@example.com", false, nil); err == nil || !strings.Contains(err.Error(), "corrupt") {
 		t.Fatalf("corrupt key message = %v", err)
 	}
 	if f.accounts != 0 {
@@ -423,7 +423,7 @@ func TestCovClientUnreachableCA(t *testing.T) {
 	dead := httptest.NewServer(http.NotFoundHandler())
 	dead.Close()
 	s.Directory = dead.URL + "/dir"
-	if _, _, err := s.client(context.Background(), "ops@example.com", true, nil); err == nil {
+	if _, err := s.client(context.Background(), "ops@example.com", true, nil); err == nil {
 		t.Fatal("unreachable directory must fail")
 	}
 	if _, err := s.Store.ACMEAccount(context.Background(), "ops@example.com", true); err == nil {
@@ -506,10 +506,6 @@ func TestCovHTTP01Handler(t *testing.T) {
 	_ = s.CleanUp("example.com", "abc", "")
 	if code, _ := get("/.well-known/acme-challenge/abc"); code != 404 {
 		t.Fatal("cleaned-up token still served")
-	}
-	acc := &account{email: "a@example.com"}
-	if acc.GetEmail() != "a@example.com" || acc.GetRegistration() != nil || acc.GetPrivateKey() != nil {
-		t.Fatal("account accessors")
 	}
 }
 

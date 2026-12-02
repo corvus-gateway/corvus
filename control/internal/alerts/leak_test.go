@@ -23,13 +23,13 @@ func TestSendErrorsHideWebhookSecrets(t *testing.T) {
 		http.Error(w, "invalid token for "+r.URL.Path, http.StatusForbidden)
 	}))
 	secret := "/api/webhooks/123/S3CR3T-PATH"
-	code, err := Send(context.Background(), "discord", Target{URL: srv.URL + secret + "?key=QUERYSECRET"}, m)
-	if code != 403 || err == nil || err.Error() != "HTTP 403" {
-		t.Fatalf("code=%d err=%v", code, err)
+	err := Send(context.Background(), "discord", Target{URL: srv.URL + secret + "?key=QUERYSECRET"}, m)
+	if err == nil || err.Error() != "HTTP 403" {
+		t.Fatalf("err=%v", err)
 	}
 	srv.Close() // now the connection is refused: a transport error
 	client.CloseIdleConnections()
-	_, err = Send(context.Background(), "slack", Target{URL: srv.URL + secret + "?key=QUERYSECRET"}, m)
+	err = Send(context.Background(), "slack", Target{URL: srv.URL + secret + "?key=QUERYSECRET"}, m)
 	if err == nil {
 		t.Fatal("closed server reachable")
 	}

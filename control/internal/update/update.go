@@ -7,6 +7,7 @@ package update
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -91,7 +92,7 @@ func (c *Checker) Check(ctx context.Context) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return &statusError{resp.StatusCode}
+		return fmt.Errorf("GitHub answered %d", resp.StatusCode)
 	}
 	var rel struct {
 		Tag        string `json:"tag_name"`
@@ -115,10 +116,6 @@ func (c *Checker) Check(ctx context.Context) error {
 	c.newer.Store(&Release{Version: strings.TrimPrefix(rel.Tag, "v"), URL: link})
 	return nil
 }
-
-type statusError struct{ code int }
-
-func (e *statusError) Error() string { return "GitHub answered " + strconv.Itoa(e.code) }
 
 // parse reads "v1.2.3" or "1.2.3"; pre-releases ("1.2.0-rc.1") and other forms are
 // not compared.
