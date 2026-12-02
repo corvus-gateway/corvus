@@ -33,7 +33,7 @@ func TestStreamProxyProtocol(t *testing.T) {
 	}
 	// sending needs nothing
 	m = e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 2526, "forward_host": "mail", "forward_port": 25, "proxy_protocol_out": true})
-	out := zsObj(t, m, "stream")
+	out := objOf(t, m, "stream")
 	if out["proxy_protocol_out"] != true || out["proxy_protocol_in"] != false {
 		t.Fatalf("send: %v", out)
 	}
@@ -42,7 +42,7 @@ func TestStreamProxyProtocol(t *testing.T) {
 	net(200, []string{"10.8.0.2"})
 	m = e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 2525, "tcp_forwarding": true, "udp_forwarding": true,
 		"forward_host": "mail", "forward_port": 25, "proxy_protocol_in": true})
-	s := zsObj(t, m, "stream")
+	s := objOf(t, m, "stream")
 	if s["proxy_protocol_in"] != true || s["proxy_protocol_out"] != false {
 		t.Fatalf("accept: %v", s)
 	}
@@ -60,7 +60,7 @@ func TestStreamProxyProtocol(t *testing.T) {
 	// update: omitted = unchanged, false turns it off
 	m = e.must(200, "PUT", "/api/streams/"+sid, map[string]any{"incoming_port": 2525, "udp_forwarding": true, "forward_host": "mail",
 		"forward_port": 25, "proxy_protocol_out": true})
-	if s := zsObj(t, m, "stream"); s["proxy_protocol_in"] != true || s["proxy_protocol_out"] != true {
+	if s := objOf(t, m, "stream"); s["proxy_protocol_in"] != true || s["proxy_protocol_out"] != true {
 		t.Fatalf("omitted on update: %v", s)
 	}
 	// turning TCP off with the PROXY protocol on: refused
@@ -77,7 +77,7 @@ func TestStreamProxyProtocol(t *testing.T) {
 	}
 	m = e.must(200, "PUT", "/api/streams/"+sid, map[string]any{"incoming_port": 2525, "udp_forwarding": true, "forward_host": "mail",
 		"forward_port": 25, "proxy_protocol_in": false})
-	if s := zsObj(t, m, "stream"); s["proxy_protocol_in"] != false || s["proxy_protocol_out"] != true {
+	if s := objOf(t, m, "stream"); s["proxy_protocol_in"] != false || s["proxy_protocol_out"] != true {
 		t.Fatalf("turn off: %v", s)
 	}
 	net(200, []string{})

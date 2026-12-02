@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -30,7 +29,7 @@ func TestIPListEntriesAndCheck(t *testing.T) {
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
 	e.s.Paths = p
 	lists := &ipset.Dir{Path: p.ListDir()}
-	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p, Lists: lists}, Runner: okRunner{}, Dir: filepath.Join(dir, "nginx")}
+	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p, Lists: lists}, Runner: &fakeGW{}, Dir: filepath.Join(dir, "nginx")}
 	viewer := e.session("viewer@example.com", "viewer")
 	ctx := context.Background()
 
@@ -57,12 +56,8 @@ func TestIPListEntriesAndCheck(t *testing.T) {
 	}
 
 	// listing: counts, no entries for the file-backed list
-	w := getRaw(e, "/api/ip-lists", viewer)
-	if w.Code != 200 {
-		t.Fatalf("list: %d %s", w.Code, w.Body)
-	}
 	got := map[string]map[string]any{}
-	for _, l := range decodeList(t, w.Body.Bytes()) {
+	for _, l := range e.getList("/api/ip-lists", viewer) {
 		got[l["name"].(string)] = l
 	}
 	if f := got["blocklist"]; f["item_count"].(float64) != 300 || f["range_count"].(float64) != 300 || len(f["items"].([]any)) != 0 || f["data_missing"] != nil {
@@ -118,8 +113,7 @@ func TestIPListEntriesAndCheck(t *testing.T) {
 	if err := os.Remove(lists.File(info.Hash)); err != nil {
 		t.Fatal(err)
 	}
-	w = getRaw(e, "/api/ip-lists", viewer)
-	for _, l := range decodeList(t, w.Body.Bytes()) {
+	for _, l := range e.getList("/api/ip-lists", viewer) {
 		if l["name"] == "blocklist" && l["data_missing"] != true {
 			t.Fatalf("missing data not flagged: %v", l)
 		}
@@ -134,18 +128,4 @@ func TestIPListEntriesAndCheck(t *testing.T) {
 
 func getJSON(e *testEnv, path, cookie string) (*httptest.ResponseRecorder, map[string]any) {
 	return e.do("GET", path, nil, withCookie(cookie))
-}
-
-func getRaw(e *testEnv, path, cookie string) *httptest.ResponseRecorder {
-	w, _ := e.do("GET", path, nil, withCookie(cookie))
-	return w
-}
-
-func decodeList(t *testing.T, b []byte) []map[string]any {
-	t.Helper()
-	var out []map[string]any
-	if err := json.Unmarshal(b, &out); err != nil {
-		t.Fatal(err)
-	}
-	return out
 }

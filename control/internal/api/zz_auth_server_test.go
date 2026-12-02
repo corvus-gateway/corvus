@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,7 +101,7 @@ func TestZZSetupFlow(t *testing.T) {
 	if e.s.Setup.Value() != "" {
 		t.Fatal("setup token still valid after use")
 	}
-	if zaAudited(t, e.s, "setup.admin_created") != 1 {
+	if auditCount(t, e.s, "setup.admin_created") != 1 {
 		t.Fatal("setup not audited")
 	}
 	u, err := e.s.Store.UserByEmail(ctx, "boss@example.com")
@@ -167,7 +168,7 @@ func TestZZLoginLogoutAndRateLimit(t *testing.T) {
 	if u, _ := e.s.Store.UserByID(ctx, e.admin.ID); u.LastLoginAt == nil {
 		t.Fatal("last login not recorded")
 	}
-	if zaAudited(t, e.s, "auth.login") != 1 || zaAudited(t, e.s, "auth.login_failed") != 1 {
+	if auditCount(t, e.s, "auth.login") != 1 || auditCount(t, e.s, "auth.login_failed") != 1 {
 		t.Fatal("login audit entries missing")
 	}
 
@@ -191,7 +192,7 @@ func TestZZLoginLogoutAndRateLimit(t *testing.T) {
 	if w, _ := e.do("GET", "/api/auth/me", nil, withCookie(sess.Value)); w.Code != 401 {
 		t.Fatalf("session survived logout: %d", w.Code)
 	}
-	if zaAudited(t, e.s, "auth.logout") != 1 {
+	if auditCount(t, e.s, "auth.logout") != 1 {
 		t.Fatal("logout not audited")
 	}
 	// logout requires a session
@@ -218,7 +219,7 @@ func TestZZPasswordChange(t *testing.T) {
 	if code, m, _ := call(map[string]string{"current": "wrong-password", "new": "Another-long-passw0rd"}); code != 403 || m["error"] != "invalid_credentials" {
 		t.Fatalf("wrong current: %d %v", code, m)
 	}
-	if zaAudited(t, e.s, "auth.password_change_failed") != 1 {
+	if auditCount(t, e.s, "auth.password_change_failed") != 1 {
 		t.Fatal("failed change not audited")
 	}
 	code, m, _ := call(map[string]string{"current": zaPassword, "new": "short"})
@@ -242,7 +243,7 @@ func TestZZPasswordChange(t *testing.T) {
 	if w, me := e.do("GET", "/api/auth/me", nil, withCookie(c.Value)); w.Code != 200 || me["email"] != "op@example.com" {
 		t.Fatalf("new session: %d %v", w.Code, me)
 	}
-	if zaAudited(t, e.s, "auth.password_changed") != 1 {
+	if auditCount(t, e.s, "auth.password_changed") != 1 {
 		t.Fatal("password change not audited")
 	}
 }
@@ -319,7 +320,7 @@ func TestZZRolesAndBadInput(t *testing.T) {
 	if w, m := e.do("GET", "/api/users", nil, withCookie(op)); w.Code != 403 || m["error"] != "forbidden" {
 		t.Fatalf("operator: %d %v", w.Code, m)
 	}
-	if n := zaAudited(t, e.s, "auth.forbidden"); n != 2 {
+	if n := auditCount(t, e.s, "auth.forbidden"); n != 2 {
 		t.Fatalf("auth.forbidden audited %d times", n)
 	}
 	// viewer may read
@@ -390,40 +391,34 @@ func TestZZPreviewWaitPage(t *testing.T) {
 	html := t.TempDir()
 	e.s.Paths.HTMLDir = html
 	e.h = e.s.Handler()
-	get := func(p string, opts ...reqOpt) *httpResult {
+	get := func(p string, opts ...reqOpt) *httptest.ResponseRecorder {
 		w, _ := e.do("GET", p, nil, append([]reqOpt{withCookie(e.cookie)}, opts...)...)
-		return &httpResult{code: w.Code, body: w.Body.String(), h: w.Header()}
+		return w
 	}
-	if r := get("/preview/wait/shop", func(r *http.Request) { r.Header.Del("Cookie") }); r.code != 401 {
-		t.Fatalf("anonymous preview: %d", r.code)
+	if r := get("/preview/wait/shop", func(r *http.Request) { r.Header.Del("Cookie") }); r.Code != 401 {
+		t.Fatalf("anonymous preview: %d", r.Code)
 	}
 	for _, room := range []string{"Shop", "-shop", "a_b", strings.Repeat("a", 33)} {
-		if r := get("/preview/wait/" + room); r.code != 404 {
-			t.Fatalf("room %q: %d", room, r.code)
+		if r := get("/preview/wait/" + room); r.Code != 404 {
+			t.Fatalf("room %q: %d", room, r.Code)
 		}
 	}
 	r := get("/preview/wait/shop?lang=de")
-	if r.code != 302 || r.h.Get("Location") != "/preview/wait/shop?lang=de&preview=1" {
-		t.Fatalf("redirect: %d %v", r.code, r.h.Get("Location"))
+	if r.Code != 302 || r.Header().Get("Location") != "/preview/wait/shop?lang=de&preview=1" {
+		t.Fatalf("redirect: %d %v", r.Code, r.Header().Get("Location"))
 	}
-	if r := get("/preview/wait/shop?preview=1"); r.code != 404 || !strings.Contains(r.body, "waiting page not found") {
-		t.Fatalf("missing page: %d %q", r.code, r.body)
+	if r := get("/preview/wait/shop?preview=1"); r.Code != 404 || !strings.Contains(r.Body.String(), "waiting page not found") {
+		t.Fatalf("missing page: %d %q", r.Code, r.Body.String())
 	}
 	if err := os.WriteFile(filepath.Join(html, "wait.html"), []byte("<html>queue</html>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r = get("/preview/wait/shop-2?preview=1")
-	if r.code != 200 || r.body != "<html>queue</html>" || r.h.Get("X-Frame-Options") != "SAMEORIGIN" ||
-		!strings.Contains(r.h.Get("Content-Security-Policy"), "script-src 'unsafe-inline'") || r.h.Get("Cache-Control") != "no-store" ||
-		!strings.HasPrefix(r.h.Get("Content-Type"), "text/html") {
-		t.Fatalf("page: %d %q %v", r.code, r.body, r.h)
+	if r.Code != 200 || r.Body.String() != "<html>queue</html>" || r.Header().Get("X-Frame-Options") != "SAMEORIGIN" ||
+		!strings.Contains(r.Header().Get("Content-Security-Policy"), "script-src 'unsafe-inline'") || r.Header().Get("Cache-Control") != "no-store" ||
+		!strings.HasPrefix(r.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("page: %d %q %v", r.Code, r.Body.String(), r.Header())
 	}
-}
-
-type httpResult struct {
-	code int
-	body string
-	h    http.Header
 }
 
 func TestZZPurgeLoopStops(t *testing.T) {

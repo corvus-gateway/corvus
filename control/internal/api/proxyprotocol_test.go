@@ -14,7 +14,7 @@ func TestNetworkProxyProtocol(t *testing.T) {
 	op := e.as("operator")
 
 	m := e.must(200, "GET", "/api/settings/network", nil)
-	pp := zsObj(t, m, "proxy_protocol")
+	pp := objOf(t, m, "proxy_protocol")
 	if pp["enabled"] != false || pp["http_port"] != float64(8080) || pp["https_port"] != float64(8443) || len(pp["trusted"].([]any)) != 0 {
 		t.Fatalf("defaults: %v", pp)
 	}
@@ -58,10 +58,10 @@ func TestNetworkProxyProtocol(t *testing.T) {
 	if zsField(m) != "proxy_protocol.https_port" || !strings.Contains(m["message"].(string), "stream #") {
 		t.Fatalf("stream conflict: %v", m)
 	}
-	e.must(200, "DELETE", "/api/streams/"+itoa(id(zsObj(t, s, "stream"))), nil)
+	e.must(200, "DELETE", "/api/streams/"+itoa(id(objOf(t, s, "stream"))), nil)
 
 	m = put(200, map[string]any{"proxy_protocol": on})
-	if pp := zsObj(t, zsObj(t, m, "network"), "proxy_protocol"); pp["enabled"] != true || pp["trusted"].([]any)[0] != "10.0.0.5/32" || m["version"] == nil {
+	if pp := objOf(t, objOf(t, m, "network"), "proxy_protocol"); pp["enabled"] != true || pp["trusted"].([]any)[0] != "10.0.0.5/32" || m["version"] == nil {
 		t.Fatalf("enable: %v", m)
 	}
 	conf, err := os.ReadFile(filepath.Join(e.dir, "nginx", "current", "nginx.conf"))
@@ -79,13 +79,13 @@ func TestNetworkProxyProtocol(t *testing.T) {
 	}
 	// the general trusted proxies are independent: clearing them is fine
 	m = put(200, map[string]any{"trusted_proxies": []string{}, "mask_ips": true})
-	if pp := zsObj(t, zsObj(t, m, "network"), "proxy_protocol"); pp["enabled"] != true {
+	if pp := objOf(t, objOf(t, m, "network"), "proxy_protocol"); pp["enabled"] != true {
 		t.Fatalf("omitted: %v", m)
 	}
 	// merge: omitted fields and zero ports keep the stored values
 	put(200, map[string]any{"proxy_protocol": map[string]any{"http_port": 8081, "https_port": 8444}})
 	m = put(200, map[string]any{"proxy_protocol": map[string]any{"http_port": 0}})
-	if pp := zsObj(t, zsObj(t, m, "network"), "proxy_protocol"); pp["enabled"] != true || pp["http_port"] != float64(8081) ||
+	if pp := objOf(t, objOf(t, m, "network"), "proxy_protocol"); pp["enabled"] != true || pp["http_port"] != float64(8081) ||
 		pp["https_port"] != float64(8444) || len(pp["trusted"].([]any)) != 1 {
 		t.Fatalf("merge: %v", pp)
 	}
@@ -103,16 +103,16 @@ func TestNetworkProxyProtocol(t *testing.T) {
 	// disabling keeps ports and sources, and frees the ports
 	put(200, map[string]any{"proxy_protocol": map[string]any{"enabled": false}})
 	m = e.must(200, "GET", "/api/settings/network", nil)
-	if pp := zsObj(t, m, "proxy_protocol"); pp["enabled"] != false || pp["http_port"] != float64(8081) || len(pp["trusted"].([]any)) != 1 {
+	if pp := objOf(t, m, "proxy_protocol"); pp["enabled"] != false || pp["http_port"] != float64(8081) || len(pp["trusted"].([]any)) != 1 {
 		t.Fatalf("disabled: %v", pp)
 	}
 	e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 8081, "forward_host": "db", "forward_port": 5432})
-	if zsCount(zsAudit(t, e), "network.update") != 5 {
-		t.Fatalf("audit: %v", zsAudit(t, e))
+	if auditCount(t, e.s, "network.update") != 5 {
+		t.Fatalf("audit: %v", auditActions(t, e.testEnv))
 	}
 	// the trusted sources (also used by streams) can be edited while the listeners are off
 	m = put(200, map[string]any{"proxy_protocol": map[string]any{"trusted": []string{"10.0.0.5", "10.0.0.9"}}})
-	if pp := zsObj(t, zsObj(t, m, "network"), "proxy_protocol"); pp["enabled"] != false || len(pp["trusted"].([]any)) != 2 {
+	if pp := objOf(t, objOf(t, m, "network"), "proxy_protocol"); pp["enabled"] != false || len(pp["trusted"].([]any)) != 2 {
 		t.Fatalf("sources while off: %v", pp)
 	}
 	put(200, map[string]any{"proxy_protocol": map[string]any{"trusted": []string{}}})

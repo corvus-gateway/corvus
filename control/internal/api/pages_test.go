@@ -15,11 +15,6 @@ import (
 	"corvus/control/internal/store"
 )
 
-type okRunner struct{}
-
-func (okRunner) Test(context.Context, string) (string, error) { return "ok", nil }
-func (okRunner) Reload() error                                { return nil }
-
 func (e *testEnv) session(email, role string) string {
 	e.t.Helper()
 	ctx := context.Background()
@@ -84,7 +79,7 @@ func TestCustomPagesSaveAndReset(t *testing.T) {
 	p := compiler.Paths{DataDir: dir, LuaDir: "/opt/corvus/lua", HTMLDir: filepath.ToSlash(html), MimeTypes: "mime.types",
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
 	e.s.Paths = p
-	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: okRunner{}, Dir: filepath.Join(dir, "nginx")}
+	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &fakeGW{}, Dir: filepath.Join(dir, "nginx")}
 	operator := e.session("op@example.com", "operator")
 
 	custom := "<!doctype html><h1>Down {{STATUS}} {{RID}}</h1>"
@@ -143,7 +138,7 @@ func TestUnknownHostsSave(t *testing.T) {
 	p := compiler.Paths{DataDir: dir, LuaDir: "/opt/corvus/lua", HTMLDir: "/opt/corvus/html", MimeTypes: "mime.types",
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
 	e.s.Paths = p
-	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: okRunner{}, Dir: filepath.Join(dir, "nginx")}
+	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &fakeGW{}, Dir: filepath.Join(dir, "nginx")}
 	operator := e.session("op@example.com", "operator")
 
 	w, m := e.do("PUT", "/api/settings/unknown-hosts", map[string]string{"mode": "redirect", "redirect_url": "https://Example.com/start"}, withCookie(operator), withCSRF())

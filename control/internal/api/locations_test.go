@@ -13,28 +13,27 @@ import (
 // Location snippets are raw nginx configuration: only administrators may change them;
 // operators may still edit the other location fields.
 func TestLocationsAdvancedAllowed(t *testing.T) {
-	type wrapped struct{ r *http.Request }
-	req := func(role string) wrapped {
+	req := func(role string) *http.Request {
 		r := httptest.NewRequest("PUT", "/api/proxy-hosts/1", nil)
-		return wrapped{r.WithContext(context.WithValue(r.Context(), ctxKey{}, &store.User{Role: role}))}
+		return r.WithContext(context.WithValue(r.Context(), ctxKey{}, &store.User{Role: role}))
 	}
 	before := []store.Location{{Path: "/api", ForwardHost: "a", ForwardPort: 80, AdvancedConfig: "proxy_read_timeout 5s;"}}
 	same := []store.Location{{Path: "/api", ForwardHost: "b", ForwardPort: 81, AdvancedConfig: " proxy_read_timeout 5s; "}, {Path: "/x", ForwardHost: "x", ForwardPort: 80}}
 	changed := []store.Location{{Path: "/api", ForwardHost: "a", ForwardPort: 80, AdvancedConfig: "proxy_read_timeout 9s;"}}
 	moved := []store.Location{{Path: "/other", ForwardHost: "a", ForwardPort: 80, AdvancedConfig: "proxy_read_timeout 5s;"}}
-	if err := locationsAdvancedAllowed(req("operator").r, before, same); err != nil {
+	if err := locationsAdvancedAllowed(req("operator"), before, same); err != nil {
 		t.Errorf("operator, snippet unchanged: %v", err)
 	}
 	plain := []store.Location{{Path: "/plain", ForwardHost: "a", ForwardPort: 80}}
-	if err := locationsAdvancedAllowed(req("operator").r, plain, nil); err != nil {
+	if err := locationsAdvancedAllowed(req("operator"), plain, nil); err != nil {
 		t.Errorf("operator, location without a snippet removed: %v", err)
 	}
 	cleared := []store.Location{{Path: "/api", ForwardHost: "a", ForwardPort: 80}}
 	for _, after := range [][]store.Location{changed, moved, cleared, nil} {
-		if err := locationsAdvancedAllowed(req("operator").r, before, after); err == nil {
+		if err := locationsAdvancedAllowed(req("operator"), before, after); err == nil {
 			t.Errorf("operator changed a snippet: %+v", after)
 		}
-		if err := locationsAdvancedAllowed(req("admin").r, before, after); err != nil {
+		if err := locationsAdvancedAllowed(req("admin"), before, after); err != nil {
 			t.Errorf("admin: %v", err)
 		}
 	}

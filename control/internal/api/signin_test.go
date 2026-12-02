@@ -117,7 +117,7 @@ func TestProxyHostLoginAPI(t *testing.T) {
 		}
 		return b
 	}
-	m := zsObj(t, e.must(201, "POST", "/api/proxy-hosts", host(map[string]any{"enabled": true, "mode": "pin", "pin": "4711"})), "proxy_host")
+	m := objOf(t, e.must(201, "POST", "/api/proxy-hosts", host(map[string]any{"enabled": true, "mode": "pin", "pin": "4711"})), "proxy_host")
 	hid := id(m)
 	l := m["login"].(map[string]any)
 	if l["pin_set"] != true || l["session_hours"] != float64(168) || l["mode"] != "pin" {
@@ -169,7 +169,7 @@ func TestProxyHostLoginAPI(t *testing.T) {
 		"login": map[string]any{"enabled": true, "mode": "pin"}})
 
 	// users mode with exclusions (normalized: trimmed, duplicates dropped)
-	m = zsObj(t, e.must(200, "PUT", path, host(map[string]any{"enabled": true, "mode": "users", "group_ids": []int64{gid, gid},
+	m = objOf(t, e.must(200, "PUT", path, host(map[string]any{"enabled": true, "mode": "users", "group_ids": []int64{gid, gid},
 		"exclude_paths": []string{" /api/", "/api/", "/webhook"}, "pass_user": true})), "proxy_host")
 	l = m["login"].(map[string]any)
 	if fmt.Sprint(l["group_ids"]) != fmt.Sprintf("[%d]", gid) || fmt.Sprint(l["exclude_paths"]) != "[/api/ /webhook]" || l["pass_user"] != true {

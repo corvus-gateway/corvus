@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -146,17 +147,12 @@ func TestTokenCreateAndVerify(t *testing.T) {
 	if w, _ := e.do("GET", "/api/auth/me", nil, withBearer(tok)); w.Code != 401 {
 		t.Fatalf("deleted token still works: %d", w.Code)
 	}
-	actions := map[string]bool{}
-	list, _ = e.s.Store.ListAudit(context.Background(), 20)
-	for _, a := range list {
-		actions[a.Action] = true
-	}
-	if !actions["token.create"] || !actions["token.delete"] {
-		t.Fatalf("token audit entries missing: %v", actions)
+	if auditCount(t, e.s, "token.create") == 0 || auditCount(t, e.s, "token.delete") == 0 {
+		t.Fatalf("token audit entries missing: %v", auditActions(t, e))
 	}
 }
 
-func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestTokenExpiry(t *testing.T) {
 	e := newTestEnv(t)

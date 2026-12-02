@@ -21,7 +21,7 @@ func TestProxyHostStaticPageAPI(t *testing.T) {
 	e := newFullEnv(t)
 	ctx := context.Background()
 	// old shape: a forward host, content "forward" and an empty page
-	m := zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+	m := objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 		"domains": []string{"old.example.com"}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8080,
 	}), "proxy_host")
 	if m["content"] != "forward" || m["page"].(map[string]any)["template"] != "" {
@@ -34,7 +34,7 @@ func TestProxyHostStaticPageAPI(t *testing.T) {
 	}
 
 	// a page host without a forward target
-	m = zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+	m = objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 		"domains": []string{"maint.example.com"}, "content": "page",
 		"page": map[string]any{"template": "maintenance", "message": "Back at 18:00"},
 	}), "proxy_host")
@@ -109,7 +109,7 @@ func TestProxyHostStaticPageAPI(t *testing.T) {
 
 	// back to forward mode: the forward target is required again, the page is kept
 	e.must(422, "PUT", path, map[string]any{"domains": []string{"maint.example.com"}, "content": "forward"})
-	m = zsObj(t, e.must(200, "PUT", path, map[string]any{"domains": []string{"maint.example.com"}, "content": "forward",
+	m = objOf(t, e.must(200, "PUT", path, map[string]any{"domains": []string{"maint.example.com"}, "content": "forward",
 		"forward_host": "app", "forward_port": 8080}), "proxy_host")
 	if m["content"] != "forward" || m["page"].(map[string]any)["template"] != "custom" {
 		t.Fatalf("switched back: %v", m)
@@ -136,7 +136,7 @@ func TestProxyHostPageHTMLInList(t *testing.T) {
 	e := newFullEnv(t)
 	ctx := context.Background()
 	html := "<!doctype html><h1>Own page</h1>" + strings.Repeat("x", 50*1024)
-	m := zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+	m := objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 		"domains": []string{"own.example.com"}, "content": "page", "page": map[string]any{"template": "custom", "html": html},
 	}), "proxy_host")
 	ph := id(m)

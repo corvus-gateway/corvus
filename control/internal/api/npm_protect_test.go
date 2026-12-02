@@ -59,7 +59,7 @@ func TestNPMImportKeepsProtection(t *testing.T) {
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
 	e.s.Paths = p
 	e.s.NPMImportDir = root
-	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &countRunner{}, Dir: filepath.Join(dir, "nginx")}
+	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &fakeGW{}, Dir: filepath.Join(dir, "nginx")}
 
 	w, _ := e.do("POST", "/api/import/npm/apply", map[string]any{}, withCookie(e.cookie), withCSRF())
 	if w.Code != 200 {

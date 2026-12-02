@@ -47,12 +47,12 @@ func TestSecSecurityRulesCRUD(t *testing.T) {
 
 	// create two rules (operator), one scoped to a host
 	ph := e.must(201, "POST", "/api/proxy-hosts", map[string]any{"domains": []string{"r.example.com"}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8080})
-	hostID := id(zsObj(t, ph, "proxy_host"))
+	hostID := id(objOf(t, ph, "proxy_host"))
 	w, m := e.zsAs(op, "POST", "/api/security-rules", zsRule("block office", "block", "10.0.0.0/8"))
 	if w.Code != 201 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
-	r1 := zsObj(t, m, "rule")
+	r1 := objOf(t, m, "rule")
 	id1 := id(r1)
 	if r1["enabled"] != true || r1["status_code"].(float64) != 403 || r1["scope"] != "all" || m["version"] == nil {
 		t.Fatalf("created: %v", r1)
@@ -60,7 +60,7 @@ func TestSecSecurityRulesCRUD(t *testing.T) {
 	scoped := zsRule("log host", "log", "192.0.2.0/24")
 	scoped["scope"], scoped["host_ids"], scoped["enabled"] = "hosts", []int64{hostID, hostID}, false
 	m = e.must(201, "POST", "/api/security-rules", scoped)
-	r2 := zsObj(t, m, "rule")
+	r2 := objOf(t, m, "rule")
 	id2 := id(r2)
 	if r2["enabled"] != false || len(r2["host_ids"].([]any)) != 1 {
 		t.Fatalf("scoped: %v", r2)
@@ -107,7 +107,7 @@ func TestSecSecurityRulesCRUD(t *testing.T) {
 	upd["status_code"] = 444
 	upd["id"], upd["position"], upd["hits_24h"] = 12345, 7, 99 // read-only fields are accepted and ignored
 	m = e.must(200, "PUT", fmt.Sprintf("/api/security-rules/%d", id1), upd)
-	r1 = zsObj(t, m, "rule")
+	r1 = objOf(t, m, "rule")
 	if r1["name"] != "block office 2" || r1["status_code"].(float64) != 444 || id(r1) != id1 || r1["enabled"] != true {
 		t.Fatalf("updated: %v", r1)
 	}
@@ -135,7 +135,7 @@ func TestSecSecurityRulesCRUD(t *testing.T) {
 	if l := e.zsList("/api/security-rules"); len(l) != 1 {
 		t.Fatalf("after delete: %v", l)
 	}
-	a := zsAudit(t, e)
+	a := auditActions(t, e.testEnv)
 	for act, n := range map[string]int{"security_rule.create": 2, "security_rule.update": 1, "security_rule.reorder": 1, "security_rule.delete": 1} {
 		if zsCount(a, act) != n {
 			t.Errorf("audit %s: %d", act, zsCount(a, act))
@@ -220,10 +220,10 @@ func TestSecGeoIP(t *testing.T) {
 	}
 	g.err = errors.New("download failed: HTTP 404")
 	m = e.must(502, "POST", "/api/security-rules/geoip/refresh", nil)
-	if m["error"] != "geoip_failed" || !strings.Contains(m["message"].(string), "HTTP 404") || zsObj(t, m, "status")["source"] != "db-ip" {
+	if m["error"] != "geoip_failed" || !strings.Contains(m["message"].(string), "HTTP 404") || objOf(t, m, "status")["source"] != "db-ip" {
 		t.Fatalf("failed refresh: %v", m)
 	}
-	if n := zsCount(zsAudit(t, e), "geoip.refresh"); n != 2 {
+	if n := auditCount(t, e.s, "geoip.refresh"); n != 2 {
 		t.Fatalf("audited refreshes: %d", n)
 	}
 }
@@ -243,7 +243,7 @@ func TestSecIPLists(t *testing.T) {
 	viewer := e.as("viewer")
 
 	m := e.must(201, "POST", "/api/ip-lists", map[string]any{"name": "office", "items": []string{"10.0.0.1", "10.1.0.0/16"}})
-	l := zsObj(t, m, "ip_list")
+	l := objOf(t, m, "ip_list")
 	lid := id(l)
 	if l["kind"] != "ip" || len(l["items"].([]any)) != 2 {
 		t.Fatalf("created: %v", l)
@@ -257,7 +257,7 @@ func TestSecIPLists(t *testing.T) {
 	e.must(404, "PUT", "/api/ip-lists/999", map[string]any{"name": "x"})
 	// a static list edited into a plain list keeps working; the kind follows the stored one
 	m = e.must(200, "PUT", fmt.Sprintf("/api/ip-lists/%d", lid), map[string]any{"name": "office2", "items": []string{"10.0.0.2"}})
-	if l := zsObj(t, m, "ip_list"); l["name"] != "office2" || l["kind"] != "ip" || len(l["items"].([]any)) != 1 {
+	if l := objOf(t, m, "ip_list"); l["name"] != "office2" || l["kind"] != "ip" || len(l["items"].([]any)) != 1 {
 		t.Fatalf("updated: %v", l)
 	}
 
@@ -270,11 +270,11 @@ func TestSecIPLists(t *testing.T) {
 	// it takes the submitted entries again
 	m = e.must(200, "PUT", fmt.Sprintf("/api/ip-lists/%d", lid), map[string]any{"name": "office2", "source_url": "https://feeds.example.com/ips.txt",
 		"items": []string{"10.9.9.9"}})
-	if l := zsObj(t, m, "ip_list"); len(l["items"].([]any)) != 0 || l["source_url"] != "https://feeds.example.com/ips.txt" {
+	if l := objOf(t, m, "ip_list"); len(l["items"].([]any)) != 0 || l["source_url"] != "https://feeds.example.com/ips.txt" {
 		t.Fatalf("to feed: %v", l)
 	}
 	m = e.must(200, "PUT", fmt.Sprintf("/api/ip-lists/%d", lid), map[string]any{"name": "office2", "items": []string{"10.0.0.3"}})
-	if l := zsObj(t, m, "ip_list"); l["source_url"] != "" || len(l["items"].([]any)) != 1 || l["items"].([]any)[0] != "10.0.0.3/32" {
+	if l := objOf(t, m, "ip_list"); l["source_url"] != "" || len(l["items"].([]any)) != 1 || l["items"].([]any)[0] != "10.0.0.3/32" {
 		t.Fatalf("back to static: %v", l)
 	}
 
@@ -308,14 +308,14 @@ func TestSecIPLists(t *testing.T) {
 	if !strings.Contains(m["message"].(string), "used by 1 security rule") {
 		t.Fatalf("in use: %v", m)
 	}
-	e.must(200, "DELETE", fmt.Sprintf("/api/security-rules/%d", id(zsObj(t, rm, "rule"))), nil)
+	e.must(200, "DELETE", fmt.Sprintf("/api/security-rules/%d", id(objOf(t, rm, "rule"))), nil)
 	if w, _ := e.zsAs(viewer, "DELETE", fmt.Sprintf("/api/ip-lists/%d", lid), nil); w.Code != 403 {
 		t.Fatalf("viewer delete: %d", w.Code)
 	}
 	e.must(200, "DELETE", fmt.Sprintf("/api/ip-lists/%d", lid), nil)
 	e.must(404, "DELETE", fmt.Sprintf("/api/ip-lists/%d", lid), nil)
 	e.must(400, "DELETE", "/api/ip-lists/abc", nil)
-	if zsCount(zsAudit(t, e), "ip_list.delete") != 1 {
+	if auditCount(t, e.s, "ip_list.delete") != 1 {
 		t.Fatal("delete not audited")
 	}
 }

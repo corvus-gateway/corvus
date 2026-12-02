@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,8 +68,7 @@ func TestZZHRuleTemplates(t *testing.T) {
 
 	rules := newZZHRules(t, e.s.Store)
 	e.s.Rules = rules
-	code, l := e.zzhAs(viewer, "GET", "/api/rule-templates", nil)
-	_ = l
+	code, _ := e.zzhAs(viewer, "GET", "/api/rule-templates", nil)
 	if code != 200 {
 		t.Fatalf("viewer templates: %d", code)
 	}
@@ -87,8 +87,8 @@ func TestZZHRuleTemplates(t *testing.T) {
 
 	// a rule from a template starts in log-only mode
 	m := e.must(201, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "nextjs-middleware-bypass"})
-	r := zzhObj(t, m, "rule")
-	if r["action"] != "log" || r["scope"] != "all" || !strings.Contains(r["name"].(string), "CVE-2025-29927") || zzhObj(t, m, "version")["status"] != "active" {
+	r := objOf(t, m, "rule")
+	if r["action"] != "log" || r["scope"] != "all" || !strings.Contains(r["name"].(string), "CVE-2025-29927") || objOf(t, m, "version")["status"] != "active" {
 		t.Fatalf("rule from template: %v", m)
 	}
 	if l, _ := e.s.Store.ListSecurityRules(ctx); len(l) != 1 {
@@ -101,7 +101,7 @@ func TestZZHRuleTemplates(t *testing.T) {
 	if code != 201 {
 		t.Fatalf("operator from template: %d %v", code, m)
 	}
-	if r := zzhObj(t, m, "rule"); r["action"] != "block" || r["status_code"] != float64(404) {
+	if r := objOf(t, m, "rule"); r["action"] != "block" || r["status_code"] != float64(404) {
 		t.Fatalf("scoped rule: %v", r)
 	}
 	if code, _ := e.zzhAs(viewer, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell"}); code != 403 {
@@ -116,7 +116,7 @@ func TestZZHRuleTemplates(t *testing.T) {
 	zzhHasField(t, m, "action", "invalid")
 	// the exempt placeholder must name an existing IP list
 	m = e.must(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "exempt_list_id": 999})
-	if m["error"] != "validation" || !strings.Contains(strings.Join(zzhFields(m), ","), "expression") {
+	if m["error"] != "validation" || !slices.ContainsFunc(fieldErrsOf(m), func(f fieldErr) bool { return strings.HasPrefix(f.field, "expression") }) {
 		t.Fatalf("missing exempt list: %v", m)
 	}
 	e.must(400, "POST", "/api/security-rules/from-template", map[string]any{"template": "wp2shell"})
@@ -224,10 +224,10 @@ func TestZZHPages(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("viewer pages: %d", code)
 	}
-	pages := zzhObj(t, m, "pages")
+	pages := objOf(t, m, "pages")
 	block, errPage := pages["block"].(map[string]any), pages["error"].(map[string]any)
 	if block["custom"] != false || block["html"] != "<p>built-in block</p>" || block["default_html"] != "<p>built-in block</p>" ||
-		errPage["html"] != "" || m["max_bytes"] == nil || len(m["placeholders"].([]any)) == 0 || zzhObj(t, m, "unknown_hosts")["mode"] == nil {
+		errPage["html"] != "" || m["max_bytes"] == nil || len(m["placeholders"].([]any)) == 0 || objOf(t, m, "unknown_hosts")["mode"] == nil {
 		t.Fatalf("pages: %v", m)
 	}
 
@@ -245,19 +245,19 @@ func TestZZHPages(t *testing.T) {
 	}
 
 	m = e.must(200, "PUT", "/api/settings/pages/block", map[string]any{"html": "<h1>{{STATUS}} blocked</h1>"})
-	p := zzhObj(t, m, "page")
-	if p["custom"] != true || p["html"] != "<h1>{{STATUS}} blocked</h1>" || p["default_html"] != "<p>built-in block</p>" || zzhObj(t, m, "version")["status"] != "active" {
+	p := objOf(t, m, "page")
+	if p["custom"] != true || p["html"] != "<h1>{{STATUS}} blocked</h1>" || p["default_html"] != "<p>built-in block</p>" || objOf(t, m, "version")["status"] != "active" {
 		t.Fatalf("put page: %v", m)
 	}
 	m = e.must(200, "PUT", "/api/settings/pages/error", map[string]any{"html": "<h1>oops</h1>"})
-	if zzhObj(t, m, "page")["html"] != "<h1>oops</h1>" {
+	if objOf(t, m, "page")["html"] != "<h1>oops</h1>" {
 		t.Fatalf("put error page: %v", m)
 	}
 	if cp, _ := e.s.Store.CustomPages(ctx); cp.Block != "<h1>{{STATUS}} blocked</h1>" || cp.Error != "<h1>oops</h1>" {
 		t.Fatalf("stored pages: %+v", cp)
 	}
 	m = e.must(200, "POST", "/api/settings/pages/block/reset", nil)
-	if p := zzhObj(t, m, "page"); p["custom"] != false || p["html"] != "<p>built-in block</p>" {
+	if p := objOf(t, m, "page"); p["custom"] != false || p["html"] != "<p>built-in block</p>" {
 		t.Fatalf("reset: %v", p)
 	}
 	if cp, _ := e.s.Store.CustomPages(ctx); cp.Block != "" || cp.Error != "<h1>oops</h1>" {
@@ -309,14 +309,14 @@ func TestZZHUnknownHosts(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("operator redirect: %d %v", code, m)
 	}
-	if u := zzhObj(t, m, "unknown_hosts"); u["redirect_url"] != "https://www.example.com/landing" {
+	if u := objOf(t, m, "unknown_hosts"); u["redirect_url"] != "https://www.example.com/landing" {
 		t.Fatalf("normalized: %v", u)
 	}
 	if u, _ := e.s.Store.UnknownHosts(ctx); u.Mode != "redirect" || u.RedirectURL != "https://www.example.com/landing" {
 		t.Fatalf("stored: %+v", u)
 	}
 	m = e.must(200, "PUT", "/api/settings/unknown-hosts", map[string]any{"mode": "close", "redirect_url": "https://ignored.example.com"})
-	if u := zzhObj(t, m, "unknown_hosts"); u["mode"] != "close" || u["redirect_url"] != "" {
+	if u := objOf(t, m, "unknown_hosts"); u["mode"] != "close" || u["redirect_url"] != "" {
 		t.Fatalf("close: %v", u)
 	}
 	if !e.zzhAudited("unknown_hosts.update") {

@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -141,22 +142,6 @@ func zaCookie(w *httptest.ResponseRecorder, name string) *http.Cookie {
 	return nil
 }
 
-// zaAudited counts audit entries with action.
-func zaAudited(t *testing.T, s *Server, action string) int {
-	t.Helper()
-	list, err := s.Store.ListAudit(context.Background(), 1000)
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := 0
-	for _, a := range list {
-		if a.Action == action {
-			n++
-		}
-	}
-	return n
-}
-
 // zaRemote sets the client address of a request.
 func zaRemote(addr string) reqOpt { return func(r *http.Request) { r.RemoteAddr = addr } }
 
@@ -168,11 +153,7 @@ func zaRawBody(b string) reqOpt {
 	return func(r *http.Request) {
 		r.Body = http.NoBody
 		if b != "" {
-			r.Body = zaNopCloser{strings.NewReader(b)}
+			r.Body = io.NopCloser(strings.NewReader(b))
 		}
 	}
 }
-
-type zaNopCloser struct{ *strings.Reader }
-
-func (zaNopCloser) Close() error { return nil }

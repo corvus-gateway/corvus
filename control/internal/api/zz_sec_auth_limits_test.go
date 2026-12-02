@@ -46,7 +46,7 @@ func TestZZSignInInputLimits(t *testing.T) {
 			t.Fatalf("oversized MFA login: %d %v", w.Code, m)
 		}
 	}
-	if n := zaAudited(t, e.s, "auth.login_failed"); n != 0 {
+	if n := auditCount(t, e.s, "auth.login_failed"); n != 0 {
 		t.Fatalf("oversized input audited %d times", n)
 	}
 }
@@ -73,7 +73,7 @@ func TestZZLockedAccountCountsAgainstAddress(t *testing.T) {
 			t.Fatalf("blocked address %d: %d %v", i, code, m)
 		}
 	}
-	if n := zaAudited(t, e.s, "auth.login_locked"); n != 3 {
+	if n := auditCount(t, e.s, "auth.login_locked"); n != 3 {
 		t.Fatalf("auth.login_locked audited %d times", n)
 	}
 }
@@ -172,7 +172,7 @@ func TestZZMFADisableChecksBoth(t *testing.T) {
 	if got, _ := e.s.Store.UserByID(ctx, u.ID); got.MFAEnabled {
 		t.Fatal("MFA still on")
 	}
-	if zaAudited(t, e.s, "auth.mfa_disable_failed") != 3 {
+	if auditCount(t, e.s, "auth.mfa_disable_failed") != 3 {
 		t.Fatal("failures not audited")
 	}
 }
@@ -184,7 +184,7 @@ func TestZZPurgeRemovesOldAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.s.purge(ctx)
-	if n := zaAudited(t, e.s, "recent"); n != 1 {
+	if n := auditCount(t, e.s, "recent"); n != 1 {
 		t.Fatalf("recent entry removed: %d", n)
 	}
 }

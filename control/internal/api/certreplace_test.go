@@ -40,11 +40,6 @@ func selfSigned(t *testing.T, serial int64, notAfter time.Time, names ...string)
 		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kb}))
 }
 
-type countRunner struct{ reloads int }
-
-func (f *countRunner) Test(context.Context, string) (string, error) { return "ok", nil }
-func (f *countRunner) Reload() error                                { f.reloads++; return nil }
-
 // Rejections happen before anything is deployed: unknown ID, ACME certificate, a key
 // that does not match.
 func TestReplaceCertificateRejects(t *testing.T) {
@@ -85,7 +80,7 @@ func TestReplaceCertificate(t *testing.T) {
 	dir := t.TempDir()
 	p := compiler.Paths{DataDir: filepath.ToSlash(dir), LuaDir: "/opt/corvus/lua", HTMLDir: "/opt/corvus/html", MimeTypes: "mime.types",
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
-	runner := &countRunner{}
+	runner := &fakeGW{}
 	e.s.Paths = p
 	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: runner, Dir: filepath.Join(dir, "nginx")}
 

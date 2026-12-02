@@ -21,19 +21,19 @@ func TestZZHWaitrooms(t *testing.T) {
 	viewer := e.as("viewer")
 
 	m := e.must(201, "POST", "/api/waitrooms", map[string]any{"name": " Shop ", "capacity": 50})
-	wr := zzhObj(t, m, "waitroom")
+	wr := objOf(t, m, "waitroom")
 	wid := id(wr)
 	if wr["name"] != "shop" || wr["active_ttl"] != float64(120) || wr["grant_ttl"] != float64(30) || wr["queue_ttl"] != float64(300) ||
 		wr["refresh"] != float64(15) || wr["fail_mode"] != "open" || wr["max_queue"] != float64(100000) || wr["max_new_per_ip"] != float64(60) ||
 		wr["enabled"] != true {
 		t.Fatalf("defaults: %v", wr)
 	}
-	if zzhObj(t, m, "version")["status"] != "active" {
+	if objOf(t, m, "version")["status"] != "active" {
 		t.Fatalf("not deployed: %v", m)
 	}
 	m = e.must(201, "POST", "/api/waitrooms", map[string]any{"name": "tickets", "capacity": 5, "enabled": false, "active_ttl": 600,
 		"grant_ttl": 60, "queue_ttl": 300, "refresh": 20, "admit_rate": 3, "fail_mode": "closed", "max_queue": 0, "max_new_per_ip": 0, "bind_ip": true})
-	tk := zzhObj(t, m, "waitroom")
+	tk := objOf(t, m, "waitroom")
 	if tk["max_queue"] != float64(0) || tk["max_new_per_ip"] != float64(0) || tk["bind_ip"] != true || tk["enabled"] != false || tk["fail_mode"] != "closed" {
 		t.Fatalf("explicit values: %v", tk)
 	}
@@ -41,9 +41,8 @@ func TestZZHWaitrooms(t *testing.T) {
 	m = e.must(422, "POST", "/api/waitrooms", map[string]any{"name": "shop", "capacity": 1})
 	zzhHasField(t, m, "name", "duplicate")
 	m = e.must(422, "POST", "/api/waitrooms", map[string]any{"name": "Bad Name!", "capacity": 0, "refresh": 100, "fail_mode": "maybe"})
-	for _, f := range []string{"name:invalid", "capacity:range", "refresh:too_long", "fail_mode:invalid"} {
-		p := strings.SplitN(f, ":", 2)
-		zzhHasField(t, m, p[0], p[1])
+	for _, f := range []fieldErr{{"name", "invalid"}, {"capacity", "range"}, {"refresh", "too_long"}, {"fail_mode", "invalid"}} {
+		zzhHasField(t, m, f.field, f.code)
 	}
 	e.must(400, "POST", "/api/waitrooms", map[string]any{"name": 1})
 
@@ -66,7 +65,7 @@ func TestZZHWaitrooms(t *testing.T) {
 	m = e.must(422, "PUT", zzhPath("/api/waitrooms", wid), map[string]any{"name": "shop", "capacity": -1})
 	zzhHasField(t, m, "capacity", "range")
 	m = e.must(200, "PUT", zzhPath("/api/waitrooms", wid), map[string]any{"name": "shop", "capacity": 75, "admit_rate": 10})
-	if w := zzhObj(t, m, "waitroom"); w["capacity"] != float64(75) || w["admit_rate"] != float64(10) {
+	if w := objOf(t, m, "waitroom"); w["capacity"] != float64(75) || w["admit_rate"] != float64(10) {
 		t.Fatalf("update: %v", w)
 	}
 	if w, _ := e.s.Store.WaitroomByID(ctx, wid); w.Capacity != 75 {
@@ -144,15 +143,15 @@ func TestZZHCertificates(t *testing.T) {
 	// replace in place: same id, new pair; the name is kept unless given
 	hid := e.zzhCreateHost(zzhWith(zzhHost("c.example.com"), "certificate_id", cid, "ssl_forced", true))
 	m = e.must(200, "PUT", zzhPath("/api/certificates", cid), map[string]any{"certificate": otherPEM, "private_key": otherKey})
-	rc := zzhObj(t, m, "certificate")
-	if id(rc) != cid || rc["name"] != "c.example.com" || rc["domains"].([]any)[0] != "other.example.com" || zzhObj(t, m, "version")["status"] != "active" {
+	rc := objOf(t, m, "certificate")
+	if id(rc) != cid || rc["name"] != "c.example.com" || rc["domains"].([]any)[0] != "other.example.com" || objOf(t, m, "version")["status"] != "active" {
 		t.Fatalf("replace: %v", m)
 	}
 	if b, _ := os.ReadFile(filepath.Join(e.s.Paths.CertDir(cid), "fullchain.pem")); string(b) != otherPEM {
 		t.Fatal("certificate file not replaced")
 	}
 	m = e.must(200, "PUT", zzhPath("/api/certificates", cid), map[string]any{"name": "Renamed", "certificate": certPEM, "private_key": keyPEM})
-	if zzhObj(t, m, "certificate")["name"] != "Renamed" {
+	if objOf(t, m, "certificate")["name"] != "Renamed" {
 		t.Fatalf("replace with name: %v", m)
 	}
 	m = e.must(422, "PUT", zzhPath("/api/certificates", cid), map[string]any{"certificate": "junk", "private_key": "junk"})
@@ -338,7 +337,7 @@ func TestZZHRedirectionHosts(t *testing.T) {
 	}
 
 	m := e.must(201, "POST", "/api/redirection-hosts", body("old.example.com", "notes", "moved"))
-	rh := zzhObj(t, m, "redirection_host")
+	rh := objOf(t, m, "redirection_host")
 	rid := id(rh)
 	if rh["forward_scheme"] != "auto" || rh["http_code"] != float64(301) || rh["preserve_path"] != true || rh["block_exploits"] != true ||
 		rh["forward_domain"] != "target.example.org/path" || rh["notes"] != "moved" || m["certificate"] != nil {
@@ -376,7 +375,7 @@ func TestZZHRedirectionHosts(t *testing.T) {
 	// update
 	m = e.must(200, "PUT", zzhPath("/api/redirection-hosts", rid), body("old.example.com", "http_code", 308, "preserve_path", false,
 		"forward_scheme", "https", "enabled", false, "http2", false, "block_exploits", false))
-	rh = zzhObj(t, m, "redirection_host")
+	rh = objOf(t, m, "redirection_host")
 	if rh["http_code"] != float64(308) || rh["preserve_path"] != false || rh["enabled"] != false || rh["notes"] != "moved" {
 		t.Fatalf("update: %v", rh)
 	}
@@ -433,12 +432,12 @@ func TestZZHRedirectionHosts(t *testing.T) {
 	rec := &startRecorder{}
 	e.s.ACME = rec
 	m = e.must(201, "POST", "/api/redirection-hosts", body("le.example.com", "certificate_request", map[string]any{"email": "ops@example.com"}))
-	cert := zzhObj(t, m, "certificate")
-	if zzhObj(t, m, "redirection_host")["certificate_id"] != float64(id(cert)) || len(rec.started) != 1 || cert["status"] != "pending" {
+	cert := objOf(t, m, "certificate")
+	if objOf(t, m, "redirection_host")["certificate_id"] != float64(id(cert)) || len(rec.started) != 1 || cert["status"] != "pending" {
 		t.Fatalf("redirect with order: %v %v", m, rec.started)
 	}
 	m = e.must(200, "PUT", zzhPath("/api/redirection-hosts", rid), body("old.example.com", "certificate_request", map[string]any{"email": "ops@example.com"}, "ssl_forced", true))
-	if zzhObj(t, m, "redirection_host")["certificate_id"] != float64(id(zzhObj(t, m, "certificate"))) || len(rec.started) != 2 {
+	if objOf(t, m, "redirection_host")["certificate_id"] != float64(id(objOf(t, m, "certificate"))) || len(rec.started) != 2 {
 		t.Fatalf("update with order: %v", m)
 	}
 	m = e.must(422, "POST", "/api/redirection-hosts", body("le2.example.com", "certificate_request", map[string]any{"email": "bad"}))
@@ -466,12 +465,12 @@ func TestZZHStreams(t *testing.T) {
 	viewer := e.as("viewer")
 
 	m := e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "forward_host": " DB ", "forward_port": 5432, "notes": "pg"})
-	s := zzhObj(t, m, "stream")
+	s := objOf(t, m, "stream")
 	sid := id(s)
 	if s["tcp_forwarding"] != true || s["udp_forwarding"] != false || s["enabled"] != true || s["forward_host"] != "db" || s["notes"] != "pg" {
 		t.Fatalf("create: %v", s)
 	}
-	if zzhObj(t, m, "version")["status"] != "active" {
+	if objOf(t, m, "version")["status"] != "active" {
 		t.Fatalf("not deployed: %v", m)
 	}
 	if got := e.must(200, "GET", zzhPath("/api/streams", sid), nil); got["incoming_port"] != float64(5432) {
@@ -493,7 +492,7 @@ func TestZZHStreams(t *testing.T) {
 	m = e.must(422, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "forward_host": "x", "forward_port": 1})
 	zzhHasField(t, m, "incoming_port", "conflict")
 	// UDP on the same port does not conflict with TCP
-	udp := id(zzhObj(t, e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "tcp_forwarding": false, "udp_forwarding": true,
+	udp := id(objOf(t, e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "tcp_forwarding": false, "udp_forwarding": true,
 		"forward_host": "10.0.0.5", "forward_port": 53}), "stream"))
 	m = e.must(422, "POST", "/api/streams", map[string]any{"incoming_port": 6000, "forward_host": "x", "forward_port": 1, "certificate_id": 999})
 	zzhHasField(t, m, "certificate_id", "not_found")
@@ -508,7 +507,7 @@ func TestZZHStreams(t *testing.T) {
 	certPEM, keyPEM := selfSigned(t, 20, time.Now().Add(30*24*time.Hour), "tls.example.com")
 	cid := id(e.must(201, "POST", "/api/certificates", map[string]any{"certificate": certPEM, "private_key": keyPEM}))
 	m = e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 6443, "forward_host": "app", "forward_port": 6443, "certificate_id": cid})
-	if zzhObj(t, m, "stream")["certificate_id"] != float64(cid) {
+	if objOf(t, m, "stream")["certificate_id"] != float64(cid) {
 		t.Fatalf("stream with certificate: %v", m)
 	}
 	if code, _ := e.call("DELETE", zzhPath("/api/certificates", cid), nil); code != 409 {
@@ -517,7 +516,7 @@ func TestZZHStreams(t *testing.T) {
 
 	// update
 	m = e.must(200, "PUT", zzhPath("/api/streams", sid), map[string]any{"incoming_port": 5433, "forward_host": "db", "forward_port": 5433, "enabled": false})
-	if s := zzhObj(t, m, "stream"); s["incoming_port"] != float64(5433) || s["enabled"] != false || s["notes"] != "pg" {
+	if s := objOf(t, m, "stream"); s["incoming_port"] != float64(5433) || s["enabled"] != false || s["notes"] != "pg" {
 		t.Fatalf("update: %v", s)
 	}
 	if st, _ := e.s.Store.StreamByID(ctx, sid); st.IncomingPort != 5433 || st.Enabled {

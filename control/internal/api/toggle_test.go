@@ -46,7 +46,7 @@ func TestPatchEnabled(t *testing.T) {
 	e := newFullEnv(t)
 	viewer := e.as("viewer")
 
-	ph := zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+	ph := objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 		"domains": []string{"p.example.com"}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8080,
 	}), "proxy_host")
 	pid := id(ph)
@@ -57,7 +57,7 @@ func TestPatchEnabled(t *testing.T) {
 
 	reloads := e.runner.reloads
 	m := e.must(200, "PATCH", fmt.Sprintf("/api/proxy-hosts/%d", pid), map[string]any{"enabled": false})
-	got := zsObj(t, m, "proxy_host")
+	got := objOf(t, m, "proxy_host")
 	if got["enabled"] != false || got["forward_port"].(float64) != 9090 || got["notes"] != "edited elsewhere" || m["version"] == nil {
 		t.Fatalf("patched host: %v", m)
 	}
@@ -74,34 +74,34 @@ func TestPatchEnabled(t *testing.T) {
 	e.must(404, "PATCH", "/api/proxy-hosts/9999", map[string]any{"enabled": true})
 	e.must(422, "PATCH", fmt.Sprintf("/api/proxy-hosts/%d", pid), map[string]any{})
 
-	rh := zsObj(t, e.must(201, "POST", "/api/redirection-hosts", map[string]any{
+	rh := objOf(t, e.must(201, "POST", "/api/redirection-hosts", map[string]any{
 		"domains": []string{"old.example.com"}, "forward_domain": "new.example.com", "http_code": 301,
 	}), "redirection_host")
 	m = e.must(200, "PATCH", fmt.Sprintf("/api/redirection-hosts/%d", id(rh)), map[string]any{"enabled": false})
-	if got := zsObj(t, m, "redirection_host"); got["enabled"] != false || got["forward_domain"] != "new.example.com" {
+	if got := objOf(t, m, "redirection_host"); got["enabled"] != false || got["forward_domain"] != "new.example.com" {
 		t.Fatalf("patched redirect: %v", m)
 	}
 
 	// streams: enabling is checked like an update (two enabled streams can't share a port)
-	s1 := zsObj(t, e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "forward_host": "db", "forward_port": 5432}), "stream")
-	s2 := zsObj(t, e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "forward_host": "db2", "forward_port": 5432, "enabled": false}), "stream")
+	s1 := objOf(t, e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "forward_host": "db", "forward_port": 5432}), "stream")
+	s2 := objOf(t, e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 5432, "forward_host": "db2", "forward_port": 5432, "enabled": false}), "stream")
 	m = e.must(422, "PATCH", fmt.Sprintf("/api/streams/%d", id(s2)), map[string]any{"enabled": true})
 	if zsField(m) != "incoming_port" {
 		t.Fatalf("port conflict: %v", m)
 	}
 	e.must(200, "PATCH", fmt.Sprintf("/api/streams/%d", id(s1)), map[string]any{"enabled": false})
 	m = e.must(200, "PATCH", fmt.Sprintf("/api/streams/%d", id(s2)), map[string]any{"enabled": true})
-	if got := zsObj(t, m, "stream"); got["enabled"] != true || got["forward_host"] != "db2" {
+	if got := objOf(t, m, "stream"); got["enabled"] != true || got["forward_host"] != "db2" {
 		t.Fatalf("patched stream: %v", m)
 	}
 
-	rule := zsObj(t, e.must(201, "POST", "/api/security-rules", zsRule("office", "block", "10.0.0.0/8")), "rule")
+	rule := objOf(t, e.must(201, "POST", "/api/security-rules", zsRule("office", "block", "10.0.0.0/8")), "rule")
 	m = e.must(200, "PATCH", fmt.Sprintf("/api/security-rules/%d", id(rule)), map[string]any{"enabled": false})
-	if got := zsObj(t, m, "rule"); got["enabled"] != false || got["name"] != "office" {
+	if got := objOf(t, m, "rule"); got["enabled"] != false || got["name"] != "office" {
 		t.Fatalf("patched rule: %v", m)
 	}
 
-	audit := zsAudit(t, e)
+	audit := auditActions(t, e.testEnv)
 	for _, a := range []string{"proxy_host.update", "redirection_host.update", "stream.update", "security_rule.update"} {
 		if zsCount(audit, a) == 0 {
 			t.Errorf("no %s audit entry", a)

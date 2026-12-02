@@ -140,19 +140,6 @@ func TestDNSCredentialsAPI(t *testing.T) {
 	}
 }
 
-func auditActions(t *testing.T, e *testEnv) []string {
-	t.Helper()
-	list, err := e.s.Store.ListAudit(context.Background(), 200)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []string
-	for _, a := range list {
-		out = append(out, a.Action)
-	}
-	return out
-}
-
 const npmCredSchema = `
 CREATE TABLE user (id INTEGER PRIMARY KEY, email TEXT, is_deleted INTEGER DEFAULT 0);
 CREATE TABLE certificate (id INTEGER PRIMARY KEY, owner_user_id INTEGER, provider TEXT, nice_name TEXT, domain_names TEXT, meta TEXT, is_deleted INTEGER DEFAULT 0);
@@ -203,7 +190,7 @@ func TestNPMImportDNSCredentials(t *testing.T) {
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
 	e.s.Paths = p
 	e.s.NPMImportDir = root
-	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &countRunner{}, Dir: filepath.Join(dir, "nginx")}
+	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &fakeGW{}, Dir: filepath.Join(dir, "nginx")}
 
 	w, _ := e.do("POST", "/api/import/npm/apply", map[string]any{}, withCookie(e.cookie), withCSRF())
 	if w.Code != 200 || strings.Contains(w.Body.String(), "shared-token") {

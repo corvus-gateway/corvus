@@ -5,9 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"corvus/control/internal/auth"
 	"corvus/control/internal/npmimport"
 	"corvus/control/internal/store"
 )
@@ -56,15 +54,7 @@ func TestRedirectionHostRoutes(t *testing.T) {
 		t.Fatalf("list: %d %s", w.Code, w.Body)
 	}
 	// A viewer session (not an API token: token "last used" bookkeeping is process-global).
-	ctx := context.Background()
-	v, err := e.s.Store.CreateUser(ctx, "viewer@example.com", "Viewer", "x", "viewer")
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw := auth.RandomToken(32)
-	if err := e.s.Store.CreateSession(ctx, auth.TokenHash(raw), v.ID, time.Hour, "127.0.0.1", "test"); err != nil {
-		t.Fatal(err)
-	}
+	raw := e.session("viewer@example.com", "viewer")
 	if w, _ := e.do("GET", "/api/redirection-hosts", nil, withCookie(raw)); w.Code != 200 {
 		t.Fatalf("viewer list: %d", w.Code)
 	}

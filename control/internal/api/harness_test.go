@@ -109,16 +109,78 @@ func (e *fullEnv) must(want int, method, path string, body any) map[string]any {
 // as returns a session cookie for a new user with the given role.
 func (e *fullEnv) as(role string) string {
 	e.t.Helper()
-	ctx := context.Background()
-	u, err := e.s.Store.CreateUser(ctx, role+"@example.com", role, "x", role)
+	return e.session(role+"@example.com", role)
+}
+
+// getList sends a GET request with the given session cookie and decodes the JSON array
+// it answers with.
+func (e *testEnv) getList(path, cookie string) []map[string]any {
+	e.t.Helper()
+	w, _ := e.do("GET", path, nil, withCookie(cookie))
+	if w.Code != 200 {
+		e.t.Fatalf("GET %s: %d %s", path, w.Code, w.Body)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		e.t.Fatalf("GET %s: not a JSON array: %s", path, w.Body)
+	}
+	return out
+}
+
+// objOf returns m[key] as an object.
+func objOf(t *testing.T, m map[string]any, key string) map[string]any {
+	t.Helper()
+	o, ok := m[key].(map[string]any)
+	if !ok {
+		t.Fatalf("no object %q in %v", key, m)
+	}
+	return o
+}
+
+// fieldErr is one validation error of a 422 answer.
+type fieldErr struct{ field, code string }
+
+// fieldErrsOf returns the validation errors of a 422 answer, in order.
+func fieldErrsOf(m map[string]any) []fieldErr {
+	var out []fieldErr
+	l, _ := m["fields"].([]any)
+	for _, f := range l {
+		fm, _ := f.(map[string]any)
+		field, _ := fm["field"].(string)
+		code, _ := fm["code"].(string)
+		out = append(out, fieldErr{field, code})
+	}
+	return out
+}
+
+// auditActions returns the audit log actions, newest first.
+func auditActions(t *testing.T, e *testEnv) []string {
+	t.Helper()
+	list, err := e.s.Store.ListAudit(context.Background(), 1000)
 	if err != nil {
-		e.t.Fatal(err)
+		t.Fatal(err)
 	}
-	raw := auth.RandomToken(32)
-	if err := e.s.Store.CreateSession(ctx, auth.TokenHash(raw), u.ID, time.Hour, "127.0.0.1", "test"); err != nil {
-		e.t.Fatal(err)
+	out := make([]string, 0, len(list))
+	for _, a := range list {
+		out = append(out, a.Action)
 	}
-	return raw
+	return out
+}
+
+// auditCount counts the audit entries with action.
+func auditCount(t *testing.T, s *Server, action string) int {
+	t.Helper()
+	list, err := s.Store.ListAudit(context.Background(), 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, a := range list {
+		if a.Action == action {
+			n++
+		}
+	}
+	return n
 }
 
 // id reads a numeric "id" from a decoded object. Mutations answer with the object under

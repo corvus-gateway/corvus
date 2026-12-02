@@ -229,17 +229,7 @@ func (e *ssoEnv) me(c *http.Client) *store.User {
 
 func (e *ssoEnv) audited(action string) int {
 	e.t.Helper()
-	list, err := e.s.Store.ListAudit(context.Background(), 1000)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	n := 0
-	for _, a := range list {
-		if a.Action == action {
-			n++
-		}
-	}
-	return n
+	return auditCount(e.t, e.s, action)
 }
 
 func wantErr(t *testing.T, loc, code string) {

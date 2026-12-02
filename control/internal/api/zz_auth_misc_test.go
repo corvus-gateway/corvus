@@ -114,7 +114,7 @@ func TestZZTokenValidation(t *testing.T) {
 	if code, m := e.call("DELETE", "/api/tokens/987", nil); code != 404 || m["error"] != "not_found" {
 		t.Fatalf("delete unknown: %d %v", code, m)
 	}
-	if n := zaAudited(t, e.s, "token.create"); n != 1 {
+	if n := auditCount(t, e.s, "token.create"); n != 1 {
 		t.Fatalf("token.create audited %d times", n)
 	}
 }
@@ -176,19 +176,6 @@ func TestZZAuditDetailForTokens(t *testing.T) {
 
 // ------------------------------------------------------------------ backup & restore
 
-func zaUploadBody(t *testing.T, field string, data []byte) (io.Reader, string) {
-	t.Helper()
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	if field != "" {
-		fw, _ := mw.CreateFormFile(field, "backup.tar.gz")
-		fw.Write(data)
-	}
-	mw.WriteField("note", "x")
-	mw.Close()
-	return &body, mw.FormDataContentType()
-}
-
 func zaPost(e *testEnv, path string, body io.Reader, ctype string) (*httptest.ResponseRecorder, map[string]any) {
 	return e.do("POST", path, nil, withCookie(e.cookie), withCSRF(), func(r *http.Request) {
 		r.Body = io.NopCloser(body)
@@ -214,8 +201,11 @@ func TestZZBackupRequestErrors(t *testing.T) {
 	if w, m := zaPost(e, "/api/backup/restore", strings.NewReader(`{"a":1}`), "application/json"); w.Code != 400 || !strings.Contains(m["message"].(string), "multipart") {
 		t.Fatalf("JSON upload: %d %v", w.Code, m)
 	}
-	body, ct := zaUploadBody(t, "", nil)
-	if w, m := zaPost(e, "/api/backup/restore", body, ct); w.Code != 400 || !strings.Contains(m["message"].(string), `missing "file"`) {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	mw.WriteField("note", "x")
+	mw.Close()
+	if w, m := zaPost(e, "/api/backup/restore", &body, mw.FormDataContentType()); w.Code != 400 || !strings.Contains(m["message"].(string), `missing "file"`) {
 		t.Fatalf("upload without file: %d %v", w.Code, m)
 	}
 	// nothing to confirm

@@ -14,7 +14,7 @@ func TestClearOptionalFields(t *testing.T) {
 	m := e.must(201, "POST", "/api/users", map[string]any{"email": "op@example.com", "name": "Ops", "role": "operator", "password": "Op-passw0rd-long"})
 	uid := id(m)
 	if uid == 0 {
-		uid = id(m["user"].(map[string]any))
+		t.Fatalf("no id in %v", m)
 	}
 	path := fmt.Sprintf("/api/users/%d", uid)
 	if m = e.must(200, "PUT", path, map[string]any{"role": "viewer"}); m["name"] != "Ops" {

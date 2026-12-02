@@ -74,7 +74,7 @@ func TestSecAlertChannels(t *testing.T) {
 	if w.Code != 201 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
-	ch := zsObj(t, m, "channel")
+	ch := objOf(t, m, "channel")
 	chID := id(ch)
 	if ch["name"] != "ops" || ch["min_severity"] != "warning" || ch["enabled"] != true || len(ch["events"].([]any)) != 2 ||
 		ch["target_hint"] != "hooks.example.com/…/1234" {
@@ -94,8 +94,8 @@ func TestSecAlertChannels(t *testing.T) {
 	// a telegram channel
 	m = e.must(201, "POST", "/api/alerts/channels", map[string]any{"name": "tg", "kind": "telegram", "bot_token": "123:ABC",
 		"chat_id": "-100", "min_severity": "critical", "enabled": false, "url": "https://ignored.example.com"})
-	tgID := id(zsObj(t, m, "channel"))
-	if c := zsObj(t, m, "channel"); c["target_hint"] != "chat -100" || c["enabled"] != false {
+	tgID := id(objOf(t, m, "channel"))
+	if c := objOf(t, m, "channel"); c["target_hint"] != "chat -100" || c["enabled"] != false {
 		t.Fatalf("telegram: %v", c)
 	}
 	if tg := zsTarget(t, e, tgID); tg.URL != "" || tg.BotToken != "123:ABC" {
@@ -111,7 +111,7 @@ func TestSecAlertChannels(t *testing.T) {
 
 	// update without target fields keeps the secret and URL
 	m = e.must(200, "PUT", fmt.Sprintf("/api/alerts/channels/%d", chID), map[string]any{"name": "ops2", "enabled": false, "min_severity": "info"})
-	if c := zsObj(t, m, "channel"); c["name"] != "ops2" || c["enabled"] != false || c["min_severity"] != "info" || c["kind"] != "webhook" {
+	if c := objOf(t, m, "channel"); c["name"] != "ops2" || c["enabled"] != false || c["min_severity"] != "info" || c["kind"] != "webhook" {
 		t.Fatalf("updated: %v", c)
 	}
 	if tg := zsTarget(t, e, chID); tg.Secret != "s3cret" || tg.URL != "https://hooks.example.com/services/abcd1234" {
@@ -147,7 +147,7 @@ func TestSecAlertChannels(t *testing.T) {
 	e.must(404, "DELETE", fmt.Sprintf("/api/alerts/channels/%d", tgID), nil)
 	e.must(400, "DELETE", "/api/alerts/channels/0", nil)
 
-	a := zsAudit(t, e)
+	a := auditActions(t, e.testEnv)
 	for act, n := range map[string]int{"alert_channel.create": 2, "alert_channel.update": 2, "alert_channel.delete": 1} {
 		if zsCount(a, act) != n {
 			t.Errorf("audit %s: %d", act, zsCount(a, act))
@@ -207,7 +207,7 @@ func TestSecAlertChannelTestAndHistory(t *testing.T) {
 	if h := e.zsList("/api/alerts/history?limit=100000"); len(h) != 2 {
 		t.Fatalf("limit out of range: %v", h)
 	}
-	if n := zsCount(zsAudit(t, e), "alert_channel.test"); n != 2 {
+	if n := auditCount(t, e.s, "alert_channel.test"); n != 2 {
 		t.Fatalf("audited tests: %d", n)
 	}
 
@@ -226,7 +226,7 @@ func TestSecAlertRules(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("get: %d", w.Code)
 	}
-	set := zsObj(t, m, "settings")
+	set := objOf(t, m, "settings")
 	if set["cooldown_s"].(float64) != 900 || set["language"] != "en" || len(m["rules"].([]any)) != len(alerts.Catalog) {
 		t.Fatalf("defaults: %v", m)
 	}
@@ -255,18 +255,18 @@ func TestSecAlertRules(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("put: %d %s", w.Code, w.Body)
 	}
-	set = zsObj(t, m, "settings")
+	set = objOf(t, m, "settings")
 	if set["cooldown_s"].(float64) != 600 || set["language"] != "ko" || set["public_url"] != "https://corvus.example.com" || set["send_resolved"] != false {
 		t.Fatalf("saved: %v", set)
 	}
-	if r := zsObj(t, zsObj(t, set, "rules"), "error_rate"); r["enabled"] != true {
+	if r := objOf(t, objOf(t, set, "rules"), "error_rate"); r["enabled"] != true {
 		t.Fatalf("default rule lost: %v", r)
 	}
 
 	// one rule tuned
 	m = e.must(200, "PUT", "/api/alerts/rules", map[string]any{"cooldown_s": 600, "language": "en",
 		"rules": map[string]any{"error_rate": map[string]any{"enabled": false, "severity": "warning", "threshold": 10, "window_s": 600}}})
-	r := zsObj(t, zsObj(t, zsObj(t, m, "settings"), "rules"), "error_rate")
+	r := objOf(t, objOf(t, objOf(t, m, "settings"), "rules"), "error_rate")
 	if r["enabled"] != false || r["threshold"].(float64) != 10 {
 		t.Fatalf("tuned: %v", r)
 	}
@@ -274,7 +274,7 @@ func TestSecAlertRules(t *testing.T) {
 	if got.Rules["error_rate"].Enabled || got.Language != "en" {
 		t.Fatalf("stored: %+v", got.Rules["error_rate"])
 	}
-	if zsCount(zsAudit(t, e), "alert_rules.update") != 2 {
+	if auditCount(t, e.s, "alert_rules.update") != 2 {
 		t.Fatal("not audited")
 	}
 }

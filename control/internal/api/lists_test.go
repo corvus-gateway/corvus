@@ -36,7 +36,7 @@ func TestListFeedsAPI(t *testing.T) {
 	p := compiler.Paths{DataDir: dir, LuaDir: "/opt/corvus/lua", HTMLDir: filepath.ToSlash(html), MimeTypes: "mime.types",
 		Resolver: "127.0.0.11", HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181}
 	e.s.Paths = p
-	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: okRunner{}, Dir: filepath.Join(dir, "nginx")}
+	e.s.Deployer = &deploy.Deployer{Store: e.s.Store, Compiler: &compiler.Compiler{P: p}, Runner: &fakeGW{}, Dir: filepath.Join(dir, "nginx")}
 	ff := &fakeFeeds{st: e.s.Store}
 	e.s.Feeds = ff
 	op := e.session("op@example.com", "operator")

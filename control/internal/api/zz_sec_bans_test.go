@@ -94,7 +94,7 @@ func TestSecBans(t *testing.T) {
 	e.must(404, "DELETE", "/api/bans/999", nil)
 	e.must(400, "DELETE", "/api/bans/0", nil)
 
-	a := zsAudit(t, e)
+	a := auditActions(t, e.testEnv)
 	for act, n := range map[string]int{"ban.create": 3, "ban.permanent": 1, "ban.delete": 1} {
 		if zsCount(a, act) != n {
 			t.Errorf("audit %s: %d (%v)", act, zsCount(a, act), a)
@@ -155,7 +155,7 @@ func TestSecAutoBanSettings(t *testing.T) {
 	if m["window_s"].(float64) != 120 || m["include_scans"] != true {
 		t.Fatalf("get after put: %v", m)
 	}
-	if zsCount(zsAudit(t, e), "autoban.update") != 1 {
+	if auditCount(t, e.s, "autoban.update") != 1 {
 		t.Fatal("not audited")
 	}
 }

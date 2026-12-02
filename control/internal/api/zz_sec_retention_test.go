@@ -20,7 +20,7 @@ func TestSecRetentionWithoutHistory(t *testing.T) {
 	op := e.as("operator")
 
 	m := e.must(200, "GET", "/api/settings/retention", nil)
-	set := zsObj(t, m, "settings")
+	set := objOf(t, m, "settings")
 	if set["log_mode"] != "notable" || set["log_days"].(float64) != 14 || m["usage"] != nil {
 		t.Fatalf("defaults: %v", m)
 	}
@@ -44,13 +44,13 @@ func TestSecRetentionWithoutHistory(t *testing.T) {
 
 	in := map[string]any{"log_mode": "off", "log_days": 7, "log_max_mb": 200, "stats_days": 10, "events_days": 20}
 	m = e.must(200, "PUT", "/api/settings/retention", in)
-	if s := zsObj(t, m, "settings"); s["log_mode"] != "off" || s["events_days"].(float64) != 20 {
+	if s := objOf(t, m, "settings"); s["log_mode"] != "off" || s["events_days"].(float64) != 20 {
 		t.Fatalf("put: %v", m)
 	}
 	if got := history.Load(context.Background(), e.s.Store); got.LogMode != "off" || got.LogDays != 7 || got.LogMaxMB != 200 {
 		t.Fatalf("stored: %+v", got)
 	}
-	if zsCount(zsAudit(t, e), "retention.update") != 1 {
+	if auditCount(t, e.s, "retention.update") != 1 {
 		t.Fatal("not audited")
 	}
 
@@ -95,7 +95,7 @@ func TestSecRetentionWithHistory(t *testing.T) {
 	}
 
 	m := e.must(200, "GET", "/api/settings/retention", nil)
-	u := zsObj(t, m, "usage")
+	u := objOf(t, m, "usage")
 	if u["log_files"].(float64) != 2 || u["oldest_log"] != gz || u["db_bytes"].(float64) <= 0 {
 		t.Fatalf("usage: %v", u)
 	}
@@ -124,13 +124,13 @@ func TestSecRetentionWithHistory(t *testing.T) {
 			t.Errorf("%s: %d", name, w.Code)
 		}
 	}
-	if n := zsCount(zsAudit(t, e), "traffic.log_download"); n != 2 {
+	if n := auditCount(t, e.s, "traffic.log_download"); n != 2 {
 		t.Fatalf("audited downloads: %d", n)
 	}
 
 	// saving applies the settings to the running service
 	m = e.must(200, "PUT", "/api/settings/retention", map[string]any{"log_mode": "all", "log_days": 30, "log_max_mb": 1024, "stats_days": 30, "events_days": 30})
-	if zsObj(t, m, "settings")["log_mode"] != "all" {
+	if objOf(t, m, "settings")["log_mode"] != "all" {
 		t.Fatalf("put: %v", m)
 	}
 }

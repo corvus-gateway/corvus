@@ -53,7 +53,7 @@ func TestSecRateLimitsCRUD(t *testing.T) {
 	if w.Code != 201 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
-	rl := zsObj(t, m, "rate_limit")
+	rl := objOf(t, m, "rate_limit")
 	rid := id(rl)
 	if rl["name"] != "api" || rl["status_code"].(float64) != 429 || rl["enabled"] != true || m["version"] == nil {
 		t.Fatalf("created: %v", m)
@@ -78,7 +78,7 @@ func TestSecRateLimitsCRUD(t *testing.T) {
 	// update
 	m = e.must(200, "PUT", fmt.Sprintf("/api/rate-limits/%d", rid), map[string]any{"name": "api2", "requests_per_second": 50,
 		"status_code": 503, "dry_run": true, "enabled": false})
-	rl = zsObj(t, m, "rate_limit")
+	rl = objOf(t, m, "rate_limit")
 	if rl["name"] != "api2" || rl["requests_per_second"].(float64) != 50 || rl["status_code"].(float64) != 503 || rl["dry_run"] != true || rl["enabled"] != false {
 		t.Fatalf("updated: %v", rl)
 	}
@@ -97,7 +97,7 @@ func TestSecRateLimitsCRUD(t *testing.T) {
 	if l := e.zsList("/api/rate-limits"); l[0]["hosts"].(float64) != 1 {
 		t.Fatalf("hosts count: %v", l)
 	}
-	e.must(200, "DELETE", fmt.Sprintf("/api/proxy-hosts/%d", id(zsObj(t, ph, "proxy_host"))), nil)
+	e.must(200, "DELETE", fmt.Sprintf("/api/proxy-hosts/%d", id(objOf(t, ph, "proxy_host"))), nil)
 
 	if w, _ := e.zsAs(viewer, "DELETE", fmt.Sprintf("/api/rate-limits/%d", rid), nil); w.Code != 403 {
 		t.Fatalf("viewer delete: %d", w.Code)
@@ -108,7 +108,7 @@ func TestSecRateLimitsCRUD(t *testing.T) {
 	if l := e.zsList("/api/rate-limits"); len(l) != 0 {
 		t.Fatalf("after delete: %v", l)
 	}
-	a := zsAudit(t, e)
+	a := auditActions(t, e.testEnv)
 	for _, act := range []string{"rate_limit.create", "rate_limit.update", "rate_limit.delete"} {
 		if zsCount(a, act) != 1 {
 			t.Errorf("audit %s: %v", act, a)
@@ -143,7 +143,7 @@ func TestSecAccessListsCRUD(t *testing.T) {
 	}
 
 	m := e.must(201, "POST", "/api/access-lists", map[string]any{"name": "team", "users": []map[string]any{{"username": " bob ", "password": "password1"}}})
-	al := zsObj(t, m, "access_list")
+	al := objOf(t, m, "access_list")
 	aid := id(al)
 	users := al["users"].([]any)
 	if len(users) != 1 || users[0].(map[string]any)["username"] != "bob" {
@@ -162,7 +162,7 @@ func TestSecAccessListsCRUD(t *testing.T) {
 		"users": []map[string]any{{"username": "bob"}, {"username": "carol"}}})
 	m = e.must(200, "PUT", fmt.Sprintf("/api/access-lists/%d", aid), map[string]any{"name": "team2",
 		"users": []map[string]any{{"username": "bob"}, {"username": "alice", "password": "password2"}}})
-	if zsObj(t, m, "access_list")["name"] != "team2" {
+	if objOf(t, m, "access_list")["name"] != "team2" {
 		t.Fatalf("updated: %v", m)
 	}
 	st, _ = e.s.Store.AccessListByID(t.Context(), aid)
@@ -185,12 +185,12 @@ func TestSecAccessListsCRUD(t *testing.T) {
 	ph := e.must(201, "POST", "/api/proxy-hosts", map[string]any{"domains": []string{"al.example.com"}, "forward_scheme": "http",
 		"forward_host": "app", "forward_port": 8080, "access_list_id": aid})
 	e.must(409, "DELETE", fmt.Sprintf("/api/access-lists/%d", aid), nil)
-	e.must(200, "DELETE", fmt.Sprintf("/api/proxy-hosts/%d", id(zsObj(t, ph, "proxy_host"))), nil)
+	e.must(200, "DELETE", fmt.Sprintf("/api/proxy-hosts/%d", id(objOf(t, ph, "proxy_host"))), nil)
 
 	e.must(200, "DELETE", fmt.Sprintf("/api/access-lists/%d", aid), nil)
 	e.must(404, "DELETE", fmt.Sprintf("/api/access-lists/%d", aid), nil)
 	e.must(400, "DELETE", "/api/access-lists/-1", nil)
-	a := zsAudit(t, e)
+	a := auditActions(t, e.testEnv)
 	if zsCount(a, "access_list.create") != 1 || zsCount(a, "access_list.update") != 1 || zsCount(a, "access_list.delete") != 1 {
 		t.Fatalf("audit: %v", a)
 	}
@@ -207,7 +207,7 @@ func TestSecNetworkSettings(t *testing.T) {
 	if w.Code != 200 || m["real_ip_header"] != "X-Forwarded-For" {
 		t.Fatalf("get: %d %s", w.Code, w.Body)
 	}
-	cf := zsObj(t, m, "cloudflare")
+	cf := objOf(t, m, "cloudflare")
 	if cf["source"] != "builtin" || cf["ipv4"].(float64) == 0 || cf["ipv6"].(float64) == 0 || cf["updated_at"] != nil {
 		t.Fatalf("cloudflare: %v", cf)
 	}
@@ -240,7 +240,7 @@ func TestSecNetworkSettings(t *testing.T) {
 
 	m = e.must(200, "PUT", "/api/settings/network", map[string]any{"trusted_proxies": []string{"10.1.0.0/16"},
 		"real_ip_header": "CF-Connecting-IP", "mask_ips": true, "admin_allow": []string{"192.0.2.0/24"}})
-	n := zsObj(t, m, "network")
+	n := objOf(t, m, "network")
 	if n["real_ip_header"] != "CF-Connecting-IP" || n["mask_ips"] != true || m["version"] == nil {
 		t.Fatalf("put: %v", m)
 	}
@@ -259,7 +259,7 @@ func TestSecNetworkSettings(t *testing.T) {
 
 	// omitted fields stay; an empty allowlist allows everybody again
 	m = e.must(200, "PUT", "/api/settings/network", map[string]any{"trusted_proxies": []string{}, "admin_allow": []string{}})
-	n = zsObj(t, m, "network")
+	n = objOf(t, m, "network")
 	if n["real_ip_header"] != "CF-Connecting-IP" || n["mask_ips"] != true || len(n["admin_allow"].([]any)) != 0 {
 		t.Fatalf("partial put: %v", n)
 	}
@@ -268,8 +268,8 @@ func TestSecNetworkSettings(t *testing.T) {
 	if rw.Code != 200 {
 		t.Fatalf("allowlist cleared: %d", rw.Code)
 	}
-	if zsCount(zsAudit(t, e), "network.update") != 2 {
-		t.Fatalf("audit: %v", zsAudit(t, e))
+	if auditCount(t, e.s, "network.update") != 2 {
+		t.Fatalf("audit: %v", auditActions(t, e.testEnv))
 	}
 }
 
@@ -322,11 +322,11 @@ func TestSecCloudflareRefresh(t *testing.T) {
 
 	f.status = 0
 	m = e.must(200, "POST", "/api/settings/network/cloudflare/refresh", nil)
-	cf := zsObj(t, zsObj(t, m, "network"), "cloudflare")
+	cf := objOf(t, objOf(t, m, "network"), "cloudflare")
 	if cf["source"] != "remote" || cf["ipv4"].(float64) != 2 || cf["ipv6"].(float64) != 1 || cf["updated_at"] == nil || m["version"] == nil {
 		t.Fatalf("refreshed: %v", m)
 	}
-	if zsCount(zsAudit(t, e), "network.cloudflare_refresh") != 1 {
+	if auditCount(t, e.s, "network.cloudflare_refresh") != 1 {
 		t.Fatal("not audited")
 	}
 }
@@ -471,7 +471,7 @@ func TestSecTrafficLogExports(t *testing.T) {
 	// exports are always audited; plain views at most once per 10 minutes
 	e.must(200, "GET", "/api/traffic/logs", nil)
 	e.must(200, "GET", "/api/traffic/logs", nil)
-	if n := zsCount(zsAudit(t, e), "traffic.logs_viewed"); n != 3 {
+	if n := auditCount(t, e.s, "traffic.logs_viewed"); n != 3 {
 		t.Fatalf("audited views: %d, want 3 (2 exports + 1 view)", n)
 	}
 }

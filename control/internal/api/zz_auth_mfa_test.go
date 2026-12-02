@@ -96,7 +96,7 @@ func TestZZMFALifecycle(t *testing.T) {
 		t.Fatalf("enable while on: %d %v", code, m)
 	}
 	for _, a := range []string{"auth.mfa_setup_started", "auth.mfa_enabled"} {
-		if zaAudited(t, e.s, a) != 1 {
+		if auditCount(t, e.s, a) != 1 {
 			t.Fatalf("%s not audited", a)
 		}
 	}
@@ -116,7 +116,7 @@ func TestZZMFALifecycle(t *testing.T) {
 	if w, m := e.do("POST", "/api/auth/login/mfa", map[string]string{"mfa_token": tok, "code": now}, withCSRF()); w.Code != 401 || m["error"] != "invalid_code" {
 		t.Fatalf("replayed code: %d %v", w.Code, m)
 	}
-	if zaAudited(t, e.s, "auth.mfa_failed") != 2 {
+	if auditCount(t, e.s, "auth.mfa_failed") != 2 {
 		t.Fatal("failed codes not audited")
 	}
 	next := zaTOTP(t, secret, time.Now().Add(30*time.Second))
@@ -154,7 +154,7 @@ func TestZZMFALifecycle(t *testing.T) {
 	if code, m := call("POST", "/api/auth/mfa/disable", map[string]string{"password": zaPassword, "code": "nope-nope"}); code != 403 || m["error"] != "invalid_credentials" {
 		t.Fatalf("disable with wrong code: %d %v", code, m)
 	}
-	if zaAudited(t, e.s, "auth.mfa_disable_failed") != 2 {
+	if auditCount(t, e.s, "auth.mfa_disable_failed") != 2 {
 		t.Fatal("failed disable not audited")
 	}
 	if code, m := call("POST", "/api/auth/mfa/disable", map[string]string{"password": zaPassword, "code": recovery[2].(string)}); code != 200 || m["status"] != "ok" {
@@ -164,7 +164,7 @@ func TestZZMFALifecycle(t *testing.T) {
 	if db.MFAEnabled || db.TOTPSecret() != "" {
 		t.Fatalf("MFA still on after disable: %+v", db)
 	}
-	if zaAudited(t, e.s, "auth.mfa_disabled") != 1 {
+	if auditCount(t, e.s, "auth.mfa_disabled") != 1 {
 		t.Fatal("disable not audited")
 	}
 }

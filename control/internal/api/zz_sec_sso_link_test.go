@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -33,9 +34,11 @@ func zlAdmin(t *testing.T, e *ssoEnv, method, path string) (int, []byte) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	var buf [1 << 16]byte
-	n, _ := resp.Body.Read(buf[:])
-	return resp.StatusCode, buf[:n]
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, body
 }
 
 func zlSubject(t *testing.T, e *ssoEnv, uid int64) string {

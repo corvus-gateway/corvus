@@ -212,11 +212,12 @@ func TestUpstreamErrors(t *testing.T) {
 		t.Fatalf("no gateway: %v", l)
 	}
 	mk := func(domain string) int64 {
-		return id(zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+		return id(objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 			"domains": []string{domain, "alias." + domain}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8080,
 		}), "proxy_host"))
 	}
-	a, b := mk("a.example.com"), mk("b.example.com")
+	a := mk("a.example.com")
+	_ = mk("b.example.com")
 	_ = mk("c.example.com")
 	off := mk("off.example.com")
 	e.must(200, "PATCH", fmt.Sprintf("/api/proxy-hosts/%d", off), map[string]any{"enabled": false})
@@ -241,7 +242,7 @@ func TestUpstreamErrors(t *testing.T) {
 	h := e.must(200, "PUT", fmt.Sprintf("/api/proxy-hosts/%d", a), map[string]any{
 		"domains": []string{"a.example.com"}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8081,
 	})
-	saved, err := time.Parse(time.RFC3339, zsObj(t, h, "proxy_host")["updated_at"].(string))
+	saved, err := time.Parse(time.RFC3339, objOf(t, h, "proxy_host")["updated_at"].(string))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +254,6 @@ func TestUpstreamErrors(t *testing.T) {
 	if l := e.zsList("/api/upstream-errors"); len(l) != 1 {
 		t.Fatalf("failing again: %v", l)
 	}
-	_ = b
 	// viewers see it too
 	if w, _ := e.zsAs(e.as("viewer"), "GET", "/api/upstream-errors", nil); w.Code != 200 {
 		t.Fatalf("viewer: %d", w.Code)

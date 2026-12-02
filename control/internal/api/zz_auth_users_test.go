@@ -14,10 +14,8 @@ import (
 
 func zaFields(m map[string]any) map[string]string {
 	out := map[string]string{}
-	l, _ := m["fields"].([]any)
-	for _, f := range l {
-		fm := f.(map[string]any)
-		out[fm["field"].(string)] = fm["code"].(string)
+	for _, f := range fieldErrsOf(m) {
+		out[f.field] = f.code
 	}
 	return out
 }
@@ -49,7 +47,7 @@ func TestZZUsersCreateAndList(t *testing.T) {
 	if f := zaFields(m); code != 422 || f["email"] != "duplicate" {
 		t.Fatalf("duplicate: %d %v", code, m)
 	}
-	if zaAudited(t, e.s, "user.create") != 1 {
+	if auditCount(t, e.s, "user.create") != 1 {
 		t.Fatal("user.create not audited once")
 	}
 
@@ -126,8 +124,8 @@ func TestZZUsersUpdate(t *testing.T) {
 	if !auth.CheckPassword(got.PasswordHash(), "Brand-new-passw0rd!") {
 		t.Fatal("password not changed")
 	}
-	if zaAudited(t, e.s, "user.password_reset") != 1 || zaAudited(t, e.s, "user.update") != 5 {
-		t.Fatalf("audit: reset=%d update=%d", zaAudited(t, e.s, "user.password_reset"), zaAudited(t, e.s, "user.update"))
+	if auditCount(t, e.s, "user.password_reset") != 1 || auditCount(t, e.s, "user.update") != 5 {
+		t.Fatalf("audit: reset=%d update=%d", auditCount(t, e.s, "user.password_reset"), auditCount(t, e.s, "user.update"))
 	}
 
 	// own account: no role change, no disabling, no password (that goes through the
@@ -187,7 +185,7 @@ func TestZZUsersDeleteAndResetMFA(t *testing.T) {
 	if w, _ := e.do("GET", "/api/auth/me", nil, withCookie(vSess)); w.Code != 401 {
 		t.Fatalf("session survived MFA reset: %d", w.Code)
 	}
-	if zaAudited(t, e.s, "user.mfa_reset") != 1 {
+	if auditCount(t, e.s, "user.mfa_reset") != 1 {
 		t.Fatal("reset not audited")
 	}
 
@@ -200,7 +198,7 @@ func TestZZUsersDeleteAndResetMFA(t *testing.T) {
 			t.Fatalf("user %d still exists: %v", id, err)
 		}
 	}
-	if zaAudited(t, e.s, "user.delete") != 2 {
+	if auditCount(t, e.s, "user.delete") != 2 {
 		t.Fatal("delete not audited")
 	}
 }

@@ -17,14 +17,14 @@ import (
 func TestProxyHostExtraTargetsAPI(t *testing.T) {
 	e := newFullEnv(t)
 	// old shape
-	m := zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+	m := objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 		"domains": []string{"old.example.com"}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8080,
 	}), "proxy_host")
 	if l, ok := m["extra_targets"].([]any); !ok || len(l) != 0 || m["forward_host"] != "app" {
 		t.Fatalf("old shape: %v", m)
 	}
 	// new shape
-	m = zsObj(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
+	m = objOf(t, e.must(201, "POST", "/api/proxy-hosts", map[string]any{
 		"domains": []string{"pool.example.com"}, "forward_scheme": "http", "forward_host": "app1", "forward_port": 8080,
 		"extra_targets": []map[string]any{{"forward_host": " APP2 ", "forward_port": 8080}, {"forward_host": "10.0.0.3", "forward_port": 9000}},
 	}), "proxy_host")
@@ -136,7 +136,7 @@ func TestUpstreamErrorsPool(t *testing.T) {
 		if len(extra) > 0 {
 			body["extra_targets"] = extra
 		}
-		return id(zsObj(t, e.must(201, "POST", "/api/proxy-hosts", body), "proxy_host"))
+		return id(objOf(t, e.must(201, "POST", "/api/proxy-hosts", body), "proxy_host"))
 	}
 	single := mk("single.example.com")
 	pool := mk("pool.example.com", map[string]any{"forward_host": "app2", "forward_port": 8080}, map[string]any{"forward_host": "app3", "forward_port": 8080})

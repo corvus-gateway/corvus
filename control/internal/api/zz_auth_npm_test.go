@@ -240,8 +240,8 @@ func TestZZNPMPreviewAndApply(t *testing.T) {
 	if uploads["shop.example.com"] != "2000" || uploads["nocert.example.com"] != "nil" || uploads["taken.example.com"] != "nil" {
 		t.Fatalf("upload limits: %v", uploads)
 	}
-	if zaAudited(t, e.s, "import.npm") != 2 || zaAudited(t, e.s, "dns_credential.create") != 1 {
-		t.Fatalf("audit: import=%d cred=%d", zaAudited(t, e.s, "import.npm"), zaAudited(t, e.s, "dns_credential.create"))
+	if auditCount(t, e.s, "import.npm") != 2 || auditCount(t, e.s, "dns_credential.create") != 1 {
+		t.Fatalf("audit: import=%d cred=%d", auditCount(t, e.s, "import.npm"), auditCount(t, e.s, "dns_credential.create"))
 	}
 }
 
