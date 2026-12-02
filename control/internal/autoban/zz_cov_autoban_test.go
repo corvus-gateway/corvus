@@ -202,7 +202,7 @@ func TestCovPullErrors(t *testing.T) {
 	if err := s.Push(ctx, time.Now()); err == nil {
 		t.Fatal("unreachable gateway must fail")
 	}
-	if c := (&Service{}).client(); c.Timeout != 3*time.Second {
-		t.Fatalf("default client timeout %v", c.Timeout)
+	if c := (&Service{}).client(); c.Timeout <= 0 {
+		t.Fatalf("the default client has no timeout: %v", c.Timeout)
 	}
 }

@@ -305,14 +305,21 @@ func (s *Service) Statuses(ctx context.Context, now time.Time) ([]Status, error)
 //
 // It replaces the gateway's set. Exempt networks (automatic-ban exemptions and
 // loopback) are never challenged by the mode, whether it is on or auto.
-func (s *Service) Payload(ctx context.Context, now time.Time) map[string]any {
+type Payload struct {
+	Exempt []string         `json:"exempt"`
+	Hosts  map[string]int64 `json:"hosts"`
+	Now    int64            `json:"now,omitempty"` // not part of the change hash
+}
+
+// Payload returns the body to push at now.
+func (s *Service) Payload(ctx context.Context, now time.Time) Payload {
 	hosts := map[string]int64{}
 	for id, a := range s.active(ctx, now) {
 		hosts[strconv.FormatInt(id, 10)] = a.Until.Unix()
 	}
 	ex := autoban.Load(ctx, s.Store).Exempt
-	return map[string]any{"hosts": hosts, "now": now.Unix(),
-		"exempt": autoban.EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, ex...))}
+	return Payload{Hosts: hosts, Now: now.Unix(),
+		Exempt: autoban.EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, ex...))}
 }
 
 // Push sends the active hosts to the gateway now, changed or not.
@@ -329,7 +336,7 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 		return false, nil
 	}
 	p := s.Payload(ctx, now)
-	delete(p, "now")
+	p.Now = 0
 	hash := autoban.PayloadHash(p)
 	s.pushMu.Lock()
 	due := always || s.forced || hash != s.lastHash || now.Sub(s.lastPush) >= maxPushAge
@@ -338,11 +345,10 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 	if !due {
 		return false, nil
 	}
-	p["now"] = now.Unix()
+	p.Now = now.Unix()
 	body, _ := json.Marshal(p)
 	err := s.send(ctx, body)
-	hosts, _ := p["hosts"].(map[string]int64)
-	s.tracker.Record(now, len(body), len(hosts), err)
+	s.tracker.Record(now, len(body), len(p.Hosts), err)
 	s.pushMu.Lock()
 	defer s.pushMu.Unlock()
 	if err != nil {

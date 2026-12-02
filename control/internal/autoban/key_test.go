@@ -33,7 +33,7 @@ func TestBanKeys(t *testing.T) {
 	}
 	// hits from the gateway: address or /64 key
 	for in, want := range map[string]string{"192.0.2.7": "192.0.2.7", "2001:0db8:0001:0002": "2001:db8:1:2::/64", "2001:db8::5": "2001:db8::/64", "x:y": ""} {
-		if got, _ := parseHitKey(in); got != want {
+		if got := parseHitKey(in); got != want {
 			t.Errorf("parseHitKey(%q) = %q, want %q", in, got, want)
 		}
 	}

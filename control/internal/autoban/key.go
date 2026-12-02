@@ -42,17 +42,15 @@ func GatewayKey(stored string) string {
 }
 
 // parseHitKey reads the client of a gateway bad-behaviour record: an address, or an
-// IPv6 /64 in the gateway's form. Returns the ban key and an address inside it.
-func parseHitKey(s string) (string, net.IP) {
-	if ip := net.ParseIP(s); ip != nil {
-		return BanKey(s), ip
+// IPv6 /64 in the gateway's form. Returns the ban key, "" when it is neither.
+func parseHitKey(s string) string {
+	if key := BanKey(s); key != "" {
+		return key
 	}
 	if strings.Count(s, ":") == 3 && !strings.Contains(s, "::") {
-		if ip := net.ParseIP(s + "::"); ip != nil {
-			return BanKey(ip.String()), ip
-		}
+		return BanKey(s + "::")
 	}
-	return "", nil
+	return ""
 }
 
 // keyNet returns the network a ban key covers.

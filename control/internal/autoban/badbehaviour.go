@@ -129,8 +129,8 @@ func (s *Service) RecordHits(ctx context.Context, now time.Time, hits []Hit) []s
 	var banned []string
 	for _, h := range hits {
 		// h.IP: the gateway's key (IPv4 address or IPv6 /64), also used for the ack
-		key, ip := parseHitKey(h.IP)
-		if ip == nil || h.ID == "" {
+		key := parseHitKey(h.IP)
+		if key == "" || h.ID == "" {
 			if h.IP != "" {
 				ack(h)
 			}
@@ -163,24 +163,35 @@ func (s *Service) RecordHits(ctx context.Context, now time.Time, hits []Hit) []s
 	return banned
 }
 
-// gatewayConfig is the bad-behaviour configuration pushed with the ban list.
-func gatewayConfig(set Settings) map[string]any {
-	on := set.Enabled && set.BadBehaviour
-	cfg := map[string]any{"enabled": on}
-	if !on {
-		return cfg
+// badBehaviourConfig is the bad-behaviour configuration pushed with the ban list ("bb"
+// in PUT /bans). Switched off it is just {"enabled":false}; switched on it carries every
+// field, the three numbers even when they are 0 (hence the pointers).
+type badBehaviourConfig struct {
+	Codes     []int    `json:"codes,omitempty"`
+	Duration  *int     `json:"duration,omitempty"`
+	Enabled   bool     `json:"enabled"`
+	Exempt    []string `json:"exempt,omitempty"`
+	Threshold *int     `json:"threshold,omitempty"`
+	Window    *int     `json:"window,omitempty"`
+}
+
+func gatewayConfig(set Settings) badBehaviourConfig {
+	if !set.Enabled || !set.BadBehaviour {
+		return badBehaviourConfig{}
 	}
 	codes := set.BadBehaviourCodes
 	if len(codes) == 0 {
 		codes = DefaultBadBehaviourCodes
 	}
-	cfg["codes"] = codes
-	cfg["threshold"] = set.BadBehaviourThreshold
-	cfg["window"] = set.BadBehaviourWindowS
-	cfg["duration"] = set.DurationS
-	// loopback is never banned (same as Evaluate)
-	cfg["exempt"] = EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, set.Exempt...))
-	return cfg
+	return badBehaviourConfig{
+		Enabled:   true,
+		Codes:     codes,
+		Threshold: &set.BadBehaviourThreshold,
+		Window:    &set.BadBehaviourWindowS,
+		Duration:  &set.DurationS,
+		// loopback is never banned (same as Evaluate)
+		Exempt: EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, set.Exempt...)),
+	}
 }
 
 // EncodeNets renders CIDRs as "<hex network bytes>/<prefix>" for the gateway's IP matcher

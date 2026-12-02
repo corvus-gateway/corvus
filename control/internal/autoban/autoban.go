@@ -302,11 +302,11 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 // "ips" is always the full list. With "removed" (the entries of the previous push that
 // are gone) the gateway deletes just those; without it, it sweeps its whole store.
 type banPayload struct {
-	IPs     map[string]int64  `json:"ips"`
-	Now     int64             `json:"now,omitempty"`
-	BB      map[string]any    `json:"bb"`
-	Ack     map[string]string `json:"ack"`
-	Removed *[]string         `json:"removed,omitempty"`
+	IPs     map[string]int64   `json:"ips"`
+	Now     int64              `json:"now,omitempty"`
+	BB      badBehaviourConfig `json:"bb"`
+	Ack     map[string]string  `json:"ack"`
+	Removed *[]string          `json:"removed,omitempty"`
 }
 
 // Push sends the active ban list to the gateway now, changed or not.

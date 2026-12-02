@@ -156,7 +156,7 @@ func TestPersistenceAndManualDeactivation(t *testing.T) {
 	if got := s.Evaluate(ctx, t0.Add(14*time.Minute)); len(got) != 0 {
 		t.Fatal(got)
 	}
-	if p := s.Payload(ctx, t0.Add(14*time.Minute)); len(p["hosts"].(map[string]int64)) != 0 {
+	if p := s.Payload(ctx, t0.Add(14*time.Minute)); len(p.Hosts) != 0 {
 		t.Fatalf("payload after mode off: %+v", p)
 	}
 }
@@ -198,7 +198,7 @@ func TestPush(t *testing.T) {
 		t.Fatalf("exempt: %v", p.Exempt)
 	}
 	// after the period the host is no longer pushed (the gateway entry also expires)
-	if p := s.Payload(ctx, t0.Add(16*time.Minute)); len(p["hosts"].(map[string]int64)) != 0 {
+	if p := s.Payload(ctx, t0.Add(16*time.Minute)); len(p.Hosts) != 0 {
 		t.Fatalf("expired activation pushed: %+v", p)
 	}
 }
