@@ -351,7 +351,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   ...consoleStrings,
 };
 
-export const ruRuleLabels: RuleLabels | undefined = {
+export const ruRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP-адрес", "ip.country": "Страна", "http.host": "Хост", "http.path": "Путь", "http.query": "Строка запроса",
     "http.method": "Метод", "http.user_agent": "User-Agent", "http.user_agent_list": "Список User-Agent", "http.referer": "Referer", "http.header": "Заголовок запроса", "http.body": "Тело запроса", "http.scheme": "Схема",
@@ -366,14 +366,20 @@ export const ruRuleLabels: RuleLabels | undefined = {
   unknownCountry: "Не определена",
 };
 
-export const ruAuditLabels: AuditLabels | undefined = {
-  dom: {
+export const ruAuditLabels: AuditLabels = {
+  area: {
     proxy_host: "Прокси-хост", stream: "Поток", redirection_host: "Хост перенаправления", waitroom: "Очередь доступа", certificate: "Сертификат", dns_credential: "Учётные данные DNS", deploy: "Развёртывание", auth: "Аутентификация", setup: "Настройка",
     rate_limit: "Ограничение запросов", access_list: "Basic-аутентификация", security_rule: "Правило безопасности", ip_list: "Список IP", geoip: "База стран", settings: "Настройки", network: "Сеть", import: "Импорт", mfa: "MFA", user: "Учётная запись", ban: "Блокировка IP", autoban: "Автоблокировка", sso: "SSO", token: "API-токен", alert_channel: "Канал оповещений", alert_rules: "Правила оповещений", backup: "Резервная копия", managed_rules: "Управляемые правила", page: "Страница", retention: "Хранение данных", unknown_hosts: "Неизвестные хосты",
+    traffic: "Трафик", under_attack: "Режим «под атакой»", signin_user: "Пользователь входа", signin_group: "Группа пользователей входа",
   },
   verb: {
     create: "· создание", update: "· изменение", delete: "· удаление", upload: "· загрузка", apply: "· применение", rollback: "· откат", login: "· вход", logout: "· выход",
     login_failed: "· неудачный вход", password_changed: "· смена пароля", admin_created: "· создание администратора", renew: "· продление", issue: "· выпуск",
     enable: "· включение", disable: "· отключение", refresh: "· обновление", mfa_enabled: "· включение MFA", mfa_disabled: "· отключение MFA", acme: "· выпуск ACME", reorder: "· изменение порядка", auto: "· автоматически", test: "· проверка", reset: "· сброс", restore_upload: "· загрузка резервной копии", restore_confirm: "· восстановление подтверждено", restore_discard: "· восстановление отменено", restore_rejected: "· восстановление отклонено",
+    forbidden: "доступ запрещён", login_locked: "вход заблокирован", mfa_failed: "ошибка MFA", mfa_setup_started: "начата настройка MFA", mfa_disable_failed: "не удалось отключить MFA",
+    password_change_failed: "не удалось сменить пароль", sso_login: "вход через SSO", sso_failed: "ошибка входа через SSO", download: "скачано", permanent: "сделано бессрочным",
+    acme_requested: "запрошен ACME", acme_renew: "продление ACME", replace: "заменено", files_viewed: "просмотр файлов", npm: "из NPM", check: "проверка обновлений",
+    cloudflare_refresh: "обновлены IP Cloudflare", log_download: "журналы скачаны", logs_viewed: "просмотр журналов", activate: "включён", deactivate: "выключен",
+    mfa_reset: "сброс MFA", password_reset: "сброс пароля", end_sessions: "выход везде", reset_mfa: "сброс двухэтапной проверки",
   },
 };

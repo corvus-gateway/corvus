@@ -351,7 +351,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   ...consoleStrings,
 };
 
-export const frRuleLabels: RuleLabels | undefined = {
+export const frRuleLabels: RuleLabels = {
   field: {
     "ip.src": "Adresse IP", "ip.country": "Pays", "http.host": "Hôte", "http.path": "Chemin", "http.query": "Chaîne de requête",
     "http.method": "Méthode", "http.user_agent": "User-Agent", "http.user_agent_list": "Liste de User-Agent", "http.referer": "Referer", "http.header": "En-tête de requête", "http.body": "Corps de la requête", "http.scheme": "Schéma",
@@ -366,14 +366,20 @@ export const frRuleLabels: RuleLabels | undefined = {
   unknownCountry: "Inconnu",
 };
 
-export const frAuditLabels: AuditLabels | undefined = {
-  dom: {
+export const frAuditLabels: AuditLabels = {
+  area: {
     proxy_host: "Hôte proxy", stream: "Flux", redirection_host: "Hôte de redirection", waitroom: "File d'accès", certificate: "Certificat", dns_credential: "Identifiants DNS", deploy: "Déploiement", auth: "Authentification", setup: "Configuration",
     rate_limit: "Limitation de débit", access_list: "Authentification Basic", security_rule: "Règle de sécurité", ip_list: "Liste d'IP", geoip: "Base des pays", settings: "Paramètres", network: "Réseau", import: "Importation", mfa: "MFA", user: "Compte", ban: "Blocage d'IP", autoban: "Blocage automatique", sso: "SSO", token: "Jeton d'API", alert_channel: "Canal d'alerte", alert_rules: "Règles d'alerte", backup: "Sauvegarde", managed_rules: "Règles gérées", page: "Page", retention: "Conservation des données", unknown_hosts: "Hôtes inconnus",
+    traffic: "Trafic", under_attack: "Mode « sous attaque »", signin_user: "Utilisateur de connexion", signin_group: "Groupe de connexion",
   },
   verb: {
     create: "· création", update: "· modification", delete: "· suppression", upload: "· importation", apply: "· application", rollback: "· retour arrière", login: "· connexion", logout: "· déconnexion",
     login_failed: "· échec de connexion", password_changed: "· changement de mot de passe", admin_created: "· création d'administrateur", renew: "· renouvellement", issue: "· émission",
     enable: "· activation", disable: "· désactivation", refresh: "· actualisation", mfa_enabled: "· activation MFA", mfa_disabled: "· désactivation MFA", acme: "· émission ACME", reorder: "· réorganisation", auto: "· automatique", test: "· test", reset: "· réinitialisation", restore_upload: "· restauration envoyée", restore_confirm: "· restauration confirmée", restore_discard: "· restauration annulée", restore_rejected: "· restauration refusée",
+    forbidden: "accès refusé", login_locked: "connexion verrouillée", mfa_failed: "échec MFA", mfa_setup_started: "configuration MFA commencée", mfa_disable_failed: "échec de la désactivation MFA",
+    password_change_failed: "échec du changement de mot de passe", sso_login: "connexion SSO", sso_failed: "échec de connexion SSO", download: "téléchargé", permanent: "rendu permanent",
+    acme_requested: "ACME demandé", acme_renew: "renouvellement ACME", replace: "remplacé", files_viewed: "fichiers consultés", npm: "depuis NPM", check: "vérification des mises à jour",
+    cloudflare_refresh: "IP Cloudflare actualisées", log_download: "journaux téléchargés", logs_viewed: "journaux consultés", activate: "activé", deactivate: "désactivé",
+    mfa_reset: "MFA réinitialisée", password_reset: "mot de passe réinitialisé", end_sessions: "déconnecté partout", reset_mfa: "deux étapes réinitialisée",
   },
 };

@@ -167,7 +167,6 @@ mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어
 | `ko.ts`, `*.i18n.ts`, `security.ts`, `users.ts`, `alerts.ts` | 한국어 원문. 키를 정의합니다 |
 | `en.ts`, `en/*.ts`, `security.en.ts`, `users.en.ts`, `alerts.en.ts` | 영어. 모든 키가 있어야 합니다(타입 검사가 확인) |
 | `<언어>.ts`, `<언어>/*.ts` | 그 밖의 언어(`zh`, `ja`, `ru`, `fr`, `de`, `es`). 빠진 키는 영어로 표시됩니다 |
-| `audit.i18n.ts` | 모든 언어의 감사 로그 추가 라벨 |
 
 기능마다 모듈이 따로 있습니다. 예를 들어 메모 기능의 한국어 문구는 `notes.i18n.ts`, 영어는
 `en/notes.ts`, 독일어는 `de/notes.ts`에 있습니다. 공통으로 쓰는 큰 사전은 `ko.ts` / `en.ts` /
@@ -208,12 +207,11 @@ mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어
 1. `web/src/locales/xx.ts`(`de.ts` 같은 기존 언어를 복사하고, 규칙·감사 로그 라벨인
    `xxRuleLabels`, `xxAuditLabels`도 함께)와 기능 모듈별 파일이 들어갈 `web/src/locales/xx/`
 2. `web/src/i18n.tsx`: `LANGS`에 `xx`, `LANG_NAMES`에 그 언어로 쓴 이름, `LOCALE_TAG`에 BCP 47
-   태그, `loaders`에 로더
-3. `web/src/locales/audit.i18n.ts`(`auditMore`). 언어를 키로 쓰는 표 가운데 새 언어가 빠진 곳은
+   태그, `loaders`에 로더. 언어를 키로 쓰는 표 가운데 새 언어가 빠진 곳은
    `npm --prefix web run build`가 알려 줍니다.
-4. 위의 게이트웨이 페이지(`gateway/html/*.html`)와 `control/internal/compiler/staticpage.go`의
+3. 위의 게이트웨이 페이지(`gateway/html/*.html`)와 `control/internal/compiler/staticpage.go`의
    `pageTexts`
-5. README(모든 언어판)와 문서에서 "8개 언어"라고 적은 곳
+4. README(모든 언어판)와 문서에서 "8개 언어"라고 적은 곳
 
 ### 문서
 

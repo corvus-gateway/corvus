@@ -352,7 +352,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   ...consoleStrings,
 };
 
-export const jaRuleLabels: RuleLabels | undefined = {
+export const jaRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP アドレス", "ip.country": "国", "http.host": "ホスト", "http.path": "パス", "http.query": "クエリ文字列",
     "http.method": "メソッド", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent リスト", "http.referer": "Referer", "http.header": "リクエストヘッダー", "http.body": "リクエストボディ", "http.scheme": "スキーム",
@@ -367,14 +367,20 @@ export const jaRuleLabels: RuleLabels | undefined = {
   unknownCountry: "不明",
 };
 
-export const jaAuditLabels: AuditLabels | undefined = {
-  dom: {
+export const jaAuditLabels: AuditLabels = {
+  area: {
     proxy_host: "プロキシホスト", stream: "ストリーム", redirection_host: "リダイレクトホスト", waitroom: "アクセスキュー", certificate: "証明書", dns_credential: "DNS 認証情報", deploy: "デプロイ", auth: "認証", setup: "初期設定",
     rate_limit: "レート制限", access_list: "Basic 認証", security_rule: "セキュリティルール", ip_list: "IP リスト", geoip: "国データベース", settings: "設定", network: "ネットワーク", import: "インポート", mfa: "MFA", user: "アカウント", ban: "IP ブロック", autoban: "自動ブロック", sso: "SSO", token: "API トークン", alert_channel: "通知チャネル", alert_rules: "通知ルール", backup: "バックアップ", managed_rules: "マネージドルール", page: "ページ", retention: "データ保持", unknown_hosts: "不明なホスト",
+    traffic: "トラフィック", under_attack: "攻撃対応モード", signin_user: "サインインユーザー", signin_group: "サインインユーザーのグループ",
   },
   verb: {
     create: "作成", update: "更新", delete: "削除", upload: "アップロード", apply: "適用", rollback: "ロールバック", login: "サインイン", logout: "サインアウト",
     login_failed: "サインイン失敗", password_changed: "パスワード変更", admin_created: "管理者作成", renew: "更新", issue: "発行",
     enable: "有効化", disable: "無効化", refresh: "再読み込み", mfa_enabled: "MFA 有効化", mfa_disabled: "MFA 無効化", acme: "ACME 発行", reorder: "並べ替え", auto: "(自動)", test: "テスト", reset: "リセット", restore_upload: "復元ファイルのアップロード", restore_confirm: "復元の確定", restore_discard: "復元の破棄", restore_rejected: "復元の拒否",
+    forbidden: "権限なし", login_locked: "サインインのロック", mfa_failed: "MFA 失敗", mfa_setup_started: "MFA 設定開始", mfa_disable_failed: "MFA 無効化の失敗",
+    password_change_failed: "パスワード変更の失敗", sso_login: "SSO サインイン", sso_failed: "SSO サインイン失敗", download: "ダウンロード", permanent: "無期限化",
+    acme_requested: "ACME 発行要求", acme_renew: "ACME 更新", replace: "置き換え", files_viewed: "設定ファイルの表示", npm: "NPM からインポート", check: "更新の確認",
+    cloudflare_refresh: "Cloudflare IP の更新", log_download: "ログのダウンロード", logs_viewed: "ログの表示", activate: "オン", deactivate: "オフ",
+    mfa_reset: "MFA リセット", password_reset: "パスワードリセット", end_sessions: "すべてサインアウト", reset_mfa: "2段階認証リセット",
   },
 };

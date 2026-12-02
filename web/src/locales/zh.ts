@@ -352,7 +352,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   ...consoleStrings,
 };
 
-export const zhRuleLabels: RuleLabels | undefined = {
+export const zhRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP 地址", "ip.country": "国家/地区", "http.host": "主机", "http.path": "路径", "http.query": "查询字符串",
     "http.method": "方法", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent 列表", "http.referer": "Referer", "http.header": "请求头", "http.body": "请求体", "http.scheme": "协议",
@@ -367,14 +367,20 @@ export const zhRuleLabels: RuleLabels | undefined = {
   unknownCountry: "未知",
 };
 
-export const zhAuditLabels: AuditLabels | undefined = {
-  dom: {
+export const zhAuditLabels: AuditLabels = {
+  area: {
     proxy_host: "代理主机", stream: "流转发", redirection_host: "重定向主机", waitroom: "访问排队", certificate: "证书", dns_credential: "DNS 凭据", deploy: "部署", auth: "认证", setup: "初始设置",
     rate_limit: "速率限制", access_list: "Basic 认证", security_rule: "安全规则", ip_list: "IP 列表", geoip: "国家/地区数据库", settings: "设置", network: "网络", import: "导入", mfa: "MFA", user: "账号", ban: "IP 封禁", autoban: "自动封禁", sso: "SSO", token: "API 令牌", alert_channel: "告警渠道", alert_rules: "告警规则", backup: "备份", managed_rules: "托管规则", page: "页面", retention: "数据保留", unknown_hosts: "未知主机",
+    traffic: "流量", under_attack: "受攻击模式", signin_user: "登录用户", signin_group: "登录用户分组",
   },
   verb: {
     create: "已创建", update: "已更新", delete: "已删除", upload: "已上传", apply: "已应用", rollback: "已回滚", login: "登录", logout: "退出登录",
     login_failed: "登录失败", password_changed: "密码已修改", admin_created: "管理员已创建", renew: "已续期", issue: "已签发",
     enable: "已启用", disable: "已停用", refresh: "已刷新", mfa_enabled: "MFA 已启用", mfa_disabled: "MFA 已停用", acme: "ACME 已签发", reorder: "顺序已调整", auto: "(自动)", test: "已测试", reset: "已重置", restore_upload: "已上传恢复文件", restore_confirm: "已确认恢复", restore_discard: "已放弃恢复", restore_rejected: "已拒绝恢复",
+    forbidden: "无权限", login_locked: "登录已锁定", mfa_failed: "MFA 失败", mfa_setup_started: "开始设置 MFA", mfa_disable_failed: "停用 MFA 失败",
+    password_change_failed: "修改密码失败", sso_login: "SSO 登录", sso_failed: "SSO 登录失败", download: "下载", permanent: "设为永久",
+    acme_requested: "申请 ACME", acme_renew: "ACME 续期", replace: "替换", files_viewed: "查看配置文件", npm: "从 NPM 导入", check: "检查更新",
+    cloudflare_refresh: "刷新 Cloudflare IP", log_download: "下载日志", logs_viewed: "查看日志", activate: "开启", deactivate: "关闭",
+    mfa_reset: "重置 MFA", password_reset: "重置密码", end_sessions: "全部退出登录", reset_mfa: "重置两步验证",
   },
 };

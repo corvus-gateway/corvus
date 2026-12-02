@@ -351,7 +351,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...consoleStrings,
 };
 
-export const esRuleLabels: RuleLabels | undefined = {
+export const esRuleLabels: RuleLabels = {
   field: {
     "ip.src": "Dirección IP", "ip.country": "País", "http.host": "Host", "http.path": "Ruta", "http.query": "Cadena de consulta",
     "http.method": "Método", "http.user_agent": "User-Agent", "http.user_agent_list": "Lista de User-Agent", "http.referer": "Referer", "http.header": "Cabecera de solicitud", "http.body": "Cuerpo de la solicitud", "http.scheme": "Esquema",
@@ -366,14 +366,20 @@ export const esRuleLabels: RuleLabels | undefined = {
   unknownCountry: "Desconocido",
 };
 
-export const esAuditLabels: AuditLabels | undefined = {
-  dom: {
+export const esAuditLabels: AuditLabels = {
+  area: {
     proxy_host: "Host proxy", stream: "Stream", redirection_host: "Host de redirección", waitroom: "Cola de acceso", certificate: "Certificado", dns_credential: "Credencial DNS", deploy: "Implementación", auth: "Autenticación", setup: "Configuración inicial",
     rate_limit: "Límite de tasa", access_list: "Autenticación Basic", security_rule: "Regla de seguridad", ip_list: "Lista de IP", geoip: "Base de datos de países", settings: "Configuración", network: "Red", import: "Importación", mfa: "MFA", user: "Cuenta", ban: "Bloqueo de IP", autoban: "Bloqueo automático", sso: "SSO", token: "Token de API", alert_channel: "Canal de alertas", alert_rules: "Reglas de alerta", backup: "Copia de seguridad", managed_rules: "Reglas gestionadas", page: "Página", retention: "Retención de datos", unknown_hosts: "Hosts desconocidos",
+    traffic: "Tráfico", under_attack: "Modo «bajo ataque»", signin_user: "Usuario de acceso", signin_group: "Grupo de acceso",
   },
   verb: {
     create: "creado", update: "actualizado", delete: "eliminado", upload: "subido", apply: "aplicado", rollback: "revertido", login: "inicio de sesión", logout: "cierre de sesión",
     login_failed: "inicio de sesión fallido", password_changed: "contraseña cambiada", admin_created: "administrador creado", renew: "renovado", issue: "emitido",
     enable: "habilitado", disable: "deshabilitado", refresh: "actualizado", mfa_enabled: "MFA habilitada", mfa_disabled: "MFA deshabilitada", acme: "emitido con ACME", reorder: "reordenado", auto: "(automático)", test: "probado", reset: "restablecido", restore_upload: "restauración subida", restore_confirm: "restauración confirmada", restore_discard: "restauración descartada", restore_rejected: "restauración rechazada",
+    forbidden: "acceso denegado", login_locked: "inicio de sesión bloqueado", mfa_failed: "MFA fallida", mfa_setup_started: "configuración de MFA iniciada", mfa_disable_failed: "error al desactivar MFA",
+    password_change_failed: "error al cambiar la contraseña", sso_login: "inicio de sesión SSO", sso_failed: "error de inicio de sesión SSO", download: "descargado", permanent: "hecho permanente",
+    acme_requested: "ACME solicitado", acme_renew: "renovación ACME", replace: "reemplazado", files_viewed: "archivos consultados", npm: "desde NPM", check: "comprobación de actualizaciones",
+    cloudflare_refresh: "IP de Cloudflare actualizadas", log_download: "registros descargados", logs_viewed: "registros consultados", activate: "activado", deactivate: "desactivado",
+    mfa_reset: "MFA restablecida", password_reset: "contraseña restablecida", end_sessions: "sesiones cerradas", reset_mfa: "dos pasos restablecida",
   },
 };
