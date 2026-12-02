@@ -41,7 +41,8 @@ What Corvus does **not** promise:
 | Internet → gateway (80/443, streams) | Any client | Exploits against services, abusive traffic, spoofed client IPs, header/body tricks, challenge forgery | Lua checks before proxying; real client IP taken only from configured trusted proxies or Cloudflare ranges, otherwise `X-Forwarded-For` is overwritten; body inspection including HTTP/2 bodies without length; HMAC-signed challenge and queue cookies bound to client and host |
 | Network → admin console (9443) | Anyone who can reach the port | Credential guessing, session theft, CSRF, XSS | HTTPS only; bcrypt password hashes; per-IP login throttling; TOTP with attempt limits; `HttpOnly`, `Secure`, `SameSite=Strict` session cookies; CSRF header and Origin check on every state change; strict security headers; optional allow-list of admin networks |
 | Administrator → configuration | Signed-in users | Privilege escalation, configuration injection into nginx | Role checks on every API route; all fields validated (`control/internal/validate`) before rendering; advanced nginx snippets limited to administrators and tested with `openresty -t` |
-| Internet → control plane (feeds, ACME, rule bundles) | Remote servers | Tampered rule bundles, downgrade | Rule bundles accepted only with a valid Ed25519 signature and a newer version; TLS certificate verification for all outbound HTTPS |
+| Internet → control plane (feeds, ACME, rule bundles) | Remote servers | Tampered rule bundles, downgrade | Rule bundles accepted only with a valid Ed25519 signature and a newer version; TLS certificate verification for all outbound HTTPS of the control plane |
+| Gateway → backends | The network between the gateway and a service | Impersonated backend, eavesdropping on forwarded requests (cookies, `Authorization`) | For `https` backends the certificate chain and name are verified before the request is sent (default for new hosts; public CAs or the host's own CA); an existing or imported host keeps verification off until the administrator turns it on, and the console shows that. `http` backends are the administrator's explicit choice for services on a trusted network |
 | Build → image | Upstream sources | Supply-chain compromise | OpenResty, OpenSSL and PCRE2 built from sources with pinned SHA-256 and verified signatures; actions pinned to commit SHAs; dependency and image scanning |
 
 ## Secure design principles applied
@@ -73,10 +74,25 @@ What Corvus does **not** promise:
 
 ## Cryptography
 
-Corvus uses standard libraries only (Go `crypto`, OpenSSL through OpenResty): TLS 1.2 and 1.3,
-AES-256-GCM, HMAC-SHA-256, SHA-256, Ed25519 and bcrypt. Keys and credentials are generated at
-first start and stored under `/data/secrets`, separate from code and configuration, so they can be
-replaced without a new release. Certificates of outbound TLS connections are always verified.
+Corvus uses standard libraries only (Go `crypto`, OpenSSL through OpenResty): TLS 1.2 and 1.3
+(older versions are not compiled in), AES-256-GCM, HMAC-SHA-256, SHA-256, Ed25519 and bcrypt.
+Two-step verification codes are standard TOTP (RFC 6238, HMAC-SHA-1, which the SHA-1 collision
+attacks do not affect). The only legacy format still accepted, never created, is the MD5-based
+`$apr1$` hash of access-list passwords made by early versions or imported from Nginx Proxy Manager.
+
+Keys are generated at first start and stored as files under `/data/secrets` and `/data/certs`,
+separate from code, configuration and database, so they can be replaced without a new release;
+credentials passed at start-up (database URL, external store password, setup token) can be read
+from files (`…_FILE`). Credentials entered in the console (DNS provider tokens, alert targets, the
+OIDC client secret, TOTP secrets) are stored in the database encrypted with the data key file.
+
+The control plane verifies the certificate of every HTTPS server it talks to (identity provider,
+ACME, DNS providers, list feeds, rule bundles, alert channels). The gateway verifies the
+certificate of `https` backends for every host that has verification on, which is the default for
+new hosts; when the check fails nothing of the request is sent.
+
+Every network path, credential and algorithm is listed, with the tests that check it, in
+[Network paths, credentials and cryptography](assurance/network-and-crypto.md).
 
 ## Verification
 
