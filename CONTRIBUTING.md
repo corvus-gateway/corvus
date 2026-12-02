@@ -92,4 +92,11 @@ CORVUS_IMAGE=corvus/gateway:ci deploy/dev/ci-itest.sh
 deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:ci
 ```
 
+The image build takes toolchain options as build arguments and adds them to the project's own
+flags: `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` for the C code (nginx, LuaJIT, OpenSSL, PCRE2, zlib),
+`GOFLAGS`, `GO_GCFLAGS`, `GO_LDFLAGS` for `corvus-control`. A build that keeps all debugging
+information: `docker build -f deploy/Dockerfile --build-arg GO_LDFLAGS= -t corvus:debug .`
+`deploy/dev/repro-check.sh` builds the image twice from scratch and compares the results bit
+for bit. Details: [docs/assurance/reproducible-build.md](docs/assurance/reproducible-build.md).
+
 The HTTP API used by the console is described in [docs/API.md](docs/API.md).
