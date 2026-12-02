@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
-	"net"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -55,14 +54,14 @@ type challengeJSON struct {
 }
 
 type condJSON struct {
-	F  string   `json:"f"`
-	N  string   `json:"n,omitempty"`
-	Op string   `json:"op"`
-	V  []string `json:"v"`
-	CI bool     `json:"ci,omitempty"`
+	Field           string   `json:"f"`
+	Name            string   `json:"n,omitempty"`
+	Op              string   `json:"op"`
+	Values          []string `json:"v"`
+	CaseInsensitive bool     `json:"ci,omitempty"`
 	// ip.src: IP lists, as range files mapped by the gateway (corvus/iplist.lua). The
-	// condition holds for an address in V or in any of them.
-	L []listFileJSON `json:"l,omitempty"`
+	// condition holds for an address in Values or in any of them.
+	Lists []listFileJSON `json:"l,omitempty"`
 }
 
 // listFileJSON refers to a range file (internal/ipset) by path and SHA-256: the gateway
@@ -178,16 +177,16 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		for _, g := range rc.Expression.Groups {
 			var cg []condJSON
 			for _, cond := range g {
-				cj := condJSON{F: cond.Field, N: cond.Name, Op: cond.Operator, V: cond.Value, CI: cond.CI}
+				cj := condJSON{Field: cond.Field, Name: cond.Name, Op: cond.Operator, Values: cond.Value, CaseInsensitive: cond.CI}
 				if cond.Field == "ip.src" {
 					nets, files, err := ipLists.encode(cond.Value)
 					if err != nil {
 						return nil, fmt.Errorf("security rule %d: %w", r.ID, err)
 					}
-					cj.V, cj.L = nets, files
+					cj.Values, cj.Lists = nets, files
 				}
 				if cond.Field == "http.user_agent_list" {
-					cj.V = uaEntries(cond.Value, listByID)
+					cj.Values = uaEntries(cond.Value, listByID)
 				}
 				cg = append(cg, cj)
 			}
@@ -358,16 +357,12 @@ func (lf *listFiles) file(id int64) (listFileJSON, error) {
 // encodeNets encodes networks entered in a condition as "<hex network bytes>/<prefix>"
 // (IPv4: 8 hex digits, IPv6: 32) for the Lua matcher.
 func encodeNets(raw []string) ([]string, error) {
-	cidrs, err := netcfg.NormalizeCIDRs(raw)
+	nets, err := netcfg.ParseCIDRs(raw)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(cidrs))
-	for _, c := range cidrs {
-		_, n, err := net.ParseCIDR(c)
-		if err != nil {
-			return nil, err
-		}
+	out := make([]string, 0, len(nets))
+	for _, n := range nets {
 		ones, _ := n.Mask.Size()
 		ip := n.IP
 		if v4 := ip.To4(); v4 != nil {

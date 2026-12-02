@@ -194,7 +194,6 @@ type hostView struct {
 	LocUpstreams    []target // upstream blocks of the custom locations (including "/")
 	OwnAccessLog    bool     // the advanced configuration sets access_log (keep it working)
 	RateLimit       *store.RateLimit
-	Access          *store.AccessList
 	AccessFile      string
 	Cloudflare      []string
 	TrustedProxies  []string
@@ -209,12 +208,10 @@ type hostView struct {
 // target is an upstream block and how a location proxies to it: the host's forward
 // host or a custom location.
 type target struct {
-	Prefix    string // custom location path ("" = the host's forward host)
-	Name      string // upstream block name
-	Scheme    string // http | https
-	Addr      string // server address (see upstreamAddr); of the first server in a pool
-	Port      int
-	Resolve   bool     // Addr is a name: resolved at run time (server … resolve)
+	Prefix    string   // custom location path ("" = the host's forward host)
+	Name      string   // upstream block name
+	Scheme    string   // http | https
+	Addr      string   // server address (see upstreamAddr); of the first server in a pool
 	Servers   []server // servers of the upstream block (several: a backend pool)
 	Path      string   // forward path replacing the location prefix ("" = URI unchanged)
 	Websocket bool
@@ -320,7 +317,7 @@ func (t target) ConnectTimeout() string {
 func (v *hostView) targets(static map[string]string, hostGW string, self func(string) bool) {
 	mk := func(name, scheme, host string, port int) target {
 		addr := upstreamAddr(host, static, hostGW)
-		return target{Name: name, Scheme: scheme, Addr: addr, Port: port, Resolve: !isIP(addr),
+		return target{Name: name, Scheme: scheme, Addr: addr,
 			Servers:   []server{{Addr: addr, Port: port, Resolve: !isIP(addr)}},
 			Console:   v.P.AdminPort > 0 && port == v.P.AdminPort && consoleAddr(host, addr, hostGW, self),
 			Websocket: v.Websocket, UpstreamTimeoutS: v.UpstreamTimeoutS, ErrorCodes: v.ErrorCodes, RateLimit: v.RateLimit}
@@ -462,6 +459,11 @@ type policyRoom struct {
 	Enabled   bool   `json:"enabled"`
 }
 
+// policyFile is policy.json.
+type policyFile struct {
+	Waitrooms map[string]policyRoom `json:"waitrooms"`
+}
+
 // Render writes a complete configuration into dir (which must not exist yet).
 func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error {
 	network, err := s.Network(ctx)
@@ -495,7 +497,7 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 		return err
 	}
 	byID := map[int64]*store.Waitroom{}
-	policy := map[string]map[string]policyRoom{"waitrooms": {}}
+	policy := policyFile{Waitrooms: map[string]policyRoom{}}
 	for i := range rooms {
 		r := &rooms[i]
 		byID[r.ID] = r
@@ -504,7 +506,11 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 		if err := validate.Waitroom(&rc); err != nil {
 			return fmt.Errorf("access queue %d: %w", r.ID, err)
 		}
-		policy["waitrooms"][r.Name] = policyRoom{r.Capacity, r.ActiveTTL, r.GrantTTL, r.QueueTTL, r.Refresh, r.AdmitRate, r.FailMode, r.MaxQueue, r.MaxNewIP, r.BindIP, r.Enabled}
+		policy.Waitrooms[r.Name] = policyRoom{
+			Capacity: r.Capacity, ActiveTTL: r.ActiveTTL, GrantTTL: r.GrantTTL, QueueTTL: r.QueueTTL,
+			Refresh: r.Refresh, AdmitRate: r.AdmitRate, Fail: r.FailMode,
+			MaxQueue: r.MaxQueue, MaxNewIP: r.MaxNewIP, BindIP: r.BindIP, Enabled: r.Enabled,
+		}
 	}
 
 	limits, err := s.ListRateLimits(ctx)
@@ -648,14 +654,11 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 		}
 		if hc.AccessListID != nil {
 			if a := aclByID[*hc.AccessListID]; a != nil {
-				v.Access = a
-				if len(a.Users) > 0 {
-					file := filepath.Join(dir, "access", fmt.Sprintf("%d.htpasswd", a.ID))
-					if err := writeHtpasswd(file, a.Users); err != nil {
-						return err
-					}
-					v.AccessFile = filepath.ToSlash(file)
+				file := filepath.Join(dir, "access", fmt.Sprintf("%d.htpasswd", a.ID))
+				if err := writeHtpasswd(file, a.Users); err != nil {
+					return err
 				}
+				v.AccessFile = filepath.ToSlash(file)
 			}
 		}
 		switch hc.ClientIP {

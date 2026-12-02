@@ -45,10 +45,10 @@ func TestRenderUserAgentListRule(t *testing.T) {
 		t.Fatalf("rules: %+v", rules.Rules)
 	}
 	ua := rules.Rules[0].Groups[0][0]
-	if ua.F != "http.user_agent_list" || ua.Op != "in" || strings.Join(ua.V, "|") != "ahrefsbot|indy library|sqlmap" {
+	if ua.Field != "http.user_agent_list" || ua.Op != "in" || strings.Join(ua.Values, "|") != "ahrefsbot|indy library|sqlmap" {
 		t.Fatalf("UA condition = %+v", ua)
 	}
-	if ip := rules.Rules[0].Groups[1][0]; len(ip.V) != 0 || len(ip.L) != 1 || !strings.HasSuffix(ip.L[0].Path, "/lists/"+ip.L[0].SHA256+".bin") {
+	if ip := rules.Rules[0].Groups[1][0]; len(ip.Values) != 0 || len(ip.Lists) != 1 || !strings.HasSuffix(ip.Lists[0].Path, "/lists/"+ip.Lists[0].SHA256+".bin") {
 		t.Fatalf("IP condition = %+v", ip)
 	}
 

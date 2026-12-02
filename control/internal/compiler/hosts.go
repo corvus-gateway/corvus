@@ -3,6 +3,7 @@ package compiler
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
@@ -201,23 +202,11 @@ func HostGateway(hostsFile, netDev, route string) string {
 		if len(fs) < 3 || fs[1] != "00000000" || len(fs[2]) != 8 {
 			continue
 		}
-		var b [4]byte
-		for i := 0; i < 4; i++ {
-			var v byte
-			for _, c := range fs[2][i*2 : i*2+2] {
-				v <<= 4
-				switch {
-				case c >= '0' && c <= '9':
-					v |= byte(c - '0')
-				case c >= 'A' && c <= 'F':
-					v |= byte(c-'A') + 10
-				case c >= 'a' && c <= 'f':
-					v |= byte(c-'a') + 10
-				}
-			}
-			b[3-i] = v
+		b, err := hex.DecodeString(fs[2])
+		if err != nil {
+			continue
 		}
-		if gw := net.IPv4(b[0], b[1], b[2], b[3]); !gw.IsUnspecified() {
+		if gw := net.IPv4(b[3], b[2], b[1], b[0]); !gw.IsUnspecified() {
 			return gw.String()
 		}
 	}

@@ -101,23 +101,47 @@ func FetchCloudflare(ctx context.Context) (store.CloudflareIPs, error) {
 // (IPv4 shorter than /8, IPv6 shorter than /16): trusting "everyone" as a proxy or
 // exempting everyone from a rate limit is almost always a mistake.
 func NormalizeTrustedCIDRs(in []string) ([]string, error) {
-	out, err := NormalizeCIDRs(in)
+	nets, err := trustedNets(in)
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range out {
-		_, n, _ := net.ParseCIDR(c)
+	return cidrStrings(nets), nil
+}
+
+func trustedNets(in []string) ([]*net.IPNet, error) {
+	nets, err := ParseCIDRs(in)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range nets {
 		ones, bits := n.Mask.Size()
 		if (bits == 32 && ones < 8) || (bits == 128 && ones < 16) {
-			return nil, fmt.Errorf("%s is too broad (minimum /8 for IPv4, /16 for IPv6)", c)
+			return nil, fmt.Errorf("%s is too broad (minimum /8 for IPv4, /16 for IPv6)", n)
 		}
 	}
-	return out, nil
+	return nets, nil
 }
 
 // NormalizeCIDRs validates IPs/CIDRs (a bare IP becomes /32 or /128).
 func NormalizeCIDRs(in []string) ([]string, error) {
-	out := []string{}
+	nets, err := ParseCIDRs(in)
+	if err != nil {
+		return nil, err
+	}
+	return cidrStrings(nets), nil
+}
+
+func cidrStrings(nets []*net.IPNet) []string {
+	out := make([]string, len(nets))
+	for i, n := range nets {
+		out[i] = n.String()
+	}
+	return out
+}
+
+// ParseCIDRs is NormalizeCIDRs returning the parsed networks.
+func ParseCIDRs(in []string) ([]*net.IPNet, error) {
+	out := []*net.IPNet{}
 	seen := map[string]bool{}
 	for _, v := range in {
 		v = strings.TrimSpace(v)
@@ -139,48 +163,46 @@ func NormalizeCIDRs(in []string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid CIDR %q", v)
 		}
-		c, ok := cidrString(n)
-		if !ok {
+		if n = unmapNet(n); n == nil {
 			continue
 		}
-		if !seen[c] {
+		if c := n.String(); !seen[c] {
 			seen[c] = true
-			out = append(out, c)
+			out = append(out, n)
 		}
 	}
 	return out, nil
 }
 
-// cidrString formats a parsed network. Go prints an IPv4-mapped IPv6 network
-// (::ffff:a.b.c.d/p) in IPv4 form with the 128-bit mask, so ::ffff:0:0/96 would become
-// 0.0.0.0/0 (all of IPv4). A mapped network of IPv4 /8 or narrower becomes that IPv4
-// network; broader ones (special-use entries of IPv6 lists, which never match a client
-// address the gateway sees) are left out (ok = false).
-func cidrString(n *net.IPNet) (string, bool) {
+// unmapNet turns an IPv4-mapped IPv6 network into the IPv4 one. Go prints an
+// IPv4-mapped IPv6 network (::ffff:a.b.c.d/p) in IPv4 form with the 128-bit mask, so
+// ::ffff:0:0/96 would become 0.0.0.0/0 (all of IPv4). A mapped network of IPv4 /8 or
+// narrower becomes that IPv4 network; broader ones (special-use entries of IPv6 lists,
+// which never match a client address the gateway sees) are left out (nil).
+func unmapNet(n *net.IPNet) *net.IPNet {
 	ones, bits := n.Mask.Size()
 	if bits == 128 && n.IP.To4() != nil {
 		if ones < 104 {
-			return "", false
+			return nil
 		}
-		return (&net.IPNet{IP: n.IP.To4(), Mask: net.CIDRMask(ones-96, 32)}).String(), true
+		return &net.IPNet{IP: n.IP.To4(), Mask: net.CIDRMask(ones-96, 32)}
 	}
-	return n.String(), true
+	return n
 }
 
 // trustedRanges normalizes a Cloudflare range list with the same rules as operator
 // entered trusted proxies and checks that every entry is of the expected family.
 func trustedRanges(in []string, v6 bool) ([]string, error) {
-	out, err := NormalizeTrustedCIDRs(in)
+	nets, err := trustedNets(in)
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range out {
-		_, n, _ := net.ParseCIDR(c)
+	for _, n := range nets {
 		if (n.IP.To4() == nil) != v6 {
-			return nil, fmt.Errorf("unexpected entry %q", c)
+			return nil, fmt.Errorf("unexpected entry %q", n.String())
 		}
 	}
-	return out, nil
+	return cidrStrings(nets), nil
 }
 
 // IPv6 transition ranges that carry an IPv4 address: the NAT64 well-known prefix

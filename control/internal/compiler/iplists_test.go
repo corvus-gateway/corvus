@@ -66,22 +66,22 @@ func TestRenderIPListFiles(t *testing.T) {
 	}
 	rules := renderRules(t, c, st)
 	c1, c2 := rules.Rules[0].Groups[0][0], rules.Rules[0].Groups[1][0]
-	if strings.Join(c1.V, ",") != "0a000001/32" || len(c1.L) != 2 || len(c2.L) != 1 || len(c2.V) != 0 {
+	if strings.Join(c1.Values, ",") != "0a000001/32" || len(c1.Lists) != 2 || len(c2.Lists) != 1 || len(c2.Values) != 0 {
 		t.Fatalf("conditions %+v %+v", c1, c2)
 	}
-	if c1.L[1] != c2.L[0] || c1.L[1].SHA256 != info.Hash {
-		t.Fatalf("feed file %+v, want %s", c1.L[1], info.Hash)
+	if c1.Lists[1] != c2.Lists[0] || c1.Lists[1].SHA256 != info.Hash {
+		t.Fatalf("feed file %+v, want %s", c1.Lists[1], info.Hash)
 	}
 	// the manual list's file was written and holds its entries
-	got, err := c.Lists.Load(c1.L[0].SHA256)
+	got, err := c.Lists.Load(c1.Lists[0].SHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ok, _ := got.Contains(netip.MustParseAddr("2001:db8::7")); !ok || got.Ranges() != 2 {
 		t.Fatalf("manual list file: %+v", got)
 	}
-	if filepath.ToSlash(c.Lists.File(c1.L[0].SHA256)) != c1.L[0].Path {
-		t.Fatalf("path %s", c1.L[0].Path)
+	if filepath.ToSlash(c.Lists.File(c1.Lists[0].SHA256)) != c1.Lists[0].Path {
+		t.Fatalf("path %s", c1.Lists[0].Path)
 	}
 
 	// The feed's file is gone (restored backup): the list renders as empty, the
@@ -90,7 +90,7 @@ func TestRenderIPListFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules = renderRules(t, c, st)
-	empty := rules.Rules[0].Groups[1][0].L[0]
+	empty := rules.Rules[0].Groups[1][0].Lists[0]
 	if empty.SHA256 == info.Hash {
 		t.Fatal("missing file still referenced")
 	}
