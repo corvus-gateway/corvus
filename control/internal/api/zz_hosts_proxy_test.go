@@ -67,16 +67,6 @@ func zzhHasField(t *testing.T, m map[string]any, field, code string) {
 	t.Fatalf("field %s:%s not reported in %v", field, code, zzhFields(m))
 }
 
-// zzhExpect sends a request as the admin and fails unless the status is want.
-func (e *fullEnv) zzhExpect(want int, method, path string, body any) map[string]any {
-	e.t.Helper()
-	w, m := e.do(method, path, body, withCookie(e.cookie), withCSRF())
-	if w.Code != want {
-		e.t.Fatalf("%s %s: status %d, want %d: %s", method, path, w.Code, want, w.Body.String())
-	}
-	return m
-}
-
 // zzhAs sends a request with another session cookie.
 func (e *fullEnv) zzhAs(cookie string, method, path string, body any) (int, map[string]any) {
 	e.t.Helper()
@@ -87,7 +77,7 @@ func (e *fullEnv) zzhAs(cookie string, method, path string, body any) (int, map[
 // zzhCreateHost creates a proxy host and returns its id.
 func (e *fullEnv) zzhCreateHost(body map[string]any) int64 {
 	e.t.Helper()
-	m := e.zzhExpect(201, "POST", "/api/proxy-hosts", body)
+	m := e.must(201, "POST", "/api/proxy-hosts", body)
 	return id(zzhObj(e.t, m, "proxy_host"))
 }
 
@@ -126,7 +116,7 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 		t.Fatalf("empty list: %d %v", code, l)
 	}
 
-	m := e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost(" App.Example.com "), "notes", "first", "websocket", true))
+	m := e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost(" App.Example.com "), "notes", "first", "websocket", true))
 	ph := zzhObj(t, m, "proxy_host")
 	hid := id(ph)
 	if ph["body_inspection"] != "log" || ph["http2"] != true || ph["gzip"] != true || ph["enabled"] != true ||
@@ -143,7 +133,7 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 		t.Fatalf("certificate without request: %v", m["certificate"])
 	}
 
-	got := e.zzhExpect(200, "GET", zzhPath("/api/proxy-hosts", hid), nil)
+	got := e.must(200, "GET", zzhPath("/api/proxy-hosts", hid), nil)
 	if got["forward_host"] != "app" || got["websocket"] != true {
 		t.Fatalf("get: %v", got)
 	}
@@ -159,7 +149,7 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 
 	// update: omitted notes are kept, explicit values replace
 	upd := zzhWith(zzhHost("app.example.com"), "enabled", false, "http2", false, "gzip", false, "max_upload_mb", 0, "upstream_timeout_s", 30)
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", hid), upd)
+	m = e.must(200, "PUT", zzhPath("/api/proxy-hosts", hid), upd)
 	ph = zzhObj(t, m, "proxy_host")
 	if ph["enabled"] != false || ph["http2"] != false || ph["gzip"] != false || ph["notes"] != "first" ||
 		ph["max_upload_mb"] != float64(0) || ph["upstream_timeout_s"] != float64(30) {
@@ -169,8 +159,8 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 	if stored.Enabled || stored.Notes != "first" || stored.UpstreamTimeoutS == nil || *stored.UpstreamTimeoutS != 30 {
 		t.Fatalf("stored after update: %+v", stored)
 	}
-	e.zzhExpect(404, "PUT", "/api/proxy-hosts/999", zzhHost("x.example.com"))
-	e.zzhExpect(400, "PUT", "/api/proxy-hosts/0", zzhHost("x.example.com"))
+	e.must(404, "PUT", "/api/proxy-hosts/999", zzhHost("x.example.com"))
+	e.must(400, "PUT", "/api/proxy-hosts/0", zzhHost("x.example.com"))
 	if code, m := e.call("PUT", zzhPath("/api/proxy-hosts", hid), map[string]any{"bogus": 1}); code != 400 || m["error"] != "bad_request" {
 		t.Fatalf("unknown field: %d %v", code, m)
 	}
@@ -178,14 +168,14 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 		t.Fatalf("bad JSON type: %d %v", code, m)
 	}
 	// a failed update changes nothing
-	m = e.zzhExpect(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("app.example.com"), "forward_port", 0))
+	m = e.must(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("app.example.com"), "forward_port", 0))
 	zzhHasField(t, m, "forward_port", "invalid")
 	if again, _ := e.s.Store.ProxyHostByID(ctx, hid); again.ForwardPort != 8080 {
 		t.Fatalf("failed update stored: %+v", again)
 	}
 
 	// validation on create
-	m = e.zzhExpect(422, "POST", "/api/proxy-hosts", map[string]any{"domains": []string{}, "forward_host": "app", "forward_port": 0,
+	m = e.must(422, "POST", "/api/proxy-hosts", map[string]any{"domains": []string{}, "forward_host": "app", "forward_port": 0,
 		"forward_scheme": "ftp", "body_inspection": "maybe", "security_headers": "max", "ssl_forced": true, "client_ip": "nope",
 		"waitroom_path": "no-slash", "max_upload_mb": -1, "upstream_timeout_s": 0, "body_max_kb": 1, "under_attack": "sometimes"})
 	for _, f := range []string{"domains", "forward_port", "forward_scheme", "body_inspection", "security_headers", "ssl_forced",
@@ -193,19 +183,19 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 		zzhHasField(t, m, f, "")
 	}
 	// duplicate domain (with another proxy host)
-	m = e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhHost("APP.example.com"))
+	m = e.must(422, "POST", "/api/proxy-hosts", zzhHost("APP.example.com"))
 	zzhHasField(t, m, "domains", "duplicate")
 	if !strings.Contains(fmt.Sprint(m["message"]), fmt.Sprintf("proxy host #%d", hid)) {
 		t.Fatalf("duplicate message: %v", m["message"])
 	}
 	// references that do not exist
-	m = e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("refs.example.com"),
+	m = e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("refs.example.com"),
 		"certificate_id", 991, "waitroom_id", 992, "rate_limit_id", 993, "access_list_id", 994))
 	for _, f := range []string{"certificate_id", "waitroom_id", "rate_limit_id", "access_list_id"} {
 		zzhHasField(t, m, f, "not_found")
 	}
 	// trusted proxies need network settings
-	m = e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("tp.example.com"), "client_ip", "trusted_proxies"))
+	m = e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("tp.example.com"), "client_ip", "trusted_proxies"))
 	zzhHasField(t, m, "client_ip", "no_trusted_proxies")
 	n, _ := e.s.Store.Network(ctx)
 	n.TrustedProxies = []string{"10.0.0.0/8"}
@@ -215,13 +205,13 @@ func TestZZHProxyHostCRUD(t *testing.T) {
 	tp := e.zzhCreateHost(zzhWith(zzhHost("tp.example.com"), "client_ip", "trusted_proxies"))
 
 	// delete
-	e.zzhExpect(200, "DELETE", zzhPath("/api/proxy-hosts", tp), nil)
-	m = e.zzhExpect(200, "DELETE", zzhPath("/api/proxy-hosts", hid), nil)
+	e.must(200, "DELETE", zzhPath("/api/proxy-hosts", tp), nil)
+	m = e.must(200, "DELETE", zzhPath("/api/proxy-hosts", hid), nil)
 	if zzhObj(t, m, "version")["status"] != "active" {
 		t.Fatalf("delete version: %v", m)
 	}
-	e.zzhExpect(404, "DELETE", zzhPath("/api/proxy-hosts", hid), nil)
-	e.zzhExpect(400, "DELETE", "/api/proxy-hosts/x", nil)
+	e.must(404, "DELETE", zzhPath("/api/proxy-hosts", hid), nil)
+	e.must(400, "DELETE", "/api/proxy-hosts/x", nil)
 	if code, l := e.callList("GET", "/api/proxy-hosts"); code != 200 || len(l) != 0 {
 		t.Fatalf("list after delete: %d %v", code, l)
 	}
@@ -238,7 +228,7 @@ func TestZZHProxyHostReferencesAndInUse(t *testing.T) {
 	ctx := context.Background()
 	st := e.s.Store
 
-	wr := id(zzhObj(t, e.zzhExpect(201, "POST", "/api/waitrooms", map[string]any{"name": "shop", "capacity": 100}), "waitroom"))
+	wr := id(zzhObj(t, e.must(201, "POST", "/api/waitrooms", map[string]any{"name": "shop", "capacity": 100}), "waitroom"))
 	rl := &store.RateLimit{Name: "api", RequestsPerSecond: 10, Burst: 5, StatusCode: 429}
 	if err := st.SaveRateLimit(ctx, rl); err != nil {
 		t.Fatal(err)
@@ -249,14 +239,14 @@ func TestZZHProxyHostReferencesAndInUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	certPEM, keyPEM := selfSigned(t, 1, time.Now().Add(90*24*time.Hour), "ref.example.com")
-	cert := id(e.zzhExpect(201, "POST", "/api/certificates", map[string]any{"certificate": certPEM, "private_key": keyPEM}))
+	cert := id(e.must(201, "POST", "/api/certificates", map[string]any{"certificate": certPEM, "private_key": keyPEM}))
 
 	hid := e.zzhCreateHost(zzhWith(zzhHost("ref.example.com"), "certificate_id", cert, "ssl_forced", true, "waitroom_id", wr,
 		"waitroom_path", "/checkout", "rate_limit_id", rl.ID, "access_list_id", al.ID, "block_exploits", true,
 		"body_inspection", "block", "security_headers", "strict", "client_ip", "cloudflare"))
 
 	// the read-only usernames of the attached list are filled in
-	got := e.zzhExpect(200, "GET", zzhPath("/api/proxy-hosts", hid), nil)
+	got := e.must(200, "GET", zzhPath("/api/proxy-hosts", hid), nil)
 	if u, _ := got["basic_auth_users"].([]any); len(u) != 1 || u[0] != "carol" {
 		t.Fatalf("basic_auth_users: %v", got["basic_auth_users"])
 	}
@@ -273,12 +263,12 @@ func TestZZHProxyHostReferencesAndInUse(t *testing.T) {
 		t.Fatalf("delete used certificate: %d %v", code, m)
 	}
 	// a shared (not host-owned) list survives the host's deletion
-	e.zzhExpect(200, "DELETE", zzhPath("/api/proxy-hosts", hid), nil)
+	e.must(200, "DELETE", zzhPath("/api/proxy-hosts", hid), nil)
 	if _, err := st.AccessListByID(ctx, al.ID); err != nil {
 		t.Fatalf("shared list deleted with the host: %v", err)
 	}
-	e.zzhExpect(200, "DELETE", zzhPath("/api/waitrooms", wr), nil)
-	e.zzhExpect(200, "DELETE", zzhPath("/api/certificates", cert), nil)
+	e.must(200, "DELETE", zzhPath("/api/waitrooms", wr), nil)
+	e.must(200, "DELETE", zzhPath("/api/certificates", cert), nil)
 }
 
 func TestZZHProxyHostRoles(t *testing.T) {
@@ -349,7 +339,7 @@ func TestZZHProxyHostConfigRejected(t *testing.T) {
 	e := newFullEnv(t)
 	ctx := context.Background()
 
-	m := e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("bad.example.com"), "advanced_config", "REJECT on;"))
+	m := e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("bad.example.com"), "advanced_config", "REJECT on;"))
 	if m["error"] != "config_rejected" || !strings.Contains(fmt.Sprint(m["output"]), "REJECT") {
 		t.Fatalf("rejected create: %v", m)
 	}
@@ -362,7 +352,7 @@ func TestZZHProxyHostConfigRejected(t *testing.T) {
 	}
 
 	hid := e.zzhCreateHost(zzhHost("good.example.com"))
-	m = e.zzhExpect(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("good.example.com"), "advanced_config", "REJECT on;"))
+	m = e.must(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("good.example.com"), "advanced_config", "REJECT on;"))
 	if m["error"] != "config_rejected" {
 		t.Fatalf("rejected update: %v", m)
 	}
@@ -371,7 +361,7 @@ func TestZZHProxyHostConfigRejected(t *testing.T) {
 	}
 
 	// the failed attempt is listed with its test output
-	m = e.zzhExpect(200, "GET", "/api/deployments", nil)
+	m = e.must(200, "GET", "/api/deployments", nil)
 	found := false
 	for _, v := range m["versions"].([]any) {
 		vm := v.(map[string]any)
@@ -395,7 +385,7 @@ func TestZZHBasicAuth(t *testing.T) {
 	user := func(name, pw string) map[string]any { return map[string]any{"username": name, "password": pw} }
 
 	// creation with password protection gets the host's own list
-	m := e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("ba.example.com"), "access_list_id", 999,
+	m := e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("ba.example.com"), "access_list_id", 999,
 		"basic_auth", map[string]any{"enabled": true, "users": users(user(" alice ", "password1"))}, "basic_auth_users", []string{"ignored"}))
 	ph := zzhObj(t, m, "proxy_host")
 	hid := id(ph)
@@ -408,7 +398,7 @@ func TestZZHBasicAuth(t *testing.T) {
 		t.Fatalf("own list: %+v %v", l, err)
 	}
 	aliceHash := l.Users[0].PasswordHash
-	got := e.zzhExpect(200, "GET", zzhPath("/api/proxy-hosts", hid), nil)
+	got := e.must(200, "GET", zzhPath("/api/proxy-hosts", hid), nil)
 	if u, _ := got["basic_auth_users"].([]any); len(u) != 1 || u[0] != "alice" {
 		t.Fatalf("basic_auth_users: %v", got)
 	}
@@ -425,14 +415,14 @@ func TestZZHBasicAuth(t *testing.T) {
 		{map[string]any{"enabled": true, "users": users(user("bad name", "password1"))}, "invalid"},
 		{map[string]any{"enabled": true, "users": users(user("dup", "password1"), user("dup", "password2"))}, "duplicate"},
 	} {
-		m := e.zzhExpect(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"), "basic_auth", c.ba))
+		m := e.must(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"), "basic_auth", c.ba))
 		zzhHasField(t, m, "basic_auth", c.code)
 	}
-	m = e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("ba2.example.com"), "basic_auth", map[string]any{"enabled": true}))
+	m = e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("ba2.example.com"), "basic_auth", map[string]any{"enabled": true}))
 	zzhHasField(t, m, "basic_auth", "empty")
 
 	// keep alice's password (empty), add bob
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"),
+	m = e.must(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"),
 		"basic_auth", map[string]any{"enabled": true, "users": users(user("alice", ""), user("bob", "password2"))}))
 	if int64(zzhObj(t, m, "proxy_host")["access_list_id"].(float64)) != listID {
 		t.Fatalf("own list replaced instead of updated: %v", m)
@@ -442,11 +432,11 @@ func TestZZHBasicAuth(t *testing.T) {
 		t.Fatalf("users after update: %+v", l.Users)
 	}
 	// an update without basic_auth keeps the list
-	e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"), "access_list_id", listID))
+	e.must(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"), "access_list_id", listID))
 	// the generated configuration never shows the password hashes
-	m = e.zzhExpect(200, "GET", "/api/deployments", nil)
+	m = e.must(200, "GET", "/api/deployments", nil)
 	latest := int64(m["versions"].([]any)[0].(map[string]any)["id"].(float64))
-	files := e.zzhExpect(200, "GET", zzhPath("/api/deployments", latest)+"/files", nil)
+	files := e.must(200, "GET", zzhPath("/api/deployments", latest)+"/files", nil)
 	masked := false
 	for name, body := range files["files"].(map[string]any) {
 		if strings.HasSuffix(name, ".htpasswd") {
@@ -461,7 +451,7 @@ func TestZZHBasicAuth(t *testing.T) {
 	}
 
 	// switching protection off removes the host's own list
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"), "basic_auth", map[string]any{"enabled": false}))
+	m = e.must(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("ba.example.com"), "basic_auth", map[string]any{"enabled": false}))
 	if zzhObj(t, m, "proxy_host")["access_list_id"] != nil {
 		t.Fatalf("list still attached: %v", m)
 	}
@@ -477,7 +467,7 @@ func TestZZHBasicAuth(t *testing.T) {
 	}
 	h1 := e.zzhCreateHost(zzhWith(zzhHost("s1.example.com"), "access_list_id", shared.ID))
 	h2 := e.zzhCreateHost(zzhWith(zzhHost("s2.example.com"), "access_list_id", shared.ID))
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", h1), zzhWith(zzhHost("s1.example.com"), "access_list_id", shared.ID,
+	m = e.must(200, "PUT", zzhPath("/api/proxy-hosts", h1), zzhWith(zzhHost("s1.example.com"), "access_list_id", shared.ID,
 		"basic_auth", map[string]any{"enabled": true, "users": users(user("sam", ""), user("tim", "password3"))}))
 	own := int64(zzhObj(t, m, "proxy_host")["access_list_id"].(float64))
 	if own == shared.ID {
@@ -495,12 +485,12 @@ func TestZZHBasicAuth(t *testing.T) {
 		t.Fatalf("other host lost the shared list: %+v", h)
 	}
 	// turning protection off on the other host keeps the shared list (not its own)
-	e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", h2), zzhWith(zzhHost("s2.example.com"), "access_list_id", shared.ID, "basic_auth", map[string]any{"enabled": false}))
+	e.must(200, "PUT", zzhPath("/api/proxy-hosts", h2), zzhWith(zzhHost("s2.example.com"), "access_list_id", shared.ID, "basic_auth", map[string]any{"enabled": false}))
 	if _, err := st.AccessListByID(ctx, shared.ID); err != nil {
 		t.Fatalf("shared list deleted: %v", err)
 	}
 	// deleting a host removes its own list
-	e.zzhExpect(200, "DELETE", zzhPath("/api/proxy-hosts", h1), nil)
+	e.must(200, "DELETE", zzhPath("/api/proxy-hosts", h1), nil)
 	if _, err := st.AccessListByID(ctx, own); err == nil {
 		t.Fatal("own list kept after host deletion")
 	}
@@ -532,7 +522,7 @@ func TestZZHUnderAttack(t *testing.T) {
 	auto := e.zzhCreateHost(zzhWith(zzhHost("auto.example.com"), "under_attack", "auto"))
 	on := e.zzhCreateHost(zzhWith(zzhHost("on.example.com"), "under_attack", "on", "under_attack_config", map[string]any{"mode": "cookie"}))
 	e.zzhCreateHost(zzhHost("off.example.com"))
-	m := e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("x.example.com"), "under_attack_config", map[string]any{"mode": "captcha"}))
+	m := e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("x.example.com"), "under_attack_config", map[string]any{"mode": "captcha"}))
 	zzhHasField(t, m, "under_attack_config.mode", "invalid")
 
 	// "on" is active, "auto" not yet
@@ -566,9 +556,9 @@ func TestZZHUnderAttack(t *testing.T) {
 	if code, _ := e.zzhAs(viewer, "POST", zzhPath("/api/proxy-hosts", auto)+"/under-attack/deactivate", nil); code != 403 {
 		t.Fatalf("viewer deactivate: %d", code)
 	}
-	e.zzhExpect(404, "POST", "/api/proxy-hosts/999/under-attack/deactivate", nil)
-	e.zzhExpect(400, "POST", "/api/proxy-hosts/abc/under-attack/deactivate", nil)
-	if m := e.zzhExpect(200, "POST", zzhPath("/api/proxy-hosts", auto)+"/under-attack/deactivate", nil); m["status"] != "ok" {
+	e.must(404, "POST", "/api/proxy-hosts/999/under-attack/deactivate", nil)
+	e.must(400, "POST", "/api/proxy-hosts/abc/under-attack/deactivate", nil)
+	if m := e.must(200, "POST", zzhPath("/api/proxy-hosts", auto)+"/under-attack/deactivate", nil); m["status"] != "ok" {
 		t.Fatalf("deactivate: %v", m)
 	}
 	if code, _ := e.call("POST", zzhPath("/api/proxy-hosts", auto)+"/under-attack/deactivate", nil); code != 409 {
@@ -588,7 +578,7 @@ func TestZZHOverview(t *testing.T) {
 	t.Parallel()
 	e := newFullEnv(t)
 
-	m := e.zzhExpect(200, "GET", "/api/overview", nil)
+	m := e.must(200, "GET", "/api/overview", nil)
 	if m["proxy_hosts"] != float64(0) || m["dirty"] != true || zzhObj(t, m, "gateway")["running"] != false || m["version"] != "1.2.3-test" ||
 		m["redis"] != false || m["update"] != nil {
 		t.Fatalf("empty overview: %v", m)
@@ -596,15 +586,15 @@ func TestZZHOverview(t *testing.T) {
 
 	e.zzhCreateHost(zzhHost("a.example.com"))
 	e.zzhCreateHost(zzhWith(zzhHost("b.example.com"), "enabled", false))
-	e.zzhExpect(201, "POST", "/api/waitrooms", map[string]any{"name": "q", "capacity": 10})
+	e.must(201, "POST", "/api/waitrooms", map[string]any{"name": "q", "capacity": 10})
 	soon, soonKey := selfSigned(t, 2, time.Now().Add(10*24*time.Hour), "soon.example.com")
 	later, laterKey := selfSigned(t, 3, time.Now().Add(200*24*time.Hour), "later.example.com")
-	e.zzhExpect(201, "POST", "/api/certificates", map[string]any{"certificate": soon, "private_key": soonKey})
-	e.zzhExpect(201, "POST", "/api/certificates", map[string]any{"certificate": later, "private_key": laterKey})
+	e.must(201, "POST", "/api/certificates", map[string]any{"certificate": soon, "private_key": soonKey})
+	e.must(201, "POST", "/api/certificates", map[string]any{"certificate": later, "private_key": laterKey})
 	since := time.Now().Add(-2 * time.Minute)
 	e.s.Gateway = func() (bool, time.Time) { return true, since }
 
-	m = e.zzhExpect(200, "GET", "/api/overview", nil)
+	m = e.must(200, "GET", "/api/overview", nil)
 	gw := zzhObj(t, m, "gateway")
 	if m["proxy_hosts"] != float64(2) || m["proxy_hosts_enabled"] != float64(1) || m["waitrooms"] != float64(1) ||
 		m["certificates"] != float64(2) || m["certificates_expiring"] != float64(1) || m["dirty"] != false ||
@@ -619,7 +609,7 @@ func TestZZHOverview(t *testing.T) {
 	}
 	// a stopped gateway reports no uptime
 	e.s.Gateway = func() (bool, time.Time) { return false, time.Time{} }
-	m = e.zzhExpect(200, "GET", "/api/overview", nil)
+	m = e.must(200, "GET", "/api/overview", nil)
 	if gw := zzhObj(t, m, "gateway"); gw["running"] != false || gw["uptime_s"] != nil {
 		t.Fatalf("stopped gateway: %v", gw)
 	}
@@ -640,12 +630,12 @@ func TestZZHProxyHostCertificateRequest(t *testing.T) {
 	ctx := context.Background()
 
 	// no ACME service
-	m := e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": "ops@example.com"}))
+	m := e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": "ops@example.com"}))
 	zzhHasField(t, m, "certificate_request", "unavailable")
 
 	rec := &startRecorder{}
 	e.s.ACME = rec
-	m = e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": "ops@example.com"}))
+	m = e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": "ops@example.com"}))
 	ph, cert := zzhObj(t, m, "proxy_host"), zzhObj(t, m, "certificate")
 	cid := id(cert)
 	if cert["status"] != "pending" || cert["kind"] != "acme" || cert["challenge"] != "http-01" || cert["name"] != "acme.example.com" ||
@@ -677,7 +667,7 @@ func TestZZHProxyHostCertificateRequest(t *testing.T) {
 		{[]string{"intranet"}, map[string]any{"email": "ops@example.com"}, "certificate_request.domains", "invalid_domain"},
 	} {
 		body := zzhWith(zzhHost("x.example.com"), "domains", c.domains, "certificate_request", c.req)
-		m := e.zzhExpect(422, "POST", "/api/proxy-hosts", body)
+		m := e.must(422, "POST", "/api/proxy-hosts", body)
 		zzhHasField(t, m, c.field, c.code)
 	}
 	if len(rec.started) != 1 {
@@ -685,7 +675,7 @@ func TestZZHProxyHostCertificateRequest(t *testing.T) {
 	}
 
 	// DNS-01 with a token object: the credential is saved (and audited) with the order
-	m = e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns.example.com"), "domains", []string{"dns.example.com", "*.dns.example.com"},
+	m = e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns.example.com"), "domains", []string{"dns.example.com", "*.dns.example.com"},
 		"certificate_request", map[string]any{"email": "ops@example.com", "dns_challenge": true, "dns_credentials": map[string]string{"api_token": "tok-1"}, "staging": true}))
 	cert = zzhObj(t, m, "certificate")
 	if cert["challenge"] != "dns-01" || cert["dns_credential_id"] == nil {
@@ -696,15 +686,15 @@ func TestZZHProxyHostCertificateRequest(t *testing.T) {
 		t.Fatalf("credential not saved with the order: %+v", creds)
 	}
 	// the same token without a name reuses the saved credential
-	m = e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns2.example.com"),
+	m = e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns2.example.com"),
 		"certificate_request", map[string]any{"email": "ops@example.com", "challenge": "dns-01", "dns_credentials": "dns_cloudflare_api_token=tok-1"}))
 	if zzhObj(t, m, "certificate")["dns_credential_id"] != float64(creds[0].ID) {
 		t.Fatalf("token not reused: %v", m["certificate"])
 	}
 	// a named credential is saved under that name; the name must be unique
-	e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns3.example.com"),
+	e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns3.example.com"),
 		"certificate_request", map[string]any{"email": "ops@example.com", "challenge": "dns-01", "dns_credentials_ini": "dns_cloudflare_api_token=tok-2", "dns_credential_name": "Zone B"}))
-	m = e.zzhExpect(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns4.example.com"),
+	m = e.must(422, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns4.example.com"),
 		"certificate_request", map[string]any{"email": "ops@example.com", "challenge": "dns-01", "dns_credentials_ini": "dns_cloudflare_api_token=tok-3", "dns_credential_name": "zone b"}))
 	zzhHasField(t, m, "certificate_request.dns_credential_name", "invalid")
 	creds, _ = e.s.Store.ListDNSCredentials(ctx)
@@ -717,18 +707,18 @@ func TestZZHProxyHostCertificateRequest(t *testing.T) {
 		t.Fatalf("credentials: %v", names)
 	}
 	// a saved credential picked by id
-	m = e.zzhExpect(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns5.example.com"),
+	m = e.must(201, "POST", "/api/proxy-hosts", zzhWith(zzhHost("dns5.example.com"),
 		"certificate_request", map[string]any{"email": "ops@example.com", "challenge": "dns-01", "dns_credential_id": creds[0].ID}))
 	if zzhObj(t, m, "certificate")["dns_credential_id"] != float64(creds[0].ID) {
 		t.Fatalf("saved credential not used: %v", m["certificate"])
 	}
 
 	// an update can order a new certificate as well
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": "ops@example.com"}))
+	m = e.must(200, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": "ops@example.com"}))
 	newID := id(zzhObj(t, m, "certificate"))
 	if newID == cid || zzhObj(t, m, "proxy_host")["certificate_id"] != float64(newID) || rec.started[len(rec.started)-1] != newID {
 		t.Fatalf("update order: %v", m)
 	}
-	m = e.zzhExpect(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": ""}))
+	m = e.must(422, "PUT", zzhPath("/api/proxy-hosts", hid), zzhWith(zzhHost("acme.example.com"), "certificate_request", map[string]any{"email": ""}))
 	zzhHasField(t, m, "certificate_request.email", "invalid")
 }

@@ -86,7 +86,7 @@ func TestZZHRuleTemplates(t *testing.T) {
 	}
 
 	// a rule from a template starts in log-only mode
-	m := e.zzhExpect(201, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "nextjs-middleware-bypass"})
+	m := e.must(201, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "nextjs-middleware-bypass"})
 	r := zzhObj(t, m, "rule")
 	if r["action"] != "log" || r["scope"] != "all" || !strings.Contains(r["name"].(string), "CVE-2025-29927") || zzhObj(t, m, "version")["status"] != "active" {
 		t.Fatalf("rule from template: %v", m)
@@ -108,18 +108,18 @@ func TestZZHRuleTemplates(t *testing.T) {
 		t.Fatalf("viewer from template: %d", code)
 	}
 
-	m = e.zzhExpect(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "nope"})
+	m = e.must(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "nope"})
 	zzhHasField(t, m, "template_id", "not_found")
-	m = e.zzhExpect(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "scope": "hosts", "host_ids": []int64{999}})
+	m = e.must(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "scope": "hosts", "host_ids": []int64{999}})
 	zzhHasField(t, m, "host_ids", "not_found")
-	m = e.zzhExpect(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "action": "explode"})
+	m = e.must(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "action": "explode"})
 	zzhHasField(t, m, "action", "invalid")
 	// the exempt placeholder must name an existing IP list
-	m = e.zzhExpect(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "exempt_list_id": 999})
+	m = e.must(422, "POST", "/api/security-rules/from-template", map[string]any{"template_id": "wp2shell", "exempt_list_id": 999})
 	if m["error"] != "validation" || !strings.Contains(strings.Join(zzhFields(m), ","), "expression") {
 		t.Fatalf("missing exempt list: %v", m)
 	}
-	e.zzhExpect(400, "POST", "/api/security-rules/from-template", map[string]any{"template": "wp2shell"})
+	e.must(400, "POST", "/api/security-rules/from-template", map[string]any{"template": "wp2shell"})
 
 	// the rule limit
 	err := e.s.Store.WithTx(ctx, func(tx *store.Store) error {
@@ -167,34 +167,34 @@ func TestZZHManagedRules(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"http://rules.example.com/b.json", "https://a b", "https://" + strings.Repeat("x", 500)} {
-		m := e.zzhExpect(422, "PUT", "/api/settings/managed-rules", map[string]any{"url": bad})
+		m := e.must(422, "PUT", "/api/settings/managed-rules", map[string]any{"url": bad})
 		zzhHasField(t, m, "url", "invalid")
 	}
-	e.zzhExpect(400, "PUT", "/api/settings/managed-rules", map[string]any{"uri": "x"})
-	e.zzhExpect(200, "PUT", "/api/settings/managed-rules", map[string]any{"url": "  https://rules.example.com/bundle.json  ", "auto_update": true})
+	e.must(400, "PUT", "/api/settings/managed-rules", map[string]any{"uri": "x"})
+	e.must(200, "PUT", "/api/settings/managed-rules", map[string]any{"url": "  https://rules.example.com/bundle.json  ", "auto_update": true})
 	if v, _ := e.s.Store.GetMeta(ctx, "managed_rules"); !strings.Contains(v, `"url":"https://rules.example.com/bundle.json"`) || !strings.Contains(v, `"auto_update":true`) {
 		t.Fatalf("settings stored: %q", v)
 	}
-	e.zzhExpect(200, "PUT", "/api/settings/managed-rules", map[string]any{"url": ""})
+	e.must(200, "PUT", "/api/settings/managed-rules", map[string]any{"url": ""})
 
 	// check now
 	rules.checkErr = errors.New("download failed")
-	m = e.zzhExpect(502, "POST", "/api/managed-rules/check", nil)
+	m = e.must(502, "POST", "/api/managed-rules/check", nil)
 	if m["error"] != "update_failed" || m["message"] != "download failed" || m["status"] == nil {
 		t.Fatalf("failed check: %v", m)
 	}
 	rules.checkErr = nil
-	if m := e.zzhExpect(200, "POST", "/api/managed-rules/check", nil); m["source"] != "builtin" || rules.checks != 2 {
+	if m := e.must(200, "POST", "/api/managed-rules/check", nil); m["source"] != "builtin" || rules.checks != 2 {
 		t.Fatalf("check: %v", m)
 	}
 
 	// upload a bundle
-	e.zzhExpect(400, "POST", "/api/managed-rules/upload", "not an object")
+	e.must(400, "POST", "/api/managed-rules/upload", "not an object")
 	rules.installErr = errors.New("bad signature")
-	m = e.zzhExpect(422, "POST", "/api/managed-rules/upload", map[string]any{"bundle": "{}", "signature": "c2ln"})
+	m = e.must(422, "POST", "/api/managed-rules/upload", map[string]any{"bundle": "{}", "signature": "c2ln"})
 	zzhHasField(t, m, "bundle", "rejected")
 	rules.installErr = nil
-	if m := e.zzhExpect(200, "POST", "/api/managed-rules/upload", map[string]any{"bundle": "{}", "signature": "c2ln"}); m["source"] != "installed" {
+	if m := e.must(200, "POST", "/api/managed-rules/upload", map[string]any{"bundle": "{}", "signature": "c2ln"}); m["source"] != "installed" {
 		t.Fatalf("upload: %v", m)
 	}
 	if len(rules.installed) != 1 || rules.installed[0] != "{}|c2ln" {
@@ -234,29 +234,29 @@ func TestZZHPages(t *testing.T) {
 	if code, m := e.call("PUT", "/api/settings/pages/other", map[string]any{"html": "x"}); code != 404 || m["error"] != "not_found" {
 		t.Fatalf("unknown page: %d %v", code, m)
 	}
-	e.zzhExpect(404, "POST", "/api/settings/pages/other/reset", nil)
-	m = e.zzhExpect(422, "PUT", "/api/settings/pages/block", map[string]any{"html": "   "})
+	e.must(404, "POST", "/api/settings/pages/other/reset", nil)
+	m = e.must(422, "PUT", "/api/settings/pages/block", map[string]any{"html": "   "})
 	zzhHasField(t, m, "html", "required")
-	m = e.zzhExpect(422, "PUT", "/api/settings/pages/error", map[string]any{"html": strings.Repeat("x", 64*1024+1)})
+	m = e.must(422, "PUT", "/api/settings/pages/error", map[string]any{"html": strings.Repeat("x", 64*1024+1)})
 	zzhHasField(t, m, "html", "too_large")
-	e.zzhExpect(400, "PUT", "/api/settings/pages/block", map[string]any{"body": "x"})
+	e.must(400, "PUT", "/api/settings/pages/block", map[string]any{"body": "x"})
 	if code, _ := e.zzhAs(viewer, "PUT", "/api/settings/pages/block", map[string]any{"html": "x"}); code != 403 {
 		t.Fatalf("viewer put page: %d", code)
 	}
 
-	m = e.zzhExpect(200, "PUT", "/api/settings/pages/block", map[string]any{"html": "<h1>{{STATUS}} blocked</h1>"})
+	m = e.must(200, "PUT", "/api/settings/pages/block", map[string]any{"html": "<h1>{{STATUS}} blocked</h1>"})
 	p := zzhObj(t, m, "page")
 	if p["custom"] != true || p["html"] != "<h1>{{STATUS}} blocked</h1>" || p["default_html"] != "<p>built-in block</p>" || zzhObj(t, m, "version")["status"] != "active" {
 		t.Fatalf("put page: %v", m)
 	}
-	m = e.zzhExpect(200, "PUT", "/api/settings/pages/error", map[string]any{"html": "<h1>oops</h1>"})
+	m = e.must(200, "PUT", "/api/settings/pages/error", map[string]any{"html": "<h1>oops</h1>"})
 	if zzhObj(t, m, "page")["html"] != "<h1>oops</h1>" {
 		t.Fatalf("put error page: %v", m)
 	}
 	if cp, _ := e.s.Store.CustomPages(ctx); cp.Block != "<h1>{{STATUS}} blocked</h1>" || cp.Error != "<h1>oops</h1>" {
 		t.Fatalf("stored pages: %+v", cp)
 	}
-	m = e.zzhExpect(200, "POST", "/api/settings/pages/block/reset", nil)
+	m = e.must(200, "POST", "/api/settings/pages/block/reset", nil)
 	if p := zzhObj(t, m, "page"); p["custom"] != false || p["html"] != "<p>built-in block</p>" {
 		t.Fatalf("reset: %v", p)
 	}
@@ -269,13 +269,13 @@ func TestZZHPages(t *testing.T) {
 
 	// a rejected deployment keeps the stored page
 	e.zzhBreakGateway()
-	if m := e.zzhExpect(422, "PUT", "/api/settings/pages/error", map[string]any{"html": "<h1>new</h1>"}); m["error"] != "config_rejected" {
+	if m := e.must(422, "PUT", "/api/settings/pages/error", map[string]any{"html": "<h1>new</h1>"}); m["error"] != "config_rejected" {
 		t.Fatalf("rejected page: %v", m)
 	}
 	if cp, _ := e.s.Store.CustomPages(ctx); cp.Error != "<h1>oops</h1>" {
 		t.Fatalf("rejected page stored: %+v", cp)
 	}
-	if m := e.zzhExpect(422, "PUT", "/api/settings/unknown-hosts", map[string]any{"mode": "close"}); m["error"] != "config_rejected" {
+	if m := e.must(422, "PUT", "/api/settings/unknown-hosts", map[string]any{"mode": "close"}); m["error"] != "config_rejected" {
 		t.Fatalf("rejected unknown hosts: %v", m)
 	}
 	if u, _ := e.s.Store.UnknownHosts(ctx); u.Mode == "close" {
@@ -300,10 +300,10 @@ func TestZZHUnknownHosts(t *testing.T) {
 		{map[string]any{"mode": "redirect", "redirect_url": "https://x.example.com:0/"}, "redirect_url", "invalid"},
 		{map[string]any{"mode": "redirect", "redirect_url": "https://x.example.com/a b"}, "redirect_url", "invalid"},
 	} {
-		m := e.zzhExpect(422, "PUT", "/api/settings/unknown-hosts", c.body)
+		m := e.must(422, "PUT", "/api/settings/unknown-hosts", c.body)
 		zzhHasField(t, m, c.field, c.code)
 	}
-	e.zzhExpect(400, "PUT", "/api/settings/unknown-hosts", map[string]any{"url": "x"})
+	e.must(400, "PUT", "/api/settings/unknown-hosts", map[string]any{"url": "x"})
 
 	code, m := e.zzhAs(operator, "PUT", "/api/settings/unknown-hosts", map[string]any{"mode": "redirect", "redirect_url": "HTTPS://WWW.Example.com/landing"})
 	if code != 200 {
@@ -315,7 +315,7 @@ func TestZZHUnknownHosts(t *testing.T) {
 	if u, _ := e.s.Store.UnknownHosts(ctx); u.Mode != "redirect" || u.RedirectURL != "https://www.example.com/landing" {
 		t.Fatalf("stored: %+v", u)
 	}
-	m = e.zzhExpect(200, "PUT", "/api/settings/unknown-hosts", map[string]any{"mode": "close", "redirect_url": "https://ignored.example.com"})
+	m = e.must(200, "PUT", "/api/settings/unknown-hosts", map[string]any{"mode": "close", "redirect_url": "https://ignored.example.com"})
 	if u := zzhObj(t, m, "unknown_hosts"); u["mode"] != "close" || u["redirect_url"] != "" {
 		t.Fatalf("close: %v", u)
 	}
@@ -336,13 +336,13 @@ func TestZZHDNSCredentials(t *testing.T) {
 	if code, l := e.callList("GET", "/api/dns-credentials"); code != 200 || len(l) != 0 {
 		t.Fatalf("empty list: %d %v", code, l)
 	}
-	m := e.zzhExpect(201, "POST", "/api/dns-credentials", map[string]any{"name": " Zone A ", "credentials": "dns_cloudflare_api_token=a"})
+	m := e.must(201, "POST", "/api/dns-credentials", map[string]any{"name": " Zone A ", "credentials": "dns_cloudflare_api_token=a"})
 	a := id(m)
 	if m["name"] != "Zone A" || m["provider"] != "cloudflare" {
 		t.Fatalf("create: %v", m)
 	}
 	// without a name one is generated
-	m = e.zzhExpect(201, "POST", "/api/dns-credentials", map[string]any{"credentials": "dns_cloudflare_api_token=b"})
+	m = e.must(201, "POST", "/api/dns-credentials", map[string]any{"credentials": "dns_cloudflare_api_token=b"})
 	b := id(m)
 	if m["name"] == "" {
 		t.Fatalf("automatic name: %v", m)
@@ -357,18 +357,18 @@ func TestZZHDNSCredentials(t *testing.T) {
 		{map[string]any{"name": strings.Repeat("n", 101), "credentials": "dns_cloudflare_api_token=c"}, "name"},
 		{map[string]any{"name": "zone a", "credentials": "dns_cloudflare_api_token=c"}, "name"},
 	} {
-		m := e.zzhExpect(422, "POST", "/api/dns-credentials", c.body)
+		m := e.must(422, "POST", "/api/dns-credentials", c.body)
 		zzhHasField(t, m, c.field, "")
 	}
-	e.zzhExpect(400, "POST", "/api/dns-credentials", map[string]any{"secret": "x"})
+	e.must(400, "POST", "/api/dns-credentials", map[string]any{"secret": "x"})
 
 	// update
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"name": "Zone A2"})
+	m = e.must(200, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"name": "Zone A2"})
 	if m["name"] != "Zone A2" {
 		t.Fatalf("rename: %v", m)
 	}
 	before, _ := e.s.Store.DNSCredentialByID(ctx, a)
-	m = e.zzhExpect(200, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"credentials": "dns_cloudflare_api_token=new"})
+	m = e.must(200, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"credentials": "dns_cloudflare_api_token=new"})
 	after, _ := e.s.Store.DNSCredentialByID(ctx, a)
 	if m["name"] != "Zone A2" || after.Secret == before.Secret || after.Secret == "" {
 		t.Fatalf("secret not replaced: %v", m)
@@ -385,21 +385,21 @@ func TestZZHDNSCredentials(t *testing.T) {
 		{map[string]any{"provider": "route53"}, "credentials", "required"},
 	} {
 		if c.field == "" {
-			e.zzhExpect(200, "PUT", zzhPath("/api/dns-credentials", a), c.body)
+			e.must(200, "PUT", zzhPath("/api/dns-credentials", a), c.body)
 			continue
 		}
-		m := e.zzhExpect(422, "PUT", zzhPath("/api/dns-credentials", a), c.body)
+		m := e.must(422, "PUT", zzhPath("/api/dns-credentials", a), c.body)
 		zzhHasField(t, m, c.field, c.code)
 	}
 	bName := ""
 	if l, _ := e.s.Store.ListDNSCredentials(ctx); len(l) == 2 {
 		bName = l[1].Name
 	}
-	m = e.zzhExpect(422, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"name": strings.ToUpper(bName)})
+	m = e.must(422, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"name": strings.ToUpper(bName)})
 	zzhHasField(t, m, "name", "invalid")
-	e.zzhExpect(404, "PUT", "/api/dns-credentials/999", map[string]any{"name": "x"})
-	e.zzhExpect(400, "PUT", "/api/dns-credentials/x", map[string]any{"name": "x"})
-	e.zzhExpect(400, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"bogus": 1})
+	e.must(404, "PUT", "/api/dns-credentials/999", map[string]any{"name": "x"})
+	e.must(400, "PUT", "/api/dns-credentials/x", map[string]any{"name": "x"})
+	e.must(400, "PUT", zzhPath("/api/dns-credentials", a), map[string]any{"bogus": 1})
 
 	// roles
 	if code, _ := e.zzhAs(viewer, "GET", "/api/dns-credentials", nil); code != 200 {
@@ -414,15 +414,15 @@ func TestZZHDNSCredentials(t *testing.T) {
 	}
 
 	// delete: in use by a certificate → 422
-	e.zzhExpect(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"*.a.example.com"}, "email": "ops@example.com",
+	e.must(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"*.a.example.com"}, "email": "ops@example.com",
 		"challenge": "dns-01", "dns_credential_id": a})
-	m = e.zzhExpect(422, "DELETE", zzhPath("/api/dns-credentials", a), nil)
+	m = e.must(422, "DELETE", zzhPath("/api/dns-credentials", a), nil)
 	zzhHasField(t, m, "id", "in_use")
-	if m := e.zzhExpect(200, "DELETE", zzhPath("/api/dns-credentials", b), nil); m["status"] != "ok" {
+	if m := e.must(200, "DELETE", zzhPath("/api/dns-credentials", b), nil); m["status"] != "ok" {
 		t.Fatalf("delete: %v", m)
 	}
-	e.zzhExpect(404, "DELETE", zzhPath("/api/dns-credentials", b), nil)
-	e.zzhExpect(400, "DELETE", "/api/dns-credentials/0", nil)
+	e.must(404, "DELETE", zzhPath("/api/dns-credentials", b), nil)
+	e.must(400, "DELETE", "/api/dns-credentials/0", nil)
 	for _, act := range []string{"dns_credential.create", "dns_credential.update", "dns_credential.delete"} {
 		if !e.zzhAudited(act) {
 			t.Errorf("audit %s missing", act)
@@ -445,24 +445,24 @@ func TestZZHACME(t *testing.T) {
 		t.Fatalf("issue without ACME: %d %v", code, m)
 	}
 	certPEM, keyPEM := selfSigned(t, 30, time.Now().Add(30*24*time.Hour), "custom.example.com")
-	custom := id(e.zzhExpect(201, "POST", "/api/certificates", map[string]any{"certificate": certPEM, "private_key": keyPEM}))
+	custom := id(e.must(201, "POST", "/api/certificates", map[string]any{"certificate": certPEM, "private_key": keyPEM}))
 	if code, m := e.call("POST", zzhPath("/api/certificates", custom)+"/renew", nil); code != 409 || m["error"] != "not_acme" {
 		t.Fatalf("renew without ACME: %d %v", code, m)
 	}
 
 	rec := &startRecorder{}
 	e.s.ACME = rec
-	e.zzhExpect(400, "POST", "/api/certificates/acme", map[string]any{"domain": "x"})
-	m := e.zzhExpect(422, "POST", "/api/certificates/acme", map[string]any{"domains": []string{" ", ""}, "email": "a@b"})
+	e.must(400, "POST", "/api/certificates/acme", map[string]any{"domain": "x"})
+	m := e.must(422, "POST", "/api/certificates/acme", map[string]any{"domains": []string{" ", ""}, "email": "a@b"})
 	zzhHasField(t, m, "domains", "required")
 	zzhHasField(t, m, "email", "invalid")
 	many := []string{}
 	for i := 0; i < 51; i++ {
 		many = append(many, "d"+itoa(int64(i))+".example.com")
 	}
-	m = e.zzhExpect(422, "POST", "/api/certificates/acme", map[string]any{"domains": many, "email": "ops@example.com"})
+	m = e.must(422, "POST", "/api/certificates/acme", map[string]any{"domains": many, "email": "ops@example.com"})
 	zzhHasField(t, m, "domains", "required")
-	m = e.zzhExpect(422, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"bad_domain!.com"}, "email": "ops@example.com"})
+	m = e.must(422, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"bad_domain!.com"}, "email": "ops@example.com"})
 	zzhHasField(t, m, "domains", "invalid_domain")
 	if len(rec.started) != 0 {
 		t.Fatalf("started for rejected orders: %v", rec.started)
@@ -471,7 +471,7 @@ func TestZZHACME(t *testing.T) {
 		t.Fatalf("viewer issue: %d", code)
 	}
 
-	m = e.zzhExpect(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"A.example.com", "a.example.com", "www.a.example.com"},
+	m = e.must(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"A.example.com", "a.example.com", "www.a.example.com"},
 		"email": " ops@example.com ", "name": " Site A ", "staging": true})
 	cid := id(m)
 	if m["name"] != "Site A" || m["status"] != "pending" || m["challenge"] != "http-01" || len(m["domains"].([]any)) != 2 {
@@ -483,7 +483,7 @@ func TestZZHACME(t *testing.T) {
 	if len(rec.started) != 1 || rec.started[0] != cid {
 		t.Fatalf("not started: %v", rec.started)
 	}
-	m = e.zzhExpect(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"*.b.example.com"}, "email": "ops@example.com",
+	m = e.must(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"*.b.example.com"}, "email": "ops@example.com",
 		"challenge": "dns-01", "dns_provider": "cloudflare", "dns_credentials": "dns_cloudflare_api_token=tok", "dns_credential_name": "B zone"})
 	if m["name"] != "*.b.example.com" || m["dns_credential_id"] == nil {
 		t.Fatalf("dns issue: %v", m)
@@ -496,7 +496,7 @@ func TestZZHACME(t *testing.T) {
 	if err := e.s.Store.SetCertificateStatus(ctx, cid, "error", "rate limited"); err != nil {
 		t.Fatal(err)
 	}
-	m = e.zzhExpect(202, "POST", zzhPath("/api/certificates", cid)+"/renew", nil)
+	m = e.must(202, "POST", zzhPath("/api/certificates", cid)+"/renew", nil)
 	if m["status"] != "pending" {
 		t.Fatalf("renew failed order: %v", m)
 	}
@@ -506,7 +506,7 @@ func TestZZHACME(t *testing.T) {
 	if err := e.s.Store.SetCertificateStatus(ctx, cid, "valid", ""); err != nil {
 		t.Fatal(err)
 	}
-	if m := e.zzhExpect(202, "POST", zzhPath("/api/certificates", cid)+"/renew", nil); m["status"] != "valid" {
+	if m := e.must(202, "POST", zzhPath("/api/certificates", cid)+"/renew", nil); m["status"] != "valid" {
 		t.Fatalf("renew valid: %v", m)
 	}
 	if n := len(rec.started); n != 4 || rec.started[n-1] != cid {
@@ -515,8 +515,8 @@ func TestZZHACME(t *testing.T) {
 	if code, m := e.call("POST", zzhPath("/api/certificates", custom)+"/renew", nil); code != 409 || m["error"] != "not_acme" {
 		t.Fatalf("renew custom: %d %v", code, m)
 	}
-	e.zzhExpect(404, "POST", "/api/certificates/999/renew", nil)
-	e.zzhExpect(400, "POST", "/api/certificates/x/renew", nil)
+	e.must(404, "POST", "/api/certificates/999/renew", nil)
+	e.must(400, "POST", "/api/certificates/x/renew", nil)
 	if code, _ := e.zzhAs(viewer, "POST", zzhPath("/api/certificates", cid)+"/renew", nil); code != 403 {
 		t.Fatalf("viewer renew: %d", code)
 	}

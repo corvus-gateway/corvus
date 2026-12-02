@@ -8,8 +8,11 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+
+	"corvus/control/internal/validate"
 )
 
 func TestCovParseAndDefaults(t *testing.T) {
@@ -40,25 +43,6 @@ func TestCovParseAndDefaults(t *testing.T) {
 	if (Settings{DisplayName: "  "}).Label() != "SSO" || (Settings{DisplayName: "Okta"}).Label() != "Okta" {
 		t.Fatal("label")
 	}
-}
-
-func fieldErrs(t *testing.T, err error) map[string]string {
-	t.Helper()
-	out := map[string]string{}
-	if err == nil {
-		return out
-	}
-	b, _ := json.Marshal(err)
-	var list []struct{ Field, Code string }
-	if json.Unmarshal(b, &list) != nil || len(list) == 0 {
-		// fall back to the message
-		out["?"] = err.Error()
-		return out
-	}
-	for _, e := range list {
-		out[strings.ToLower(e.Field)] = e.Code
-	}
-	return out
 }
 
 func TestCovNormalize(t *testing.T) {
@@ -115,8 +99,20 @@ func TestCovNormalize(t *testing.T) {
 			t.Errorf("error %q lacks %q", msg, want)
 		}
 	}
-	if fe := fieldErrs(t, err); len(fe) == 0 {
-		t.Fatal("expected field errors")
+	var fe validate.Errors
+	if !errors.As(err, &fe) {
+		t.Fatalf("not a validation error: %T %v", err, err)
+	}
+	var got []string
+	for _, f := range fe {
+		got = append(got, f.Field+":"+f.Code)
+	}
+	wantFields := []string{
+		"display_name:invalid", "issuer:required", "client_id:invalid", "scopes:invalid",
+		"allowed_domains:invalid", "role_claim:invalid", "admin_values:invalid", "default_role:invalid",
+	}
+	if !slices.Equal(got, wantFields) {
+		t.Errorf("field errors %v, want %v", got, wantFields)
 	}
 
 	missing := Settings{Enabled: true, Issuer: "ftp://idp.example.com"}
