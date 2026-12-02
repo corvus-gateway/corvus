@@ -3,6 +3,7 @@ package netcfg
 import (
 	"context"
 	"net"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -83,4 +84,72 @@ func TestEmbeddedIPv4(t *testing.T) {
 		}
 	}()
 	mustCIDR("bad")
+}
+
+func TestBlockedDialAddr(t *testing.T) {
+	cases := []struct {
+		addr          string
+		allowLoopback bool
+		want          bool
+	}{
+		{"169.254.1.1:443", false, true},    // link-local v4
+		{"169.254.169.254:80", false, true}, // cloud metadata
+		{"169.254.169.254:80", true, true},  // allowLoopback covers loopback only
+		{"[fe80::1]:443", false, true},      // link-local v6
+		{"[fe80::1%eth0]:443", false, true}, // the zone is not part of the address
+		{"[fe80::1%eth0]:443", true, true},
+		{"[::ffff:169.254.169.254]:80", false, true},
+		{"[64:ff9b::a9fe:a9fe]:80", false, true},                   // NAT64 of the metadata address
+		{"[2002:a9fe:a9fe::1]:80", false, true},                    // 6to4 of the metadata address
+		{"[64:ff9b:1::1]:80", false, true},                         // local-use NAT64: IPv4 part unreadable
+		{"[2001:0:4136:e378:8000:63bf:3fff:fdd2]:80", false, true}, // Teredo
+		{"127.0.0.1:8080", false, true},
+		{"127.0.0.1:8080", true, false},
+		{"127.8.9.10:1", false, true},
+		{"[::1]:8080", false, true},
+		{"[::1]:8080", true, false},
+		{"[::1%lo]:8080", true, false},
+		{"[::ffff:127.0.0.1]:8080", false, true},
+		{"[::ffff:127.0.0.1]:8080", true, false},
+		{"[64:ff9b::7f00:1]:80", false, true}, // NAT64 of loopback follows loopback
+		{"[64:ff9b::7f00:1]:80", true, false},
+		{"10.0.0.5:443", false, false}, // private ranges stay reachable
+		{"172.16.3.4:443", false, false},
+		{"192.168.1.10:443", false, false},
+		{"100.64.0.1:443", false, false},
+		{"[fd00::1]:443", false, false},
+		{"[64:ff9b::a00:5]:443", false, false}, // NAT64 of a private address
+		{"[2002:808:808::1]:443", false, false},
+		{"8.8.8.8:443", false, false},
+		{"[2606:4700::1]:443", false, false},
+		{"0.0.0.0:80", false, true}, // unspecified
+		{"0.0.0.0:80", true, true},
+		{"[::]:80", false, true},
+		{"224.0.0.1:80", false, true}, // multicast
+		{"239.255.255.250:1900", false, true},
+		{"[ff01::1]:80", false, true},
+		{"[ff02::1]:80", false, true},
+		{"[ff0e::1]:80", true, true},
+		{"", true, true}, // anything that is not a literal ip:port is refused
+		{"garbage", true, true},
+		{"idp.example.com:443", true, true},
+		{"localhost:80", true, true},
+		{"10.0.0.5", false, true},
+		{"10.0.0.5:", false, true},
+		{"10.0.0.5:99999", false, true},
+		{"fe80::1:443", false, true},
+		{"[10.0.0.5:443", false, true},
+		{"/run/idp.sock", true, true},
+	}
+	for _, c := range cases {
+		if got := BlockedDialAddr(c.addr, c.allowLoopback); got != c.want {
+			t.Errorf("BlockedDialAddr(%q, %v) = %v, want %v", c.addr, c.allowLoopback, got, c.want)
+		}
+	}
+	if !BlockedDest(netip.Addr{}, true) {
+		t.Error("the zero Addr must be refused")
+	}
+	if BlockedDest(netip.MustParseAddr("10.0.0.5"), false) || !BlockedDest(netip.MustParseAddr("fe80::1%eth0"), true) {
+		t.Error("BlockedDest")
+	}
 }

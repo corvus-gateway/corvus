@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -167,28 +166,6 @@ func TestCovCheckIssuer(t *testing.T) {
 	}
 }
 
-func TestCovBlockedIP(t *testing.T) {
-	cases := []struct {
-		ip    string
-		local bool
-		want  bool
-	}{
-		{"127.0.0.1", false, true},
-		{"127.0.0.1", true, false},
-		{"169.254.169.254", true, true},
-		{"0.0.0.0", false, true},
-		{"224.0.0.1", false, true},
-		{"10.1.2.3", false, false},
-		{"8.8.8.8", false, false},
-		{"fe80::1", false, true},
-	}
-	for _, c := range cases {
-		if got := blockedIP(net.ParseIP(c.ip), c.local); got != c.want {
-			t.Errorf("blockedIP(%s, %v) = %v", c.ip, c.local, got)
-		}
-	}
-}
-
 type fakeRT struct {
 	body string
 	err  error
@@ -219,8 +196,22 @@ func TestCovGuardTransport(t *testing.T) {
 	if _, err := get(g, "https://127.0.0.1/x"); err == nil {
 		t.Fatal("loopback is blocked for a remote issuer")
 	}
+	for _, u := range []string{"https://[fe80::1%25eth0]/x", "https://[64:ff9b::a9fe:a9fe]/x", "https://[2002:a9fe:a9fe::1]/x", "https://[::ffff:127.0.0.1]/x", "https://[::]/x", "https://224.0.0.1/x"} {
+		if _, err := get(g, u); err == nil || !strings.Contains(err.Error(), "not allowed") {
+			t.Fatalf("%s: %v", u, err)
+		}
+	}
 	if base.n != 0 {
 		t.Fatal("refused requests must not reach the network")
+	}
+	if _, err := get(g, "https://10.1.2.3/x"); err != nil {
+		t.Fatalf("private address: %v", err)
+	}
+	if _, err := get(&guardTransport{base: base, local: true}, "https://127.0.0.1/x"); err != nil {
+		t.Fatalf("loopback for a local issuer: %v", err)
+	}
+	if base.n != 2 {
+		t.Fatal("allowed requests must reach the base transport")
 	}
 	resp, err := get(g, "https://idp.example.com/x")
 	if err != nil {

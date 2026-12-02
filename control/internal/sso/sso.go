@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
+	"corvus/control/internal/netcfg"
 	"corvus/control/internal/validate"
 )
 
@@ -254,16 +256,6 @@ func isLocalHost(h string) bool {
 
 // ------------------------------------------------------------------ HTTP client
 
-// blockedIP mirrors the alert webhook guard: never reach link-local (cloud
-// metadata), unspecified or multicast addresses, nor loopback unless the issuer
-// itself is on localhost. Private networks stay allowed for on-prem IdPs.
-func blockedIP(ip net.IP, allowLoopback bool) bool {
-	if ip.IsLoopback() {
-		return !allowLoopback
-	}
-	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
-}
-
 // guardTransport enforces the scheme rule on every request (discovery may point the
 // JWKS / token endpoints anywhere) and caps response sizes.
 type guardTransport struct {
@@ -278,7 +270,8 @@ func (g *guardTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	default:
 		return nil, fmt.Errorf("sso: refusing non-https request to %s", r.URL.Host)
 	}
-	if ip := net.ParseIP(r.URL.Hostname()); ip != nil && blockedIP(ip, g.local) {
+	// Only a literal address can be judged here; names are checked when dialled.
+	if a, err := netip.ParseAddr(r.URL.Hostname()); err == nil && netcfg.BlockedDest(a, g.local) {
 		return nil, fmt.Errorf("sso: destination %s is not allowed", r.URL.Hostname())
 	}
 	resp, err := g.base.RoundTrip(r)
@@ -322,9 +315,13 @@ func NewHTTPClient(issuer string) *http.Client {
 		local = isLocalHost(u.Hostname())
 	}
 	dialer := &net.Dialer{Timeout: 5 * time.Second, Control: func(network, address string, _ syscall.RawConn) error {
-		host, _, _ := net.SplitHostPort(address)
-		if ip := net.ParseIP(host); ip != nil && blockedIP(ip, local) {
-			return fmt.Errorf("destination %s is not allowed", host)
+		// Same guard as the alert webhooks (netcfg.BlockedDest): link-local (cloud
+		// metadata), unspecified and multicast are never reached, nor loopback unless
+		// the issuer itself is on localhost. address is always a resolved literal,
+		// also when it is the proxy from the environment, so one that cannot be read
+		// is refused.
+		if netcfg.BlockedDialAddr(address, local) {
+			return fmt.Errorf("destination %s is not allowed", address)
 		}
 		return nil
 	}}

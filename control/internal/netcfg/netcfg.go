@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -222,4 +223,34 @@ func EmbeddedIPv4(ip net.IP) (v4 net.IP, transition bool) {
 		return nil, true
 	}
 	return nil, false
+}
+
+// BlockedDest reports whether an outbound connection (alert webhook, identity
+// provider) to a must be refused: link-local (cloud metadata), unspecified and
+// multicast addresses always, loopback unless allowLoopback. Private networks stay
+// allowed for self-hosted services. The zone is not part of the address and is
+// ignored; NAT64/6to4 addresses are judged by the IPv4 address they carry, and
+// Teredo and local-use NAT64, whose IPv4 part cannot be read reliably, are refused.
+// The zero Addr is refused.
+func BlockedDest(a netip.Addr, allowLoopback bool) bool {
+	if !a.IsValid() {
+		return true
+	}
+	a = a.WithZone("").Unmap()
+	if v4, transition := EmbeddedIPv4(net.IP(a.AsSlice())); transition {
+		e, ok := netip.AddrFromSlice(v4.To4())
+		return !ok || BlockedDest(e, allowLoopback)
+	}
+	if a.IsLoopback() {
+		return !allowLoopback
+	}
+	return a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsInterfaceLocalMulticast() || a.IsUnspecified() || a.IsMulticast()
+}
+
+// BlockedDialAddr is BlockedDest for the "ip:port" address a net.Dialer Control
+// hook receives. That address is always a literal, so one that cannot be parsed
+// is refused.
+func BlockedDialAddr(address string, allowLoopback bool) bool {
+	ap, err := netip.ParseAddrPort(address)
+	return err != nil || BlockedDest(ap.Addr(), allowLoopback)
 }

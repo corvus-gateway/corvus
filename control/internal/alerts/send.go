@@ -213,19 +213,13 @@ func payload(kind string, t Target, m Message) (string, []byte, error) {
 
 // blockedIP refuses loopback, link-local (cloud metadata) and unspecified
 // destinations so a webhook URL cannot be used to reach the host itself.
-// Private networks stay allowed for self-hosted Mattermost etc.
+// Private networks stay allowed for self-hosted Mattermost etc. The rules live
+// in netcfg.BlockedDest, shared with the SSO client.
 var allowLoopback atomic.Bool // tests only
 
 func blockedIP(ip net.IP) bool {
-	if v4, transition := netcfg.EmbeddedIPv4(ip); transition {
-		// NAT64/6to4 addresses are judged by the IPv4 address they carry; Teredo and
-		// local-use NAT64 have no reliably readable IPv4 part and are refused.
-		return v4 == nil || blockedIP(v4)
-	}
-	if allowLoopback.Load() && ip.IsLoopback() {
-		return false
-	}
-	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+	a, _ := netip.AddrFromSlice(ip)
+	return netcfg.BlockedDest(a, allowLoopback.Load())
 }
 
 var client = &http.Client{
@@ -236,8 +230,7 @@ var client = &http.Client{
 		DialContext: (&net.Dialer{Timeout: 5 * time.Second, Control: func(network, address string, _ syscall.RawConn) error {
 			// address is the literal address being dialled; one that cannot be read is
 			// refused (a zone, as in "[fe80::1%eth0]:80", is not part of the address)
-			ap, err := netip.ParseAddrPort(address)
-			if err != nil || blockedIP(net.IP(ap.Addr().WithZone("").Unmap().AsSlice())) {
+			if netcfg.BlockedDialAddr(address, allowLoopback.Load()) {
 				return fmt.Errorf("destination %s is not allowed", address)
 			}
 			return nil
