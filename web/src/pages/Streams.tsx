@@ -13,7 +13,7 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
-import { relTime } from "../lib/utils";
+import { fmtDateTime, relTime } from "../lib/utils";
 
 type Form = Omit<Stream, "id" | "created_at" | "updated_at">;
 type Proto = "tcp" | "udp" | "both";
@@ -106,7 +106,7 @@ export default function Streams() {
                     <Tr key={s.id}>
                       <Td>
                         <div className="flex items-center gap-2"><Mono className="font-medium text-fg">{s.incoming_port}</Mono><Badge>{protoLabel(s)}</Badge></div>
-                        <div className="mt-0.5 text-xs text-fg-subtle">{relTime(s.updated_at, lang)}</div>
+                        <div className="mt-0.5 text-xs text-fg-subtle"><time dateTime={s.updated_at} title={fmtDateTime(s.updated_at, lang)}>{relTime(s.updated_at, lang)}</time></div>
                         <NoteLine notes={s.notes} />
                       </Td>
                       <Td className="hidden md:table-cell">
