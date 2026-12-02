@@ -103,10 +103,11 @@ func acceptsGzip(h string) bool {
 			continue
 		}
 		for _, param := range strings.Split(strings.ReplaceAll(params, " ", ""), ";") {
-			if len(param) < 2 || !strings.EqualFold(param[:2], "q=") {
+			k, v, _ := strings.Cut(param, "=")
+			if !strings.EqualFold(strings.TrimSpace(k), "q") {
 				continue
 			}
-			if q, err := strconv.ParseFloat(param[2:], 64); err == nil && q <= 0 {
+			if q, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && q <= 0 {
 				return false
 			}
 		}
