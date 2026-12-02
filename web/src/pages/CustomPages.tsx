@@ -8,9 +8,9 @@ import { Field, IdField, Input, Segmented, Select, Textarea, fieldErr } from "..
 import { ConfirmDialog } from "../components/ui/overlay";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
+import { previewPage, type PageName } from "../lib/pagePreview";
 import { useI18n, type Key } from "../i18n";
 
-type PageName = "block" | "error";
 interface PageView { custom: boolean; html: string; default_html: string }
 type UnknownMode = "not_found" | "close" | "redirect";
 interface UnknownHosts { mode: UnknownMode; redirect_url: string }
@@ -73,17 +73,6 @@ const VARS: { name: string; label: Key }[] = [
   { name: "{{TIME}}", label: "pageVarTime" },
 ];
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-/** Substitutes sample values the way the gateway does (HTML-escaped; unknown placeholders render empty). */
-function sample(html: string, page: PageName): string {
-  const v: Record<string, string> = {
-    STATUS: page === "block" ? "403" : "502", RID: "4f6c1e0b9a2d4c7e8b3a5f1d2c6e9a0b", HOST: "www.example.com",
-    IP: "203.0.113.7", TIME: new Date().toUTCString(),
-  };
-  return html.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => escapeHtml(v[k] ?? ""));
-}
-
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 export default function CustomPages() {
@@ -113,7 +102,7 @@ export default function CustomPages() {
   const size = bytes(html[page]);
   const tooLarge = size > max;
   const dirty = !!view && html[page] !== view.html;
-  const preview = useMemo(() => sample(html[page], page), [html, page]);
+  const preview = useMemo(() => previewPage(html[page], page), [html, page]);
 
   const onSave = async () => {
     const r = await save.run(() => api.put(`/api/settings/pages/${page}`, { html: html[page] }), { success: t("savedDeployed") });
