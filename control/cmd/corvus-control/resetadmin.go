@@ -40,7 +40,11 @@ func resetAdmin(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	dataDir := env("CORVUS_DATA_DIR", "/data")
-	target := env("CORVUS_DB_URL", filepath.Join(dataDir, "corvus.db"))
+	target, err := secretEnv("CORVUS_DB_URL", filepath.Join(dataDir, "corvus.db"))
+	if err != nil {
+		fmt.Fprintf(stderr, "reset-admin: %v\n", err)
+		return 1
+	}
 	if !isPostgres(target) {
 		if _, err := os.Stat(target); err != nil {
 			fmt.Fprintf(stderr, "reset-admin: no database at %s (is this the Corvus container?)\n", target)
