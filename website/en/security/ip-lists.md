@@ -15,7 +15,8 @@ One IP address or CIDR per line (IPv4 and IPv6, up to 50,000 entries when you ty
 [from a URL](#lists-from-a-url) can hold millions). Typical lists: office and VPN ranges,
 monitoring servers, known bad networks.
 
-To see whether an address is in a saved list, open the list and use **Check an IP address**.
+To see whether an address is in a saved list, open the list and use **Check an IP address**. The
+lists page sorts by name, number of entries or last update when you click a column header.
 
 Use them in a rule with the condition **IP in list**.
 

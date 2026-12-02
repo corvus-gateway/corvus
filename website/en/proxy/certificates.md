@@ -11,7 +11,8 @@ you upload.
 
 The quickest way is to request the certificate right in the proxy host form
 (**TLS → Certificate → Request a new certificate**). The **Certificates** page lists every
-certificate with its expiry date and lets you issue, upload, renew and replace them.
+certificate with its expiry date and lets you issue, upload, renew and replace them. Click the
+**Name** or **Expires** header to sort the list.
 
 ## Let's Encrypt
 

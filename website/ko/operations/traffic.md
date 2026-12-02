@@ -23,7 +23,7 @@ description: "트래픽 관제로 호스트별·경로별 요청, 오류, 응답
 경로, IP, 유입 출처, UTM 값으로 요청을 검색하고, 상태로 거르고, **CSV**, **JSON**, **Combined**(nginx의
 표준 액세스 로그 형식, [방문자 통계](#visitor-statistics) 참고)로 내보낼 수 있습니다. 행을 누르면 시각,
 전체 요청, IP, User-Agent, 유입 출처, UTM 값, 일치한 보안 규칙, 접속 대기열 판정 같은 상세 정보가
-보입니다.
+보입니다. 요청, IP, User-Agent에는 각각 복사 버튼이 있습니다.
 
 ![요청 로그 상세](../img/traffic-logs.png){ .shot }
 

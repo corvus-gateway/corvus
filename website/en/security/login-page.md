@@ -58,7 +58,8 @@ manage them; viewers see the lists read-only.
 
 Only users in an allowed group get in; a group is allowed per host, so one user can reach some sites
 and not others. A group that a host allows can't be deleted. The hosts list shows
-**Login · users** or **Login · PIN** for hosts with a login page.
+**Login · users** or **Login · PIN** for hosts with a login page. The user list can be searched and
+sorted by user name or last sign-in; users who have never signed in stay last.
 
 ## Two-step verification
 

@@ -14,6 +14,10 @@ Add teammates under **Users**.
 | **Operator** | Change proxy hosts, access queues, certificates and rules, and deploy |
 | **Viewer** | Read only |
 
+Click the **Name**, **Role** or **Last sign-in** header to sort the user list: once ascending, again
+descending, a third time back to the original order. The other lists in the console (certificates,
+IP lists, rate limits, API tokens, sign-in users) sort the same way.
+
 ## Two-step verification
 
 Every user can turn on two-step verification (TOTP) under **Account security**, with an
@@ -56,7 +60,8 @@ Scripts and Prometheus use **API tokens** (created on the *API tokens* page) wit
 `Authorization: Bearer cvs_…` header. A token has a role and an optional expiry, can't exceed its
 creator's role, and is shown only once. When a password changes (an administrator resets it, or
 users change their own on the *Account* page), the user's other sessions end and the API tokens
-they created are deleted. See the [HTTP API](../reference/api.md).
+they created are deleted. See the [HTTP API](../reference/api.md). The token list sorts by name,
+last use or expiry; tokens never used or without an expiry stay last.
 
 ## Protect the console
 

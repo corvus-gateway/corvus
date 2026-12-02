@@ -60,8 +60,9 @@ between 60 seconds and 24 hours (86400 s), and values can't be negative.
 
 ## History
 
-**History** keeps every alert with its state (*Firing*, *Resolved*) and delivery result. Active
-alerts are also shown at the top of the dashboard.
+**History** keeps every alert with its state (*Firing*, *Resolved*) and delivery result. Search it
+by title, message, rule or channel. Active alerts are also shown at the top of the dashboard; hover
+over a time there to see the exact date and time.
 
 A failed delivery is retried twice (after 5 and 30 seconds; a `429` response's `Retry-After` is
 followed, up to 2 minutes). Other `4xx` answers, such as a wrong URL or token, are not retried. If

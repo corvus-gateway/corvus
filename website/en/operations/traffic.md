@@ -24,7 +24,8 @@ seconds.
 Search requests by path, IP, referrer or UTM value, filter by status, and export them as **CSV**,
 **JSON** or **Combined** (nginx's standard access log format, see
 [Visitor statistics](#visitor-statistics)). Click a row to see the details: time, full request, IP,
-User-Agent, referrer, UTM values, the security rule that matched and the access-queue decision.
+User-Agent, referrer, UTM values, the security rule that matched and the access-queue decision. The
+request, IP and User-Agent each have a copy button.
 
 ![Request log details](../img/traffic-logs.png){ .shot }
 

@@ -37,7 +37,8 @@ An exempt address or network inside a `/64` keeps that whole `/64` from being ba
 
 **Ban IP** bans an address for 15 minutes up to **Until removed**. In the list, **Unban** lifts a ban
 and **Make permanent** keeps it forever. From an [alert](../operations/alerts.md) about a repeated
-attack source you can ban the IP for 24 hours with one click.
+attack source you can ban the IP for 24 hours with one click. Search the list by part of an IP
+address or reason, and copy an address with the button next to it.
 
 Bans don't apply to the admin console (port 9443). To limit who can reach the console, use
 **Network → Admin console allowed networks** (see [Users & sign-in](../operations/users.md#protect-the-console)).
@@ -46,6 +47,8 @@ Bans don't apply to the admin console (port 9443). To limit who can reach the co
 
 A rate limit policy caps how fast one IP may send requests to a host. Create policies on the
 **Rate limits** page and attach one in the proxy host form (**Protection → Rate limit policy**).
+Click the **Name**, **Requests / s** or **Hosts** header to sort the list. Read-only users can open
+a policy to see its settings.
 As with bans, an IPv6 client counts by its whole `/64` network: all addresses of a `/64` share one
 budget.
 
