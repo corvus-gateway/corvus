@@ -29,4 +29,4 @@ export const koUnderAttack = {
   ruled_under_attack: "공격 대응 모드가 자동으로 켜지거나 꺼질 때 알립니다.",
 } as const;
 
-export type K = keyof typeof koUnderAttack;
+export type UnderAttackKey = keyof typeof koUnderAttack;

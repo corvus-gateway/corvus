@@ -1,6 +1,6 @@
-import type { K } from "../underattack.i18n";
+import type { UnderAttackKey } from "../underattack.i18n";
 
-export const underAttackStrings: Record<K, string> = {
+export const underAttackStrings: Record<UnderAttackKey, string> = {
   secUnderAttack: "Режим «под атакой»",
   secUnderAttackDesc: "Пока режим активен, каждый посетитель этого хоста должен пройти проверку, прежде чем попасть на сайт. Баны и блокирующие правила применяются раньше; запросы, совпавшие с разрешающим правилом, проверка сертификатов и IP из исключений автобана не проверяются.",
   uaMode: "Режим",

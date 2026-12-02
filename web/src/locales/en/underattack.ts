@@ -1,6 +1,6 @@
-import type { K } from "../underattack.i18n";
+import type { UnderAttackKey } from "../underattack.i18n";
 
-export const underAttackStrings: Record<K, string> = {
+export const underAttackStrings: Record<UnderAttackKey, string> = {
   secUnderAttack: "Under attack mode",
   secUnderAttackDesc: "When active, every visitor of this host must pass a challenge before reaching the site. Bans and block rules apply first; requests matched by an allow rule, certificate validation and IPs exempt from automatic bans are never challenged.",
   uaMode: "Mode",

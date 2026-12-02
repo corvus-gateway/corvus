@@ -1,6 +1,6 @@
-import type { K } from "../underattack.i18n";
+import type { UnderAttackKey } from "../underattack.i18n";
 
-export const underAttackStrings: Record<K, string> = {
+export const underAttackStrings: Record<UnderAttackKey, string> = {
   secUnderAttack: "Angriffsmodus",
   secUnderAttackDesc: "Solange er aktiv ist, muss jeder Besucher dieses Hosts eine Prüfung bestehen, bevor er die Website erreicht. Sperren und Blockierregeln gelten zuerst; von einer Erlauben-Regel erfasste Anfragen, Zertifikatsprüfungen und von automatischen Sperren ausgenommene IPs werden nie geprüft.",
   uaMode: "Modus",

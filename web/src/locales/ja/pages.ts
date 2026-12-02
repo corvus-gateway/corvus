@@ -1,6 +1,6 @@
-import type { K } from "../pages.i18n";
+import type { PagesKey } from "../pages.i18n";
 
-export const pagesStrings: Record<K, string> = {
+export const pagesStrings: Record<PagesKey, string> = {
   navPages: "ブロック・エラーページ",
   pagesDesc: "セキュリティルール・BAN・攻撃パターンでリクエストを拒否したときのブロックページと、バックエンドに接続できないとき（502/503/504）のエラーページをカスタマイズします。保存するとすぐにゲートウェイへデプロイされます。",
   blockPage: "ブロックページ", errorPage: "エラーページ",

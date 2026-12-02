@@ -21,4 +21,4 @@ export const koBackup = {
   restorePendingDesc: "docker-compose.yml이 있는 디렉터리에서 아래 명령을 실행하세요. 재시작 전까지는 현재 설정으로 계속 동작합니다.",
 } as const;
 
-export type K = keyof typeof koBackup;
+export type BackupKey = keyof typeof koBackup;

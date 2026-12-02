@@ -1,6 +1,6 @@
-import type { K } from "../templates.i18n";
+import type { TemplatesKey } from "../templates.i18n";
 
-export const templatesStrings: Record<K, string> = {
+export const templatesStrings: Record<TemplatesKey, string> = {
   fromTemplate: "Ajouter depuis un modèle",
   templatesTitle: "Modèles de correctifs virtuels",
   templatesDesc: "Règles qui bloquent des CVE connues en attendant le correctif. Appliquez-les d'abord en « Journal », vérifiez l'absence de faux positifs, puis passez en « Bloquer ».",

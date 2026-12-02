@@ -22,4 +22,4 @@ export const koPages = {
   importUnknownHosts: "NPM의 기본 사이트 설정을 알 수 없는 호스트에 적용: {mode}",
 } as const;
 
-export type K = keyof typeof koPages;
+export type PagesKey = keyof typeof koPages;

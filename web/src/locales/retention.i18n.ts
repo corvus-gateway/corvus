@@ -16,4 +16,4 @@ export const koRetention = {
   referrer: "유입 출처", combinedHint: "nginx combined 형식으로 내려받기 (GoAccess 등 로그 분석 도구용)",
 } as const;
 
-export type K = keyof typeof koRetention;
+export type RetentionKey = keyof typeof koRetention;

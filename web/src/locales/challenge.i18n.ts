@@ -27,4 +27,4 @@ export const koChallenge = {
   evChallengeFailed: "챌린지 실패",
 } as const;
 
-export type K = keyof typeof koChallenge;
+export type ChallengeKey = keyof typeof koChallenge;

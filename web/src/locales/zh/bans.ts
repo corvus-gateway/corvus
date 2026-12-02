@@ -1,6 +1,6 @@
-import type { K } from "../bans.i18n";
+import type { BansKey } from "../bans.i18n";
 
-export const bansStrings: Record<K, string> = {
+export const bansStrings: Record<BansKey, string> = {
   navBans: "IP 封禁",
   bansDesc: "自动在一段时间内封禁反复触发安全检测的 IP，也可手动封禁和解封。不适用于管理控制台 (9443)。",
   autoBanTitle: "自动封禁",

@@ -1,6 +1,6 @@
-import type { K } from "../pages.i18n";
+import type { PagesKey } from "../pages.i18n";
 
-export const pagesStrings: Record<K, string> = {
+export const pagesStrings: Record<PagesKey, string> = {
   navPages: "拦截与错误页面",
   pagesDesc: "自定义安全规则、封禁或攻击特征拦截请求时显示的拦截页面，以及无法连接后端时（502/503/504）显示的错误页面。保存后立即部署到网关。",
   blockPage: "拦截页面", errorPage: "错误页面",

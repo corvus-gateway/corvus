@@ -18,4 +18,4 @@ export const koTemplates = {
   mrUploaded: "규칙 묶음을 적용했습니다", mrUpToDate: "확인했습니다 (새 버전이 있으면 적용됩니다)", mrSaved: "업데이트 설정을 저장했습니다",
 } as const;
 
-export type K = keyof typeof koTemplates;
+export type TemplatesKey = keyof typeof koTemplates;

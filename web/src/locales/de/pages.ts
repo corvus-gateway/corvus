@@ -1,6 +1,6 @@
-import type { K } from "../pages.i18n";
+import type { PagesKey } from "../pages.i18n";
 
-export const pagesStrings: Record<K, string> = {
+export const pagesStrings: Record<PagesKey, string> = {
   navPages: "Sperr- & Fehlerseiten",
   pagesDesc: "Passen Sie die Seite an, die erscheint, wenn eine Sicherheitsregel, Sperre oder Angriffsmuster-Blockierung eine Anfrage abweist, sowie die Seite für nicht erreichbare Backends (502/503/504). Speichern stellt sofort auf dem Gateway bereit.",
   blockPage: "Sperrseite", errorPage: "Fehlerseite",

@@ -1,6 +1,6 @@
-import type { K } from "../templates.i18n";
+import type { TemplatesKey } from "../templates.i18n";
 
-export const templatesStrings: Record<K, string> = {
+export const templatesStrings: Record<TemplatesKey, string> = {
   fromTemplate: "从模板添加",
   templatesTitle: "虚拟补丁模板",
   templatesDesc: "在完成修补前拦截已知 CVE 的规则。请先以“记录”方式应用并确认无误报，再切换为“拦截”。",

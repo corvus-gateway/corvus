@@ -48,4 +48,4 @@ export const koBans = {
   evBlockedBody: "본문 검사 차단", evBodyDetected: "본문 검사 탐지", evBanned: "차단된 IP의 요청", evRateLimitDryRun: "요청 제한(시험 모드)",
 } as const;
 
-export type K = keyof typeof koBans;
+export type BansKey = keyof typeof koBans;

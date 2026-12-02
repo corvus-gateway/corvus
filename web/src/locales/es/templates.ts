@@ -1,6 +1,6 @@
-import type { K } from "../templates.i18n";
+import type { TemplatesKey } from "../templates.i18n";
 
-export const templatesStrings: Record<K, string> = {
+export const templatesStrings: Record<TemplatesKey, string> = {
   fromTemplate: "Añadir desde plantilla",
   templatesTitle: "Plantillas de parches virtuales",
   templatesDesc: "Reglas que bloquean CVE conocidas hasta que pueda aplicar el parche. Aplíquelas primero como «Registro», compruebe que no hay falsos positivos y después cambie a «Bloquear».",

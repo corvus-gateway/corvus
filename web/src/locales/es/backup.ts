@@ -1,6 +1,6 @@
-import type { K } from "../backup.i18n";
+import type { BackupKey } from "../backup.i18n";
 
-export const backupStrings: Record<K, string> = {
+export const backupStrings: Record<BackupKey, string> = {
   backupTitle: "Copia de seguridad y restauración",
   backupDesc: "Descarga la base de configuración, los certificados y los secretos en un solo archivo, o restaura desde una copia.",
   backupSecretsTitle: "La copia de seguridad contiene secretos",

@@ -1,6 +1,6 @@
-import type { K } from "../challenge.i18n";
+import type { ChallengeKey } from "../challenge.i18n";
 
-export const challengeStrings: Record<K, string> = {
+export const challengeStrings: Record<ChallengeKey, string> = {
   actChallenge: "质询",
   actChallengePass: "质询通过",
   actChallengeFail: "质询失败",

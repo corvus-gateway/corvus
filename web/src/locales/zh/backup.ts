@@ -1,6 +1,6 @@
-import type { K } from "../backup.i18n";
+import type { BackupKey } from "../backup.i18n";
 
-export const backupStrings: Record<K, string> = {
+export const backupStrings: Record<BackupKey, string> = {
   backupTitle: "备份与恢复",
   backupDesc: "将设置数据库、证书和密钥下载为一个归档文件，或从备份恢复。",
   backupSecretsTitle: "备份文件包含敏感信息",

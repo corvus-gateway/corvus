@@ -1,6 +1,6 @@
-import type { K } from "../pages.i18n";
+import type { PagesKey } from "../pages.i18n";
 
-export const pagesStrings: Record<K, string> = {
+export const pagesStrings: Record<PagesKey, string> = {
   navPages: "Страницы блокировки и ошибок",
   pagesDesc: "Настройте страницу, которую видит посетитель, когда запрос отклонён правилом безопасности, баном или блокировкой атак, и страницу для недоступного бэкенда (502/503/504). Сохранение сразу развёртывается на шлюз.",
   blockPage: "Страница блокировки", errorPage: "Страница ошибки",

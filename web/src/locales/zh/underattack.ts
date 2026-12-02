@@ -1,6 +1,6 @@
-import type { K } from "../underattack.i18n";
+import type { UnderAttackKey } from "../underattack.i18n";
 
-export const underAttackStrings: Record<K, string> = {
+export const underAttackStrings: Record<UnderAttackKey, string> = {
   secUnderAttack: "遭受攻击模式",
   secUnderAttackDesc: "启用后，此主机的每位访客都必须先通过质询才能访问站点。封禁和阻止规则优先生效；匹配允许规则的请求、证书验证以及自动封禁豁免的 IP 不会被质询。",
   uaMode: "模式",

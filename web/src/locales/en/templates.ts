@@ -1,6 +1,6 @@
-import type { K } from "../templates.i18n";
+import type { TemplatesKey } from "../templates.i18n";
 
-export const templatesStrings: Record<K, string> = {
+export const templatesStrings: Record<TemplatesKey, string> = {
   fromTemplate: "Add from template",
   templatesTitle: "Virtual-patch templates",
   templatesDesc: "Rules that block known CVEs until you can patch. Apply them as Log first, check for false positives, then switch to Block.",

@@ -1,6 +1,6 @@
-import type { K } from "../bans.i18n";
+import type { BansKey } from "../bans.i18n";
 
-export const bansStrings: Record<K, string> = {
+export const bansStrings: Record<BansKey, string> = {
   navBans: "Bannissements IP",
   bansDesc: "Bannit automatiquement, pour une durée limitée, les IP qui déclenchent des détections de sécurité à répétition. Vous pouvez aussi bannir et débannir manuellement. Ne s'applique pas à la console d'administration (9443).",
   autoBanTitle: "Bannissement automatique",

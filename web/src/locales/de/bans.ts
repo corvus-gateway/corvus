@@ -1,6 +1,6 @@
-import type { K } from "../bans.i18n";
+import type { BansKey } from "../bans.i18n";
 
-export const bansStrings: Record<K, string> = {
+export const bansStrings: Record<BansKey, string> = {
   navBans: "IP-Sperren",
   bansDesc: "Sperrt IPs, die wiederholt Sicherheitstreffer auslösen, automatisch für begrenzte Zeit. Sperren und Entsperren ist auch manuell möglich. Gilt nicht für die Admin-Konsole (9443).",
   autoBanTitle: "Automatische Sperren",

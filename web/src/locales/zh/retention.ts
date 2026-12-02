@@ -1,6 +1,6 @@
-import type { K } from "../retention.i18n";
+import type { RetentionKey } from "../retention.i18n";
 
-export const retentionStrings: Record<K, string> = {
+export const retentionStrings: Record<RetentionKey, string> = {
   navRetention: "数据保留",
   retentionDesc: "设置流量统计、安全事件和请求日志的保留时长与容量。超出限制的数据每小时自动清理。",
   retentionHow: "统计和事件在重启后保留。请求日志按天写入文件，过往日期的文件会被压缩。超出容量上限时，从最早日期的文件开始删除。",

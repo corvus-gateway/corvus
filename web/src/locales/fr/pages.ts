@@ -1,6 +1,6 @@
-import type { K } from "../pages.i18n";
+import type { PagesKey } from "../pages.i18n";
 
-export const pagesStrings: Record<K, string> = {
+export const pagesStrings: Record<PagesKey, string> = {
   navPages: "Pages de blocage et d’erreur",
   pagesDesc: "Personnalisez la page affichée lorsqu’une règle de sécurité, un bannissement ou le blocage d’attaques refuse une requête, et celle affichée lorsqu’un backend est injoignable (502/503/504). L’enregistrement déploie immédiatement sur la passerelle.",
   blockPage: "Page de blocage", errorPage: "Page d’erreur",

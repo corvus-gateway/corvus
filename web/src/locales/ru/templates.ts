@@ -1,6 +1,6 @@
-import type { K } from "../templates.i18n";
+import type { TemplatesKey } from "../templates.i18n";
 
-export const templatesStrings: Record<K, string> = {
+export const templatesStrings: Record<TemplatesKey, string> = {
   fromTemplate: "Добавить из шаблона",
   templatesTitle: "Шаблоны виртуальных патчей",
   templatesDesc: "Правила, блокирующие известные CVE до установки исправлений. Сначала примените их в режиме «Журнал», убедитесь в отсутствии ложных срабатываний, затем переключите на «Блокировать».",

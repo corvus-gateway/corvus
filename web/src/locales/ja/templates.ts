@@ -1,6 +1,6 @@
-import type { K } from "../templates.i18n";
+import type { TemplatesKey } from "../templates.i18n";
 
-export const templatesStrings: Record<K, string> = {
+export const templatesStrings: Record<TemplatesKey, string> = {
   fromTemplate: "テンプレートから追加",
   templatesTitle: "仮想パッチテンプレート",
   templatesDesc: "パッチを適用するまで既知の CVE を防ぐルールです。まず「ログ」で適用して誤検知がないことを確認し、その後「ブロック」に切り替えてください。",
