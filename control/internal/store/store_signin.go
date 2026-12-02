@@ -263,7 +263,8 @@ func (s *Store) DeleteSigninUser(ctx context.Context, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil // signin_group_members rows go with the user (ON DELETE CASCADE)
+	_, err = s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, id)
+	return err
 }
 
 // ------------------------------------------------------------------ groups
@@ -387,5 +388,6 @@ func (s *Store) DeleteSigninGroup(ctx context.Context, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil // signin_group_members rows go with the group (ON DELETE CASCADE)
+	_, err = s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE group_id = ?`, id)
+	return err
 }
