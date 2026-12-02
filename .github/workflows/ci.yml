@@ -38,7 +38,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci --no-audit --no-fund
         working-directory: web
-      - name: ESLint (coding standard: lint rules and formatting, no warnings allowed)
+      - name: ESLint (coding standard, lint rules and formatting, no warnings allowed)
         run: npm run lint
         working-directory: web
       - run: npm test
@@ -58,11 +58,11 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq luajit luarocks
           for f in gateway/lua/corvus/*.lua gateway/redis/*.lua gateway/test/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
-      - name: luacheck (coding standard: lint, .luacheckrc)
+      - name: luacheck (coding standard, lint, .luacheckrc)
         run: |
           sudo luarocks install luacheck 1.2.0-1
           luacheck gateway
-      - name: StyLua (coding standard: formatting, stylua.toml)
+      - name: StyLua (coding standard, formatting, stylua.toml)
         env:
           STYLUA_VERSION: v2.6.0
           STYLUA_SHA256: a485f72bbfa22e4642e77a84b5edc2611a5cab7477b34e2e709dd8f78e919895
