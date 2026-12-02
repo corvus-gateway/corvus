@@ -23,3 +23,28 @@ func TestTopLevelDirective(t *testing.T) {
 		t.Error("top-level directives")
 	}
 }
+
+// The snippet is read the way nginx and the validator read it: '#' and quotes only
+// mean something at the start of a token.
+func TestTopLevelDirectiveTokens(t *testing.T) {
+	for cfg, want := range map[string]bool{
+		"":                                     false,
+		"set $x a#b; gzip off;":                true,
+		`set $x a"b; gzip off; set $y c"d;`:    true,
+		"location / { return 200; } gzip off;": true,
+		"gzip_types text/css; location / { } gzip off;": true,
+		`location "/" { gzip off; }`:                    false,
+		"if ($a) { location /b { gzip off; } }":         false,
+		"add_header X \"a\ngzip off;\nb\";":             false,
+		"add_header X 'a'; # gzip off;\n":               false,
+		"add_header gzip off;":                          false,
+		"gzip\noff;":                                    true,
+		`"gzip" off;`:                                   true,
+		"gzip_static on;":                               false,
+		"location /a { }\n# c\n\tgzip off; # d":         true,
+	} {
+		if got := topLevelDirective(cfg, "gzip"); got != want {
+			t.Errorf("%q: got %v, want %v", cfg, got, want)
+		}
+	}
+}
