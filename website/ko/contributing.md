@@ -84,10 +84,10 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 
 | 검사(CI 작업) | 명령 |
 |---|---|
-| Go(`go`) | `gofmt -l control`(아무것도 출력되지 않아야 함), `go vet ./...`, `go test -race ./...` |
+| Go(`go`) | `gofmt -l control tools`(아무것도 출력되지 않아야 함), `go vet ./...`, `go test -race ./...` |
 | Go 커버리지 | `go test -race -coverpkg=./control/... -coverprofile=cover.out ./...` 후 `go tool cover -func=cover.out`. 컨트롤 플레인은 80% 이상을 유지해야 합니다 |
-| 콘솔(`web`) | `npm --prefix web test`(단위 테스트) 후 `npm --prefix web run build`. TypeScript strict 모드라 타입 오류가 있으면 실패합니다 |
-| Lua(`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`. 모든 모듈은 컴파일되어야 합니다: `luajit -bl gateway/lua/corvus/<파일>.lua > /dev/null` |
+| 콘솔(`web`) | `npm --prefix web run lint`(ESLint: 린트 규칙과 서식. `npm --prefix web run format`으로 서식 정리), `npm --prefix web test`(단위 테스트) 후 `npm --prefix web run build`. TypeScript strict 모드라 타입 오류가 있으면 실패합니다 |
+| Lua(`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`. 모든 모듈은 컴파일되어야 합니다: `luajit -bl gateway/lua/corvus/<파일>.lua > /dev/null`. 스타일: `luacheck gateway`, `stylua --check gateway`(`stylua gateway`로 정리) |
 | 통합(`integration`) | 아래 참고 |
 
 Go 테스트는 콘솔 빌드 디렉터리가 있어야 합니다. 콘솔을 빌드하지 않았다면 먼저 만들어 두세요.
@@ -146,7 +146,10 @@ mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어
   더해 주세요. 규칙 엔진, 인증, 설정 생성에 관한 변경은 테스트 없이 병합하지 않습니다.
   [테스트 정책](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#test-policy)
   참고.
-- **스타일.** Go는 `gofmt`로 정리하고, TypeScript는 주변 코드의 스타일을 따릅니다.
+- **스타일.** 언어마다 따르는 스타일 가이드가 있고 CI가 검사합니다. Go는 Effective Go와 `gofmt`,
+  콘솔은 typescript-eslint와 ESLint Stylistic 규칙(ESLint), Lua는 LuaRocks 스타일 가이드(luacheck,
+  StyLua)입니다. 가이드와 도구 버전, 명령은
+  [Coding style](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#coding-style)에 있습니다.
 - **업그레이드.** 생성되는 설정이 유효하고, 기존 설치가 업그레이드 후에도 그대로 동작해야 합니다.
 - **문서와 문구.** 사용자에게 보이는 변경은 문서(`website/en`, `website/ko`)와 콘솔 문구를 함께
   고칩니다.

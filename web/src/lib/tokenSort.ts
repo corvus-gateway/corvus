@@ -1,5 +1,5 @@
 // Sorting for the API tokens page, kept out of the component so it can be unit tested.
-export type TokenSort = { key: "name" | "lastUsed" | "expires"; dir: 1 | -1 };
+export interface TokenSort { key: "name" | "lastUsed" | "expires"; dir: 1 | -1 }
 
 export interface SortableToken {
   name: string;

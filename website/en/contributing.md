@@ -84,10 +84,10 @@ control plane (`CORVUS_API`, default `https://localhost:9443`).
 
 | Check (CI job) | Command |
 |---|---|
-| Go (`go`) | `gofmt -l control` (must print nothing), `go vet ./...`, `go test -race ./...` |
+| Go (`go`) | `gofmt -l control tools` (must print nothing), `go vet ./...`, `go test -race ./...` |
 | Go coverage | `go test -race -coverpkg=./control/... -coverprofile=cover.out ./...` then `go tool cover -func=cover.out`: the control plane must stay at 80% or more |
-| Console (`web`) | `npm --prefix web test` (unit tests), then `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
-| Lua (`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null` |
+| Console (`web`) | `npm --prefix web run lint` (ESLint: lint rules and formatting; `npm --prefix web run format` fixes formatting), `npm --prefix web test` (unit tests), then `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
+| Lua (`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null`. Style: `luacheck gateway` and `stylua --check gateway` (`stylua gateway` reformats) |
 | Integration (`integration`) | see below |
 
 Go tests need the console build directory to exist. Without a console build, create it first:
@@ -146,7 +146,10 @@ What reviewers look for (we can help with any of it):
   fix. Changes to the rules engine, authentication or configuration generation are not merged
   without tests. See the
   [test policy](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#test-policy).
-- **Style.** Go is formatted with `gofmt`; TypeScript follows the surrounding code.
+- **Style.** Each language has a style guide that CI enforces: Effective Go and `gofmt` for Go,
+  the typescript-eslint and ESLint Stylistic rules for the console (ESLint), and the LuaRocks
+  style guide for Lua (luacheck and StyLua). The guides, tool versions and commands are in
+  [Coding style](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#coding-style).
 - **Upgrades keep working.** The rendered configuration stays valid and existing installations
   keep working after an upgrade.
 - **Docs and strings.** User-facing changes update the documentation (`website/en` and

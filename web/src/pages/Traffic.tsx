@@ -90,7 +90,7 @@ function Overview({ qs, filtered, poll, summary, loading, error, hosts, hostsLoa
   const { t } = useI18n();
   const ts = useResource<Timeseries>(`/api/traffic/timeseries?${qs}`, { poll });
   const paths = useResource<PathTraffic[]>(`/api/traffic/top-paths?${qs}`, { poll });
-  const points = ts.data?.points ?? [];
+  const points = useMemo(() => ts.data?.points ?? [], [ts.data]);
   const step = ts.data?.step_s || 1;
 
   const statusSeries: Series[] = [

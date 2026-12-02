@@ -2,6 +2,9 @@
 
 export interface FieldError { field: string; code: string; message: string }
 
+/** Error body of the admin API; every field is optional because a proxy in front may answer instead. */
+export interface ErrorBody { message?: string; error?: string; fields?: FieldError[]; errors?: FieldError[]; output?: string; hint?: string }
+
 export class ApiError extends Error {
   status: number;
   kind: string;
@@ -9,7 +12,7 @@ export class ApiError extends Error {
   output?: string;
   /** Actionable hint code (components/ErrorHint.tsx), when the server recognised the cause. */
   hint?: string;
-  constructor(status: number, body: any) {
+  constructor(status: number, body: ErrorBody | null | undefined) {
     super(body?.message ?? `HTTP ${status}`);
     this.status = status;
     this.kind = body?.error ?? "error";
@@ -31,7 +34,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  let data: any = null;
+  let data: unknown = null;
   if (text) {
     try { data = JSON.parse(text); } catch {
       // A non-JSON 2xx means the route is not an API route on this backend (e.g. SPA fallback): treat as missing.
@@ -40,7 +43,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
   }
   if (!res.ok) {
-    const err = new ApiError(res.status, data);
+    const err = new ApiError(res.status, data as ErrorBody | null);
     if (res.status === 401 && !path.startsWith("/api/auth/login")) window.dispatchEvent(new Event("corvus:unauthorized"));
     throw err;
   }
@@ -52,7 +55,7 @@ export async function getText(path: string): Promise<string> {
   const res = await fetch(path, { credentials: "same-origin" });
   const text = await res.text();
   if (!res.ok) {
-    let b: any = null;
+    let b: ErrorBody | null = null;
     try { b = JSON.parse(text); } catch { /* not json */ }
     if (res.status === 401) window.dispatchEvent(new Event("corvus:unauthorized")); // signed out meanwhile
     throw new ApiError(res.status, b);
@@ -70,7 +73,7 @@ export const api = {
 
 /** Extracts the deployed version number from a mutation response (`version` may be a number or a Version). */
 export function deployedVersion(res: unknown): number | null {
-  const v = (res as any)?.version;
+  const v = (res as { version?: number | { id?: unknown } } | null | undefined)?.version;
   if (typeof v === "number") return v;
   if (v && typeof v === "object" && typeof v.id === "number") return v.id;
   return null;

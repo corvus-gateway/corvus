@@ -38,7 +38,7 @@ export default function NetworkPage() {
     setMask(!!res.data.mask_ips);
     setAllow(res.data.admin_allow ?? []);
     setPP(res.data.proxy_protocol ?? PP_DEFAULT);
-  }, [res.data]);
+  }, [res.data, HEADERS]);
 
   // Links such as /network#proxy-protocol (from the stream form) open at that card.
   const loaded = !!res.data;

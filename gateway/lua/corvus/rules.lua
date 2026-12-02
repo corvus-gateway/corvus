@@ -191,7 +191,7 @@ end
 local function geo_lookup(bin)
   local g = GEO
   if not g then return nil end
-  local lo, hi = 0, -1
+  local lo, hi
   if #bin == 4 then
     local b1, b2, b3, b4 = byte(bin, 1, 4)
     local x = ((b1 * 256 + b2) * 256 + b3) * 256 + b4

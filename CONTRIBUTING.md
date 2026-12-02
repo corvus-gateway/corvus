@@ -37,10 +37,8 @@ A few things we look for before merging — we can help with any of them:
   case in `deploy/dev/itest.sh`), and bug fixes ideally get a test that fails without the fix.
   Changes to the rules engine, authentication or configuration generation are not merged without
   tests. If you don't know how to test something, open the PR anyway and we'll work it out together.
-- **Style:** Go code follows [Effective Go](https://go.dev/doc/effective_go) and is formatted with
-  `gofmt`; `gofmt` and `go vet` run in CI and must pass. TypeScript is compiled in strict mode
-  (`npm run build` fails on type errors); follow the style of the surrounding code. Lua files must
-  compile with LuaJIT (checked in CI).
+- **Style:** contributions follow the style guide of their language, and CI enforces it
+  (see [Coding style](#coding-style) for the guides and the commands).
 - **Text in the console:** define new keys in the Korean source dictionaries in `web/src/locales/`
   (`ko.ts` or a `*.i18n.ts` module; an English text there is fine) and add the English text to`
   `en.ts` / `en/*.ts` (the type check requires it). Other languages are welcome but optional; they fall
@@ -55,6 +53,21 @@ All changes, including the maintainer's own, reach `main` through a pull request
 New functionality **must** come with automated tests, and bug fixes should add a test that fails
 without the fix. CI measures statement coverage of the Go control plane and fails below 80%. A pull request that adds behaviour without tests is not merged until tests are
 added (we are happy to help write them).
+
+### Coding style
+
+Contributions must follow these style guides. Each is checked automatically on every pull request,
+and a pull request is not merged while a check fails.
+
+| Language | Style guide | Enforced by (CI job) | Run locally |
+|---|---|---|---|
+| Go (control plane, tools) | [Effective Go](https://go.dev/doc/effective_go) and the [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments); formatting is `gofmt`'s | `gofmt -l`, `go vet` (`go`) | `gofmt -l control tools` (must print nothing), `go vet ./...` |
+| TypeScript / React (console) | The [typescript-eslint](https://typescript-eslint.io/users/configs) `recommended` and `stylistic` rule sets on top of ESLint `recommended`, the [Rules of Hooks](https://react.dev/reference/rules), and the [ESLint Stylistic](https://eslint.style/rules) formatting rules listed in [`web/eslint.config.js`](web/eslint.config.js) (double quotes, semicolons, two-space indentation, trailing commas); strict TypeScript | ESLint with no warnings allowed, `tsc` (`web`) | `npm --prefix web run lint`; `npm --prefix web run format` fixes formatting; `npm --prefix web run build` |
+| Lua (gateway) | The [LuaRocks style guide](https://github.com/luarocks/lua-style-guide), with two-space indentation and the settings in [`stylua.toml`](stylua.toml); no unused or undeclared names ([`.luacheckrc`](.luacheckrc)) | [luacheck](https://github.com/lunarmodules/luacheck) 1.2.0, [StyLua](https://github.com/JohnnyMorganz/StyLua) 2.6.0 `--check`, LuaJIT syntax check (`lua`) | `luacheck gateway`; `stylua --check gateway` (`stylua gateway` reformats) |
+
+An exception to a rule must be rare and carry its reason on the same line
+(`// eslint-disable-next-line <rule> -- reason`, `-- luacheck: ignore <code> -- reason`,
+`-- stylua: ignore`), so that it can be reviewed.
 
 ### What reviewers check
 

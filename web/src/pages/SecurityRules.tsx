@@ -438,7 +438,7 @@ function EventsTab({ rules, ruleId, setRuleId }: { rules: SecurityRule[]; ruleId
 }
 
 // ---------------------------------------------------------------- editor
-type Editing = { id: number | null; form: Form; rows: CondRow[]; tried: boolean };
+interface Editing { id: number | null; form: Form; rows: CondRow[]; tried: boolean }
 function RuleSheet({ editing, setEditing, lists, hosts, geoipAvailable, onSaved }: {
   editing: Editing | null; setEditing: Dispatch<SetStateAction<Editing | null>>; lists: IpList[] | null; hosts: ProxyHost[] | null;
   geoipAvailable: boolean | null; onSaved: () => void;

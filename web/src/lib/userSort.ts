@@ -2,7 +2,7 @@
 import type { User } from "../api";
 import type { Role } from "./rbac";
 
-export type UserSort = { key: "name" | "role" | "lastLogin"; dir: 1 | -1 };
+export interface UserSort { key: "name" | "role" | "lastLogin"; dir: 1 | -1 }
 
 const RANK: Record<Role, number> = { viewer: 1, operator: 2, admin: 3 };
 const rank = (role: string): number | undefined => RANK[role as Role];

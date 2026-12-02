@@ -20,7 +20,7 @@ import { ErrorHint } from "../components/ErrorHint";
 
 type Challenge = "http-01" | "dns-01";
 interface Acme { domains: string[]; email: string; challenge: Challenge; dnsc: DnsChoice; staging: boolean }
-type CertSort = { key: "name" | "expires"; dir: 1 | -1 };
+interface CertSort { key: "name" | "expires"; dir: 1 | -1 }
 
 // Certificates without an expiry date stay last in both directions.
 function sortCerts(a: Certificate, b: Certificate, s: CertSort): number {

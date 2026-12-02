@@ -26,7 +26,7 @@ const parseItems = (text: string) => [...new Set(text.split(/\r?\n/).map((s) => 
 /** Entries of a list: IP lists fed from a URL keep them in a file and report only the count. */
 const countOf = (r: IpList) => r.item_count ?? r.items?.length ?? 0;
 const updatedOf = (r: IpList) => (r.source_url ? r.fetched_at : r.updated_at);
-type IpListSort = { key: "name" | "entries" | "updated"; dir: 1 | -1 };
+interface IpListSort { key: "name" | "entries" | "updated"; dir: 1 | -1 }
 
 // Lists without an update time stay last in both directions.
 function sortIpLists(a: IpList, b: IpList, s: IpListSort): number {
@@ -273,7 +273,7 @@ function ListPreview({ list }: { list: IpList }) {
     setData(null);
     api.get<IpListEntries>(`/api/ip-lists/${list.id}/entries?limit=${PREVIEW}`).then((d) => { if (live) setData(d); }).catch(() => { if (live) setData(null); });
     return () => { live = false; };
-  }, [key]); // key covers list.id
+  }, [key, list.id]);
   if (!data || data.missing || !data.entries.length) return null;
   const fileBacked = !!list.data_hash;
   return (

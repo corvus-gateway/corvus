@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, DatabaseBackup, Download, RotateCcw, Upload, X } from "lucide-react";
-import { api, ApiError } from "../api";
+import { type ErrorBody, api, ApiError } from "../api";
 import { ErrorBox, useSubmit } from "./common";
 import { Button } from "./ui/button";
 import { Callout, Card, CardHeader, CodeBlock } from "./ui/display";
@@ -18,9 +18,9 @@ async function uploadBackup(file: File): Promise<RestoreStatus> {
   const fd = new FormData();
   fd.append("file", file);
   const res = await fetch("/api/backup/restore", { method: "POST", body: fd, credentials: "same-origin", headers: { "X-Corvus-Request": "1", Accept: "application/json" } });
-  let data: any = null;
+  let data: unknown = null;
   try { data = await res.json(); } catch { /* empty or not JSON */ }
-  if (!res.ok) throw new ApiError(res.status, data);
+  if (!res.ok) throw new ApiError(res.status, data as ErrorBody | null);
   return data as RestoreStatus;
 }
 

@@ -17,7 +17,7 @@ jobs:
         with: { go-version-file: go.mod }
       - run: mkdir -p control/internal/webui/dist && touch control/internal/webui/dist/.gitkeep
       - name: gofmt (unformatted files fail the build)
-        run: test -z "$(gofmt -l control | tee /dev/stderr)"
+        run: test -z "$(gofmt -l control tools | tee /dev/stderr)"
       - run: go vet ./...
       - name: Tests (race detector, statement coverage of the control plane)
         run: go test -race -coverpkg=./control/... -coverprofile=cover.out ./...
@@ -38,6 +38,9 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci --no-audit --no-fund
         working-directory: web
+      - name: ESLint (coding standard: lint rules and formatting, no warnings allowed)
+        run: npm run lint
+        working-directory: web
       - run: npm test
         working-directory: web
       - run: npm run build
@@ -53,8 +56,21 @@ jobs:
         with: { persist-credentials: false }
       - name: LuaJIT syntax check (gateway modules)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+          sudo apt-get update -qq && sudo apt-get install -y -qq luajit luarocks
           for f in gateway/lua/corvus/*.lua gateway/redis/*.lua gateway/test/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
+      - name: luacheck (coding standard: lint, .luacheckrc)
+        run: |
+          sudo luarocks install luacheck 1.2.0-1
+          luacheck gateway
+      - name: StyLua (coding standard: formatting, stylua.toml)
+        env:
+          STYLUA_VERSION: v2.6.0
+          STYLUA_SHA256: a485f72bbfa22e4642e77a84b5edc2611a5cab7477b34e2e709dd8f78e919895
+        run: |
+          curl -fsSL --retry 3 -o /tmp/stylua.zip "https://github.com/JohnnyMorganz/StyLua/releases/download/${STYLUA_VERSION}/stylua-linux-x86_64.zip"
+          echo "${STYLUA_SHA256}  /tmp/stylua.zip" | sha256sum -c -
+          unzip -q /tmp/stylua.zip -d /tmp/stylua
+          /tmp/stylua/stylua --check gateway
       - name: Lua unit tests (pure helpers)
         run: for f in gateway/test/*_test.lua; do luajit "$f" || exit 1; done
 

@@ -19,7 +19,7 @@ function _M.v6_prefix(ip, n)
     return true
   end
   if head then
-    local before = {}
+    local before
     if not add(head) then return nil end
     before, groups = groups, {}
     if not add(tail) then return nil end

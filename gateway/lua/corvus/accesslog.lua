@@ -56,7 +56,7 @@ local function esc(s, max)
 end
 _M.escape = esc  -- unit tests
 
-local function send(premature, lines)
+local function send(_premature, lines)
   local sock = ngx.socket.udp()
   local ok, err = sock:setpeername("unix:" .. PATH)
   if ok then

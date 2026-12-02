@@ -15,7 +15,7 @@ local ipkey = require "corvus.ipkey"
 local ngx = ngx
 local _M = {}
 
-local NOT_FOUND, ACTIVE, WAITING, FULL = 0, 1, 2, 4
+local NOT_FOUND, ACTIVE, _WAITING, FULL = 0, 1, 2, 4  -- result codes of gateway/redis/waitroom.lua
 local PROMOTE_MAX = 200
 local COOKIE_PREFIX = "corvus_"
 
@@ -452,7 +452,7 @@ function _M.access()
   end
 
   if tok then
-    local res, err = run(room, "heartbeat", tok.sid)
+    local res = run(room, "heartbeat", tok.sid)
     if not res or res.code == FULL then
       ngx.ctx.corvus_wr = "pass-stale"
       return -- valid token holders are never blocked by a Redis outage or a full store
@@ -572,7 +572,7 @@ function _M.endpoint()
     local sid = (tok and tok.sid) or (q and q.sid)
     if sid and session_over_budget(sid) then return send_too_many(room) end
     if sid then
-      local res, err = run(room, "release", sid)
+      local res = run(room, "release", sid)
       if not res then return send_json(503, { status = "unavailable" }) end
     end
     clear_cookie("a", room)

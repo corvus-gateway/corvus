@@ -119,6 +119,7 @@ export function flag(code?: string): string {
 
 export const listKind = (l: IpList) => l.kind ?? "ip";
 /** User-Agent list entry: plain substring (no patterns), 3-256 bytes, no control characters. */
+// eslint-disable-next-line no-control-regex -- rejecting control characters is the purpose of this pattern
 export const isUaEntry = (v: string) => { const n = new TextEncoder().encode(v).length; return n >= LIMITS.uaEntryMin && n <= LIMITS.uaEntryMax && !/[\u0000-\u001f\u007f]/.test(v); };
 
 // ---- editor model --------------------------------------------------------

@@ -55,7 +55,7 @@ export default function Dashboard() {
   }, [overview]);
 
   const traffic = overview?.traffic ?? null;
-  const points = ts.data?.points ?? [];
+  const points = useMemo(() => ts.data?.points ?? [], [ts.data]);
   const step = ts.data?.step_s || 1;
   const hasSeries = points.length > 1;
   const waitingNow = overview ? overview.rooms.reduce((a, r) => a + (r.available ? r.waiting : 0), 0) : 0;

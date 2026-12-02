@@ -9,7 +9,7 @@ _G.ngx = {
   now = function() return 1762243516.123 end,
   var = {},
   timer = {
-    at = function(_, fn, data) timers = timers + 1; sent[#sent + 1] = data; return true end,
+    at = function(_, _fn, data) timers = timers + 1; sent[#sent + 1] = data; return true end,
     every = function()
       every = every + 1
       if every_fails > 0 then

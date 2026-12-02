@@ -15,7 +15,7 @@ import { useI18n } from "../i18n";
 
 type Form = Omit<RateLimit, "id" | "hosts">;
 const blank: Form = { name: "", requests_per_second: 10, burst: 20, max_connections: 0, status_code: 429, dry_run: false, exempt_cidrs: [], enabled: true };
-type RateLimitSort = { key: "name" | "rps" | "hosts"; dir: 1 | -1 };
+interface RateLimitSort { key: "name" | "rps" | "hosts"; dir: 1 | -1 }
 
 // Policies without a host count stay last in both directions.
 function sortRateLimits(a: RateLimit, b: RateLimit, s: RateLimitSort): number {

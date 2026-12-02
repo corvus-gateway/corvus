@@ -1,7 +1,7 @@
 // Sorting for the Sign-in users page, kept out of the component so it can be unit tested.
 import type { SigninUser } from "../api";
 
-export type SigninUserSort = { key: "username" | "lastLogin"; dir: 1 | -1 };
+export interface SigninUserSort { key: "username" | "lastLogin"; dir: 1 | -1 }
 
 /**
  * Sorts by the same values the cells show. Users who never signed in stay last in both directions.

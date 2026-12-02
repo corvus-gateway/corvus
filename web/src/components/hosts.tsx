@@ -44,7 +44,7 @@ export function MoreDomains({ domains }: { domains: string[] }) {
   );
 }
 
-export type HostSort = { key: "domain" | "updated"; dir: 1 | -1 };
+export interface HostSort { key: "domain" | "updated"; dir: 1 | -1 }
 const PAGE_FROM = 100; // lists longer than this are paged
 
 /** Case-insensitive search (the caller's text per host), sorting and client-side paging. */
@@ -60,7 +60,7 @@ export function useHostList<T extends { domains: string[]; updated_at: string }>
       list.sort((a, b) => (sort.key === "domain" ? k(a).localeCompare(k(b)) : k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0) * sort.dir);
     }
     return list;
-  }, [items, s, sort]);
+  }, [items, s, sort, text]);
   useEffect(() => { setOffset(0); }, [s, sort]);
   const paged = rows.length > PAGE_FROM;
   const off = paged && offset >= rows.length ? 0 : offset;

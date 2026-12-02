@@ -190,17 +190,18 @@ local t8 = ch.make_challenge(7, s8, nonce, "203.0.113.5", "example.com", now)
 local sol
 for n = 0, 200000 do if zbits(n) >= 12 then sol = tostring(n) break end end
 local ok, rid, res = ch.verify({ t = t8, c = sol }, rule_ok)
+local _  -- receives the results a check below does not look at
 eq(ok, true, "verify: solved")
 eq(rid, 7, "verify: rule id")
 eq(type(res) == "string" and res:match("^__corvus_ch=p1%.%x+%.12%.i%.%d+%.[%w_-]+; Path=/; Max%-Age=600; HttpOnly; SameSite=Lax$") ~= nil, true, "verify: cookie flags (HTTP)")
 local cookie = res and res:match("^__corvus_ch=([^;]+)")
 eq(ch.parse_pass(cookie, "203.0.113.5", "example.com", ua, now) ~= nil, true, "verify: issued pass parses")
 ngx.var.scheme = "https"
-ok, rid, res = ch.verify({ t = { t8, "x" }, c = { sol } }, rule_ok)
+ok, _, res = ch.verify({ t = { t8, "x" }, c = { sol } }, rule_ok)
 eq(ok and res:match("; Secure$") ~= nil, true, "verify: Secure on HTTPS, first of repeated args")
 ok, rid, res = ch.verify({ t = t8, c = "0" .. sol .. "1" }, rule_ok)
 eq(tostring(ok) .. ":" .. tostring(rid) .. ":" .. tostring(res), "false:7:work", "verify: wrong counter")
-ok, rid, res = ch.verify({ t = t8 }, rule_ok)
+ok, _, res = ch.verify({ t = t8 }, rule_ok)
 eq(tostring(ok) .. ":" .. tostring(res), "false:work", "verify: missing counter")
 rules[7] = nil
 ok, rid, res = ch.verify({ t = t8, c = sol }, rule_ok)
@@ -211,10 +212,10 @@ ok, rid, res = ch.verify({ t = t8, c = sol }, rule_ok)
 eq(tostring(ok) .. ":" .. tostring(rid) .. ":" .. tostring(res), "false:7:signature", "verify: token from another IP (rule kept for re-challenge)")
 ngx.var.remote_addr = "203.0.113.5"
 local tc = ch.make_challenge(7, ch.settings({ mode = "cookie" }), nonce, "203.0.113.5", "example.com", now)
-ok, rid, res = ch.verify({ t = tc }, rule_ok)
+ok, _, res = ch.verify({ t = tc }, rule_ok)
 eq(ok and res:match("^__corvus_ch=p1%.%x+%.0%.i%.") ~= nil, true, "verify: cookie mode needs no work")
 T.set_time(now + ch.TOKEN_TTL)
-ok, rid, res = ch.verify({ t = tc }, rule_ok)
+ok, _, res = ch.verify({ t = tc }, rule_ok)
 eq(tostring(ok) .. ":" .. tostring(res), "false:expired", "verify: expired challenge")
 ok, rid, res = ch.verify({}, rule_ok)
 eq(tostring(ok) .. ":" .. tostring(rid) .. ":" .. tostring(res), "false:nil:malformed", "verify: no token")
@@ -225,14 +226,14 @@ T.set_time(now)
 ngx.var.remote_addr = "2001:db8:1:2::5"
 local t6 = ch.make_challenge(7, ch.settings({ mode = "cookie" }), nonce, "2001:0db8:0001:0002", "example.com", now)
 ngx.var.remote_addr = "2001:db8:1:2:a1b2:c3d4:e5f6:1"
-ok, rid, res = ch.verify({ t = t6 }, rule_ok)
+ok, _, res = ch.verify({ t = t6 }, rule_ok)
 eq(ok, true, "verify: IPv6 privacy address in the same /64")
 local c6 = res and res:match("^__corvus_ch=([^;]+)")
 ngx.var["cookie___corvus_ch"] = c6
 ngx.var.remote_addr = "2001:db8:1:2::77"
 eq(ch.pass({}) ~= nil, true, "pass: same /64, other address")
 ngx.var.remote_addr = "2001:db8:1:3::5"
-ok, rid, res = ch.verify({ t = t6 }, rule_ok)
+ok, _, res = ch.verify({ t = t6 }, rule_ok)
 eq(tostring(ok) .. ":" .. tostring(res), "false:signature", "verify: another /64")
 eq(ch.pass({}), nil, "pass: another /64")
 ngx.var.remote_addr = "203.0.113.6"
@@ -241,7 +242,7 @@ eq(ch.parse_pass(c6, "203.0.113.6", "example.com", ua, now), nil, "IPv4 neighbou
 -- ---------------------------------------------------------------- init
 do
   local getenv, log, env, logged = os.getenv, ngx.log, {}, {}
-  os.getenv = function(k) return env[k] end
+  os.getenv = function(name) return env[name] end
   ngx.log = function(level, msg) logged[#logged + 1] = level .. " " .. msg end
   env.CORVUS_WR_SECRET, env.CORVUS_WR_SECRET_PREV = B, A
   ch.init()

@@ -108,6 +108,7 @@ function PagePreview({ page, host }: { page: StaticPage; host: string }) {
         .catch(() => { if (live) setFailed(true); });
     }, 300);
     return () => { live = false; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the serialised [page, host, lang]: the preview reloads when their content changes, not on every new object identity
   }, [key]);
   return (
     <div className="space-y-1.5">

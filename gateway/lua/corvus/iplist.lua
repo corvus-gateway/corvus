@@ -27,7 +27,7 @@ local ffi = require "ffi"
 local bit = require "bit"
 local crypto = require "corvus.crypto"
 local C = ffi.C
-local byte, sub = string.byte, string.sub
+local byte = string.byte
 local bswap, rshift = bit.bswap, bit.rshift
 local tonumber = tonumber
 
