@@ -151,7 +151,12 @@ What reviewers look for (we can help with any of it):
   keep working after an upgrade.
 - **Docs and strings.** User-facing changes update the documentation (`website/en` and
   `website/ko`) and add console strings.
-- **License.** Contributions are licensed under the Apache License 2.0.
+- **License and sign-off.** Contributions are licensed under the Apache License 2.0. Sign off each
+  commit with `git commit -s`: the `Signed-off-by` line states that you have the right to
+  contribute the change under the [Developer Certificate of Origin](https://developercertificate.org/).
+  The `dco` check on the pull request fails without it; `git rebase --signoff origin/main` adds it
+  to every commit of a branch. Details are in
+  [CONTRIBUTING.md](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#developer-certificate-of-origin).
 
 ## Translating
 

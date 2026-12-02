@@ -150,7 +150,13 @@ mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어
 - **업그레이드.** 생성되는 설정이 유효하고, 기존 설치가 업그레이드 후에도 그대로 동작해야 합니다.
 - **문서와 문구.** 사용자에게 보이는 변경은 문서(`website/en`, `website/ko`)와 콘솔 문구를 함께
   고칩니다.
-- **라이선스.** 기여한 내용은 Apache License 2.0으로 배포됩니다.
+- **라이선스와 서명(sign-off).** 기여한 내용은 Apache License 2.0으로 배포됩니다. 커밋마다
+  `git commit -s`로 서명해 주세요. `Signed-off-by` 줄은
+  [Developer Certificate of Origin](https://developercertificate.org/)에 따라 이 변경을 기여할 권한이
+  있다는 뜻입니다. 서명이 없으면 풀 리퀘스트의 `dco` 검사가 실패합니다. 브랜치의 모든 커밋에 한 번에
+  넣으려면 `git rebase --signoff origin/main`을 쓰세요. 자세한 내용은
+  [CONTRIBUTING.md](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#developer-certificate-of-origin)에
+  있습니다.
 
 ## 번역 { #translating }
 
