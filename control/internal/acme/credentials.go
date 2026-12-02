@@ -16,8 +16,14 @@ import (
 
 // OpenCredential decrypts a saved credential.
 func OpenCredential(key []byte, c *store.DNSCredential) (Credentials, error) {
+	return openSecret(key, c.Secret)
+}
+
+// openSecret decrypts a sealed DNS secret: a saved credential's, or the one older
+// versions kept with each certificate.
+func openSecret(key []byte, sealed string) (Credentials, error) {
 	var cred Credentials
-	raw, err := seal.Open(key, c.Secret)
+	raw, err := seal.Open(key, sealed)
 	if err != nil {
 		return cred, err
 	}
@@ -107,13 +113,9 @@ func (s *Service) AdoptLegacyCredentials(ctx context.Context) (int, error) {
 		if c.DNSCredentialID != nil || c.ACME.Challenge != "dns-01" || c.ACME.Credentials == "" {
 			continue
 		}
-		raw, err := seal.Open(s.Key, c.ACME.Credentials)
+		cred, err := openSecret(s.Key, c.ACME.Credentials)
 		if err != nil {
 			slog.Warn("DNS credentials of certificate can't be decrypted; left in place", "certificate", c.ID, "err", err)
-			continue
-		}
-		var cred Credentials
-		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
 			continue
 		}
 		provider := c.ACME.DNSProvider
@@ -154,11 +156,9 @@ func (s *Service) dnsCredentials(ctx context.Context, c *store.Certificate) (str
 	if c.ACME.Credentials == "" {
 		return "", Credentials{}, errors.New("no DNS credentials")
 	}
-	var cred Credentials
-	raw, err := seal.Open(s.Key, c.ACME.Credentials)
+	cred, err := openSecret(s.Key, c.ACME.Credentials)
 	if err != nil {
-		return "", cred, err
+		return "", Credentials{}, err
 	}
-	_ = json.Unmarshal([]byte(raw), &cred)
 	return c.ACME.DNSProvider, cred, nil
 }

@@ -149,3 +149,28 @@ func TestReuseOrSaveCredential(t *testing.T) {
 		t.Fatalf("different secret: %+v %v %v", c, created, err)
 	}
 }
+
+// A per-certificate secret that decrypts to something other than credentials is an
+// error for the renewal, and is left in place by the move to saved credentials.
+func TestLegacyCredentialsUnreadable(t *testing.T) {
+	s := testService(t)
+	ctx := context.Background()
+	sealed, err := seal.Seal(s.Key, "not json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &store.Certificate{Name: "c", Kind: "acme", Domains: []string{"*.example.com"}, NotAfter: time.Now().Add(time.Hour),
+		ACME: store.ACMEInfo{Email: "a@example.com", Challenge: "dns-01", DNSProvider: "cloudflare", Credentials: sealed}}
+	if err := s.Store.CreateCertificate(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.dnsCredentials(ctx, c); err == nil {
+		t.Fatal("unreadable secret accepted")
+	}
+	if n, err := s.AdoptLegacyCredentials(ctx); err != nil || n != 0 {
+		t.Fatalf("adopt: %d %v", n, err)
+	}
+	if got, _ := s.Store.CertificateByID(ctx, c.ID); got.DNSCredentialID != nil || got.ACME.Credentials != sealed {
+		t.Fatalf("certificate changed: %+v", got)
+	}
+}

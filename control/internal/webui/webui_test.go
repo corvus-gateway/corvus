@@ -60,6 +60,7 @@ func TestGzipAssets(t *testing.T) {
 func TestAcceptsGzip(t *testing.T) {
 	for h, want := range map[string]bool{
 		"gzip": true, "deflate, gzip;q=0.5": true, "GZIP": true, "*": true, "br": false, "": false, "gzip;q=0": false, "gzip; q=0.000": false,
+		"gzip;Q=0": false, "gzip;q=0;x=1": false, "gzip;x=1;q=0.0": false, "gzip;q=0.001": true, "gzip;x=0": true, "gzip;q=": true,
 	} {
 		if got := acceptsGzip(h); got != want {
 			t.Errorf("acceptsGzip(%q) = %v", h, got)
