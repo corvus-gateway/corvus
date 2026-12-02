@@ -3,7 +3,7 @@
 // real server. Checks the charts' text alternatives and keyboard access, the live-updating
 // views, tabs, the log table and the event list.
 import type { Page } from "@playwright/test";
-import { expect, gotoPage, snap, test } from "./fixtures";
+import { expect, expectToast, gotoPage, snap, test } from "./fixtures";
 
 const now = Date.UTC(2026, 11, 2, 12, 0, 0);
 const points = Array.from({ length: 30 }, (_, i) => ({
@@ -134,7 +134,10 @@ test("traffic monitor: request logs and events", async ({ page, a11y }) => {
   await expect(page.getByRole("main")).toContainText("User-Agent");
   await snap(page, "traffic-log-open");
   await a11y("traffic-log-details", { themes: ["light"] });
-  await page.getByRole("button", { name: /^Copy:/ }).first().click();
+  const copy = page.getByRole("button", { name: /^Copy:/ }).first();
+  await copy.click();
+  await expectToast(page, /Copied to clipboard|copy to the clipboard/); // the copy has finished (without clipboard permission it selects a helper field)
+  await expect(copy).toBeFocused(); // and focus is back on the button
   await toggle.focus();
   await page.keyboard.press("Space");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

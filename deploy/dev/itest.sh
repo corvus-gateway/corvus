@@ -520,7 +520,8 @@ rm -f "$T/login.jar"
 chk "$(lsign itest-carol carol-pass-12)" 200 "two-step user: password accepted, enrolment shown"
 grep -q 'data-state="enroll"' "$T/lp.html" && ok "enrolment page" || bad "no enrolment page"
 grep -q 'src="data:image/png;base64,' "$T/lp.html" && ok "enrolment shows the QR code" || bad "no QR code"
-KEY=$(sed -n 's/.*<div class="key">\([A-Z2-7]*\)<\/div>.*/\1/p' "$T/lp.html")
+KEY=$(sed -n 's/.*<div class="key"[^>]*>\([A-Z2-7]*\)<\/div>.*/\1/p' "$T/lp.html")
+[ -n "$KEY" ] && ok "enrolment shows the key" || bad "no key on the enrolment page"
 ST=$(field step < "$T/lp.html")
 chk "$(lpost --data-urlencode "csrf=$(field csrf < "$T/lp.html")" --data-urlencode "r=/hdr" --data-urlencode "step=$ST" --data-urlencode "code=$(totp "$KEY" 5)" | status)" 401 "wrong code refused"
 grep -q 'data-error="code"' "$T/lp.html" && ok "wrong code: asked again" || bad "wrong code page"
@@ -935,7 +936,8 @@ echo "[access queue]"
 WR=$(c -X POST $A/api/waitrooms -d '{"name":"itest-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
 chk "$(put_host ",\"waitroom_id\":$WR,\"waitroom_path\":\"/\"")" 200 "attach access queue"
 WQ=$(mktemp)
-r=$(curl -s -D - -o /dev/null -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api" | tr -d '')
+r=$(curl -s -D - -o /dev/null -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api" | tr -d '
+')
 chk "$(echo "$r" | head -1 | cut -d' ' -f2)" 429 "cookie check for an API request: 429, not a server error"
 echo "$r" | grep -qi '^retry-after: 1' && ok "cookie check sends Retry-After" || bad "cookie check without Retry-After"
 chk "$(code -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api")" 200 "with the queue cookie: admitted"
