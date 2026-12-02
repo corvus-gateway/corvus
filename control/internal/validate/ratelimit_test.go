@@ -99,7 +99,7 @@ func TestRateLimitReportsEveryField(t *testing.T) {
 }
 
 func TestRealIPHeader(t *testing.T) {
-	for _, h := range RealIPHeaders {
+	for _, h := range []string{"X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "True-Client-IP"} {
 		if !RealIPHeader(h) {
 			t.Errorf("%s: rejected", h)
 		}

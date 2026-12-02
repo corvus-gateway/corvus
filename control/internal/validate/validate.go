@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -189,6 +190,27 @@ var RedirectCodes = []int{301, 302, 303, 307, 308}
 // '\' and '#' are never allowed.
 var redirectTargetRe = regexp.MustCompile(`^(` + labelRe + `\.)*` + labelRe + `(:[0-9]{1,5})?(/[A-Za-z0-9._~/%+=&?,:@!*()-]*)?$`)
 
+// redirectTarget lower-cases the host of a redirect target (host[:port][/path]) and
+// checks it: problem is "" (fine), "invalid" (longer than maxLen or not matching
+// redirectTargetRe) or "port" (port out of range).
+func redirectTarget(s string, maxLen int) (target, problem string) {
+	host, rest := s, ""
+	if i := strings.IndexAny(s, ":/"); i >= 0 {
+		host, rest = s[:i], s[i:]
+	}
+	target = strings.ToLower(host) + rest
+	if len(target) > maxLen || !redirectTargetRe.MatchString(target) {
+		return target, "invalid"
+	}
+	if strings.HasPrefix(rest, ":") {
+		port, _, _ := strings.Cut(rest[1:], "/")
+		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+			return target, "port"
+		}
+	}
+	return target, ""
+}
+
 // RedirectionHost normalizes and validates a redirection host in place.
 func RedirectionHost(h *store.RedirectionHost) error {
 	var errs Errors
@@ -201,33 +223,22 @@ func RedirectionHost(h *store.RedirectionHost) error {
 	if h.ForwardScheme != "auto" && h.ForwardScheme != "http" && h.ForwardScheme != "https" {
 		errs.add("forward_scheme", "invalid", "scheme must be auto, http or https")
 	}
-	fd := strings.TrimSpace(h.ForwardDomain)
-	host, rest := fd, ""
-	if i := strings.IndexAny(fd, ":/"); i >= 0 {
-		host, rest = fd[:i], fd[i:]
-	}
-	h.ForwardDomain = strings.ToLower(host) + rest
+	var problem string
+	h.ForwardDomain, problem = redirectTarget(strings.TrimSpace(h.ForwardDomain), 500)
 	switch {
 	case h.ForwardDomain == "":
 		errs.add("forward_domain", "required", "a target domain is required")
 	case strings.Contains(h.ForwardDomain, "://"):
 		errs.add("forward_domain", "invalid", "enter the domain without http:// or https:// (choose the scheme separately)")
-	case len(h.ForwardDomain) > 500 || !redirectTargetRe.MatchString(h.ForwardDomain):
+	case problem == "invalid":
 		errs.add("forward_domain", "invalid", "invalid target %q (domain, optional :port and /path)", h.ForwardDomain)
-	case strings.HasPrefix(rest, ":"):
-		port, _, _ := strings.Cut(rest[1:], "/")
-		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-			errs.add("forward_domain", "invalid", "port must be 1-65535")
-		}
+	case problem == "port":
+		errs.add("forward_domain", "invalid", "port must be 1-65535")
 	}
 	if h.HTTPCode == 0 {
 		h.HTTPCode = 301
 	}
-	okCode := false
-	for _, c := range RedirectCodes {
-		okCode = okCode || c == h.HTTPCode
-	}
-	if !okCode {
+	if !slices.Contains(RedirectCodes, h.HTTPCode) {
 		errs.add("http_code", "invalid", "status code must be 301, 302, 303, 307 or 308")
 	}
 	if h.SSLForced && h.CertificateID == nil {
@@ -505,12 +516,7 @@ func ClientIPMode(m string) bool { return m == "direct" || m == "cloudflare" || 
 var RealIPHeaders = []string{"X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "True-Client-IP"}
 
 func RealIPHeader(h string) bool {
-	for _, v := range RealIPHeaders {
-		if v == h {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(RealIPHeaders, h)
 }
 
 var policyNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$`)

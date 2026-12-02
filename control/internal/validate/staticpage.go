@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -63,11 +64,7 @@ func staticPage(errs *Errors, p *store.StaticPage) {
 	if p.Template == "" {
 		p.Template = store.PageComingSoon
 	}
-	known := false
-	for _, t := range PageTemplates {
-		known = known || p.Template == t
-	}
-	if !known {
+	if !slices.Contains(PageTemplates, p.Template) {
 		errs.add("page.template", "invalid", "template must be parked, coming_soon, maintenance or custom")
 	}
 	if p.Status == 0 {
@@ -76,11 +73,7 @@ func staticPage(errs *Errors, p *store.StaticPage) {
 			p.Status = 503
 		}
 	}
-	ok := false
-	for _, s := range PageStatuses {
-		ok = ok || p.Status == s
-	}
-	if !ok {
+	if !slices.Contains(PageStatuses, p.Status) {
 		errs.add("page.status", "invalid", "status must be 200, 404, 410 or 503")
 	}
 	p.Title, p.Message = strings.TrimSpace(p.Title), strings.TrimSpace(strings.ReplaceAll(p.Message, "\r\n", "\n"))

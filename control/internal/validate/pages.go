@@ -2,7 +2,6 @@ package validate
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -38,19 +37,12 @@ func UnknownHosts(u *store.UnknownHosts) error {
 	if !ok || (scheme != "http" && scheme != "https") {
 		return bad("enter an absolute http:// or https:// URL")
 	}
-	host, path := rest, ""
-	if i := strings.IndexAny(rest, ":/"); i >= 0 {
-		host, path = rest[:i], rest[i:]
-	}
-	target := strings.ToLower(host) + path
-	if len(scheme)+3+len(target) > MaxUnknownRedirectLen || !redirectTargetRe.MatchString(target) {
+	target, problem := redirectTarget(rest, MaxUnknownRedirectLen-len(scheme)-3)
+	switch problem {
+	case "invalid":
 		return bad("invalid URL (http(s)://domain, optional :port and /path)")
-	}
-	if strings.HasPrefix(path, ":") {
-		port, _, _ := strings.Cut(path[1:], "/")
-		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-			return bad("port must be 1-65535")
-		}
+	case "port":
+		return bad("port must be 1-65535")
 	}
 	u.RedirectURL = scheme + "://" + target
 	return nil
