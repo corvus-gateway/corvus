@@ -37,6 +37,7 @@ EN = {
     "tab4": "Live traffic<br>and alerts",
     "tab5": "Waiting<br>room",
     "tab6": "Import from<br>NPM",
+    "tab7": "Login<br>page",
 
     "p1_h": "Proxy and HTTPS",
     "p1_sub": "Add a site with free HTTPS in a minute",
@@ -51,6 +52,13 @@ EN = {
     "p2_b2": "<strong>Automatic bans</strong> for repeat attackers, twice as long each time",
     "p2_b3": "<strong>Rate limits</strong> per host and an <strong>under attack</strong> mode",
     "p2_alt": "The protection settings of a proxy host: rate limit, blocking known exploit paths, request body inspection and under attack mode",
+
+    "p7_h": "Login page",
+    "p7_sub": "Keep private apps private, without changing them",
+    "p7_b1": "<strong>One PIN</strong> for the family, or <strong>sign-in users</strong> with two-step verification",
+    "p7_b2": "Allow <strong>different groups</strong> on different hosts, and see who signed in",
+    "p7_b3": "<strong>Paths without sign-in</strong> for APIs and webhooks, works without JavaScript",
+    "p7_alt": "The login page settings of a proxy host: sign-in users of the allowed groups, how long visitors stay signed in and paths without sign-in",
 
     "p3_h": "Rules and bot challenge",
     "p3_sub": "Your own rules, and a bot check without a CAPTCHA",
