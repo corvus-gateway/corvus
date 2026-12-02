@@ -53,8 +53,20 @@ All changes, including the maintainer's own, reach `main` through a pull request
 ### Test policy
 
 New functionality **must** come with automated tests, and bug fixes should add a test that fails
-without the fix. CI measures statement coverage of the Go control plane and fails below 80%. A pull request that adds behaviour without tests is not merged until tests are
+without the fix. A pull request that adds behaviour without tests is not merged until tests are
 added (we are happy to help write them).
+
+CI measures how much of the project's own code the tests run and fails below 80%:
+
+- **Go** (control plane and `tools/`, every package): statement coverage with `go test -cover`.
+- **Lua** (gateway modules and the Redis script): line coverage with LuaCov,
+  `gateway/test/coverage.sh`.
+<!-- web-coverage: the console (TypeScript) gate is added here by the console coverage change -->
+
+What is measured, with which tools, the current numbers and how to run the same measurement
+locally are in [docs/assurance/test-coverage.md](docs/assurance/test-coverage.md). The bug fixes
+of the last six months and their regression tests are listed in
+[docs/assurance/regression-tests.md](docs/assurance/regression-tests.md).
 
 ### What reviewers check
 
