@@ -7,7 +7,7 @@ are made, who does what, and how the project keeps going if the maintainer is un
 
 | Role | Who | Responsibilities |
 |---|---|---|
-| **Maintainer** | [@moonjikwang](https://github.com/moonjikwang) (Jikwang Moon) | Sets direction and the [roadmap](ROADMAP.md); reviews and merges pull requests; cuts releases; handles security reports ([SECURITY.md](SECURITY.md)); enforces the [Code of Conduct](CODE_OF_CONDUCT.md); owns the GitHub organization, the GHCR packages and the website domain |
+| **Maintainer** | [@moonjikwang](https://github.com/moonjikwang) (Jikwang Moon) | Sets direction and the [roadmap](ROADMAP.md); reviews and merges pull requests; cuts releases; handles security reports ([SECURITY.md](SECURITY.md)); enforces the [Code of Conduct](CODE_OF_CONDUCT.md); links new achievements (badges) from the README within 48 hours ([procedure](docs/assurance/achievements.md)); owns the GitHub organization, the GHCR packages and the website domain |
 | **Contributor** | Anyone who opens an issue, a discussion or a pull request | Follows [CONTRIBUTING.md](CONTRIBUTING.md) and the Code of Conduct |
 
 A contributor who has made several good contributions over time may be invited to become a
@@ -30,6 +30,12 @@ here.
 Releases follow semantic versioning. Each version is first published as a release candidate
 (`-rc.N`, a pre-release that does not move `:latest`), tested, and then published as the final
 version from the same commit. Release notes list user-visible changes and upgrade steps.
+
+Images, release files and the source archive are signed by the release workflow; what is signed,
+how to verify it and the state of Git tag signatures are described in
+[docs/assurance/release-signing.md](docs/assurance/release-signing.md). Security fixes are listed
+in the release notes with their advisories, and the people who reported them are credited there
+and in the advisory unless they ask not to be named.
 
 ## Continuity
 

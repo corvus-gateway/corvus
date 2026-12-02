@@ -37,6 +37,7 @@ control/internal/webui/dist/*
 !/docs/benchmark.md
 !/docs/ARCHITECTURE.md
 !/docs/SECURITY-ASSURANCE.md
+!/docs/assurance/
 /site/
 /deploy/dev/import/
 /deploy/dev/fixtures/

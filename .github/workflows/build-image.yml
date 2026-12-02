@@ -8,8 +8,8 @@
 #
 # Steps: build the image natively for amd64 and arm64, smoke-test each architecture; on a v*
 # tag also publish one multi-arch tag to GHCR, sign it (keyless cosign), attach build
-# provenance, and attach the SBOMs, the provenance and signed checksums to a draft GitHub
-# release, which is published by hand with the release notes.
+# provenance, and attach the SBOMs, the provenance, the source archive and signed checksums
+# to a draft GitHub release, which is published by hand with the release notes.
 name: build-image
 on:
   workflow_call:
@@ -137,6 +137,9 @@ jobs:
       id-token: write        # keyless signing (Sigstore) and attestations
       attestations: write
     steps:
+      # the tagged source, for the signed source archive attached to the release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, path: src }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
@@ -176,7 +179,8 @@ jobs:
           push-to-registry: true
       # The same evidence as files on the GitHub release: SPDX SBOM per architecture (from
       # the image's BuildKit attestation), the provenance (in-toto envelope and the full
-      # Sigstore bundle), the image digest, and SHA256SUMS signed keylessly.
+      # Sigstore bundle), the image digest, the source of the tagged commit, and SHA256SUMS
+      # signed keylessly (which is what signs the source archive).
       - name: Release files
         if: ${{ !github.event.repository.private }}
         env:
@@ -193,6 +197,9 @@ jobs:
           jq -c .dsseEnvelope "$BUNDLE" > "corvus-${v}.intoto.jsonl"
           cp "$BUNDLE" "corvus-${v}.provenance.sigstore.json"
           echo "${IMAGE}@${DIGEST}" > "corvus-${v}.image-digest.txt"
+          # git archive of a commit is the same bytes every time (gzip -n: no timestamp)
+          git -C ../src archive --format=tar --prefix="corvus-${v}/" "$GITHUB_SHA" | gzip -n > "corvus-${v}-source.tar.gz"
+          tar tzf "corvus-${v}-source.tar.gz" | grep -q "^corvus-${v}/deploy/Dockerfile$"
           sha256sum -- * > SHA256SUMS
           cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
           ls -l
