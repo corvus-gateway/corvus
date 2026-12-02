@@ -22,7 +22,6 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoErrNotProvisioned: "登録されていないユーザーです。管理者にアカウントの作成を依頼してください。",
   ssoErrUserDisabled: "このアカウントは無効化されています。",
   ssoErrRateLimited: "試行回数が多すぎます。しばらくしてからお試しください。",
-  ssoErrBusy: "現在サインイン要求が集中しています。しばらくしてからお試しください。",
   ssoErrInternal: "サインイン処理中にエラーが発生しました。",
   ssoErrLinkUnverified: "このメールアドレスのユーザーは既に存在しますが、ID プロバイダーがアドレスの確認済み（email_verified）を示さないため、アカウントを連携できません。管理者に問い合わせてください。",
   ssoErrLinkConflict: "このユーザーは既に別の ID プロバイダーアカウントと連携しています。管理者に SSO 連携の解除を依頼してください。",

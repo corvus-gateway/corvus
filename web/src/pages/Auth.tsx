@@ -168,7 +168,7 @@ const SSO_ERRORS: Record<string, Key> = {
   state: "ssoErrState", expired: "ssoErrExpired", disabled: "ssoErrDisabled", provider_unavailable: "ssoErrProvider", config: "ssoErrConfig",
   idp_error: "ssoErrIdp", exchange: "ssoErrExchange", token_invalid: "ssoErrToken", no_email: "ssoErrNoEmail", email_unverified: "ssoErrEmailUnverified",
   domain: "ssoErrDomain", no_role: "ssoErrNoRole", not_provisioned: "ssoErrNotProvisioned", user_disabled: "ssoErrUserDisabled",
-  rate_limited: "ssoErrRateLimited", busy: "ssoErrBusy", internal: "ssoErrInternal",
+  rate_limited: "ssoErrRateLimited", internal: "ssoErrInternal",
   link_unverified: "ssoErrLinkUnverified", link_conflict: "ssoErrLinkConflict",
 };
 

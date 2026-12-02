@@ -111,13 +111,12 @@ func TestZZSSOBusyAndFlowStore(t *testing.T) {
 
 	// expired flows are dropped to make room
 	var fresh ssoRuntime
-	if !fresh.putFlow("first", &oidcFlow{exp: time.Now().Add(-time.Minute)}) {
-		t.Fatal("first flow refused")
-	}
+	fresh.putFlow("first", &oidcFlow{exp: time.Now().Add(-time.Minute)})
 	for i := 0; i < oidcMaxFlows; i++ {
 		fresh.flows[auth.RandomToken(12)] = &oidcFlow{exp: time.Now().Add(-time.Minute)}
 	}
-	if !fresh.putFlow("new", &oidcFlow{exp: time.Now().Add(time.Minute)}) || len(fresh.flows) != 1 {
+	fresh.putFlow("new", &oidcFlow{exp: time.Now().Add(time.Minute)})
+	if len(fresh.flows) != 1 {
 		t.Fatalf("expired flows kept: %d", len(fresh.flows))
 	}
 	if fresh.takeFlow("new") == nil || fresh.takeFlow("new") != nil {

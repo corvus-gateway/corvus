@@ -173,7 +173,7 @@ func TestReplaceRecoveryCodesCAS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRecoveryCodes(ctx, u.ID, []string{"h1", "h2"}); err != nil {
+	if err := s.SetMFA(ctx, u.ID, true, []string{"h1", "h2"}); err != nil {
 		t.Fatal(err)
 	}
 	cur, _ := s.UserByID(ctx, u.ID)

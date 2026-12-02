@@ -23,7 +23,6 @@ export const koSso = {
   ssoErrNotProvisioned: "등록되지 않은 사용자입니다. 관리자에게 계정 생성을 요청하세요.",
   ssoErrUserDisabled: "비활성화된 계정입니다.",
   ssoErrRateLimited: "시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
-  ssoErrBusy: "로그인 요청이 많습니다. 잠시 후 다시 시도하세요.",
   ssoErrInternal: "로그인 처리 중 오류가 발생했습니다.",
   ssoErrLinkUnverified: "이 이메일을 쓰는 사용자가 이미 있지만, ID 공급자가 이메일 인증 여부(email_verified)를 확인해 주지 않아 연결할 수 없습니다. 관리자에게 문의하세요.",
   ssoErrLinkConflict: "이 사용자는 이미 다른 ID 공급자 계정과 연결되어 있습니다. 관리자에게 SSO 연결 해제를 요청하세요.",

@@ -200,9 +200,7 @@ func TestZZSSOFlowsPerAddress(t *testing.T) {
 	var rt ssoRuntime
 	base := time.Now().Add(time.Minute)
 	for i := 0; i < oidcMaxFlowsPerIP+5; i++ {
-		if !rt.putFlow(itoa(int64(i)), &oidcFlow{ip: "198.51.100.7", exp: base.Add(time.Duration(i) * time.Second)}) {
-			t.Fatalf("flow %d refused", i)
-		}
+		rt.putFlow(itoa(int64(i)), &oidcFlow{ip: "198.51.100.7", exp: base.Add(time.Duration(i) * time.Second)})
 	}
 	if len(rt.flows) != oidcMaxFlowsPerIP {
 		t.Fatalf("%d flows kept", len(rt.flows))
@@ -210,7 +208,8 @@ func TestZZSSOFlowsPerAddress(t *testing.T) {
 	if rt.flows["0"] != nil || rt.flows[itoa(oidcMaxFlowsPerIP+4)] == nil {
 		t.Fatal("the oldest flows must make room")
 	}
-	if !rt.putFlow("other", &oidcFlow{ip: "198.51.100.8", exp: base}) || len(rt.flows) != oidcMaxFlowsPerIP+1 {
+	rt.putFlow("other", &oidcFlow{ip: "198.51.100.8", exp: base})
+	if len(rt.flows) != oidcMaxFlowsPerIP+1 {
 		t.Fatal("another address is not affected")
 	}
 	if got := flowClientKey("2001:db8:1:2:3:4:5:6"); got != "2001:db8:1:2::/64" {
