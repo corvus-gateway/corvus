@@ -54,7 +54,9 @@ function cmd.ZREMRANGEBYSCORE(k, lo, hi)
   for _, e in ipairs(sorted(k)) do if e[2] >= num(lo) and e[2] <= num(hi) then zset(k)[e[1]] = nil end end
   return 0
 end
-function cmd.ZRANGEBYSCORE(k, lo, hi, _, off, cnt)
+-- only the form the script uses: ZRANGE key min max BYSCORE LIMIT offset count
+function cmd.ZRANGE(k, lo, hi, by, _, off, cnt)
+  assert(by == "BYSCORE", "ZRANGE stub supports BYSCORE only")
   local out = {}
   for _, e in ipairs(sorted(k)) do
     if e[2] >= num(lo) and e[2] <= num(hi) then out[#out + 1] = e[1] end

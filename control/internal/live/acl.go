@@ -14,7 +14,7 @@ import (
 // checks ACLs for commands run inside scripts too, so this list is the whole surface.
 var aclCommands = []string{
 	"evalsha", "eval", "time",
-	"zadd", "zcard", "zpopmin", "zrangebyscore", "zrank", "zrem", "zremrangebyscore", "zscore",
+	"zadd", "zcard", "zpopmin", "zrange", "zrank", "zrem", "zremrangebyscore", "zscore",
 	"hmget", "hset", "incr", "pexpire", "del",
 	"ping", "hello", "client|setinfo",
 }

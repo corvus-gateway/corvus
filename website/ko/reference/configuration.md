@@ -24,7 +24,7 @@ services:
 | `CORVUS_ADMIN_CERT` | 컨테이너 안의 관리 TLS 인증서 PEM 경로(기본값 `/data/certs/default/fullchain.pem`). `CORVUS_ADMIN_TLS`가 켜져 있을 때만 사용하며 시작할 때 읽습니다 |
 | `CORVUS_ADMIN_KEY` | 컨테이너 안의 관리 TLS 개인 키 PEM 경로(기본값 `/data/certs/default/privkey.pem`). `CORVUS_ADMIN_TLS`가 켜져 있을 때만 사용하며 시작할 때 읽습니다 |
 | `CORVUS_DB_URL` | SQLite 대신 PostgreSQL 사용. 예: `postgres://corvus:…@db:5432/corvus` |
-| `CORVUS_REDIS_HOST` | 접속 대기열에 외부 Redis/Valkey를 사용합니다(여러 게이트웨이가 하나의 대기열을 공유할 때). 인증에는 `CORVUS_REDIS_USER` 및 `CORVUS_REDIS_PASSWORD`를 사용합니다. 기본값: 내장 저장소 |
+| `CORVUS_REDIS_HOST` | 접속 대기열에 외부 Redis/Valkey를 사용합니다(여러 게이트웨이가 하나의 대기열을 공유할 때). 인증에는 `CORVUS_REDIS_USER` 및 `CORVUS_REDIS_PASSWORD`를 사용합니다. Redis 6.2 이상 또는 Valkey가 필요합니다. 기본값: 내장 저장소 |
 | `CORVUS_REDIS_USER` | 외부 Redis/Valkey 인증에 사용되는 사용자 이름. 기본값: `corvus` |
 | `CORVUS_REDIS_PORT` | 127.0.0.1에서 동작하는 내장 접속 대기열 저장소의 포트(기본값 `6379`). `network_mode: host`에서 호스트가 이미 6379를 쓰고 있다면 바꾸세요 |
 | `CORVUS_REDIS_MAXMEMORY` | 내장 접속 대기열 저장소(Valkey)의 메모리 제한. 기본값: `256mb` |
