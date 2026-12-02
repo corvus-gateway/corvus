@@ -139,7 +139,10 @@ func TestCovOpenRestyStopKillsAfterTimeout(t *testing.T) {
 	start := time.Now()
 	o.Stop(200 * time.Millisecond)
 	select {
-	case err := <-o.Done():
+	case <-o.exited:
+		o.mu.Lock()
+		err := o.exitErr
+		o.mu.Unlock()
 		if err == nil {
 			t.Fatal("a killed process exits with an error status")
 		}
@@ -159,8 +162,8 @@ func TestCovOpenRestyStartMissingBinary(t *testing.T) {
 	if running, _ := o.Status(); running {
 		t.Fatal("not running")
 	}
-	if o.Done() != nil {
-		t.Fatal("no done channel without a process")
+	if o.exited != nil {
+		t.Fatal("no exit channel without a process")
 	}
 }
 
@@ -420,23 +423,5 @@ func TestCovRedisStopKillsAfterTimeout(t *testing.T) {
 	case <-exited:
 	case <-time.After(5 * time.Second):
 		t.Fatal("redis ignoring SIGTERM was not killed")
-	}
-}
-
-func TestCovWaitTCP(t *testing.T) {
-	_, port := listen(t)
-	if err := WaitTCP(context.Background(), "127.0.0.1:"+port, time.Second); err != nil {
-		t.Fatal(err)
-	}
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
-	addr := l.Addr().String()
-	l.Close()
-	if err := WaitTCP(context.Background(), addr, 150*time.Millisecond); err == nil {
-		t.Fatal("closed port must time out")
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := WaitTCP(ctx, addr, time.Minute); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelled = %v", err)
 	}
 }

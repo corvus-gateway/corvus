@@ -35,7 +35,6 @@ type OpenResty struct {
 
 	mu         sync.Mutex
 	cmd        *exec.Cmd
-	done       chan error    // receives the exit status (Done)
 	exited     chan struct{} // closed when the process has exited
 	exitErr    error
 	running    bool
@@ -114,15 +113,14 @@ func (o *OpenResty) Start() error {
 	o.started = time.Now()
 	o.version = confVersion(o.CurrentConf)
 	o.running = true
-	done, exited := make(chan error, 1), make(chan struct{})
-	o.done, o.exited = done, exited
+	exited := make(chan struct{})
+	o.exited = exited
 	go func() {
 		err := cmd.Wait()
 		o.mu.Lock()
 		o.running, o.exitErr = false, err
 		o.mu.Unlock()
 		close(exited)
-		done <- err
 	}()
 	slog.Info("gateway started", "pid", cmd.Process.Pid, "conf", o.CurrentConf)
 	return nil
@@ -250,13 +248,6 @@ func (o *OpenResty) exitReason(started time.Time, exitErr error) string {
 		return "the gateway exited: " + exitErr.Error()
 	}
 	return "the gateway exited"
-}
-
-// Done is closed with the exit status when the gateway process exits.
-func (o *OpenResty) Done() <-chan error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.done
 }
 
 // Reload asks the master to re-read the configuration (graceful, no dropped connections).
