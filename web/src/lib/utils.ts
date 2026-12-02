@@ -2,7 +2,7 @@ import { localeTag, numberLocale, type Lang } from "../i18n";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toMs, fmtNum as fmtNumIn, fmtCompact as fmtCompactIn } from "./units";
-import { relTimeIn } from "./time";
+import { relTime as relTimeIn } from "./time";
 
 export { toMs, fmtBytes, fmtMs, fmtUptime } from "./units";
 export { daysUntil } from "./time";

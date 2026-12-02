@@ -1,6 +1,6 @@
 // Relative times and day counts for the console. Takes the locale and the current time as arguments.
 // No imports, so the Node tests in web/tests can load this file directly.
-export function relTimeIn(iso: string | undefined, locale: string, now: number): string {
+export function relTime(iso: string | undefined, locale: string, now: number): string {
   if (!iso) return "–";
   const diff = (now - Date.parse(iso)) / 1000;
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
