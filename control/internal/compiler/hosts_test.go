@@ -47,6 +47,11 @@ func TestHostGateway(t *testing.T) {
 	if gw := HostGateway(noHosts, hostDev, route); gw != "" {
 		t.Fatalf("host networking: got %q", gw)
 	}
+	// a gateway field that is not hex is skipped, lower-case hex is read
+	odd := write(t, "route", "Iface\tDestination\tGateway\tFlags\neth0\t00000000\t0100zzAC\t0003\neth0\t00000000\t010013ac\t0003\n")
+	if gw := HostGateway(noHosts, bridgeDev, odd); gw != "172.19.0.1" {
+		t.Fatalf("malformed default route: got %q", gw)
+	}
 }
 
 // ForwardAddr maps a forward host like the rendered configuration.
