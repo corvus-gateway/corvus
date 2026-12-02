@@ -26,6 +26,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -174,7 +175,7 @@ func (s *Service) Restore(ctx context.Context, now time.Time) {
 		}
 		rs.Close()
 	}
-	reverse(evs)
+	slices.Reverse(evs)
 	var rules []traffic.RuleEvent
 	if rs, err := s.db.QueryContext(ctx, `SELECT ts, rule_id, rule, action, host, ip, country, method, path, ua, status FROM rule_events WHERE ts > ? ORDER BY ts DESC LIMIT 1000`, float64(since.Unix())); err == nil {
 		for rs.Next() {
@@ -185,16 +186,14 @@ func (s *Service) Restore(ctx context.Context, now time.Time) {
 		}
 		rs.Close()
 	}
-	reverse(rules)
+	slices.Reverse(rules)
 	s.mu.Lock()
 	s.evSeq = s.Collector.RestoreEvents(evs)
 	s.ruleSeq = s.Collector.RestoreRuleEvents(rules)
-	if len(rows) > 0 {
-		for _, r := range rows {
-			// a bucket saved unfinished at shutdown is flushed again once it is complete
-			if r.Start > s.coarseAt && r.Start+traffic.CoarseStep <= now.Unix() {
-				s.coarseAt = r.Start
-			}
+	for _, r := range rows {
+		// a bucket saved unfinished at shutdown is flushed again once it is complete
+		if r.Start > s.coarseAt && r.Start+traffic.CoarseStep <= now.Unix() {
+			s.coarseAt = r.Start
 		}
 	}
 	s.mu.Unlock()
@@ -245,12 +244,6 @@ func (s *Service) saveSnapshot(now time.Time) {
 	if err != nil {
 		os.Remove(tmp)
 		slog.Warn("live traffic snapshot", "err", err)
-	}
-}
-
-func reverse[T any](a []T) {
-	for i, j := 0, len(a)-1; i < j; i, j = i+1, j-1 {
-		a[i], a[j] = a[j], a[i]
 	}
 }
 

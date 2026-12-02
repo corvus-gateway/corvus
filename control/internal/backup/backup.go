@@ -33,9 +33,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -288,20 +290,11 @@ func cleanName(name string) (string, error) {
 	nested := strings.Contains(n, "/")
 	switch {
 	case !nested && (top == ManifestName || top == ReadmeName || top == DBName):
-	case contains(stateDirs, top):
+	case slices.Contains(stateDirs, top):
 	default:
 		return "", invalid("unexpected entry %q", name)
 	}
 	return n, nil
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // Extract validates the archive read from r and extracts it into dir (which must not
@@ -358,14 +351,14 @@ func extract(r io.Reader, dir string, maxBytes int64) (*Manifest, error) {
 		dst := filepath.Join(dir, filepath.FromSlash(name))
 		switch h.Typeflag {
 		case tar.TypeDir:
-			if !contains(stateDirs, strings.SplitN(name, "/", 2)[0]) {
+			if !slices.Contains(stateDirs, strings.SplitN(name, "/", 2)[0]) {
 				return nil, invalid("unexpected directory %q", h.Name)
 			}
 			if err := os.MkdirAll(dst, 0o700); err != nil {
 				return nil, err
 			}
 		case tar.TypeReg:
-			if contains(stateDirs, name) {
+			if slices.Contains(stateDirs, name) {
 				return nil, invalid("unexpected entry %q", h.Name)
 			}
 			if _, dup := got[name]; dup || (name == ManifestName && manifest != nil) {
@@ -587,12 +580,6 @@ func exists(p string) bool {
 
 // ------------------------------------------------------------------ apply on startup
 
-// Logger is the subset of slog used by ApplyPending.
-type Logger interface {
-	Info(msg string, args ...any)
-	Error(msg string, args ...any)
-}
-
 // JournalName is the move journal ApplyPending keeps in the rollback directory.
 const JournalName = "restore-journal.json"
 
@@ -653,7 +640,7 @@ func syncDir(dir string) {
 // rollback moves the journaled files back, newest move first. A move that never
 // happened (its target is missing) is skipped. It returns how many moves could not be
 // undone.
-func (j *journal) rollback(dataDir string, log Logger) int {
+func (j *journal) rollback(dataDir string, log *slog.Logger) int {
 	failed := 0
 	for i := len(j.Moves) - 1; i >= 0; i-- {
 		from, to := filepath.Join(dataDir, j.Moves[i].From), filepath.Join(dataDir, j.Moves[i].To)
@@ -695,7 +682,7 @@ func (e *InterruptedRestoreError) Unwrap() error { return e.Err }
 // recoverInterrupted rolls back restores interrupted before they completed. It returns
 // an *InterruptedRestoreError when a rollback could not be finished (the journal is
 // kept for the next try).
-func recoverInterrupted(dataDir string, log Logger) error {
+func recoverInterrupted(dataDir string, log *slog.Logger) error {
 	dirs, _ := filepath.Glob(filepath.Join(dataDir, "restore-backup-*"))
 	sort.Strings(dirs)
 	var errs []error
@@ -733,7 +720,7 @@ func recoverInterrupted(dataDir string, log Logger) error {
 
 // cleanRestoreDirs removes restore-backup-* and restore-failed-* directories older than
 // keepRestoreDirs, keeping the newest of each kind and any with an unfinished journal.
-func cleanRestoreDirs(dataDir string, log Logger, now time.Time) {
+func cleanRestoreDirs(dataDir string, log *slog.Logger, now time.Time) {
 	for _, kind := range []string{"restore-backup-", "restore-failed-"} {
 		dirs, _ := filepath.Glob(filepath.Join(dataDir, kind+"*"))
 		sort.Strings(dirs) // the timestamp sorts chronologically
@@ -778,7 +765,7 @@ func cleanRestoreDirs(dataDir string, log Logger, now time.Time) {
 //
 // An interrupted restore that cannot be rolled back is reported as an
 // *InterruptedRestoreError: the caller must not start on that data directory.
-func ApplyPending(dataDir string, log Logger, now time.Time) (string, error) {
+func ApplyPending(dataDir string, log *slog.Logger, now time.Time) (string, error) {
 	if err := recoverInterrupted(dataDir, log); err != nil {
 		// files of the interrupted restore are still mixed in: do not apply on top
 		log.Error("an interrupted restore could not be rolled back completely; check the data directory", "err", err)
@@ -895,8 +882,7 @@ func ApplyPending(dataDir string, log Logger, now time.Time) (string, error) {
 	if err := os.RemoveAll(pend); err != nil {
 		log.Error("could not remove the restore staging directory", "dir", pend, "err", err)
 	}
-	s := m.Summarize()
 	log.Info("RESTORED FROM BACKUP", "backup_version", m.Version, "backup_created_at", m.CreatedAt, "db_engine", m.DBEngine,
-		"files", s.Files, "previous_state", rb)
+		"files", len(m.Files), "previous_state", rb)
 	return rb, nil
 }

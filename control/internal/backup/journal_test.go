@@ -39,14 +39,14 @@ func TestApplyPendingInterrupted(t *testing.T) {
 		b := stagedRestore(t)
 		testCrash = func(n int) bool { return n == crashAt }
 		t1 := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
-		if _, err := ApplyPending(b, discard{}, t1); err == nil {
+		if _, err := ApplyPending(b, discard, t1); err == nil {
 			testCrash = nil
 			continue // fewer moves than crashAt: the restore completed
 		}
 		testCrash = nil
 
 		// next start: rolled back, then applied
-		rb, err := ApplyPending(b, discard{}, t1.Add(time.Minute))
+		rb, err := ApplyPending(b, discard, t1.Add(time.Minute))
 		if err != nil {
 			t.Fatalf("crash at %d: %v", crashAt, err)
 		}
@@ -80,14 +80,14 @@ func TestInterruptedRestoreRollsBack(t *testing.T) {
 	defer func() { testCrash = nil }()
 	b := stagedRestore(t)
 	testCrash = func(n int) bool { return n == 3 } // database files and secrets moved aside
-	if _, err := ApplyPending(b, discard{}, time.Now()); err == nil {
+	if _, err := ApplyPending(b, discard, time.Now()); err == nil {
 		t.Fatal("expected the simulated crash")
 	}
 	testCrash = nil
 	if _, err := os.Stat(filepath.Join(b, "corvus.db")); !os.IsNotExist(err) {
 		t.Fatal("the test must interrupt after the database was moved aside")
 	}
-	if err := recoverInterrupted(b, discard{}); err != nil {
+	if err := recoverInterrupted(b, discard); err != nil {
 		t.Fatal(err)
 	}
 	for p, want := range map[string]string{
@@ -109,12 +109,12 @@ func TestInterruptedRestoreRollsBack(t *testing.T) {
 // restore completed are removed instead of being reported as a failed restore.
 func TestCompletedRestoreIsKept(t *testing.T) {
 	b := stagedRestore(t)
-	rb, err := ApplyPending(b, discard{}, time.Now())
+	rb, err := ApplyPending(b, discard, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(b, PendingDir, ReadmeName), "leftover")
-	if _, err := ApplyPending(b, discard{}, time.Now()); err != nil {
+	if _, err := ApplyPending(b, discard, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if readFile(filepath.Join(b, "corvus.db")) != "SNAPSHOT" || readFile(filepath.Join(rb, "corvus.db")) != "B-DB" {
@@ -143,7 +143,7 @@ func TestCleanRestoreDirs(t *testing.T) {
 	}
 	// old, but its restore never completed: kept for the rollback
 	write(t, filepath.Join(b, "restore-backup-20260115-000000", JournalName), `{"moves":[],"complete":false}`)
-	cleanRestoreDirs(b, discard{}, now)
+	cleanRestoreDirs(b, discard, now)
 	want := map[string]bool{
 		"restore-backup-20260115-000000": true,
 		"restore-backup-20260301-000000": true,
@@ -173,7 +173,7 @@ func TestInterruptedRestoreRollbackFails(t *testing.T) {
 		`{"moves":[{"from":"corvus.db","to":"restore-backup-20261104-120000/corvus.db"}],"complete":false}`)
 	write(t, filepath.Join(rb, "corvus.db"), "OLD-DB")
 	write(t, filepath.Join(b, "corvus.db"), "RESTORED-DB") // both copies: cannot move back
-	_, err := ApplyPending(b, discard{}, time.Now())
+	_, err := ApplyPending(b, discard, time.Now())
 	var ie *InterruptedRestoreError
 	if !errors.As(err, &ie) {
 		t.Fatalf("err = %v (%T), want *InterruptedRestoreError", err, err)
@@ -184,14 +184,14 @@ func TestInterruptedRestoreRollbackFails(t *testing.T) {
 
 	// an unreadable journal: the state is unknown, also refused
 	write(t, filepath.Join(rb, JournalName), "{")
-	if _, err := ApplyPending(b, discard{}, time.Now()); !errors.As(err, &ie) {
+	if _, err := ApplyPending(b, discard, time.Now()); !errors.As(err, &ie) {
 		t.Fatalf("unreadable journal: %v", err)
 	}
 
 	// a staged restore that is merely rejected is not such an error
 	c := stagedRestore(t)
 	write(t, filepath.Join(c, PendingDir, "corvus.db"), "TAMPERED")
-	if _, err := ApplyPending(c, discard{}, time.Now()); err == nil || errors.As(err, &ie) {
+	if _, err := ApplyPending(c, discard, time.Now()); err == nil || errors.As(err, &ie) {
 		t.Fatalf("rejected restore: %v", err)
 	}
 }

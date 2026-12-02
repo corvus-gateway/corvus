@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -283,13 +284,13 @@ func TestApplyPending(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Not confirmed: nothing happens on start.
-	if rb, err := ApplyPending(b, discard{}, time.Now()); err != nil || rb != "" {
+	if rb, err := ApplyPending(b, discard, time.Now()); err != nil || rb != "" {
 		t.Fatalf("unconfirmed upload applied: %q %v", rb, err)
 	}
 	if _, err := Confirm(b); err != nil {
 		t.Fatal(err)
 	}
-	rb, err := ApplyPending(b, discard{}, time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC))
+	rb, err := ApplyPending(b, discard, time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +323,7 @@ func TestApplyPending(t *testing.T) {
 		t.Error("applied manifest not kept")
 	}
 	// Nothing pending any more.
-	if rb2, err := ApplyPending(b, discard{}, time.Now()); err != nil || rb2 != "" {
+	if rb2, err := ApplyPending(b, discard, time.Now()); err != nil || rb2 != "" {
 		t.Fatalf("second start: %q %v", rb2, err)
 	}
 }
@@ -338,7 +339,7 @@ func TestApplyPendingTamperedKeepsState(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(b, PendingDir, "secrets", "data_key"), "TAMPERED")
-	if _, err := ApplyPending(b, discard{}, time.Now()); err == nil {
+	if _, err := ApplyPending(b, discard, time.Now()); err == nil {
 		t.Fatal("tampered staged restore applied")
 	}
 	if x, _ := os.ReadFile(filepath.Join(b, "corvus.db")); string(x) != "B-DB" {
@@ -366,7 +367,4 @@ func TestArchiveLayoutIsDataDir(t *testing.T) {
 	}
 }
 
-type discard struct{}
-
-func (discard) Info(string, ...any)  {}
-func (discard) Error(string, ...any) {}
+var discard = slog.New(slog.DiscardHandler)

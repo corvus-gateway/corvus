@@ -54,13 +54,6 @@ func TestCovInsertTable(t *testing.T) {
 			t.Errorf("insertTable(%q) = %q, want %q", in, got, want)
 		}
 	}
-	r := idResult{id: 7, affected: 1}
-	if id, err := r.LastInsertId(); id != 7 || err != nil {
-		t.Fatalf("LastInsertId = %d, %v", id, err)
-	}
-	if n, err := r.RowsAffected(); n != 1 || err != nil {
-		t.Fatalf("RowsAffected = %d, %v", n, err)
-	}
 }
 
 func TestCovMigrationSQLAndIsUnique(t *testing.T) {
@@ -81,9 +74,6 @@ func TestCovMigrationSQLAndIsUnique(t *testing.T) {
 	}
 	if IsUnique(errors.New("syntax error")) {
 		t.Fatal("other errors are not unique violations")
-	}
-	if (&Store{dialect: Postgres}).wrap(nil) == nil {
-		t.Fatal("postgres wrap returns a querier")
 	}
 	if _, ok := (&Store{dialect: Postgres}).wrap(nil).(pgQuerier); !ok {
 		t.Fatal("postgres wrap must rewrite queries")
@@ -141,9 +131,6 @@ func TestCovOpenErrors(t *testing.T) {
 	defer s.Close()
 	if v, _ := s.GetMeta(ctx, "k"); v != "v" {
 		t.Fatalf("meta after reopen = %q", v)
-	}
-	if s.Dialect() != SQLite {
-		t.Fatal("dialect")
 	}
 }
 
@@ -1000,8 +987,5 @@ func TestCovClosedDatabase(t *testing.T) {
 		if err := call(); err == nil {
 			t.Errorf("%s on a closed database returned no error", name)
 		}
-	}
-	if s.Dialect() != SQLite {
-		t.Fatal("dialect")
 	}
 }

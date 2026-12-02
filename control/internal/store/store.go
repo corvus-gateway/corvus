@@ -770,10 +770,10 @@ const phCols = `id, domains, forward_scheme, forward_host, forward_port, websock
 func scanProxyHost(row interface{ Scan(...any) error }) (*ProxyHost, error) {
 	h := &ProxyHost{}
 	var domains, uaCfg, locs, extra, page, login string
-	var ws, ssl, h2, en, be, gz int
-	var cert, wr, rl, al, mu, ut sql.NullInt64
-	if err := row.Scan(&h.ID, &domains, &h.ForwardScheme, &h.ForwardHost, &h.ForwardPort, &ws, &cert, &ssl, &h2, &wr, &h.WaitroomPath, &h.AdvancedConfig, &en,
-		&h.ClientIP, &rl, &al, &be, &h.BodyInspection, &h.BodyMaxKB, &h.SecurityHeaders, &h.UnderAttack, &uaCfg, &mu, &ut, &gz, &locs, &extra, &h.Content, &page, &h.Notes, &login, &h.CreatedAt, &h.UpdatedAt); err != nil {
+	var ws, ssl, h2, enabled, blockExploits, gzip int
+	var cert, waitroomID, rl, accessListID, maxUploadMB, upstreamTimeout sql.NullInt64
+	if err := row.Scan(&h.ID, &domains, &h.ForwardScheme, &h.ForwardHost, &h.ForwardPort, &ws, &cert, &ssl, &h2, &waitroomID, &h.WaitroomPath, &h.AdvancedConfig, &enabled,
+		&h.ClientIP, &rl, &accessListID, &blockExploits, &h.BodyInspection, &h.BodyMaxKB, &h.SecurityHeaders, &h.UnderAttack, &uaCfg, &maxUploadMB, &upstreamTimeout, &gzip, &locs, &extra, &h.Content, &page, &h.Notes, &login, &h.CreatedAt, &h.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -792,26 +792,26 @@ func scanProxyHost(row interface{ Scan(...any) error }) (*ProxyHost, error) {
 	_ = json.Unmarshal([]byte(page), &h.Page)
 	h.Page.HTMLBytes = len(h.Page.HTML)
 	h.Login = loginFromJSON(login)
-	h.Websocket, h.SSLForced, h.HTTP2, h.Enabled = ws == 1, ssl == 1, h2 == 1, en == 1
+	h.Websocket, h.SSLForced, h.HTTP2, h.Enabled = ws == 1, ssl == 1, h2 == 1, enabled == 1
 	if cert.Valid {
 		h.CertificateID = &cert.Int64
 	}
-	if wr.Valid {
-		h.WaitroomID = &wr.Int64
+	if waitroomID.Valid {
+		h.WaitroomID = &waitroomID.Int64
 	}
 	if rl.Valid {
 		h.RateLimitID = &rl.Int64
 	}
-	if al.Valid {
-		h.AccessListID = &al.Int64
+	if accessListID.Valid {
+		h.AccessListID = &accessListID.Int64
 	}
-	h.BlockExploits, h.Gzip = be == 1, gz == 1
-	if mu.Valid {
-		v := int(mu.Int64)
+	h.BlockExploits, h.Gzip = blockExploits == 1, gzip == 1
+	if maxUploadMB.Valid {
+		v := int(maxUploadMB.Int64)
 		h.MaxUploadMB = &v
 	}
-	if ut.Valid {
-		v := int(ut.Int64)
+	if upstreamTimeout.Valid {
+		v := int(upstreamTimeout.Int64)
 		h.UpstreamTimeoutS = &v
 	}
 	return h, nil

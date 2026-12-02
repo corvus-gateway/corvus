@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -262,8 +263,7 @@ func (s *Store) DeleteSigninUser(ctx context.Context, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	_, err = s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, id)
-	return err
+	return nil // signin_group_members rows go with the user (ON DELETE CASCADE)
 }
 
 // ------------------------------------------------------------------ groups
@@ -303,7 +303,7 @@ func (s *Store) ListSigninGroups(ctx context.Context) ([]SigninGroup, error) {
 				}
 			}
 		}
-		sortIDs(out[i].UserIDs)
+		slices.Sort(out[i].UserIDs)
 		out[i].Hosts = used[out[i].ID]
 	}
 	return out, nil
@@ -387,14 +387,5 @@ func (s *Store) DeleteSigninGroup(ctx context.Context, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	_, err = s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE group_id = ?`, id)
-	return err
-}
-
-func sortIDs(ids []int64) {
-	for i := 1; i < len(ids); i++ {
-		for j := i; j > 0 && ids[j] < ids[j-1]; j-- {
-			ids[j], ids[j-1] = ids[j-1], ids[j]
-		}
-	}
+	return nil // signin_group_members rows go with the group (ON DELETE CASCADE)
 }

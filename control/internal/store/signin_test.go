@@ -97,8 +97,15 @@ func TestSigninUsersStore(t *testing.T) {
 	}
 	h.Login = HostLogin{}
 	_ = s.SaveProxyHost(ctx, h)
+	// ... and deleting a group removes the memberships of the users still in it
+	if err := s.SaveSigninUser(ctx, &SigninUser{Username: "ben", PasswordHash: "$2a$12$x", Enabled: true, GroupIDs: []int64{g.ID}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.DeleteSigninGroup(ctx, g.ID); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM signin_group_members`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("membership left after deleting the group: %d %v", n, err)
 	}
 	if err := s.DeleteSigninGroup(ctx, g.ID); err != ErrNotFound {
 		t.Fatalf("delete twice: %v", err)
