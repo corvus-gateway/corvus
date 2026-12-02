@@ -109,12 +109,12 @@ export default function Bans() {
                           <IdField label={t("banBbWindow")}>{(id) => <NumberInput id={id} min={10} max={3600} value={s.bad_behaviour_window_s || 60} onChange={(v) => setS({ ...s, bad_behaviour_window_s: v })} />}</IdField>
                           <Field label={t("banBbCodes")}>
                             <TagInput label={t("banBbCodes")} value={(s.bad_behaviour_codes ?? []).map(String)} validate={(v) => /^[45]\d\d$/.test(v.trim())}
-                              onChange={(v) => setS({ ...s, bad_behaviour_codes: [...new Set(v.map((x) => Number(x.trim())))].filter((n) => n >= 400 && n <= 599) })} placeholder="404, 403" />
+                              onChange={(v) => setS({ ...s, bad_behaviour_codes: [...new Set(v.map((x) => Number(x.trim())))].filter((n) => n >= 400 && n <= 599) })} placeholder="404, 403" disabled={!can} />
                           </Field>
                         </div>
                       )}
                       <Field label={t("banExempt")} hint={t("banExemptHint")} error={fieldErr(saveSettings.error, "autoban")}>
-                        <TagInput label={t("banExempt")} value={s.exempt} onChange={(v) => setS({ ...s, exempt: v })} placeholder="203.0.113.0/24, 10.0.0.0/8" />
+                        <TagInput label={t("banExempt")} value={s.exempt} onChange={(v) => setS({ ...s, exempt: v })} placeholder="203.0.113.0/24, 10.0.0.0/8" disabled={!can} />
                       </Field>
                       <Callout tone="warn">{t("banNatWarn")}</Callout>
                     </>

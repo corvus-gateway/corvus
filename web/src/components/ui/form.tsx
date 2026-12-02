@@ -171,7 +171,7 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
   return (
     <div aria-invalid={invalid || undefined}
       className={cn("flex min-h-9 flex-wrap items-center gap-1.5 rounded-[3px] border border-line border-b-line-strong bg-surface px-2 py-1.5 transition focus-within:border-b-brand focus-within:shadow-[inset_0_-1px_0_0_rgb(var(--brand))]",
-        invalid && "border-danger")}>
+        invalid && "border-danger", disabled && "cursor-not-allowed bg-surface-2")}>
       {value.map((v) => (
         <span key={v} className={cn("group inline-flex items-center gap-1 rounded-[3px] border border-line bg-surface-2 py-0.5 pl-2 pr-1 font-mono text-xs text-fg",
           validate && !validate(v) && "border-danger/50 text-danger")}>
@@ -182,8 +182,8 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
       ))}
       <input aria-label={label} aria-invalid={aria["aria-invalid"]} aria-describedby={aria["aria-describedby"]} disabled={disabled} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => commit(draft)}
         onPaste={(e) => { const x = e.clipboardData.getData("text"); if ((lineMode ? /\n/ : /[\s,;]/).test(x)) { e.preventDefault(); commit(x); } }}
-        placeholder={value.length ? "" : placeholder}
-        className="min-w-[8rem] flex-1 bg-transparent px-1 py-0.5 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-subtle focus:outline-none" />
+        placeholder={disabled || value.length ? "" : placeholder}
+        className="min-w-[8rem] flex-1 bg-transparent px-1 py-0.5 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-subtle focus:outline-none disabled:cursor-not-allowed" />
     </div>
   );
 }

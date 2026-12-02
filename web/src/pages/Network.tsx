@@ -88,7 +88,7 @@ export default function NetworkPage() {
                 {!isAdmin && <Callout tone="neutral">{t("adminOnlyNotice")}</Callout>}
                 <ErrorBox error={save.error} />
                 <Field label={t("trustedProxyCidrs")} hint={t("trustedProxyHint")} error={fieldErr(save.error, "trusted_proxies")}>
-                  <TagInput label={t("trustedProxyCidrs")} value={proxies} onChange={setProxies} placeholder="10.0.0.0/8, 172.16.0.0/12" />
+                  <TagInput label={t("trustedProxyCidrs")} value={proxies} onChange={setProxies} placeholder="10.0.0.0/8, 172.16.0.0/12" disabled={!isAdmin} />
                 </Field>
                 <IdField label={t("realIpHeader")} hint={t("realIpHeaderHint")} error={fieldErr(save.error, "real_ip_header")}>
                   {(id) => (<div className="space-y-2">
@@ -102,7 +102,7 @@ export default function NetworkPage() {
                 {res.data && "mask_ips" in res.data && <SwitchRow label={t("maskIps")} description={t("maskIpsDesc")} checked={mask} onChange={setMask} />}
                 <Callout tone="info">{t("trustedProxyWarn")}</Callout>
                 <Field label={t("adminAllow")} hint={t("adminAllowHint")} error={fieldErr(save.error, "admin_allow")}>
-                  <TagInput label={t("adminAllow")} value={allow} onChange={setAllow} placeholder="203.0.113.0/24, 10.0.0.0/8" />
+                  <TagInput label={t("adminAllow")} value={allow} onChange={setAllow} placeholder="203.0.113.0/24, 10.0.0.0/8" disabled={!isAdmin} />
                 </Field>
                 {saveRow}
               </fieldset>
@@ -134,7 +134,7 @@ export default function NetworkPage() {
               <form className="px-4 pb-4 pt-2" onSubmit={(e) => { e.preventDefault(); onSave(); }}>
                 <fieldset disabled={!isAdmin} className="min-w-0 space-y-5">
                   <Field label={t("ppTrusted")} hint={t("ppTrustedHint")} error={trustedErr}>
-                    <TagInput label={t("ppTrusted")} value={pp.trusted ?? []} onChange={(v) => setPP({ ...pp, trusted: v })} placeholder="172.20.0.5, 10.8.0.0/24" />
+                    <TagInput label={t("ppTrusted")} value={pp.trusted ?? []} onChange={(v) => setPP({ ...pp, trusted: v })} placeholder="172.20.0.5, 10.8.0.0/24" disabled={!isAdmin} />
                   </Field>
                   <div className="space-y-4 border-t border-line pt-3">
                     <SwitchRow label={t("ppTitle")} description={t("ppDesc")} checked={pp.enabled} onChange={(v) => setPP({ ...pp, enabled: v })} />
