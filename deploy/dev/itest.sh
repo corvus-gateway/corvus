@@ -510,11 +510,12 @@ sleep 1
 chk "$(lstatus -b "$LJ" -H 'Accept: application/json' "$G/hdr")" 401 "ended sessions refused"
 
 # two-step sign-in: enrolment at the first sign-in, then the code from the authenticator
+# totp <base32 secret> [offset in 30 s steps]: the authenticator code (also used by [MFA])
 totp() { $PY -c '
 import base64, hashlib, hmac, struct, sys, time
 k = sys.argv[1]; k = base64.b32decode(k + "=" * (-len(k) % 8)); n = int(time.time()) // 30 + int(sys.argv[2])
 h = hmac.new(k, struct.pack(">Q", n), hashlib.sha1).digest(); o = h[-1] & 15
-print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000))' "$1" "$2"; }
+print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000))' "$1" "${2:-0}"; }
 rm -f "$T/login.jar"
 chk "$(lsign itest-carol carol-pass-12)" 200 "two-step user: password accepted, enrolment shown"
 grep -q 'data-state="enroll"' "$T/lp.html" && ok "enrolment page" || bad "no enrolment page"
@@ -627,32 +628,25 @@ chk "$(c "$A/api/traffic/logs?status=403&format=csv&limit=5" | head -1 | cut -d,
 echo "[MFA]"
 MS=$(c -X POST $A/api/auth/mfa/setup); SECRET=$(echo "$MS" | js "d['secret']")
 echo "$MS" | js "d['qr_png'].startswith('data:image/png;base64,')" | grep -q True && ok "QR code returned" || bad "no QR"
-totp() { $PY - "$SECRET" "${1:-0}" <<'PY'
-import sys,hmac,hashlib,struct,time,base64
-s=base64.b32decode(sys.argv[1]+'='*(-len(sys.argv[1])%8)); c=int(time.time())//30+int(sys.argv[2])
-h=hmac.new(s,struct.pack('>Q',c),hashlib.sha1).digest(); o=h[-1]&15
-print('%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000))
-PY
-}
 # start inside a fresh 30 s TOTP window so the enable code and the replay check share one step
 [ $(( $(date +%s) % 30 )) -gt 20 ] && sleep $((31 - $(date +%s) % 30))
-REC=$(c -X POST $A/api/auth/mfa/enable -d "{\"code\":\"$(totp)\"}" | js "d['recovery_codes'][0]")
+REC=$(c -X POST $A/api/auth/mfa/enable -d "{\"code\":\"$(totp "$SECRET")\"}" | js "d['recovery_codes'][0]")
 [ -n "$REC" ] && ok "MFA enabled, recovery codes issued" || bad "enable failed"
 c -o /dev/null -X POST $A/api/auth/logout
 R=$(c -X POST $A/api/auth/login -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}")
 chk "$(echo "$R" | js "d.get('mfa_required')")" True "password alone no longer signs in"
 MT=$(echo "$R" | js "d['mfa_token']")
 chk "$(c -o /dev/null -w '%{http_code}' $A/api/auth/me)" 401 "no session before second factor"
-chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/login/mfa -d "{\"mfa_token\":\"$MT\",\"code\":\"$(totp)\"}")" 401 "same TOTP code cannot be replayed"
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/login/mfa -d "{\"mfa_token\":\"$MT\",\"code\":\"$(totp "$SECRET")\"}")" 401 "same TOTP code cannot be replayed"
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/login/mfa -d "{\"mfa_token\":\"$MT\",\"code\":\"$REC\"}")" 200 "recovery code signs in"
 c -o /dev/null -X POST $A/api/auth/logout
 MT=$(c -X POST $A/api/auth/login -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | js "d['mfa_token']")
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/login/mfa -d "{\"mfa_token\":\"$MT\",\"code\":\"$REC\"}")" 401 "recovery code is single use"
 echo "  ...waiting for the next TOTP window"; sleep $((31 - $(date +%s) % 30))
 MT=$(c -X POST $A/api/auth/login -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | js "d['mfa_token']")
-chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/login/mfa -d "{\"mfa_token\":\"$MT\",\"code\":\"$(totp)\"}")" 200 "fresh TOTP code signs in"
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/login/mfa -d "{\"mfa_token\":\"$MT\",\"code\":\"$(totp "$SECRET")\"}")" 200 "fresh TOTP code signs in"
 sleep $((31 - $(date +%s) % 30))
-chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/mfa/disable -d "{\"password\":\"$PASS\",\"code\":\"$(totp)\"}")" 200 "MFA disabled"
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/auth/mfa/disable -d "{\"password\":\"$PASS\",\"code\":\"$(totp "$SECRET")\"}")" 200 "MFA disabled"
 
 echo "[security headers]"
 # The demo backend cannot set cookies, so a second host plays the origin: its advanced

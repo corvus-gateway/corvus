@@ -9,8 +9,6 @@
 
 local redis = require "resty.redis"
 local cjson = require "cjson.safe"
-local rstring = require "resty.string"
-local rrandom = require "resty.random"
 local crypto = require "corvus.crypto"
 local ipkey = require "corvus.ipkey"
 
@@ -74,7 +72,7 @@ function _M.init(policy_path)
   if REDIS_PASS == "" then REDIS_PASS = nil end
 
   SCRIPT = read_file(os.getenv("CORVUS_REDIS_SCRIPT") or "/opt/corvus/redis/waitroom.lua")
-  SCRIPT_SHA = rstring.to_hex(ngx.sha1_bin(SCRIPT))
+  SCRIPT_SHA = crypto.to_hex(ngx.sha1_bin(SCRIPT))
 
   local policy, err = cjson.decode(read_file(policy_path or os.getenv("CORVUS_POLICY_FILE") or "/etc/corvus/policy.json"))
   if not policy then error("corvus: invalid policy file: " .. tostring(err)) end
@@ -101,7 +99,6 @@ hmac_key = crypto.hmac_key
 -- KEYS: kid → key (current + previous, for rotation); CURRENT signs new tokens.
 
 local v6_prefix = ipkey.v6_prefix
-_M._v6_prefix = v6_prefix -- tests
 
 -- Client network used for optional token binding: IPv4 /24, IPv6 /48.
 local function client_net()
@@ -166,8 +163,7 @@ _M._make_token, _M._parse_token, _M._binding = make_token, parse_token, binding 
 function _M._set_secret(s) CURRENT = hmac_key(s); KEYS = { [CURRENT.kid] = CURRENT } end -- tests
 
 local function new_sid()
-  local b = rrandom.bytes(16, true) or rrandom.bytes(16)
-  return rstring.to_hex(b)
+  return crypto.random_hex(16)
 end
 
 -- ---------------------------------------------------------------- cookies

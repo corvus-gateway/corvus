@@ -132,7 +132,7 @@ eq(lg.excluded("/api/x", "/api/x?next=%2F..%2F", ex), true, "query string is not
 eq(lg.excluded("/api/x", "/api/x", {}), false, "no exclusions")
 eq(lg.excluded("/api/x", "/api/x", nil), false, "no list")
 
-local rt = function(r) return lg.return_target(r, ch.safe_return) end
+local rt = lg.return_target
 eq(rt("/photos/2024?x=1"), "/photos/2024?x=1", "return to the original path")
 eq(rt("//evil.example/"), "/", "open redirect refused")
 eq(rt("https://evil.example/"), "/", "absolute URL refused")

@@ -25,6 +25,7 @@
 
 local ffi = require "ffi"
 local bit = require "bit"
+local crypto = require "corvus.crypto"
 local C = ffi.C
 local byte, sub = string.byte, string.sub
 local bswap, rshift = bit.bswap, bit.rshift
@@ -52,10 +53,6 @@ local function errstr()
   return ffi.string(C.strerror(ffi.errno()))
 end
 
-local function tohex(s)
-  return (s:gsub(".", function(c) return string.format("%02x", byte(c)) end))
-end
-
 -- SHA-256 of len bytes at p, in 1 MiB pieces (resty.sha256 takes strings).
 local function sha256_hex(p, len)
   local sha = require("resty.sha256"):new()
@@ -66,7 +63,7 @@ local function sha256_hex(p, len)
     sha:update(ffi.string(p + off, n))
     off = off + n
   end
-  return tohex(sha:final())
+  return crypto.to_hex(sha:final())
 end
 
 -- ranges must be sorted, first <= last, and not overlap the previous range

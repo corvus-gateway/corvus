@@ -1,6 +1,8 @@
 -- Unit tests for corvus/accesslog.lua. Run with plain LuaJIT from the repository root
 -- (CI lua job):  luajit gateway/test/accesslog_test.lua
-package.path = "gateway/lua/?.lua;" .. package.path
+package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
+local T = require("stub")
+local eq = T.eq
 
 local sent, timers, every, every_fails, logged = {}, 0, 0, 0, 0
 _G.ngx = {
@@ -20,14 +22,6 @@ _G.ngx = {
   log = function() logged = logged + 1 end, NOTICE = 6, ERR = 4,
 }
 local al = require("corvus.accesslog")
-
-local failed = 0
-local function eq(got, want, what)
-  if got ~= want then
-    failed = failed + 1
-    io.stderr:write(("FAIL %s\n  got:  %q\n  want: %q\n"):format(what, tostring(got), tostring(want)))
-  end
-end
 
 -- nginx escape=json
 eq(al.escape('a"b\\c', 100), 'a\\"b\\\\c', "quote and backslash")
@@ -103,8 +97,4 @@ eq(every, 2, "timer creation retried with the next request")
 al2.record()
 eq(every, 2, "timer not started again once it works")
 
-if failed > 0 then
-  io.stderr:write(failed .. " test(s) failed\n")
-  os.exit(1)
-end
-print("accesslog_test: ok")
+T.done("accesslog_test")

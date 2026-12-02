@@ -1,16 +1,10 @@
 -- Unit tests for the pure parts of corvus/headers.lua. Run with plain LuaJIT from the
 -- repository root (CI lua job):  luajit gateway/test/headers_test.lua
-package.path = "gateway/lua/?.lua;" .. package.path
+package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
+local T = require("stub")
+local eq = T.eq
 local headers = require("corvus.headers")
 local flags = headers.cookie_flags
-
-local failed = 0
-local function eq(got, want, what)
-  if got ~= want then
-    failed = failed + 1
-    io.stderr:write(("FAIL %s\n  got:  %s\n  want: %s\n"):format(what, tostring(got), tostring(want)))
-  end
-end
 
 eq(flags("sid=abc; Path=/", false), "sid=abc; Path=/; HttpOnly; SameSite=Lax", "plain cookie over HTTP")
 eq(flags("sid=abc; Path=/", true), "sid=abc; Path=/; HttpOnly; SameSite=Lax; Secure", "plain cookie over HTTPS")
@@ -27,8 +21,4 @@ eq(flags("a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT", false), "a=1; Expires=Wed
 eq(flags("", true), "", "empty value")
 eq(flags(nil, true), nil, "nil value")
 
-if failed > 0 then
-  io.stderr:write(failed .. " test(s) failed\n")
-  os.exit(1)
-end
-print("headers_test: ok")
+T.done("headers_test")

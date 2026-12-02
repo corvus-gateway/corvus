@@ -91,11 +91,17 @@ function _M.keyring(label, cur, prev)
   return current, keys
 end
 
+-- n random bytes as hex: from the strong generator, or the ordinary one when that has
+-- none to give.
+function _M.random_hex(n)
+  local rrandom = require "resty.random"
+  return _M.to_hex(rrandom.bytes(n, true) or rrandom.bytes(n))
+end
+
 -- A random secret for a module that runs without a configured one: its tokens then
 -- end with the next restart.
 function _M.temp_secret()
-  local rrandom = require "resty.random"
-  return _M.to_hex(rrandom.bytes(32, true) or rrandom.bytes(32))
+  return _M.random_hex(32)
 end
 
 return _M

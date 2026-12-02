@@ -87,7 +87,6 @@ CONF
 python3 - <<'PY'
 import random
 random.seed(252)
-skip = [(10, 8), (100, 10), (127, 8), (169, 8), (172, 8), (192, 8), (203, 8), (224, 3)]
 lines = ["# Corvus integration test blocklist", "198.51.100.7"]
 while len(lines) < 1200002:
     a = random.randint(1, 223)

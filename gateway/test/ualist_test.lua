@@ -1,15 +1,9 @@
 -- Unit tests for corvus/ualist.lua. Run with plain LuaJIT from the repository root
 -- (CI lua job):  luajit gateway/test/ualist_test.lua
-package.path = "gateway/lua/?.lua;" .. package.path
+package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
+local T = require("stub")
+local eq = T.eq
 local ualist = require("corvus.ualist")
-
-local failed = 0
-local function eq(got, want, what)
-  if got ~= want then
-    failed = failed + 1
-    io.stderr:write(("FAIL %s\n  got:  %s\n  want: %s\n"):format(what, tostring(got), tostring(want)))
-  end
-end
 
 local m = ualist.new({ "AhrefsBot", "indy library", "1h4x.com", "sqlmap/", "", 42 })
 eq(#m, 4, "empty and non-string entries dropped")
@@ -31,8 +25,4 @@ local p = ualist.new({ "a%d+" })
 eq(ualist.match(p, "a123"), false, "entries are not Lua patterns")
 eq(ualist.match(p, "xa%d+y"), true, "entries match literally")
 
-if failed > 0 then
-  io.stderr:write(failed .. " test(s) failed\n")
-  os.exit(1)
-end
-print("ualist_test: ok")
+T.done("ualist_test")

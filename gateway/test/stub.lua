@@ -2,7 +2,7 @@
 -- helpers use, so they can be unit-tested with plain LuaJIT.
 --   resty.sha256 → pure-Lua SHA-256 (same new/update/final interface)
 --   resty.random → deterministic bytes
---   ngx          → encode_base64, time (settable), log, var
+--   ngx          → encode_base64, time (settable), log, var, ctx, worker.pid
 local bit = require "bit"
 local band, bor, bxor, bnot, rshift, lshift, ror = bit.band, bit.bor, bit.bxor, bit.bnot, bit.rshift, bit.lshift, bit.ror
 local byte, char, rep = string.byte, string.char, string.rep
@@ -98,6 +98,7 @@ ngx = {
   log = function() end,
   var = {},
   ctx = {},
+  worker = { pid = function() return 1 end },
 }
 
 local M = { sha256 = sha256 }

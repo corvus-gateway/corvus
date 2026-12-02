@@ -22,6 +22,7 @@
 -- (PIN mode). Disabling or deleting a user, changing a password or PIN, resetting two-step
 -- sign-in and "end sessions" change or remove that version (see normalize_state).
 
+local challenge = require "corvus.challenge"
 local crypto = require "corvus.crypto"
 
 local find, sub, match, lower = string.find, string.sub, string.match, string.lower
@@ -32,7 +33,6 @@ local _M = {}
 _M.COOKIE = "__corvus_login"
 _M.NONCE_COOKIE = "__corvus_lt"
 _M.PAGE = "/__corvus/login"
-_M.LOGOUT = "/__corvus/logout"
 _M.FORM_TTL = 600            -- s; the sign-in form must be sent within 10 minutes
 _M.MAX_HOURS = 720           -- hours; longest session corvus-control allows (30 days)
 
@@ -228,8 +228,8 @@ end
 
 -- Where to go after signing in: a same-host path (challenge.safe_return rules), never
 -- back to the gateway's own endpoints.
-function _M.return_target(r, safe_return)
-  r = safe_return(r)
+function _M.return_target(r)
+  r = challenge.safe_return(r)
   if sub(r, 1, 10) == "/__corvus/" then return "/" end
   return r
 end
@@ -239,7 +239,6 @@ end
 -- form posts, scripts) gets 401 JSON.
 function _M.wants_page(method, accept)
   if method ~= "GET" and method ~= "HEAD" then return false end
-  if type(accept) == "table" then accept = accept[1] end
   return type(accept) == "string" and find(lower(accept), "text/html", 1, true) ~= nil
 end
 

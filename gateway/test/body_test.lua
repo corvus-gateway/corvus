@@ -220,7 +220,6 @@ eq(inspect(mp("XX", { field }), MP .. "YY"), "multipart-anomaly", "boundary neve
 eq(inspect("--XX--\r\n", MP .. "XX"), nil, "empty form (close delimiter only)")
 eq(inspect("--XX--", MP .. "XX"), nil, "empty form without a line break")
 local _, m0 = norm("--XX--\r\n", MP .. "XX")
-eq(m0.parts, 0, "empty form has no parts")
 eq(m0.anomaly, nil, "empty form is not an anomaly")
 eq(inspect("EVIL", MP .. "XX"), "multipart-anomaly", "no delimiter")
 eq(inspect(mp("XX", { field }, false), MP .. "XX"), "multipart-anomaly", "no close delimiter")

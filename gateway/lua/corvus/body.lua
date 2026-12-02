@@ -266,7 +266,7 @@ local function decode_multipart(acc, s, list, meta)
   local delim = "--" .. boundary
   local _, start, close = next_delim(s, delim, 1)
   if not start then meta.anomaly = true add(acc, s) return end
-  if close then meta.parts = 0 return end
+  if close then return end
   local parts = 0
   while true do
     local a, nstart, nclose = next_delim(s, delim, start)
@@ -315,7 +315,6 @@ local function decode_multipart(acc, s, list, meta)
     if not a or nclose then break end
     start = nstart
   end
-  meta.parts = parts
 end
 
 -- EBCDIC code pages (IBM/cp numbers): their bytes for JSON and form syntax are not ASCII.
@@ -463,7 +462,6 @@ end
 -- Exposed for tests.
 _M._normalise = normalise
 _M._parse_params = parse_params
-_M.SIGNATURES = SIGNATURES
 _M.MAX_ITEMS = MAX_ITEMS
 
 return _M

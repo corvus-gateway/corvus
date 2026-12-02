@@ -21,8 +21,10 @@ local cjson = require "cjson.safe"
 local body = require "corvus.body"
 local ualist = require "corvus.ualist"
 local challenge = require "corvus.challenge"
+local crypto = require "corvus.crypto"
 local underattack = require "corvus.underattack"
 local login = require "corvus.login"
+local page = require "corvus.page"
 local accesslog = require "corvus.accesslog"
 local ipkey = require "corvus.ipkey"
 local iplist = require "corvus.iplist"
@@ -273,13 +275,14 @@ function _M.init(path)
     local list = {}
     for _, idx in ipairs(h.rules or {}) do list[#list + 1] = compiled[idx] end
     -- keys: proxy host id (number) or "r<id>" for redirection hosts
-    local ua = underattack.settings(h.under_attack)
+    local under_attack = underattack.settings(h.under_attack)
     HOSTS[tonumber(hid) or hid] = { rules = list, cf = h.cf and true or false, exploits = h.exploits and true or false,
       body = h.body or "off", body_max = tonumber(h.body_max) or 1048576,
-      ua = ua, ua_rule = ua and { id = underattack.RULE, ch = ua.ch } or nil,
+      under_attack = under_attack,
+      under_attack_rule = under_attack and { id = underattack.RULE, ch = under_attack.ch } or nil,
       login = login.settings(h.login) }
     local hc = HOSTS[tonumber(hid) or hid]
-    hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not ua and not hc.login
+    hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login
   end
   GEO = load_geo(cfg.geo)
   if cfg.body_signatures then body.set_signatures(cfg.body_signatures) end
@@ -301,19 +304,19 @@ end
 
 -- ------------------------------------------------------------------ under attack
 
-local UA_V, UA_EX = nil, nil  -- per-worker exempt networks and their version
+local UNDER_ATTACK_EXEMPT_V, UNDER_ATTACK_EXEMPT = nil, nil  -- per-worker exempt networks and their version
 
-local function ua_exempt()
+local function under_attack_exempt()
   local d = ngx.shared.corvus_ua
   if not d then return nil end
   local v = d:get("exempt_v")
   if not v then return nil end
-  if v ~= UA_V then
+  if v ~= UNDER_ATTACK_EXEMPT_V then
     local list = cjson.decode(d:get("exempt") or "")
-    UA_EX = ip_matcher(type(list) == "table" and list or {})
-    UA_V = v
+    UNDER_ATTACK_EXEMPT = ip_matcher(type(list) == "table" and list or {})
+    UNDER_ATTACK_EXEMPT_V = v
   end
-  return UA_EX
+  return UNDER_ATTACK_EXEMPT
 end
 
 -- ------------------------------------------------------------------ evaluate
@@ -346,13 +349,11 @@ local function field(ctx, c, host)
   elseif f == "http.user_agent" then v = ngx.var.http_user_agent
   elseif f == "http.user_agent_list" then  -- lower-cased once for all list conditions
     v = ngx.var.http_user_agent
-    if type(v) == "table" then v = v[1] end
     if v then v = lower(v) end
   elseif f == "http.referer" then v = ngx.var.http_referer
   elseif f == "http.header" then v = ngx.var[c.var]
   elseif f == "http.body" then v = body.text(host.body_max)  -- normalised (see corvus/body.lua)
   end
-  if type(v) == "table" then v = v[1] end
   ctx[key] = (v == nil) and false or v
   return v
 end
@@ -426,11 +427,6 @@ local function matches(ctx, rule, host)
   return false
 end
 
-local HTML_ESC = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" }
-local function esc(s)
-  return (string.gsub(tostring(s or ""), "[&<>\"']", HTML_ESC))
-end
-
 -- Serves a block, error or challenge page: {{STATUS}} {{RID}} {{HOST}} {{IP}} {{TIME}}
 -- (and the page's own `vars`) are replaced with HTML-escaped values; unknown
 -- placeholders render empty.
@@ -438,7 +434,7 @@ local function send_page(tpl, status, vars)
   ngx.status = status
   ngx.header["Content-Type"] = "text/html; charset=utf-8"
   ngx.header["Cache-Control"] = "no-store"
-  local page = string.gsub(tpl, "{{(%u+)}}", function(k)
+  local html = string.gsub(tpl, "{{(%u+)}}", function(k)
     local v
     if vars and vars[k] ~= nil then v = vars[k]
     elseif k == "STATUS" then v = status
@@ -447,9 +443,9 @@ local function send_page(tpl, status, vars)
     elseif k == "IP" then v = ngx.var.remote_addr
     elseif k == "TIME" then v = ngx.http_time(ngx.time())
     end
-    return esc(v)
+    return page.escape(v)
   end)
-  ngx.print(page)
+  ngx.print(html)
   return ngx.exit(ngx.HTTP_OK)  -- status already set; finalize the request
 end
 
@@ -468,9 +464,9 @@ end
 -- reach the site, and unlike 503 (+ Retry-After) it neither invites HTTP clients to
 -- retry in a loop nor shows up as a server error in 5xx monitoring and error rates.
 -- Clients without a browser simply see a 403. Never cached (no-store); not counted
--- as bad behaviour (ngx.ctx.corvus_ch, see _M.log).
+-- as bad behaviour (ngx.ctx.corvus_no_bb, see _M.log).
 local function send_challenge(rule, ret)
-  ngx.ctx.corvus_ch = true
+  ngx.ctx.corvus_no_bb = true
   ngx.header["X-Corvus-Challenge"] = rule.ch.name
   ngx.header["X-Robots-Tag"] = "noindex"
   return send_page(CHALLENGE_PAGE, 403, challenge.page_vars(rule.id, rule.ch, ret))
@@ -478,7 +474,7 @@ end
 
 local function challenge_rule(host, rid)
   if not host then return nil end
-  if rid == underattack.RULE then return host.ua_rule end
+  if rid == underattack.RULE then return host.under_attack_rule end
   for _, rule in ipairs(host.rules) do
     if rule.id == rid and rule.ch then return rule end
   end
@@ -552,10 +548,10 @@ local function login_check(host_id, lg, uri)
     return
   end
   ngx.var.corvus_rule = "login:required"
-  ngx.ctx.corvus_ch = true   -- not bad behaviour (see _M.log)
+  ngx.ctx.corvus_no_bb = true   -- not bad behaviour (see _M.log)
   ngx.header["Cache-Control"] = "no-store"
   if login.wants_page(ngx.req.get_method(), ngx.var.http_accept) then
-    return ngx.redirect(login.PAGE .. "?r=" .. ngx.escape_uri(login.return_target(ngx.var.request_uri, challenge.safe_return)), 302)
+    return ngx.redirect(login.PAGE .. "?r=" .. ngx.escape_uri(login.return_target(ngx.var.request_uri)), 302)
   end
   ngx.status = 401
   ngx.header["Content-Type"] = "application/json"
@@ -635,16 +631,16 @@ function _M.rewrite(host_id)
     end
   end
   -- "Under attack" mode: challenge every visitor without a pass.
-  if host.ua then
+  if host.under_attack then
     local d = ngx.shared.corvus_ua
     local until_ = d and d:get("h:" .. tostring(host_id))
     local now = ngx.time()
-    if underattack.active(host.ua, until_, now) then
-      local ex, bin = ua_exempt(), ngx.var.binary_remote_addr
+    if underattack.active(host.under_attack, until_, now) then
+      local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
-      if underattack.decide(host.ua, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
+      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
         ngx.var.corvus_rule = underattack.TAG .. ":challenge"
-        return send_challenge(host.ua_rule, challenge.return_path())
+        return send_challenge(host.under_attack_rule, challenge.return_path())
       end
     end
   end
@@ -658,7 +654,7 @@ end
 -- page when the token does not name a challenge rule of this host.
 -- Log field $corvus_rule: "<rule>:challenge_pass" / "<rule>:challenge_fail".
 function _M.challenge_verify(host_id)
-  ngx.ctx.corvus_ch = true
+  ngx.ctx.corvus_no_bb = true
   if ngx.req.get_method() ~= "POST" then
     ngx.header["Allow"] = "POST"
     return ngx.exit(405)
@@ -690,9 +686,7 @@ end
 local function form_nonce()
   local n = ngx.var["cookie_" .. login.NONCE_COOKIE]
   if type(n) == "string" and #n == 32 and not find(n, "[^0-9a-f]") then return n, nil end
-  local rrandom = require "resty.random"
-  local crypto = require "corvus.crypto"
-  n = crypto.to_hex(rrandom.bytes(16, true) or rrandom.bytes(16))
+  n = crypto.random_hex(16)
   local c = login.NONCE_COOKIE .. "=" .. n .. "; Path=/__corvus/; Max-Age=" .. login.FORM_TTL .. "; HttpOnly; SameSite=Strict"
   if ngx.var.scheme == "https" then c = c .. "; Secure" end
   return n, c
@@ -729,7 +723,7 @@ end
 -- Log field $corvus_rule: "login:succeeded" / "login:failed" / "login:limited" /
 -- "login:totp" / "login:enroll".
 function _M.login_page(host_id)
-  ngx.ctx.corvus_ch = true
+  ngx.ctx.corvus_no_bb = true
   local host = HOSTS[host_id]
   local lg = host and host.login
   if not lg then return ngx.exit(404) end
@@ -738,7 +732,7 @@ function _M.login_page(host_id)
     local q = ngx.req.get_uri_args(8)
     local r = q.r
     if type(r) == "table" then r = r[1] end
-    local ret = login.return_target(r, challenge.safe_return)
+    local ret = login.return_target(r)
     return login_view(host_id, lg, valid_session(host_id, lg) and "signedin" or "signin", { RETURN = ret })
   end
   if method ~= "POST" then
@@ -748,7 +742,7 @@ function _M.login_page(host_id)
   ngx.req.read_body()
   local args = ngx.req.get_post_args(12)
   if type(args) ~= "table" then args = {} end
-  local ret = login.return_target(post_arg(args, "r", 2048), challenge.safe_return)
+  local ret = login.return_target(post_arg(args, "r", 2048))
   local user = lg.mode == "users" and post_arg(args, "username", 128) or ""
   local now = ngx.time()
   if not login.check_form(post_arg(args, "csrf", 100), host_id, ngx.var.host,
@@ -807,7 +801,7 @@ end
 -- content_by_lua of /__corvus/logout: POST only, from the login page (form token) or
 -- from a page of the same site (Origin), clears the session cookie.
 function _M.logout(host_id)
-  ngx.ctx.corvus_ch = true
+  ngx.ctx.corvus_no_bb = true
   if ngx.req.get_method() ~= "POST" then
     ngx.header["Allow"] = "POST"
     return ngx.exit(405)
@@ -835,14 +829,7 @@ end
 function _M.status_key_ok()
   local want = os.getenv("CORVUS_STATUS_KEY")
   local got = ngx.var.http_x_corvus_status_key
-  local ok = type(want) == "string" and want ~= "" and type(got) == "string" and #got == #want
-  if ok then
-    local diff = 0
-    for i = 1, #want do
-      diff = bit.bor(diff, bit.bxor(byte(want, i), byte(got, i)))
-    end
-    ok = diff == 0
-  end
+  local ok = type(want) == "string" and want ~= "" and crypto.const_eq(got, want)
   if not ok then
     ngx.status = 403
     ngx.say("forbidden")
@@ -1070,7 +1057,7 @@ function _M.log(host_id, room)
   if not status or not cfg.codes[status] then return end
   -- already banned, allowed by a security rule, answered with a challenge or held by the
   -- access queue (cookie check, waiting, queue full): not counted
-  if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or ngx.ctx.corvus_ch then return end
+  if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or ngx.ctx.corvus_no_bb then return end
   if room and WR_HELD[ngx.ctx.corvus_wr] then return end
   local uri = ngx.var.uri or ""
   -- the gateway's own endpoints (certificate validation, access queue) never count
@@ -1115,8 +1102,7 @@ function _M.bad_behaviour_hits()
   if q then
     epoch = q:get("epoch")
     if not epoch then
-      local pid = ngx.worker and ngx.worker.pid and ngx.worker.pid() or 0
-      q:add("epoch", string.format("%.3f-%d", ngx.now(), pid))
+      q:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
       epoch = q:get("epoch") or ""
     end
     for _, k in ipairs(q:get_keys(0)) do

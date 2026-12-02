@@ -1,14 +1,8 @@
 -- Unit tests for corvus/page.lua (static pages of proxy hosts). Run with plain LuaJIT
 -- from the repository root (CI lua job):  luajit gateway/test/page_test.lua
-package.path = "gateway/lua/?.lua;" .. package.path
-
-local failed = 0
-local function eq(got, want, what)
-  if got ~= want then
-    failed = failed + 1
-    io.stderr:write(("FAIL %s\n  got:  %s\n  want: %s\n"):format(what, tostring(got), tostring(want)))
-  end
-end
+package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
+local T = require("stub")
+local eq = T.eq
 
 -- minimal ngx stand-in: records what serve() sends
 local sent
@@ -77,8 +71,4 @@ eq(sent.body, nil, "no body for a missing file")
 
 os.remove(p1)
 os.remove(p2)
-if failed > 0 then
-  io.stderr:write(failed .. " test(s) failed\n")
-  os.exit(1)
-end
-print("page_test: ok")
+T.done("page_test")

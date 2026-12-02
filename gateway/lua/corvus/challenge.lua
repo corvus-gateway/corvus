@@ -219,8 +219,7 @@ end
 
 -- Placeholder values for the challenge page (see corvus/rules.lua send_page).
 function _M.page_vars(rid, s, ret)
-  local rrandom = require "resty.random"
-  local nonce = crypto.to_hex(rrandom.bytes(16, true) or rrandom.bytes(16))
+  local nonce = crypto.random_hex(16)
   local ip, host = client()
   return {
     TOKEN = _M.make_challenge(rid, s, nonce, ip, host, ngx.time()),

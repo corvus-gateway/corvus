@@ -6,7 +6,6 @@ package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
 local T = require("stub")
 package.loaded["resty.redis"] = {}
 package.loaded["cjson.safe"] = {}
-package.loaded["resty.string"] = {}
 local eq = T.eq
 local wr = require("corvus.waitroom")
 

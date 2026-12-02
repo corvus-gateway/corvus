@@ -20,6 +20,11 @@ local cache, cached = {}, 0
 
 local HTML_ESC = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" }
 
+-- escape returns s (nil: "") as text safe in HTML content and attribute values.
+function _M.escape(s)
+  return (string.gsub(tostring(s or ""), "[&<>\"']", HTML_ESC))
+end
+
 -- load returns the file's contents (cached), or nil and an error.
 function _M.load(path)
   local body = cache[path]
@@ -36,7 +41,7 @@ end
 
 -- render fills in the host name marker of a built-in page (host HTML-escaped).
 function _M.render(body, host)
-  local h = string.gsub(tostring(host or ""), "[&<>\"']", HTML_ESC)
+  local h = _M.escape(host)
   return (string.gsub(body, "{{HOST}}", function() return h end))
 end
 
