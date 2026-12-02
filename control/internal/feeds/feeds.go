@@ -19,7 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -256,16 +256,10 @@ func sameSet(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	x := append([]string(nil), a...)
-	y := append([]string(nil), b...)
-	sort.Strings(x)
-	sort.Strings(y)
-	for i := range x {
-		if x[i] != y[i] {
-			return false
-		}
-	}
-	return true
+	x, y := slices.Clone(a), slices.Clone(b)
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
 }
 
 // ------------------------------------------------------------------ fetching
@@ -307,51 +301,28 @@ func Fetch(ctx context.Context, c *http.Client, src, kind string) (*Feed, error)
 	if resp.ContentLength > max {
 		return nil, tooLarge
 	}
-	body := &limitReader{r: resp.Body, left: max}
+	body := http.MaxBytesReader(nil, resp.Body, max)
 	var f *Feed
 	if kind == store.ListKindUserAgent {
 		var data []byte
 		if data, err = io.ReadAll(body); err == nil {
-			f, err = Parse(kind, data)
+			f, err = ParseUA(data)
 		}
 	} else {
 		f, err = ParseIP(body)
 	}
-	if body.over {
+	if tooBig := (*http.MaxBytesError)(nil); errors.As(err, &tooBig) {
 		return nil, tooLarge
 	}
 	return f, err
 }
 
-// limitReader fails once more than left bytes were read.
-type limitReader struct {
-	r    io.Reader
-	left int64
-	over bool
-}
-
-func (l *limitReader) Read(p []byte) (int, error) {
-	if int64(len(p)) > l.left+1 {
-		p = p[:l.left+1]
-	}
-	n, err := l.r.Read(p)
-	l.left -= int64(n)
-	if l.left < 0 {
-		l.over = true
-		return n, errors.New("feed too large")
-	}
-	return n, err
-}
-
-// Parse turns a feed body into list entries; IP feeds are handled by ParseIP. Lines that
-// are empty or start with # or ; are comments. User-Agent feeds take the whole line as a
-// plain substring; backslash escapes (feeds written as nginx regexes, e.g.
+// ParseUA turns the body of a User-Agent feed into list entries (IP feeds: ParseIP).
+// Lines that are empty or start with # or ; are comments. Every other line is taken
+// whole as a plain substring; backslash escapes (feeds written as nginx regexes, e.g.
 // "Indy\ Library") are removed. Invalid lines are skipped and reported in the warning; a
 // feed without any valid entry is an error. Entries beyond the list limit are dropped.
-func Parse(kind string, data []byte) (*Feed, error) {
-	if kind != store.ListKindUserAgent {
-		return ParseIP(bytes.NewReader(data))
-	}
+func ParseUA(data []byte) (*Feed, error) {
 	var raw []string
 	skipped := 0
 	for _, line := range strings.Split(string(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))), "\n") {

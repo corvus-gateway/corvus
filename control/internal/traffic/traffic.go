@@ -10,6 +10,7 @@ import (
 	"math"
 	"net"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -72,9 +73,9 @@ type srcAct struct {
 }
 
 // latency histogram upper bounds in milliseconds (last bucket = +Inf)
-var latBounds = []float64{1, 2, 3, 5, 8, 12, 18, 27, 40, 60, 90, 135, 200, 300, 450, 700, 1000, 1500, 2200, 3300, 5000, 7500, 11000, 16000, 24000, 36000, 60000}
+var latBounds = [...]float64{1, 2, 3, 5, 8, 12, 18, 27, 40, 60, 90, 135, 200, 300, 450, 700, 1000, 1500, 2200, 3300, 5000, 7500, 11000, 16000, 24000, 36000, 60000}
 
-const nLat = 28
+const nLat = len(latBounds) + 1
 
 type bucket struct {
 	start                                  int64
@@ -107,7 +108,7 @@ func (b *bucket) add(r *Record, blocked bool) {
 	}
 	b.bytes += r.B
 	ms := r.RT * 1000
-	i := sort.SearchFloat64s(latBounds, ms)
+	i := sort.SearchFloat64s(latBounds[:], ms)
 	b.hist[i]++
 }
 
@@ -530,7 +531,7 @@ func (c *Collector) Add(r *Record) {
 			c.evIndex = map[string]int{}
 		}
 		ek := kind + "\x00" + r.H + "\x00" + r.U + "\x00" + r.IP
-		if idx, ok := c.evIndex[ek]; ok && idx < len(c.events) {
+		if idx, ok := c.evIndex[ek]; ok {
 			c.events[idx].Count++
 			c.events[idx].TS = r.T
 		} else {
@@ -571,30 +572,31 @@ func (c *Collector) seriesFor(host string) *series {
 	return c.hosts[host]
 }
 
+// stepFor returns the bucket length (seconds) used for a window of d: fine while the
+// fine ring covers it, coarse beyond.
+func stepFor(d time.Duration) int64 {
+	if int64(d.Seconds()) <= fineStep*fineSlots {
+		return fineStep
+	}
+	return coarseStep
+}
+
 // buckets returns the buckets covering [now-d, now] at the appropriate resolution.
-func (s *series) buckets(now int64, d time.Duration) (step int64, out []*bucket) {
-	secs := int64(d.Seconds())
-	if secs <= fineStep*fineSlots {
-		step = fineStep
-		first := now - secs
-		for i := 0; i < fineSlots; i++ {
-			b := &s.fine[i]
-			if b.count > 0 && b.start > first-step && b.start <= now {
-				out = append(out, b)
-			}
-		}
-	} else {
-		step = coarseStep
-		first := now - secs
-		for i := 0; i < coarseSlots; i++ {
-			b := &s.coarse[i]
-			if b.count > 0 && b.start > first-step && b.start <= now {
-				out = append(out, b)
-			}
+func (s *series) buckets(now int64, d time.Duration) []*bucket {
+	step, ring := stepFor(d), s.fine[:]
+	if step == coarseStep {
+		ring = s.coarse[:]
+	}
+	first := now - int64(d.Seconds())
+	var out []*bucket
+	for i := range ring {
+		b := &ring[i]
+		if b.count > 0 && b.start > first-step && b.start <= now {
+			out = append(out, b)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].start < out[j].start })
-	return step, out
+	return out
 }
 
 type Summary struct {
@@ -659,7 +661,7 @@ func (c *Collector) SummaryFor(d time.Duration, host string, now time.Time) Summ
 		return out
 	}
 	ts := now.Unix()
-	_, bs := s.buckets(ts, d)
+	bs := s.buckets(ts, d)
 	var agg bucket
 	for _, b := range bs {
 		agg.merge(b)
@@ -721,13 +723,10 @@ func (c *Collector) Timeseries(rangeName, host string, now time.Time) (int64, []
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	ts := now.Unix()
-	step := int64(fineStep)
-	if int64(d.Seconds()) > fineStep*fineSlots {
-		step = coarseStep
-	}
+	step := stepFor(d)
 	byStart := map[int64]*bucket{}
 	if s := c.seriesFor(host); s != nil {
-		_, bs := s.buckets(ts, d)
+		bs := s.buckets(ts, d)
 		for _, b := range bs {
 			byStart[b.start] = b
 		}
@@ -764,7 +763,7 @@ func (c *Collector) Hosts(rangeName string, now time.Time) []HostStat {
 	defer c.mu.Unlock()
 	out := []HostStat{}
 	for name, s := range c.hosts {
-		_, bs := s.buckets(now.Unix(), d)
+		bs := s.buckets(now.Unix(), d)
 		var agg bucket
 		for _, b := range bs {
 			agg.merge(b)
@@ -1085,19 +1084,10 @@ func (c *Collector) evictIdleHost(now int64) bool {
 // above all "banned", which a refused client could produce without end.
 var SourceKinds = []string{"blocked_exploit", "exploit_detected", "blocked_rule", "blocked_body", "body_detected", "login_failed"}
 
-func sourceKind(kind string) bool {
-	for _, k := range SourceKinds {
-		if k == kind {
-			return true
-		}
-	}
-	return false
-}
-
 // countSource adds n events of kind from ip at unix time ts to the per-IP slots (caller
 // holds c.mu). Slots older than an hour are overwritten.
 func (c *Collector) countSource(ts int64, kind, host, ip string, n int64) {
-	if ip == "" || n <= 0 || !sourceKind(kind) {
+	if ip == "" || n <= 0 || !slices.Contains(SourceKinds, kind) {
 		return
 	}
 	start := ts - ts%srcStep

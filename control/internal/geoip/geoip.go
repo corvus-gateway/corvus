@@ -80,13 +80,16 @@ func (s *Service) Available() bool {
 	return err == nil && st.Size() > 16
 }
 
+// fileMeta is the content of country.json, written next to an installed database.
+type fileMeta struct {
+	Ranges    int       `json:"ranges"`
+	Source    string    `json:"source"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 func (s *Service) Status() Status {
 	st := Status{Attribution: Attribution, Disabled: s.Disabled}
-	var meta struct {
-		Source    string    `json:"source"`
-		UpdatedAt time.Time `json:"updated_at"`
-		Ranges    int       `json:"ranges"`
-	}
+	var meta fileMeta
 	if b, err := os.ReadFile(s.metaFile()); err == nil && json.Unmarshal(b, &meta) == nil && s.Available() {
 		st.Available, st.Source, st.Ranges = true, meta.Source, meta.Ranges
 		t := meta.UpdatedAt
@@ -423,7 +426,7 @@ func (s *Service) install(db *DB, source string) error {
 	if err := os.Rename(tmp, s.File()); err != nil {
 		return err
 	}
-	meta, _ := json.Marshal(map[string]any{"source": source, "updated_at": time.Now().UTC().Truncate(time.Second), "ranges": db.Ranges()})
+	meta, _ := json.Marshal(fileMeta{Source: source, UpdatedAt: time.Now().UTC().Truncate(time.Second), Ranges: db.Ranges()})
 	if err := os.WriteFile(s.metaFile(), meta, 0o644); err != nil {
 		return err
 	}

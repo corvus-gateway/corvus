@@ -98,7 +98,7 @@ func (c *Collector) Latency(d time.Duration, now time.Time) []HostLatency {
 	defer c.mu.Unlock()
 	out := []HostLatency{}
 	for h, s := range c.hosts {
-		_, bs := s.buckets(now.Unix(), d)
+		bs := s.buckets(now.Unix(), d)
 		var agg bucket
 		for _, b := range bs {
 			agg.merge(b)

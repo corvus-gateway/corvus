@@ -29,7 +29,7 @@ func TestParseIPFeed(t *testing.T) {
 		"300.1.1.1\n" +
 		"1.2.3.4\n" + // duplicate
 		"10.0.0.0/8\tprivate\r\n"
-	f, err := Parse(store.ListKindIP, []byte(feed))
+	f, err := ParseIP(strings.NewReader(feed))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,14 +44,14 @@ func TestParseIPFeed(t *testing.T) {
 }
 
 func TestParseRejectsJunkAndEmpty(t *testing.T) {
-	if _, err := Parse(store.ListKindIP, []byte("<html><body>Not found</body></html>\n")); err == nil {
+	if _, err := ParseIP(strings.NewReader("<html><body>Not found</body></html>\n")); err == nil {
 		t.Fatal("HTML page accepted as an IP feed")
 	}
-	if _, err := Parse(store.ListKindIP, []byte("# only comments\n\n")); err == nil {
+	if _, err := ParseIP(strings.NewReader("# only comments\n\n")); err == nil {
 		t.Fatal("empty feed accepted")
 	}
 	// a very long line is skipped, not an error
-	f, err := Parse(store.ListKindIP, []byte(strings.Repeat("x", 3*maxLineBytes)+"\n1.2.3.4\n"+strings.Repeat("y", 2*maxLineBytes)))
+	f, err := ParseIP(strings.NewReader(strings.Repeat("x", 3*maxLineBytes) + "\n1.2.3.4\n" + strings.Repeat("y", 2*maxLineBytes)))
 	if err != nil || f.Count != 1 || !strings.Contains(f.Warning, "2 invalid lines") {
 		t.Fatalf("long lines: %+v %v", f, err)
 	}
@@ -64,7 +64,7 @@ func TestParseTruncates(t *testing.T) {
 	for i := 0; i < ipFeedItems+10; i++ {
 		fmt.Fprintf(&b, "10.%d.%d.%d\n", i>>16&255, i>>7&255, i*2&255) // not adjacent: no merging
 	}
-	f, err := Parse(store.ListKindIP, []byte(b.String()))
+	f, err := ParseIP(strings.NewReader(b.String()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestParseTruncates(t *testing.T) {
 
 func TestParseUAFeed(t *testing.T) {
 	feed := "# bad bots\nAhrefsBot\nIndy\\ Library\n1h4x\\.com\nahrefsbot\nab\n\x01bad\nMozilla/5.0 (compatible; Foo)\n"
-	f, err := Parse(store.ListKindUserAgent, []byte(feed))
+	f, err := ParseUA([]byte(feed))
 	if err != nil {
 		t.Fatal(err)
 	}

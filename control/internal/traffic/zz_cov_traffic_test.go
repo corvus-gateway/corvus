@@ -4,7 +4,7 @@ import (
 	"net"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -113,9 +113,7 @@ func TestCovPersistCoarseRoundTrip(t *testing.T) {
 	c.Add(&Record{T: float64(now.Unix()), H: "a", S: 200, IP: "1.1.1.1"})
 
 	rows := c.CompletedCoarse(0, now)
-	byKey := map[string]CoarseRow{}
 	for _, r := range rows {
-		byKey[r.Host+"@"+time.Unix(r.Start, 0).UTC().Format(time.TimeOnly)] = r
 		if r.Start+CoarseStep > now.Unix() {
 			t.Fatalf("incomplete bucket exported: %+v", r)
 		}
@@ -286,7 +284,7 @@ func TestCovListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	msg := `<190>corvus: {"t":` + itoa(time.Now().Unix()) + `,"h":"sock.example","m":"GET","u":"/","s":200,"ip":"1.1.1.1"}`
+	msg := `<190>corvus: {"t":` + strconv.FormatInt(time.Now().Unix(), 10) + `,"h":"sock.example","m":"GET","u":"/","s":200,"ip":"1.1.1.1"}`
 	if _, err := conn.Write([]byte(msg)); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +294,6 @@ func TestCovListen(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		names := c.HostNames()
-		sort.Strings(names)
 		if len(names) == 1 && names[0] == "sock.example" {
 			break
 		}
@@ -309,16 +306,4 @@ func TestCovListen(t *testing.T) {
 	if err := New().Listen(filepath.Join(t.TempDir(), "no", "such", "dir.sock"), stop); err == nil {
 		t.Fatal("listen in a missing directory must fail")
 	}
-}
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
 }

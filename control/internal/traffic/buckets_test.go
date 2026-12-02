@@ -1,6 +1,7 @@
 package traffic
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -24,26 +25,14 @@ func starts(out []*bucket) []int64 {
 	return got
 }
 
-func sameStarts(got, want []int64) bool {
-	if len(got) != len(want) {
-		return false
-	}
-	for i := range got {
-		if got[i] != want[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func TestBucketsFineWindowInTimeOrder(t *testing.T) {
 	// Added newest first: the result is still sorted by start.
 	s := seriesWith(bucketsNow-30, bucketsNow-600, bucketsNow-1200)
-	step, out := s.buckets(bucketsNow, 15*time.Minute)
+	step, out := stepFor(15*time.Minute), s.buckets(bucketsNow, 15*time.Minute)
 	if step != fineStep {
 		t.Fatalf("step %d, want %d", step, fineStep)
 	}
-	if got := starts(out); !sameStarts(got, []int64{-600, -30}) {
+	if got := starts(out); !slices.Equal(got, []int64{-600, -30}) {
 		t.Fatalf("bucket starts relative to now: %v, want [-600 -30] (-1200 is outside)", got)
 	}
 }
@@ -60,13 +49,13 @@ func TestBucketsResolutionSwitchesAfterOneHour(t *testing.T) {
 		{6 * time.Hour, coarseStep},
 		{24 * time.Hour, coarseStep},
 	} {
-		step, out := s.buckets(bucketsNow, tc.d)
+		step, out := stepFor(tc.d), s.buckets(bucketsNow, tc.d)
 		if step != tc.step || len(out) != 1 {
 			t.Fatalf("%v: step %d with %d buckets, want step %d with 1", tc.d, step, len(out), tc.step)
 		}
 	}
 	// The coarse bucket holding now-120 starts at the 5-minute boundary before it.
-	if _, out := s.buckets(bucketsNow, 6*time.Hour); out[0].start != bucketsNow-300 {
+	if out := s.buckets(bucketsNow, 6*time.Hour); out[0].start != bucketsNow-300 {
 		t.Fatalf("coarse start %d, want now-300", out[0].start-bucketsNow)
 	}
 }
@@ -75,16 +64,16 @@ func TestBucketsWindowEdges(t *testing.T) {
 	// 15 minutes: the window starts at now-900. A bucket starting there (requests at
 	// now-900 .. now-891) is in; the one before it (now-910 .. now-901) is not.
 	s := seriesWith(bucketsNow-895, bucketsNow-905)
-	_, out := s.buckets(bucketsNow, 15*time.Minute)
-	if got := starts(out); !sameStarts(got, []int64{-900}) {
+	out := s.buckets(bucketsNow, 15*time.Minute)
+	if got := starts(out); !slices.Equal(got, []int64{-900}) {
 		t.Fatalf("starts %v, want [-900]", got)
 	}
 
 	// Coarse, 6 hours: the window starts at now-21600. The 5-minute bucket starting
 	// there is in; the one before it (now-21900 .. now-21601) is not.
 	c := seriesWith(bucketsNow-21600+10, bucketsNow-21600-10)
-	_, out = c.buckets(bucketsNow, 6*time.Hour)
-	if got := starts(out); !sameStarts(got, []int64{-21600}) {
+	out = c.buckets(bucketsNow, 6*time.Hour)
+	if got := starts(out); !slices.Equal(got, []int64{-21600}) {
 		t.Fatalf("coarse starts %v, want [-21600]", got)
 	}
 }
@@ -92,7 +81,7 @@ func TestBucketsWindowEdges(t *testing.T) {
 func TestBucketsCountOnlyTheLatestLapOfTheRing(t *testing.T) {
 	// now-3630 and now-30 fall in the same fine slot, one lap (3600 s) apart.
 	s := seriesWith(bucketsNow-3630, bucketsNow-30, bucketsNow-30)
-	_, out := s.buckets(bucketsNow, 15*time.Minute)
+	out := s.buckets(bucketsNow, 15*time.Minute)
 	if len(out) != 1 || out[0].start != bucketsNow-30 || out[0].count != 2 {
 		t.Fatalf("got %d buckets, first %+v; want one bucket at now-30 with 2 requests", len(out), out)
 	}
@@ -100,13 +89,13 @@ func TestBucketsCountOnlyTheLatestLapOfTheRing(t *testing.T) {
 
 func TestBucketsSkipEmptyAndFutureBuckets(t *testing.T) {
 	var empty series
-	if _, out := empty.buckets(bucketsNow, time.Hour); len(out) != 0 {
+	if out := empty.buckets(bucketsNow, time.Hour); len(out) != 0 {
 		t.Fatalf("an empty series gave %d buckets", len(out))
 	}
 	// A request stamped after now (clock skew) is not part of the window yet.
 	s := seriesWith(bucketsNow+20, bucketsNow-20)
-	_, out := s.buckets(bucketsNow, 15*time.Minute)
-	if got := starts(out); !sameStarts(got, []int64{-20}) {
+	out := s.buckets(bucketsNow, 15*time.Minute)
+	if got := starts(out); !slices.Equal(got, []int64{-20}) {
 		t.Fatalf("starts %v, want [-20]", got)
 	}
 }

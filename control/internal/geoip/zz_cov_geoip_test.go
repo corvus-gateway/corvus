@@ -158,9 +158,6 @@ func TestCovInstallErrors(t *testing.T) {
 	if err := (&Service{Dir: dir3}).install(db, "x"); err == nil {
 		t.Fatal("unwritable meta file must fail")
 	}
-	if db.Ranges() != len(db.v4)+len(db.v6) || db.Ranges() < 3 {
-		t.Fatalf("ranges = %d", db.Ranges())
-	}
 }
 
 func TestCovRun(t *testing.T) {

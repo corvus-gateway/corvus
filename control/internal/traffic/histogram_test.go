@@ -138,9 +138,3 @@ func TestBucketQuantile(t *testing.T) {
 		})
 	}
 }
-
-func TestLatencyHistogramHasOverflowBucket(t *testing.T) {
-	if got, want := len(latBounds)+1, nLat; got != want {
-		t.Fatalf("len(latBounds)+1 = %d, want nLat = %d", got, want)
-	}
-}
