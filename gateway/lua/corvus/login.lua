@@ -38,20 +38,12 @@ _M.MAX_HOURS = 720           -- hours; longest session corvus-control allows (30
 
 local KEYS, CURRENT   -- kid → derived key; CURRENT signs new tokens
 
-local function derive(secret)
-  return crypto.hmac_key(crypto.hmac(crypto.hmac_key(secret), "corvus login v1"))
-end
-
 -- Installs the signing keys (current + optional previous). Returns false when the
 -- current secret is missing or too short.
 function _M.set_secrets(cur, prev)
-  if type(cur) ~= "string" or #cur < 32 then return false end
-  CURRENT = derive(cur)
-  KEYS = { [CURRENT.kid] = CURRENT }
-  if type(prev) == "string" and #prev >= 32 then
-    local k = derive(prev)
-    KEYS[k.kid] = k
-  end
+  local current, keys = crypto.keyring("corvus login v1", cur, prev)
+  if not current then return false end
+  CURRENT, KEYS = current, keys
   return true
 end
 
@@ -59,14 +51,11 @@ end
 function _M.init()
   if _M.set_secrets(os.getenv("CORVUS_WR_SECRET"), os.getenv("CORVUS_WR_SECRET_PREV")) then return end
   -- without the secret, a random per-start key: sessions then end with the next restart
-  local rrandom = require "resty.random"
-  _M.set_secrets(crypto.to_hex(rrandom.bytes(32, true) or rrandom.bytes(32)))
+  _M.set_secrets(crypto.temp_secret())
   ngx.log(ngx.WARN, "corvus login: CORVUS_WR_SECRET not set, using a temporary key")
 end
 
-local function mac(key, payload, bindv)
-  return crypto.b64url(crypto.hmac(key, payload .. "|" .. bindv))
-end
+local mac = crypto.mac
 
 -- ------------------------------------------------------------------ host settings
 

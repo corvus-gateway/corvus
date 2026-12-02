@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"path"
@@ -311,21 +312,7 @@ func AdvancedConfig(s string) error {
 	if strings.ContainsRune(s, 0) {
 		return fmt.Errorf("invalid character")
 	}
-	depth := 0
-	var stmt []string // tokens of the current statement
-	var tok strings.Builder
-	inTok := false
-	flush := func() {
-		if inTok {
-			stmt = append(stmt, tok.String())
-			tok.Reset()
-			inTok = false
-		}
-	}
-	check := func() error {
-		if len(stmt) == 0 {
-			return nil
-		}
+	return AdvancedStatements(s, func(stmt []string, _ int, _ bool) error {
 		name := strings.ToLower(stmt[0])
 		if deniedDirective.MatchString(name) {
 			return fmt.Errorf("directive %q is not allowed in advanced configuration", stmt[0])
@@ -341,6 +328,36 @@ func AdvancedConfig(s string) error {
 			}
 		}
 		return nil
+	})
+}
+
+// AdvancedStatements is the one reader of advanced config snippets: the checks
+// above and every "does the snippet already set X" question go through it, so
+// they cannot disagree about what is a quote or a comment. It calls fn for each
+// statement with its unquoted tokens (never empty), the block depth it stands at
+// (0 = the snippet's own level) and whether it opens a block ("{") rather than
+// ending in ";". tokens is reused between calls. An error from fn stops the walk
+// and is returned; a syntax error (unterminated quote, bad ${...}, missing ";",
+// unbalanced braces) is returned after the statements before it were reported.
+func AdvancedStatements(s string, fn func(tokens []string, depth int, block bool) error) error {
+	depth := 0
+	var stmt []string // tokens of the current statement
+	var tok strings.Builder
+	inTok := false
+	flush := func() {
+		if inTok {
+			stmt = append(stmt, tok.String())
+			tok.Reset()
+			inTok = false
+		}
+	}
+	end := func(block bool) error {
+		if len(stmt) == 0 {
+			return nil
+		}
+		err := fn(stmt, depth, block)
+		stmt = stmt[:0]
+		return err
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -389,16 +406,14 @@ func AdvancedConfig(s string) error {
 			i++
 		case c == ';':
 			flush()
-			if err := check(); err != nil {
+			if err := end(false); err != nil {
 				return err
 			}
-			stmt = stmt[:0]
 		case c == '{':
 			flush()
-			if err := check(); err != nil {
+			if err := end(true); err != nil {
 				return err
 			}
-			stmt = stmt[:0]
 			depth++
 		case c == '}':
 			flush()
@@ -426,11 +441,33 @@ func AdvancedConfig(s string) error {
 	return nil
 }
 
+// errFound stops an AdvancedStatements walk once the answer is known.
+var errFound = errors.New("found")
+
 // HasRootLocation reports whether the advanced config defines `location /`,
 // in which case the generated default location is omitted (NPM-compatible).
-var rootLocationRe = regexp.MustCompile(`(?m)^\s*location\s+/\s*\{`)
+// Only a top-level block whose single argument is "/" counts, quoted or not.
+// A modifier (`location = /`, `location ^~ /`) is deliberately not a root
+// location: `= /` serves the exact path only, so the default location is still
+// needed beside it, and the others have never been treated as one.
+func HasRootLocation(s string) bool {
+	return AdvancedStatements(s, func(t []string, depth int, block bool) error {
+		if depth == 0 && block && len(t) == 2 && t[0] == "location" && t[1] == "/" {
+			return errFound
+		}
+		return nil
+	}) == errFound
+}
 
-func HasRootLocation(s string) bool { return rootLocationRe.MatchString(s) }
+// hasLocation reports whether the snippet has a location block at any depth.
+func hasLocation(s string) bool {
+	return AdvancedStatements(s, func(t []string, _ int, _ bool) error {
+		if t[0] == "location" {
+			return errFound
+		}
+		return nil
+	}) == errFound
+}
 
 // Waitroom normalizes and validates an access queue in place.
 func Waitroom(w *store.Waitroom) error {

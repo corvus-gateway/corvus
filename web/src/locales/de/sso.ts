@@ -22,7 +22,6 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoErrNotProvisioned: "Dieser Benutzer ist nicht registriert. Bitten Sie einen Administrator, Ihr Konto anzulegen.",
   ssoErrUserDisabled: "Dieses Konto ist deaktiviert.",
   ssoErrRateLimited: "Zu viele Versuche. Bitte später erneut versuchen.",
-  ssoErrBusy: "Derzeit zu viele Anmeldeanfragen. Bitte gleich erneut versuchen.",
   ssoErrInternal: "Bei der Anmeldung ist ein Fehler aufgetreten.",
   ssoErrLinkUnverified: "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits, aber der Identitätsanbieter hat nicht bestätigt, dass die Adresse verifiziert ist (email_verified). Die Konten können daher nicht verknüpft werden. Wenden Sie sich an einen Administrator.",
   ssoErrLinkConflict: "Dieser Benutzer ist bereits mit einem anderen Konto des Identitätsanbieters verknüpft. Bitten Sie einen Administrator, die SSO-Verknüpfung zu entfernen.",

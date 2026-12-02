@@ -22,7 +22,6 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoErrNotProvisioned: "该用户尚未注册。请联系管理员创建账户。",
   ssoErrUserDisabled: "该账户已停用。",
   ssoErrRateLimited: "尝试次数过多，请稍后重试。",
-  ssoErrBusy: "当前登录请求过多，请稍后重试。",
   ssoErrInternal: "登录处理时出错。",
   ssoErrLinkUnverified: "已存在使用此电子邮件的用户，但身份提供商未确认该地址已验证（email_verified），因此无法关联账户。请联系管理员。",
   ssoErrLinkConflict: "该用户已关联到另一个身份提供商账户。请让管理员解除 SSO 关联。",

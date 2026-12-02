@@ -47,22 +47,13 @@ local MAX_RETURN = 2048
 
 local KEYS, CURRENT   -- kid → derived key; CURRENT signs new tokens
 
--- Same secret as the access queue, separate key: a token of one kind can never be
--- presented as the other.
-local function derive(secret)
-  return crypto.hmac_key(crypto.hmac(crypto.hmac_key(secret), "corvus challenge v1"))
-end
-
 -- Installs the signing keys (current + optional previous). Returns false when the
--- current secret is missing or too short.
+-- current secret is missing or too short. Same secret as the access queue, separate
+-- key: a token of one kind can never be presented as the other.
 function _M.set_secrets(cur, prev)
-  if type(cur) ~= "string" or #cur < 32 then return false end
-  CURRENT = derive(cur)
-  KEYS = { [CURRENT.kid] = CURRENT }
-  if type(prev) == "string" and #prev >= 32 then
-    local k = derive(prev)
-    KEYS[k.kid] = k
-  end
+  local current, keys = crypto.keyring("corvus challenge v1", cur, prev)
+  if not current then return false end
+  CURRENT, KEYS = current, keys
   return true
 end
 
@@ -72,8 +63,7 @@ function _M.init()
   -- corvus/waitroom.lua refuses to start without the secret; should this module ever
   -- run without it, use a random per-start key rather than a guessable one (passes
   -- then end with the next restart).
-  local rrandom = require "resty.random"
-  _M.set_secrets(crypto.to_hex(rrandom.bytes(32, true) or rrandom.bytes(32)))
+  _M.set_secrets(crypto.temp_secret())
   ngx.log(ngx.WARN, "corvus challenge: CORVUS_WR_SECRET not set, using a temporary key")
 end
 
@@ -124,9 +114,7 @@ end
 
 -- ------------------------------------------------------------------ tokens
 
-local function mac(key, payload, bindv)
-  return crypto.b64url(crypto.hmac(key, payload .. "|" .. bindv))
-end
+local mac = crypto.mac
 
 local function ua_hash(ua)
   return crypto.to_hex(crypto.sha256_bin(ua or ""))

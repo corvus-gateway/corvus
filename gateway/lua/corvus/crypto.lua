@@ -1,6 +1,8 @@
--- Corvus token primitives shared by the access queue (corvus/waitroom.lua) and the
--- security-rule challenge (corvus/challenge.lua): HMAC-SHA256 on top of resty.sha256
--- (FFI to OpenSSL, bundled with OpenResty), constant-time comparison, base64url.
+-- Corvus token primitives shared by the access queue (corvus/waitroom.lua), the
+-- security-rule challenge (corvus/challenge.lua) and the login page (corvus/login.lua):
+-- HMAC-SHA256 on top of resty.sha256 (FFI to OpenSSL, bundled with OpenResty),
+-- constant-time comparison, base64url, and the derived signing keys of the challenge
+-- and the login page.
 
 local rsha256 = require "resty.sha256"
 local bit = require "bit"
@@ -57,6 +59,43 @@ end
 
 function _M.b64url(s)
   return (ngx.encode_base64(s):gsub("[+/=]", { ["+"] = "-", ["/"] = "_", ["="] = "" }))
+end
+
+-- Token MAC: base64url HMAC over the payload | the values the token is bound to.
+function _M.mac(key, payload, bindv)
+  return _M.b64url(_M.hmac(key, payload .. "|" .. bindv))
+end
+
+-- ------------------------------------------------------------------ derived keys
+
+-- Shortest secret accepted as a signing secret.
+local MIN_SECRET = 32
+
+-- A separate key per label from the same secret: a token of one kind can never be
+-- presented as another.
+local function derive(secret, label)
+  return _M.hmac_key(_M.hmac(_M.hmac_key(secret), label))
+end
+
+-- Signing keys derived from the current secret and, during rotation, the previous one.
+-- Returns the key that signs new tokens and the kid → key table used to verify, or nil
+-- when the current secret is missing or too short.
+function _M.keyring(label, cur, prev)
+  if type(cur) ~= "string" or #cur < MIN_SECRET then return nil end
+  local current = derive(cur, label)
+  local keys = { [current.kid] = current }
+  if type(prev) == "string" and #prev >= MIN_SECRET then
+    local k = derive(prev, label)
+    keys[k.kid] = k
+  end
+  return current, keys
+end
+
+-- A random secret for a module that runs without a configured one: its tokens then
+-- end with the next restart.
+function _M.temp_secret()
+  local rrandom = require "resty.random"
+  return _M.to_hex(rrandom.bytes(32, true) or rrandom.bytes(32))
 end
 
 return _M

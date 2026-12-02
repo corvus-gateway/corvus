@@ -2,7 +2,6 @@ package validate
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"corvus/control/internal/store"
@@ -10,10 +9,6 @@ import (
 
 // MaxLocations is the number of custom locations a proxy host may have.
 const MaxLocations = 50
-
-// nestedLocationRe finds a location block inside a location snippet (not supported:
-// the snippet is inserted into a generated location).
-var nestedLocationRe = regexp.MustCompile(`(?m)(?:^|[;{}])\s*location\b`)
 
 // locations normalizes and validates a proxy host's custom locations in place.
 func locations(errs *Errors, h *store.ProxyHost) {
@@ -80,7 +75,8 @@ func location(errs *Errors, l *store.Location, prefix string) {
 
 	if err := AdvancedConfig(l.AdvancedConfig); err != nil {
 		errs.add(f("advanced_config"), "invalid", "%s", err.Error())
-	} else if nestedLocationRe.MatchString(l.AdvancedConfig) {
+	} else if hasLocation(l.AdvancedConfig) {
+		// not supported: the snippet is inserted into a generated location
 		errs.add(f("advanced_config"), "invalid", "location blocks are not allowed inside a location")
 	}
 }

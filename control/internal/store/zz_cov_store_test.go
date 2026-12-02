@@ -228,9 +228,6 @@ func covSuite(t *testing.T, s *Store) {
 	if got, _ = s.UserByID(ctx, u.ID); got.MFAEnabled || got.TOTPSecret() != "" {
 		t.Fatalf("disabling MFA must clear the secret: %+v", got)
 	}
-	if err := s.SetRecoveryCodes(ctx, u.ID, []string{"x", "y"}); err != nil {
-		t.Fatal(err)
-	}
 	if ok, err := s.ClaimTOTPStep(ctx, u.ID, 100); !ok || err != nil {
 		t.Fatalf("first claim: %v %v", ok, err)
 	}

@@ -75,6 +75,41 @@ local A = string.rep("a", 40)
 local B = string.rep("b", 40)
 eq(ch.set_secrets(A), true, "secret accepted")
 local now = 1700000000
+-- Pinned outputs, computed with the code before the key setup moved to corvus/crypto.lua
+-- (#471): a change in the derived key, the key id or a MAC would silently invalidate
+-- every challenge and pass issued before an upgrade.
+eq(ch.make_challenge(7, ch.settings({ difficulty = 16, ttl = 3600 }), nonce, "203.0.113.5", "example.com", now),
+  "c1.649cc841.7.j.16.3600.i.1700000300.0123456789abcdef0123456789abcdef.GXedJ9jtfrebP7Rvuzsjcf5Aj8Q0WPL4x9g0rs3BTJs",
+  "pinned challenge token")
+eq(ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now),
+  "p1.649cc841.16.i.1700003600.Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk", "pinned pass (address)")
+eq(ch.make_pass(0, "u", 3600, "2001:db8::", "example.com", "UA/1.0", now),
+  "p1.649cc841.0.u.1700003600.B46FpJZnejloMtW4XCwhw9WPnMzA6G4WFEBuoiDJAlA", "pinned pass (address + User-Agent)")
+do
+  local cur, keys = crypto.keyring("corvus challenge v1", A)
+  eq(cur.kid, "649cc841", "keyring: pinned key id")
+  eq(keys[cur.kid], cur, "keyring: current key is in the table")
+  eq(crypto.mac(cur, "p1.649cc841.16.i.1700003600", "203.0.113.5|example.com"),
+    "Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk", "mac: pinned output")
+  eq(crypto.keyring("corvus login v1", A).kid, "9b3accf8", "keyring: the label selects the key")
+  local cur2, keys2 = crypto.keyring("corvus challenge v1", B, A)
+  eq(cur2.kid, "5f3ad36e", "keyring: pinned key id after rotation")
+  eq(keys2["649cc841"] ~= nil and keys2["649cc841"] ~= cur2, true, "keyring: previous key kept for verifying")
+  eq(crypto.keyring("corvus challenge v1", string.rep("s", 32)).kid, "b6193a00", "keyring: 32 bytes is enough")
+  eq(crypto.keyring("corvus challenge v1", string.rep("L", 100)).kid, "5ca31166", "keyring: secret longer than a block")
+  eq(crypto.keyring("corvus challenge v1", string.rep("s", 31)), nil, "keyring: 31 bytes refused")
+  eq(crypto.keyring("corvus challenge v1", nil, A), nil, "keyring: no current secret")
+  eq(crypto.keyring("corvus challenge v1", 12345678901234567890123456789012), nil, "keyring: not a string")
+  local _, keys3 = crypto.keyring("corvus challenge v1", B, "short")
+  eq(keys3["5f3ad36e"] ~= nil and next(keys3, next(keys3)) == nil, true, "keyring: short previous secret ignored")
+end
+do
+  local s1, s2 = crypto.temp_secret(), crypto.temp_secret()
+  eq(#s1 == 64 and s1:find("^%x+$") ~= nil, true, "temp_secret: 32 random bytes as hex")
+  eq(s1 ~= s2, true, "temp_secret: a new value per call")
+end
+eq(ch.set_secrets("short"), false, "short secret refused again")
+eq(ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now):sub(1, 11), "p1.649cc841", "refused secret keeps the installed keys")
 local js16 = ch.settings({ difficulty = 16, ttl = 3600 })
 local tok = ch.make_challenge(7, js16, nonce, "203.0.113.5", "example.com", now)
 local c = ch.parse_challenge(tok, "203.0.113.5", "example.com", now + 10)
@@ -202,5 +237,29 @@ eq(tostring(ok) .. ":" .. tostring(res), "false:signature", "verify: another /64
 eq(ch.pass({}), nil, "pass: another /64")
 ngx.var.remote_addr = "203.0.113.6"
 eq(ch.parse_pass(c6, "203.0.113.6", "example.com", ua, now), nil, "IPv4 neighbour does not share a pass")
+
+-- ---------------------------------------------------------------- init
+do
+  local getenv, log, env, logged = os.getenv, ngx.log, {}, {}
+  os.getenv = function(k) return env[k] end
+  ngx.log = function(level, msg) logged[#logged + 1] = level .. " " .. msg end
+  env.CORVUS_WR_SECRET, env.CORVUS_WR_SECRET_PREV = B, A
+  ch.init()
+  eq(ch.make_pass(0, "i", 60, "203.0.113.5", "example.com", "", now):sub(1, 11), "p1.5f3ad36e", "init: key from CORVUS_WR_SECRET")
+  eq(ch.parse_pass("p1.649cc841.16.i.1700003600.Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk", "203.0.113.5", "example.com", "", now) ~= nil,
+    true, "init: CORVUS_WR_SECRET_PREV still verifies")
+  eq(#logged, 0, "init: nothing logged with a secret")
+  env = {}
+  -- the temporary key must come from crypto.temp_secret, never from a fixed value
+  local temp_secret, C = crypto.temp_secret, string.rep("c", 64)
+  crypto.temp_secret = function() return C end
+  ch.init()
+  crypto.temp_secret = temp_secret
+  local t = ch.make_pass(0, "i", 60, "203.0.113.5", "example.com", "", now)
+  eq(t:sub(1, 11), "p1." .. crypto.keyring("corvus challenge v1", C).kid, "init: temporary key is derived from crypto.temp_secret")
+  eq(t:sub(1, 11) ~= "p1.5f3ad36e" and ch.parse_pass(t, "203.0.113.5", "example.com", "", now) ~= nil, true, "init: temporary key without the secret")
+  eq(table.concat(logged, "\n"), ngx.WARN .. " corvus challenge: CORVUS_WR_SECRET not set, using a temporary key", "init: warning text")
+  os.getenv, ngx.log = getenv, log
+end
 
 T.done("challenge_test")

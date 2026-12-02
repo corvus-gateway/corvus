@@ -422,11 +422,6 @@ func (s *Store) ReplaceRecoveryCodes(ctx context.Context, userID int64, old stri
 	return n == 1, err
 }
 
-func (s *Store) SetRecoveryCodes(ctx context.Context, userID int64, hashes []string) error {
-	_, err := s.q.ExecContext(ctx, `UPDATE users SET recovery_codes = ? WHERE id = ?`, toJSON(hashes), userID)
-	return err
-}
-
 // ------------------------------------------------------------------ users (RBAC)
 
 // Roles in ascending privilege.

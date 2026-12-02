@@ -23,6 +23,15 @@ eq(lg.settings({ mode = "other" }).mode .. lg.settings({}).hours, "pin168", "unk
 -- ---------------------------------------------------------------- session cookie
 eq(lg.set_secrets("short"), false, "short secret refused")
 eq(lg.set_secrets(A), true, "secret accepted")
+-- Pinned outputs, computed with the code before the key setup moved to corvus/crypto.lua
+-- (#471): a change in the derived key, the key id or a MAC would sign everyone out on
+-- upgrade.
+eq(lg.make_session(3, 7, 2, 24, "photos.example.com", now),
+  "s1.9b3accf8.3.7.2.1700086400.oPu9uCgzbG--F4I7Ho39wUn_ti1uCOcWL3b_z7iG0BU", "pinned session")
+eq(lg.make_form(3, "photos.example.com", "0123456789abcdef0123456789abcdef", now),
+  "k1.9b3accf8.1700000600.WaDKYwvNxqVUhLZLaD3LRoZ_OWRqUWDS68I-G_9alAE", "pinned form token")
+eq(lg.set_secrets(string.rep("s", 31)), false, "31-byte secret refused")
+eq(lg.make_session(3, 7, 2, 24, "photos.example.com", now):sub(1, 11), "s1.9b3accf8", "refused secret keeps the installed keys")
 local tok = lg.make_session(3, 7, 2, 24, "photos.example.com", now)
 local p = lg.parse_session(tok, 3, "photos.example.com", now + 10)
 eq(p and (p.hid .. ":" .. p.uid .. ":" .. p.ver .. ":" .. p.exp), "3:7:2:" .. (now + 86400), "session round trip")
@@ -154,5 +163,30 @@ eq(lg.rule_tag("login_failed"), "login:failed", "event to log tag")
 eq(lg.rule_tag("login_succeeded"), "login:succeeded", "success tag")
 eq(lg.rule_tag("login_unavailable"), nil, "unknown event not logged")
 eq(lg.rule_tag(nil), nil, "no event")
+
+-- ---------------------------------------------------------------- init
+do
+  local getenv, log, env, logged = os.getenv, ngx.log, {}, {}
+  os.getenv = function(k) return env[k] end
+  ngx.log = function(level, msg) logged[#logged + 1] = level .. " " .. msg end
+  env.CORVUS_WR_SECRET, env.CORVUS_WR_SECRET_PREV = B, A
+  lg.init()
+  eq(lg.make_session(3, 7, 2, 24, "photos.example.com", now),
+    "s1.e4241ca4.3.7.2.1700086400.RSGZEv5xk0pWAYxwuUJYmbujipA4lQUWKi_8UMn5RNQ", "init: key from CORVUS_WR_SECRET (pinned)")
+  eq(lg.parse_session("s1.9b3accf8.3.7.2.1700086400.oPu9uCgzbG--F4I7Ho39wUn_ti1uCOcWL3b_z7iG0BU", 3, "photos.example.com", now) ~= nil,
+    true, "init: CORVUS_WR_SECRET_PREV still verifies")
+  eq(#logged, 0, "init: nothing logged with a secret")
+  env = {}
+  -- the temporary key must come from crypto.temp_secret, never from a fixed value
+  local temp_secret, C = crypto.temp_secret, string.rep("c", 64)
+  crypto.temp_secret = function() return C end
+  lg.init()
+  crypto.temp_secret = temp_secret
+  local t = lg.make_session(3, 7, 2, 24, "photos.example.com", now)
+  eq(t:sub(1, 11), "s1." .. crypto.keyring("corvus login v1", C).kid, "init: temporary key is derived from crypto.temp_secret")
+  eq(t:sub(1, 11) ~= "s1.e4241ca4" and lg.parse_session(t, 3, "photos.example.com", now) ~= nil, true, "init: temporary key without the secret")
+  eq(table.concat(logged, "\n"), ngx.WARN .. " corvus login: CORVUS_WR_SECRET not set, using a temporary key", "init: warning text")
+  os.getenv, ngx.log = getenv, log
+end
 
 T.done("login_test")

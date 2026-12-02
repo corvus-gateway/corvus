@@ -80,7 +80,7 @@ type cachedProvider struct {
 	at     time.Time
 }
 
-func (rt *ssoRuntime) putFlow(state string, f *oidcFlow) bool {
+func (rt *ssoRuntime) putFlow(state string, f *oidcFlow) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
 	if rt.flows == nil {
@@ -124,7 +124,6 @@ func (rt *ssoRuntime) putFlow(state string, f *oidcFlow) bool {
 		delete(rt.flows, oldest)
 	}
 	rt.flows[state] = f
-	return true
 }
 
 // flowClientKey groups clients for the per-address flow limit: IPv6 clients by /64
@@ -411,11 +410,8 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state, nonce, bind, verifier := auth.RandomToken(24), auth.RandomToken(24), auth.RandomToken(32), oauth2.GenerateVerifier()
-	if !s.ssoRT.putFlow(state, &oidcFlow{nonce: nonce, verifier: verifier, redirectURI: redirectURI, issuer: c.Issuer, clientID: c.ClientID,
-		bindHash: auth.TokenHash(bind), ip: flowClientKey(clientIP(r)), exp: time.Now().Add(oidcFlowTTL)}) {
-		http.Redirect(w, r, "/login?sso_error=busy", http.StatusFound)
-		return
-	}
+	s.ssoRT.putFlow(state, &oidcFlow{nonce: nonce, verifier: verifier, redirectURI: redirectURI, issuer: c.Issuer, clientID: c.ClientID,
+		bindHash: auth.TokenHash(bind), ip: flowClientKey(clientIP(r)), exp: time.Now().Add(oidcFlowTTL)})
 	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: bind, Path: oidcCookiePath, HttpOnly: true, Secure: s.SecureCookie,
 		SameSite: http.SameSiteLaxMode, MaxAge: int(oidcFlowTTL.Seconds())})
 	http.Redirect(w, r, oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)

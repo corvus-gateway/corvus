@@ -127,8 +127,9 @@ func TestReplaceCertificate(t *testing.T) {
 	// A configuration the gateway rejects leaves the previous pair in place.
 	e.s.Deployer.Runner = rejectRunner{}
 	third, thirdKey := selfSigned(t, 3, notAfter, "shop.example.com")
-	if w, _ := e.do("PUT", "/api/certificates/1", map[string]any{"certificate": third, "private_key": thirdKey}, withCookie(e.cookie), withCSRF()); w.Code == 200 {
-		t.Fatal("rejected deployment reported success")
+	w, m := e.do("PUT", "/api/certificates/1", map[string]any{"certificate": third, "private_key": thirdKey}, withCookie(e.cookie), withCSRF())
+	if w.Code != 422 || m["error"] != "config_rejected" {
+		t.Fatalf("rejected deployment: %d %s", w.Code, w.Body)
 	}
 	b, _ = os.ReadFile(filepath.Join(filepath.FromSlash(p.CertDir(c.ID)), "fullchain.pem"))
 	if string(b) != newCert {
