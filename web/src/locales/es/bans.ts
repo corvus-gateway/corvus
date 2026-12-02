@@ -27,6 +27,7 @@ export const bansStrings: Record<BansKey, string> = {
   banNatWarn: "Si muchos usuarios comparten una IP pública (NAT corporativo o del operador), pueden bloquearse también usuarios legítimos. No fije un umbral demasiado bajo.",
   activeBans: "IP bloqueadas",
   noBans: "No hay IP bloqueadas",
+  searchBans: "Buscar IP o motivo",
   noBansDesc: "Aquí aparecen las IP bloqueadas automática o manualmente.",
   addBan: "Bloquear IP",
   banIp: "Dirección IP",

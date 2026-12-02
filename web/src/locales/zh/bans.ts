@@ -27,6 +27,7 @@ export const bansStrings: Record<BansKey, string> = {
   banNatWarn: "在多个用户共用一个公网 IP 的环境（企业或运营商 NAT）中，正常用户可能被一并封禁。请勿将阈值设得过低。",
   activeBans: "已封禁的 IP",
   noBans: "没有被封禁的 IP",
+  searchBans: "搜索 IP 或原因",
   noBansDesc: "自动或手动封禁的 IP 会显示在这里。",
   addBan: "封禁 IP",
   banIp: "IP 地址",

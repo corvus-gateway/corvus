@@ -27,6 +27,7 @@ export const bansStrings: Record<BansKey, string> = {
   banNatWarn: "Lorsque de nombreux utilisateurs partagent une même IP publique (NAT d'entreprise ou d'opérateur), des utilisateurs légitimes peuvent être bannis en même temps. Ne fixez pas un seuil trop bas.",
   activeBans: "IP bannies",
   noBans: "Aucune IP bannie",
+  searchBans: "Rechercher une IP ou un motif",
   noBansDesc: "Les IP bannies automatiquement ou manuellement s'affichent ici.",
   addBan: "Bannir une IP",
   banIp: "Adresse IP",

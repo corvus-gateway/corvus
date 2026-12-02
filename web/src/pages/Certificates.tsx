@@ -113,7 +113,7 @@ export default function Certificates() {
         <Button variant="primary" onClick={openAcme}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button>
       </>} />
       <Card>
-        <Toolbar><SearchInput className="w-full sm:w-64" value={q} onChange={setQ} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
+        <Toolbar><SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder={t("searchCerts")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
         {list.loading ? <TableSkeleton cols={5} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
           <EmptyState icon={ShieldCheck} title={t("noCerts")} description={t("noCertsDesc")} action={can ? <div className="flex gap-2"><Button onClick={openUpload}><Upload className="h-4 w-4" />{t("uploadCert")}</Button><Button variant="primary" onClick={openAcme}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button></div> : undefined} />
         ) : !rows.length ? <EmptyState icon={ShieldCheck} title={t("noResults")} description={t("noResultsDesc")} /> : (

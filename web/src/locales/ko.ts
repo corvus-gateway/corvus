@@ -131,7 +131,7 @@ export const ko = {
   // rate limits
   rateLimitsDesc: "IP별 초당 요청 수와 동시 연결 수를 제한해 과도한 요청으로부터 업스트림을 보호합니다.",
   addRateLimit: "정책 추가", editRateLimit: "정책 편집", viewRateLimit: "정책 보기", rateLimitSheetDesc: "임계값을 넘는 요청에 반환할 상태 코드와 예외 대역을 설정합니다.",
-  noRateLimits: "Rate Limit 정책이 없습니다", noRateLimitsDesc: "정책을 만든 뒤 프록시 호스트에 연결하세요. 처음에는 관찰 모드로 영향을 확인할 수 있습니다.",
+  noRateLimits: "Rate Limit 정책이 없습니다", searchRateLimits: "정책 이름 검색", noRateLimitsDesc: "정책을 만든 뒤 프록시 호스트에 연결하세요. 처음에는 관찰 모드로 영향을 확인할 수 있습니다.",
   rpsLimit: "초당 요청 수", burst: "버스트", maxConn: "동시 연결", mode: "모드", dryRunBadge: "관찰 모드", enforcing: "차단 · {code}", exemptN: "예외 대역 {n}건",
   deleteRateLimitTitle: "정책 삭제", inUseWarn: "{n}개 호스트가 사용 중입니다. 삭제하면 해당 호스트에서 정책이 해제되거나 삭제가 거부될 수 있습니다.",
   secThreshold: "임계값", secThresholdDesc: "IP 하나가 넘을 수 없는 한도입니다.", rpsHint: "IP당 평균 허용 속도", burstHint: "순간적으로 허용하는 추가 요청 수",
@@ -151,7 +151,7 @@ export const ko = {
   addUser: "사용자 추가", basicAuthWarn: "'모두 충족'에서 허용 IP가 비어 있으면 아무도 접근할 수 없습니다.",
   // certificates
   certsDesc: "TLS 인증서를 업로드하거나 Let's Encrypt(ACME)로 자동 발급·갱신합니다.", uploadCert: "인증서 업로드", issueAcme: "ACME 발급",
-  noCerts: "인증서가 없습니다", noCertsDesc: "인증서를 업로드하거나 Let's Encrypt로 무료 발급받으세요.", expires: "만료일", autoRenew: "자동 갱신",
+  noCerts: "인증서가 없습니다", searchCerts: "이름 또는 도메인 검색", noCertsDesc: "인증서를 업로드하거나 Let's Encrypt로 무료 발급받으세요.", expires: "만료일", autoRenew: "자동 갱신",
   selfSigned: "자체 서명", custom: "업로드", certValid: "정상", certPending: "발급 중", certError: "오류", expiringSoon: "만료 임박",
   renewNow: "지금 갱신", renewStarted: "갱신을 시작했습니다", certDeleted: "인증서를 삭제했습니다", certUploaded: "인증서를 업로드했습니다",
   deleteCertTitle: "인증서 삭제", deleteCertDesc: "사용 중인 인증서는 삭제할 수 없습니다.", uploadCertDesc: "PEM 형식의 인증서(체인 포함)와 개인키를 입력합니다.",

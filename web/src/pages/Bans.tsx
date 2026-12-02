@@ -123,7 +123,7 @@ export default function Bans() {
         <Card>
           <Toolbar>
             <h2 className="text-sm font-semibold">{t("activeBans")}</h2>
-            <SearchInput className="w-full sm:w-64" value={q} onChange={setQ} />
+            <SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder={t("searchBans")} />
             <span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: filtered.length })}</span>
           </Toolbar>
           {perm.error != null && <div className="px-4 pb-3"><ErrorBox error={perm.error} /></div>}

@@ -133,7 +133,7 @@ export const en: Record<keyof typeof ko, string> = {
   // rate limits
   rateLimitsDesc: "Cap requests per second and concurrent connections per IP to protect your upstream from abuse.",
   addRateLimit: "Add policy", editRateLimit: "Edit policy", viewRateLimit: "View policy", rateLimitSheetDesc: "Set the thresholds, the response status and exempt ranges.",
-  noRateLimits: "No rate limit policies", noRateLimitsDesc: "Create a policy and attach it to a proxy host. Start in observe mode to see the impact first.",
+  noRateLimits: "No rate limit policies", searchRateLimits: "Search policy name", noRateLimitsDesc: "Create a policy and attach it to a proxy host. Start in observe mode to see the impact first.",
   rpsLimit: "Requests / s", burst: "Burst", maxConn: "Connections", mode: "Mode", dryRunBadge: "Observe", enforcing: "Enforce · {code}", exemptN: "{n} exempt ranges",
   deleteRateLimitTitle: "Delete policy", inUseWarn: "Used by {n} host(s). Deleting may detach it from those hosts or be refused.",
   secThreshold: "Thresholds", secThresholdDesc: "Limits a single IP cannot exceed.", rpsHint: "Average allowed rate per IP", burstHint: "Extra requests allowed in a short spike",
@@ -153,7 +153,7 @@ export const en: Record<keyof typeof ko, string> = {
   addUser: "Add user", basicAuthWarn: "With 'All rules' and no allowed IPs, nobody can get in.",
   // certificates
   certsDesc: "Upload TLS certificates or issue and auto-renew them with Let's Encrypt (ACME).", uploadCert: "Upload certificate", issueAcme: "Issue with ACME",
-  noCerts: "No certificates", noCertsDesc: "Upload one or get a free certificate from Let's Encrypt.", expires: "Expires", autoRenew: "Auto-renew",
+  noCerts: "No certificates", searchCerts: "Search name or domain", noCertsDesc: "Upload one or get a free certificate from Let's Encrypt.", expires: "Expires", autoRenew: "Auto-renew",
   selfSigned: "Self-signed", custom: "Uploaded", certValid: "Valid", certPending: "Issuing", certError: "Error", expiringSoon: "Expiring soon",
   renewNow: "Renew now", renewStarted: "Renewal started", certDeleted: "Certificate deleted", certUploaded: "Certificate uploaded",
   deleteCertTitle: "Delete certificate", deleteCertDesc: "Certificates in use cannot be deleted.", uploadCertDesc: "Paste a PEM certificate (with chain) and its private key.",

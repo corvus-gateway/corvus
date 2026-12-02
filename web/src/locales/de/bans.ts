@@ -27,6 +27,7 @@ export const bansStrings: Record<BansKey, string> = {
   banNatWarn: "Wenn sich viele Nutzer eine öffentliche IP teilen (Firmen- oder Provider-NAT), können auch legitime Nutzer mitgesperrt werden. Setzen Sie den Schwellenwert nicht zu niedrig.",
   activeBans: "Gesperrte IPs",
   noBans: "Keine gesperrten IPs",
+  searchBans: "IP oder Grund suchen",
   noBansDesc: "Automatisch oder manuell gesperrte IPs werden hier angezeigt.",
   addBan: "IP sperren",
   banIp: "IP-Adresse",
