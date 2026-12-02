@@ -1,5 +1,5 @@
 // Sorting for the Streams page, kept out of the component so it can be unit tested.
-export type StreamSort = { key: "incoming" | "forward"; dir: 1 | -1 };
+export interface StreamSort { key: "incoming" | "forward"; dir: 1 | -1 }
 
 export interface SortableStream {
   incoming_port: number;
