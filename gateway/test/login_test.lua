@@ -177,8 +177,13 @@ do
     true, "init: CORVUS_WR_SECRET_PREV still verifies")
   eq(#logged, 0, "init: nothing logged with a secret")
   env = {}
+  -- the temporary key must come from crypto.temp_secret, never from a fixed value
+  local temp_secret, C = crypto.temp_secret, string.rep("c", 64)
+  crypto.temp_secret = function() return C end
   lg.init()
+  crypto.temp_secret = temp_secret
   local t = lg.make_session(3, 7, 2, 24, "photos.example.com", now)
+  eq(t:sub(1, 11), "s1." .. crypto.keyring("corvus login v1", C).kid, "init: temporary key is derived from crypto.temp_secret")
   eq(t:sub(1, 11) ~= "s1.e4241ca4" and lg.parse_session(t, 3, "photos.example.com", now) ~= nil, true, "init: temporary key without the secret")
   eq(table.concat(logged, "\n"), ngx.WARN .. " corvus login: CORVUS_WR_SECRET not set, using a temporary key", "init: warning text")
   os.getenv, ngx.log = getenv, log

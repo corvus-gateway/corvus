@@ -103,6 +103,11 @@ do
   local _, keys3 = crypto.keyring("corvus challenge v1", B, "short")
   eq(keys3["5f3ad36e"] ~= nil and next(keys3, next(keys3)) == nil, true, "keyring: short previous secret ignored")
 end
+do
+  local s1, s2 = crypto.temp_secret(), crypto.temp_secret()
+  eq(#s1 == 64 and s1:find("^%x+$") ~= nil, true, "temp_secret: 32 random bytes as hex")
+  eq(s1 ~= s2, true, "temp_secret: a new value per call")
+end
 eq(ch.set_secrets("short"), false, "short secret refused again")
 eq(ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now):sub(1, 11), "p1.649cc841", "refused secret keeps the installed keys")
 local js16 = ch.settings({ difficulty = 16, ttl = 3600 })
@@ -245,8 +250,13 @@ do
     true, "init: CORVUS_WR_SECRET_PREV still verifies")
   eq(#logged, 0, "init: nothing logged with a secret")
   env = {}
+  -- the temporary key must come from crypto.temp_secret, never from a fixed value
+  local temp_secret, C = crypto.temp_secret, string.rep("c", 64)
+  crypto.temp_secret = function() return C end
   ch.init()
+  crypto.temp_secret = temp_secret
   local t = ch.make_pass(0, "i", 60, "203.0.113.5", "example.com", "", now)
+  eq(t:sub(1, 11), "p1." .. crypto.keyring("corvus challenge v1", C).kid, "init: temporary key is derived from crypto.temp_secret")
   eq(t:sub(1, 11) ~= "p1.5f3ad36e" and ch.parse_pass(t, "203.0.113.5", "example.com", "", now) ~= nil, true, "init: temporary key without the secret")
   eq(table.concat(logged, "\n"), ngx.WARN .. " corvus challenge: CORVUS_WR_SECRET not set, using a temporary key", "init: warning text")
   os.getenv, ngx.log = getenv, log
