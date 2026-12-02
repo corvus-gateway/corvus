@@ -37,7 +37,7 @@ function Stat({ icon: Icon, label, value, sub, tone }: { icon: LucideIcon; label
 }
 
 export default function Traffic() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   // Links (e.g. from an alert) may preselect ?tab=logs&range=1h&host=…&q=…
   const [params] = useSearchParams();
   const [range, setRange] = useState<Range>(() => (RANGES as readonly string[]).includes(params.get("range") ?? "") ? (params.get("range") as Range) : "15m");
@@ -82,7 +82,6 @@ export default function Traffic() {
       {tab === "overview" && <Overview qs={qs} poll={poll} summary={summary.data} loading={summary.loading} error={summary.error} hosts={hostsRes.data} hostsLoading={hostsRes.loading} onHost={setHost} />}
       {tab === "logs" && <Logs qs={qs} poll={poll} initialQ={initialQ} />}
       {tab === "events" && <Events qs={qs} poll={poll} />}
-      <span className="sr-only">{lang}</span>
     </>
   );
 }
