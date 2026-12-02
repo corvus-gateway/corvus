@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes, matchPath, useLocation } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpCircle, ChevronsLeft, ChevronsRight, Languages, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, UserCog } from "lucide-react";
@@ -12,7 +12,7 @@ import { cn } from "../../lib/utils";
 import { Wordmark } from "../Logo";
 import { DirtyBanner } from "../common";
 import { ErrorBoundary } from "../ErrorBoundary";
-import { Menu, Tip } from "../ui/overlay";
+import { Menu, Tip, useReturnFocus } from "../ui/overlay";
 import { Skeleton } from "../ui/display";
 
 const Dashboard = lazy(() => import("../../pages/Dashboard"));
@@ -51,14 +51,15 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const { t } = useI18n();
   const { isAdmin } = useCan();
   const { pathname } = useLocation();
+  const uid = useId();
   return (
     <nav aria-label={t("primaryNav")} className="flex-1 space-y-4 overflow-y-auto py-3">
       {groups.map((g) => ({ ...g, items: g.items.filter((i) => isAdmin || !i.adminOnly) })).map((g) => (
         <div key={g.label}>
           {!collapsed ? (
-            <div className="px-4 pb-1 text-xs font-semibold text-[#8a8d90]">{t(g.label)}</div>
+            <div id={`${uid}-${g.label}`} className="px-4 pb-1 text-xs font-semibold text-[#8a8d90]">{t(g.label)}</div>
           ) : <div className="mx-3 mb-1 h-px bg-[#3c3f42]" />}
-          <ul>
+          <ul aria-labelledby={collapsed ? undefined : `${uid}-${g.label}`} aria-label={collapsed ? t(g.label) : undefined}>
             {g.items.map((i) => {
               // Active state is computed here (not via NavLink's className function): the
               // collapsed sidebar wraps links in a tooltip trigger (asChild), which can only
@@ -98,6 +99,7 @@ export function Shell() {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useCollapsed();
   const [drawer, setDrawer] = useState(false);
+  const drawerReturnFocus = useReturnFocus(drawer);
   // Lock document scrolling while the shell is mounted (only <main> scrolls).
   useEffect(() => {
     document.documentElement.classList.add("corvus-app-shell");
@@ -146,7 +148,7 @@ export function Shell() {
         <Dialog.Root open={drawer} onOpenChange={setDrawer}>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in lg:hidden" />
-            <Dialog.Content className={cn("fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col shadow-pop focus:outline-none data-[state=open]:animate-slide-in-left data-[state=closed]:animate-slide-out-left lg:hidden", SIDEBAR)}>
+            <Dialog.Content onCloseAutoFocus={drawerReturnFocus} className={cn("fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col shadow-pop focus:outline-none data-[state=open]:animate-slide-in-left data-[state=closed]:animate-slide-out-left lg:hidden", SIDEBAR)}>
               <Dialog.Title className="sr-only">{t("menu")}</Dialog.Title>
               <Dialog.Description className="sr-only">{t("navigation")}</Dialog.Description>
               <div className="flex h-14 shrink-0 items-center border-b border-[#3c3f42] bg-[#151515] px-4"><Brand /></div>
@@ -158,7 +160,7 @@ export function Shell() {
         {/* overflow-x-hidden + stable gutter: a scrollbar appearing must not change the content width (prevents resize/scrollbar feedback loops) */}
         {/* relative: absolutely positioned descendants (e.g. sr-only labels) must use main as their
             containing block; otherwise they escape the scroll container and lengthen the whole page. */}
-        <main id="main" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
+        <main id="main" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] focus:outline-none focus-visible:ring-0">
           {overview?.dirty && <DirtyBanner />}
           <div className="w-full px-4 pb-10 sm:px-6 lg:px-8">
             {/* keyed by the route: a page that failed does not keep the next one from showing */}
@@ -236,10 +238,11 @@ function UserMenu({ name, email, onLogout }: { name: string; email: string; onLo
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <button type="button" aria-label={t("userMenu")}
+        <button type="button"
           className="flex h-9 items-center gap-2 px-2 text-white hover:bg-[#2a2d31] data-[state=open]:bg-[#2a2d31]">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2b9af3] text-xs font-semibold text-[#151515]">{initial}</span>
-          <span className="hidden max-w-[10rem] truncate text-sm text-white sm:block">{name}</span>
+          <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-[#2b9af3] text-xs font-semibold text-[#151515]">{initial}</span>
+          <span className="sr-only">{t("userMenuOf", { name })}</span>
+          <span aria-hidden className="hidden max-w-[10rem] truncate text-sm text-white sm:block">{name}</span>
           <ThemeIcon className="hidden h-3.5 w-3.5 text-[#a3a6a9] sm:block" aria-hidden />
         </button>
       </Menu.Trigger>

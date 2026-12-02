@@ -17,10 +17,42 @@ export function useDirty(value: unknown): boolean {
   return base.current !== now;
 }
 
+/** Where keyboard focus goes back to when a dialog closes. The dialogs here are opened from
+ *  state (no Radix Trigger), so Radix has nothing to return focus to and it would drop to
+ *  <body>: remember what had focus when the dialog opened. Opened from a menu item (which is
+ *  gone afterwards), that is the menu's button; if that is gone too (a deleted row), <main>. */
+export function useReturnFocus(open: boolean) {
+  const from = useRef<HTMLElement | null>(null);
+  const was = useRef(false);
+  if (open && !was.current && typeof document !== "undefined") {
+    let el = document.activeElement as HTMLElement | null;
+    const menu = el?.closest('[role="menu"]');
+    if (menu) el = document.getElementById(menu.getAttribute("aria-labelledby") ?? "") ?? el;
+    from.current = el && el !== document.body ? el : null;
+  }
+  was.current = open;
+  return (e: Event) => {
+    e.preventDefault();
+    const el = from.current;
+    from.current = null;
+    // after the menu or sheet that is closing has finished its own focus handling
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && !a.closest('[role="menu"]')) return; // something took focus already (e.g. the next dialog)
+      (el?.isConnected ? el : document.getElementById("main"))?.focus({ preventScroll: !el?.isConnected });
+    }, 0);
+  };
+}
+
 /** Cancel button for a Sheet footer: closes through the Sheet, so unsaved changes are confirmed. */
 export function SheetCancel({ children }: { children?: ReactNode }) {
   const { t } = useI18n();
   return <Dialog.Close asChild><Button>{children ?? t("cancel")}</Button></Dialog.Close>;
+}
+
+/** Escape pressed in an open combobox closes its list, not the dialog around it. */
+function keepOpenForPopup(e: KeyboardEvent) {
+  if (e.target instanceof Element && e.target.closest('[role="combobox"][aria-expanded="true"]')) e.preventDefault();
 }
 
 /** Right-hand slide-over. With `onSubmit` the body + footer are wrapped in a <form>.
@@ -32,6 +64,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
 }) {
   const { t } = useI18n();
   const [confirm, setConfirm] = useState(false);
+  const returnFocus = useReturnFocus(open);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!error || !open) return;
@@ -59,8 +92,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
-        <Dialog.Content
-          aria-describedby={description ? undefined : undefined}
+        <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup}
           className={cn("fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-sheet focus:outline-none data-[state=open]:animate-slide-in-right data-[state=closed]:animate-slide-out-right", width)}>
           <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
@@ -84,11 +116,12 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
 export function Modal({ open, onOpenChange, title, description, children, footer, width = "max-w-md" }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: string;
 }) {
+  const returnFocus = useReturnFocus(open);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
-        <Dialog.Content className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-line bg-surface shadow-pop focus:outline-none data-[state=open]:animate-pop-in", width)}>
+        <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup} className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-line bg-surface shadow-pop focus:outline-none data-[state=open]:animate-pop-in", width)}>
           <div className="px-5 pt-5">
             <Dialog.Title className="text-base font-semibold tracking-tight text-fg">{title}</Dialog.Title>
             <Dialog.Description className={cn("mt-1.5 text-sm text-fg-muted", !description && "sr-only")}>{description ?? String(title)}</Dialog.Description>
@@ -141,7 +174,7 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label?: string })
   const visible = can || isAdmin ? items.filter((i) => !i.hidden) : [];
   if (!visible.length) return null;
   return (
-    <Dropdown.Root>
+    <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild>
         <IconButton label={label ?? t("actions")} className="data-[state=open]:bg-surface-3"><MoreHorizontal className="h-4 w-4" /></IconButton>
       </Dropdown.Trigger>
@@ -162,7 +195,7 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label?: string })
 }
 
 export const Menu = {
-  Root: Dropdown.Root, Trigger: Dropdown.Trigger, Portal: Dropdown.Portal,
+  Root: (p: Dropdown.DropdownMenuProps) => <Dropdown.Root modal={false} {...p} />, Trigger: Dropdown.Trigger, Portal: Dropdown.Portal,
   Content: ({ className, ...p }: Dropdown.DropdownMenuContentProps) => <Dropdown.Content sideOffset={6} className={cn(menuContent, className)} {...p} />,
   Item: ({ className, ...p }: Dropdown.DropdownMenuItemProps) => <Dropdown.Item className={cn(menuItem, className)} {...p} />,
   Label: ({ className, ...p }: Dropdown.DropdownMenuLabelProps) => <Dropdown.Label className={cn("px-2.5 py-1.5 text-xs text-fg-subtle", className)} {...p} />,

@@ -4,6 +4,10 @@
 
 /* Design tokens: space-separated RGB so Tailwind alpha modifiers work. */
 @layer base {
+  /* Text colours are chosen so that they reach 4.5:1 (WCAG 1.4.3) on every background they are
+     used on: page (--bg), cards (--surface, --surface-2), hovered rows and menu items
+     (--surface-3), and — for the tone colours — their own 10% tint over those (badges,
+     callouts). web/e2e checks this with axe-core in both themes. */
   /* The sign-in card is always light, so forms inside it use the light tokens in dark mode too. */
   :root, .ck-card {
     --bg: 240 240 240;
@@ -14,14 +18,14 @@
     --line-strong: 184 187 190;
     --fg: 21 21 21;
     --fg-muted: 79 82 85;
-    --fg-subtle: 106 110 115;
-    --brand: 0 102 204;
+    --fg-subtle: 99 103 108;
+    --brand: 0 91 184;
     --brand-solid: 0 102 204;
     --on-brand: 255 255 255;
-    --ok: 62 134 53;
+    --ok: 39 104 33;
     --warn: 121 86 0;
-    --danger: 201 25 11;
-    --info: 0 102 204;
+    --danger: 184 23 10;
+    --info: 0 91 184;
     --chart-1: 0 102 204;
     --chart-2: 0 125 114;
     --chart-3: 240 171 0;
@@ -39,13 +43,13 @@
     --line-strong: 84 88 92;
     --fg: 240 240 240;
     --fg-muted: 184 187 190;
-    --fg-subtle: 143 147 151;
+    --fg-subtle: 152 156 160;
     --brand: 77 171 247;
     --brand-solid: 43 154 243;
     --on-brand: 21 21 21;
     --ok: 135 187 98;
     --warn: 246 190 0;
-    --danger: 255 116 104;
+    --danger: 255 133 122;
     --info: 77 171 247;
     --chart-1: 77 171 247;
     --chart-2: 76 201 190;

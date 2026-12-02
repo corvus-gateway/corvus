@@ -369,7 +369,7 @@ function GeoipCard({ geo }: { geo: Resource<GeoipStatus> }) {
               </>)}
         {sub.error != null && !(sub.error instanceof ApiError && sub.error.status === 403) && <ErrorBox error={sub.error} />}
         <p className="text-xs text-fg-subtle">
-          <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="text-brand underline-offset-2 hover:underline">IP geolocation by DB-IP</a>
+          <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="text-brand underline underline-offset-2">IP geolocation by DB-IP</a>
           <span> · CC BY 4.0</span>
         </p>
       </div>

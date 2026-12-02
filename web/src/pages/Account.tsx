@@ -113,7 +113,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
             <ol className="space-y-5 text-sm">
               <li className="flex gap-3"><Step n={1} /><div className="flex-1"><div className="font-medium">{t("mfaStep1")}</div>
                 <div className="mt-3 flex flex-col items-center gap-3 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center">
-                  <img src={wizard.setup.qr_png} alt="MFA QR code" width={168} height={168} className="h-[168px] w-[168px] [image-rendering:pixelated]" />
+                  <img src={wizard.setup.qr_png} alt={t("mfaQrAlt")} width={168} height={168} className="h-[168px] w-[168px] [image-rendering:pixelated]" />
                   <div className="min-w-0 flex-1 text-xs text-neutral-600"><div className="mb-1 font-medium text-neutral-800">{t("mfaManualKey")}</div>
                     <code className="block break-all rounded bg-neutral-100 px-2 py-1.5 font-mono text-[11px] text-neutral-800">{wizard.setup.secret}</code>
                     <button type="button" onClick={async () => { if (await copyText(wizard.setup.secret)) toast.success(t("copied")); }} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"><Copy className="h-3 w-3" />{t("copy")}</button></div>

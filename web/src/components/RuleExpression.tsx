@@ -9,7 +9,7 @@ import {
 import { isIpOrCidr, isListRef } from "../lib/ip";
 import { cn } from "../lib/utils";
 import { Button, IconButton } from "./ui/button";
-import { Input, Select, TagInput } from "./ui/form";
+import { Input, Select, TagInput, radioKeys } from "./ui/form";
 import { ChipToggles, MultiPicker } from "./ui/picker";
 
 /** Cloudflare-style expression builder over a flat row list (AND within a group, OR between groups). */
@@ -64,12 +64,13 @@ function Connector({ index, rows, onChange, or, disabled }: { index: number; row
   const { t } = useI18n();
   const set = (v: boolean) => onChange(rows.map((r, j) => (j === index ? { ...r, or: v } : r)));
   const isOr = !!or;
+  const keys = radioKeys<boolean>([false, true], isOr, set);
   return (
     <div className={cn("flex items-center gap-2", isOr ? "py-0.5" : "py-2")}>
       <span aria-hidden className="h-px flex-1 bg-line" />
-      <div role="radiogroup" aria-label={t("connector")} className="inline-flex overflow-hidden rounded-[3px] border border-line-strong bg-surface text-2xs font-semibold">
+      <div role="radiogroup" aria-label={t("connector")} onKeyDown={disabled ? undefined : keys.onKeyDown} className="inline-flex overflow-hidden rounded-[3px] border border-line-strong bg-surface text-2xs font-semibold">
         {([false, true] as const).map((v) => (
-          <button key={String(v)} type="button" role="radio" aria-checked={isOr === v} disabled={disabled} onClick={() => isOr !== v && set(v)}
+          <button key={String(v)} type="button" role="radio" aria-checked={isOr === v} disabled={disabled} tabIndex={keys.tabIndex(v)} onClick={() => isOr !== v && set(v)}
             className={cn("px-2.5 py-1 transition-colors disabled:cursor-default",
               isOr === v ? (v ? "bg-warn/15 text-warn" : "bg-brand-solid text-on-brand") : "text-fg-subtle hover:bg-surface-2 hover:text-fg")}>
             {v ? t("connOr") : t("connAnd")}

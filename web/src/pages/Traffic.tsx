@@ -8,7 +8,7 @@ import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../compo
 import { Button } from "../components/ui/button";
 import { Badge, Card, CardHeader, ComingSoon, EmptyState, Skeleton, TableSkeleton, type Tone } from "../components/ui/display";
 import { SearchInput, Segmented, Select, Switch } from "../components/ui/form";
-import { Table, THead, Td, Th, Tr, clickableRow } from "../components/ui/table";
+import { RowButton, Table, THead, Td, Th, Tr, clickableRow } from "../components/ui/table";
 import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource } from "../hooks/useResource";
 import { useI18n, type Key } from "../i18n";
@@ -121,11 +121,11 @@ function Overview({ qs, filtered, poll, summary, loading, error, hosts, hostsLoa
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader icon={Activity} title={t("requestsByStatus")} description={t("perStep", { s: step })} actions={<ChartLegend series={statusSeries} />} />
-          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart points={statusPts} series={statusSeries} format={fmtCompact} empty={t("noTrafficYet")} />}</div>
+          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart label={t("requestsByStatus")} points={statusPts} series={statusSeries} format={fmtCompact} empty={t("noTrafficYet")} />}</div>
         </Card>
         <Card>
           <CardHeader icon={TimerReset} title={t("latency")} description={t("latencyDesc")} actions={<ChartLegend series={latSeries} />} />
-          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart mode="lines" points={latPts} series={latSeries} format={(n) => fmtMs(n)} empty={t("noTrafficYet")} />}</div>
+          <div className="px-4 pb-4">{ts.loading ? <Skeleton className="h-[220px]" /> : <TimeChart label={t("latency")} mode="lines" points={latPts} series={latSeries} format={(n) => fmtMs(n)} empty={t("noTrafficYet")} />}</div>
         </Card>
       </div>
 
@@ -140,7 +140,7 @@ function Overview({ qs, filtered, poll, summary, loading, error, hosts, hostsLoa
                   const er = h.requests ? (h.s5xx / h.requests) * 100 : 0;
                   return (
                     <Tr key={h.host} {...clickableRow(() => onHost(h.host))}>
-                      <Td className="font-medium">{h.host}</Td>
+                      <Td className="font-medium"><RowButton onClick={() => onHost(h.host)} className="hover:underline">{h.host}</RowButton></Td>
                       <Td className="num text-right">{fmtNum(h.requests)}</Td>
                       <Td className="num hidden text-right text-fg-muted sm:table-cell">{fmtNum(h.rps, 1)}</Td>
                       <Td className={cn("num text-right", er >= 5 ? "text-danger" : er >= 1 ? "text-warn" : "text-fg-muted")}>{er.toFixed(2)}%</Td>
@@ -210,7 +210,7 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
     <Card>
       <Toolbar>
         <SearchInput className="w-full sm:w-72" value={q} onChange={setQ} placeholder={t("searchLogs")} />
-        <div className="w-32"><Select aria-label={t("statusCode")} value={status} onChange={(e) => setStatus(e.target.value)} className="!h-8">{STATUS_FILTERS.map((s) => <option key={s} value={s}>{s || t("allStatus")}</option>)}</Select></div>
+        <div className="w-32"><Select aria-label={t("status")} value={status} onChange={(e) => setStatus(e.target.value)} className="!h-8">{STATUS_FILTERS.map((s) => <option key={s} value={s}>{s || t("allStatus")}</option>)}</Select></div>
         <div className="w-28"><Select aria-label={t("rows")} value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="!h-8">{[100, 200, 500, 1000].map((n) => <option key={n} value={n}>{t("lastN", { n })}</option>)}</Select></div>
         <div className="ml-auto flex items-center gap-2">
           <span className="text-xs text-fg-subtle num">{t("nItems", { n: items.length })}</span>
@@ -231,8 +231,8 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
               const isOpen = open === id;
               return (
               <Fragment key={i}>
-              <Tr aria-expanded={isOpen} {...clickableRow(() => setOpen(isOpen ? "" : id))}>
-                <Td className="whitespace-nowrap font-mono text-xs text-fg-muted" title={fmtDateTime(toMs(l.ts), lang)}>{fmtClock(toMs(l.ts))}</Td>
+              <Tr {...clickableRow(() => setOpen(isOpen ? "" : id))}>
+                <Td className="whitespace-nowrap font-mono text-xs text-fg-muted" title={fmtDateTime(toMs(l.ts), lang)}><RowButton expanded={isOpen} onClick={() => setOpen(isOpen ? "" : id)}>{fmtClock(toMs(l.ts))}<span className="sr-only"> {t("details")}</span></RowButton></Td>
                 <Td className="max-w-[28rem]"><div className="flex items-baseline gap-1"><span className={methodCls}>{l.method}</span><span className="truncate font-mono text-xs" title={l.path}>{l.path}</span></div><div className="text-xs text-fg-subtle">{l.host}</div></Td>
                 <Td><Badge tone={statusTone(l.status)}>{l.status}</Badge></Td>
                 <Td className={cn("num hidden text-right sm:table-cell", l.rt_ms > 1000 ? "text-warn" : "text-fg-muted")}>{fmtMs(l.rt_ms)}</Td>

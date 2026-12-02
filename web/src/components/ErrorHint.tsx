@@ -108,7 +108,7 @@ export function ErrorHint({ code, className }: { code?: string; className?: stri
       <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
       <span>
         {t(h.key)}{" "}
-        <a href={hintLink(code, lang)!} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-brand underline-offset-2 hover:underline">{t("hintHowToFix")} →</a>
+        <a href={hintLink(code, lang)!} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-brand underline underline-offset-2">{t("hintHowToFix")} →</a>
       </span>
     </div>
   );

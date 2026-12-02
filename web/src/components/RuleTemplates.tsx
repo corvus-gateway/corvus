@@ -169,8 +169,8 @@ export function ManagedRulesCard() {
                   </form>
                   <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void onUpload(); }}>
                     <p className="text-xs text-fg-subtle">{t("mrUploadHint")}</p>
-                    <Field label={t("mrBundleFile")}><input type="file" accept=".json,application/json" onChange={(e) => setBundle(e.target.files?.[0] ?? null)} className="block w-full text-xs" /></Field>
-                    <Field label={t("mrSigFile")}><input type="file" accept=".sig,text/plain" onChange={(e) => setSig(e.target.files?.[0] ?? null)} className="block w-full text-xs" /></Field>
+                    <Field label={t("mrBundleFile")}><input type="file" aria-label={t("mrBundleFile")} accept=".json,application/json" onChange={(e) => setBundle(e.target.files?.[0] ?? null)} className="block w-full text-xs" /></Field>
+                    <Field label={t("mrSigFile")}><input type="file" aria-label={t("mrSigFile")} accept=".sig,text/plain" onChange={(e) => setSig(e.target.files?.[0] ?? null)} className="block w-full text-xs" /></Field>
                     {upload.error != null && <ErrorBox error={upload.error} />}
                     <Button type="submit" size="sm" loading={upload.busy} disabled={!bundle || !sig}><FileUp className="h-3.5 w-3.5" />{t("mrUpload")}</Button>
                   </form>
