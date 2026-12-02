@@ -122,6 +122,7 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
   /** Values may contain spaces/commas: only Enter, blur and pasted newlines commit. */
   lineMode?: boolean; renderChip?: (v: string) => ReactNode; disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState("");
   const aria = useFieldAria(invalid);
   invalid = !!aria["aria-invalid"];
@@ -147,7 +148,7 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
         <span key={v} className={cn("group inline-flex items-center gap-1 rounded-[3px] border border-line bg-surface-2 py-0.5 pl-2 pr-1 font-mono text-xs text-fg",
           validate && !validate(v) && "border-danger/50 text-danger")}>
           {renderChip ? renderChip(v) : v}
-          {!disabled && <button type="button" aria-label={`remove ${v}`} onClick={() => onChange(value.filter((x) => x !== v))}
+          {!disabled && <button type="button" aria-label={`${t("remove")}: ${v}`} onClick={() => onChange(value.filter((x) => x !== v))}
             className="grid h-4 w-4 place-items-center rounded text-fg-subtle hover:bg-surface-3 hover:text-fg"><X className="h-3 w-3" /></button>}
         </span>
       ))}

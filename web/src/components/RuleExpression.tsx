@@ -82,12 +82,13 @@ function Connector({ index, rows, onChange, or, disabled }: { index: number; row
 }
 
 function ListChips({ refs, lists, disabled, onRemove }: { refs: string[]; lists: IpList[] | null; disabled?: boolean; onRemove: (ref: string) => void }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap gap-1.5">
       {refs.map((r) => (
         <span key={r} className="inline-flex items-center gap-1 rounded-[3px] border border-brand/30 bg-brand/10 py-0.5 pl-2 pr-1 text-xs text-brand">
           <ListChecks className="h-3 w-3" aria-hidden />${listName(r, lists)}
-          {!disabled && <button type="button" aria-label={`remove ${listName(r, lists)}`} onClick={() => onRemove(r)}
+          {!disabled && <button type="button" aria-label={`${t("remove")}: ${listName(r, lists)}`} onClick={() => onRemove(r)}
             className="grid h-4 w-4 place-items-center rounded hover:bg-brand/15"><X className="h-3 w-3" /></button>}
         </span>
       ))}
