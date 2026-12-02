@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -269,19 +268,6 @@ type ListFeeds interface {
 	Kick(id int64)
 }
 
-// decodeLarge is decode with a larger body limit (IP lists edited in the console may
-// hold 50,000 entries; lists fed from a URL are never sent whole).
-func decodeLarge(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "invalid JSON body: "+err.Error())
-		return false
-	}
-	return true
-}
-
 func (s *Server) listIPLists(w http.ResponseWriter, r *http.Request) {
 	list, err := s.Store.ListIPLists(r.Context())
 	if err != nil {
@@ -294,7 +280,9 @@ func (s *Server) listIPLists(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) saveIPList(w http.ResponseWriter, r *http.Request, id int64) {
 	var in ipListInput
-	if !decodeLarge(w, r, &in) {
+	// larger than decode's limit: IP lists edited in the console may hold 50,000
+	// entries (lists fed from a URL are never sent whole)
+	if !decodeLimit(w, r, &in, 4<<20) {
 		return
 	}
 	l := &store.IPList{ID: id, Name: in.Name, Description: in.Description, Kind: in.Kind, Items: in.Items,

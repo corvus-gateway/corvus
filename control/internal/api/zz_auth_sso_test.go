@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -28,7 +27,7 @@ func zaSSOSettings(t *testing.T, e *ssoEnv, mutate func(*sso.Settings)) {
 		t.Fatal(err)
 	}
 	mutate(&c)
-	if err := e.s.Store.SetMeta(ctx, sso.MetaKey, string(mustJSON(c))); err != nil {
+	if err := e.s.Store.SetMeta(ctx, sso.MetaKey, w2s(c)); err != nil {
 		t.Fatal(err)
 	}
 	e.s.ssoRT.invalidate()
@@ -294,7 +293,7 @@ func TestZZSSOSettingsEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := func(method, path string, body any, raw ...string) (int, map[string]any) {
-		var rd io.Reader = bytes.NewReader(mustJSON(body))
+		var rd io.Reader = strings.NewReader(w2s(body))
 		if body == nil {
 			rd = http.NoBody
 		}

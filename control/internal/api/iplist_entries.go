@@ -48,6 +48,14 @@ type listEntries struct {
 	Missing   bool     `json:"missing,omitempty"`
 }
 
+// listCheck is the answer of ipListCheck (fields in JSON key order).
+type listCheck struct {
+	IP      string `json:"ip"`
+	Match   bool   `json:"match"`
+	Missing bool   `json:"missing,omitempty"`
+	Range   string `json:"range,omitempty"` // the matching range
+}
+
 // ipListEntries returns the first entries of a list (?limit=, at most 1000). For a
 // file-backed list they are its merged ranges (an address, a CIDR or "first-last").
 func (s *Server) ipListEntries(w http.ResponseWriter, r *http.Request) {
@@ -112,20 +120,18 @@ func (s *Server) ipListCheck(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "conflict", "not an IP address list")
 		return
 	}
-	res := map[string]any{"ip": addr.String(), "match": false}
-	var match bool
-	var rng string
+	res := listCheck{IP: addr.String()}
 	if l.DataHash == "" {
 		set, err := ipset.FromEntries(l.Items)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		match, rng = set.Contains(addr)
+		res.Match, res.Range = set.Contains(addr)
 	} else {
 		f, err := s.listDir().Open(l.DataHash)
 		if errors.Is(err, ipset.ErrMissing) {
-			res["missing"] = true
+			res.Missing = true
 			writeJSON(w, 200, res)
 			return
 		}
@@ -134,14 +140,10 @@ func (s *Server) ipListCheck(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer f.Close()
-		if match, rng, err = f.Contains(addr); err != nil {
+		if res.Match, res.Range, err = f.Contains(addr); err != nil {
 			fail(w, err)
 			return
 		}
-	}
-	res["match"] = match
-	if match {
-		res["range"] = rng
 	}
 	writeJSON(w, 200, res)
 }

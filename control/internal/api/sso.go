@@ -321,7 +321,8 @@ func (s *Server) putSSOSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.Store.SetMeta(ctx, sso.MetaKey, string(mustJSON(c))); err != nil {
+	raw, _ := json.Marshal(c)
+	if err := s.Store.SetMeta(ctx, sso.MetaKey, string(raw)); err != nil {
 		fail(w, err)
 		return
 	}
@@ -345,11 +346,6 @@ func (s *Server) testSSODiscovery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "discovery": d})
-}
-
-func mustJSON(v any) []byte {
-	b, _ := json.Marshal(v)
-	return b
 }
 
 func trimMsg(s string) string {
@@ -504,7 +500,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		s.ssoFail(w, r, "token_invalid", "", map[string]any{"error": "missing or oversized subject"})
 		return
 	}
-	if cl.Email == "" || !strings.Contains(cl.Email, "@") {
+	if !strings.Contains(cl.Email, "@") {
 		s.ssoFail(w, r, "no_email", "", detail)
 		return
 	}
@@ -521,10 +517,13 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		s.ssoFail(w, r, "no_role", cl.Email, detail)
 		return
 	}
-	u, provisioned, code := s.ssoUser(ctx, c, cl, idt.Subject, role, detail)
+	u, provisioned, linked, code := s.ssoUser(ctx, c, cl, idt.Subject, role)
 	if code != "" {
 		s.ssoFail(w, r, code, cl.Email, detail)
 		return
+	}
+	if linked {
+		detail["linked"] = true
 	}
 	if u.Disabled {
 		s.ssoFail(w, r, "user_disabled", u.Email, detail)
@@ -581,54 +580,54 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 //     user is not linked to another account at the same issuer;
 //   - otherwise, with auto-provisioning, a new user is created and linked.
 //
-// On failure it returns the sso_error code.
-func (s *Server) ssoUser(ctx context.Context, c sso.Settings, cl sso.Claims, sub, role string, detail map[string]any) (u *store.User, provisioned bool, code string) {
+// linked reports that an existing user was linked on this sign-in. On failure it
+// returns the sso_error code.
+func (s *Server) ssoUser(ctx context.Context, c sso.Settings, cl sso.Claims, sub, role string) (u *store.User, provisioned, linked bool, code string) {
 	u, err := s.Store.UserByIdentity(ctx, c.Issuer, sub)
 	if err == nil {
-		return u, false, ""
+		return u, false, false, ""
 	}
 	if !errors.Is(err, store.ErrNotFound) {
 		slog.Error("sso user lookup failed", "err", err)
-		return nil, false, "internal"
+		return nil, false, false, "internal"
 	}
 	u, err = s.Store.UserByEmail(ctx, cl.Email)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		if !c.AutoProvision {
-			return nil, false, "not_provisioned"
+			return nil, false, false, "not_provisioned"
 		}
 		u, err = s.provisionSSOUser(ctx, c.Issuer, sub, cl, role)
 		if errors.Is(err, errSSOLinkConflict) {
-			return nil, false, "link_conflict"
+			return nil, false, false, "link_conflict"
 		}
 		if err != nil {
 			slog.Error("sso provisioning failed", "err", err)
-			return nil, false, "internal"
+			return nil, false, false, "internal"
 		}
-		return u, true, ""
+		return u, true, false, ""
 	case err != nil:
 		slog.Error("sso user lookup failed", "err", err)
-		return nil, false, "internal"
+		return nil, false, false, "internal"
 	}
 	// An existing user who has not signed in with this IdP account before.
 	if _, err := s.Store.IdentitySubject(ctx, u.ID, c.Issuer); err == nil {
-		return nil, false, "link_conflict" // linked to a different account at this issuer
+		return nil, false, false, "link_conflict" // linked to a different account at this issuer
 	} else if !errors.Is(err, store.ErrNotFound) {
 		slog.Error("sso link lookup failed", "err", err)
-		return nil, false, "internal"
+		return nil, false, false, "internal"
 	}
 	if !c.EmailVerified(cl) {
-		return nil, false, "link_unverified"
+		return nil, false, false, "link_unverified"
 	}
 	if err := s.Store.LinkIdentity(ctx, u.ID, c.Issuer, sub); err != nil {
 		if store.IsUnique(err) { // a concurrent sign-in linked the user or the account
-			return nil, false, "link_conflict"
+			return nil, false, false, "link_conflict"
 		}
 		slog.Error("sso link failed", "err", err)
-		return nil, false, "internal"
+		return nil, false, false, "internal"
 	}
-	detail["linked"] = true
-	return u, false, ""
+	return u, false, true, ""
 }
 
 var errSSOLinkConflict = errors.New("sso: email already used by another identity")

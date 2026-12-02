@@ -364,32 +364,38 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func writeErr(w http.ResponseWriter, code int, kind, msg string) {
-	writeJSON(w, code, map[string]any{"error": kind, "message": msg})
+// apiError is the body of an error response (fields in JSON key order). Hint is a
+// code (internal/hints) the console turns into an actionable sentence.
+type apiError struct {
+	Error     string          `json:"error"`
+	Fields    validate.Errors `json:"fields,omitempty"`
+	Hint      string          `json:"hint,omitempty"`
+	Message   string          `json:"message"`
+	VersionID int64           `json:"version_id,omitempty"`
 }
 
-// writeErrHint is writeErr with a hint code (internal/hints) the console turns into
-// an actionable sentence; an empty hint is omitted.
+func writeErr(w http.ResponseWriter, code int, kind, msg string) {
+	writeErrHint(w, code, kind, msg, "")
+}
+
+// writeErrHint is writeErr with a hint code; an empty hint is omitted.
 func writeErrHint(w http.ResponseWriter, code int, kind, msg, hint string) {
-	m := map[string]any{"error": kind, "message": msg}
-	if hint != "" {
-		m["hint"] = hint
-	}
-	writeJSON(w, code, m)
+	writeJSON(w, code, apiError{Error: kind, Message: msg, Hint: hint})
 }
 
 // failFieldHint reports a validation error on one field together with a hint code.
 func failFieldHint(w http.ResponseWriter, field, code, msg, hint string) {
 	verr := validate.Errors{{Field: field, Code: code, Message: msg}}
-	m := map[string]any{"error": "validation", "message": verr.Error(), "fields": verr}
-	if hint != "" {
-		m["hint"] = hint
-	}
-	writeJSON(w, http.StatusUnprocessableEntity, m)
+	writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation", Message: verr.Error(), Fields: verr, Hint: hint})
 }
 
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return decodeLimit(w, r, v, 1<<20)
+}
+
+// decodeLimit is decode with its own body limit in bytes.
+func decodeLimit(w http.ResponseWriter, r *http.Request, v any, max int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, max)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
@@ -423,14 +429,11 @@ func fail(w http.ResponseWriter, err error) {
 			"hint": hints.Deploy(terr.Output)})
 	case errors.As(err, &naerr):
 		// nginx -t passed but the reload did not take effect (e.g. a port already in use)
-		m := map[string]any{"error": "reload_rejected", "message": naerr.Error()}
-		if h := hints.Reload(naerr.Error()); h != "" {
-			m["hint"] = h
+		e := apiError{Error: "reload_rejected", Message: naerr.Error(), Hint: hints.Reload(naerr.Error())}
+		if rerr := (*deploy.ReloadError)(nil); errors.As(err, &rerr) {
+			e.VersionID = rerr.VersionID
 		}
-		if rerr := (*deploy.ReloadError)(nil); errors.As(err, &rerr) && rerr.VersionID != 0 {
-			m["version_id"] = rerr.VersionID
-		}
-		writeJSON(w, http.StatusUnprocessableEntity, m)
+		writeJSON(w, http.StatusUnprocessableEntity, e)
 	case errors.As(err, &cerr):
 		writeErr(w, http.StatusConflict, "conflict", cerr.Error())
 	case errors.Is(err, store.ErrNotFound):

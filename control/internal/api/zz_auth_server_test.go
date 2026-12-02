@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -247,7 +248,10 @@ func TestZZPasswordChange(t *testing.T) {
 	}
 }
 
-func w2s(v any) string { return string(mustJSON(v)) }
+func w2s(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
 
 func TestZZCSRFAndHeaders(t *testing.T) {
 	e := newFullEnv(t)

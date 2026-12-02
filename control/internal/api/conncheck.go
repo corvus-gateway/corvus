@@ -74,19 +74,15 @@ func (s *Server) checkConnection(w http.ResponseWriter, r *http.Request) {
 		targets = append(targets, store.Target{ForwardHost: el.ForwardHost, ForwardPort: el.ForwardPort})
 		fields = append(fields, fmt.Sprintf("extra_targets[%d].forward_host", i))
 	}
-	key := "conncheck:" + clientIP(r)
-	if u := userFrom(r); u != nil {
-		key = "conncheck:user:" + strconv.FormatInt(u.ID, 10)
-	}
-	if !s.connLimit.Allow(key) {
+	if !s.connLimit.Allow("conncheck:user:" + strconv.FormatInt(userFrom(r).ID, 10)) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many connection checks, try again in a minute")
 		return
 	}
 
 	// Corvus's own loopback services are refused when saving, so they aren't probed either.
 	internal := func(field, why string) {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "validation", "message": why,
-			"fields": validate.Errors{{Field: field, Code: "internal", Message: why}}})
+		writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation", Message: why,
+			Fields: validate.Errors{{Field: field, Code: "internal", Message: why}}})
 	}
 	check := make([]conncheck.Target, len(targets))
 	for i, t := range targets {

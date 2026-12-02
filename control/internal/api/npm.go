@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -141,15 +142,19 @@ func (s *Server) npmPreview(w http.ResponseWriter, r *http.Request) {
 }
 
 func selected(ids []int64, id int64) bool {
-	if ids == nil {
-		return true // nothing specified = everything
-	}
-	for _, v := range ids {
-		if v == id {
-			return true
-		}
-	}
-	return false
+	return ids == nil || slices.Contains(ids, id) // nothing specified = everything
+}
+
+// importCounts is what an import created, for the response and the audit log (fields
+// in JSON key order).
+type importCounts struct {
+	AccessLists      int `json:"access_lists"`
+	Certificates     int `json:"certificates"`
+	ProxyHosts       int `json:"proxy_hosts"`
+	RedirectionHosts int `json:"redirection_hosts"`
+	SecurityRules    int `json:"security_rules,omitempty"`
+	Streams          int `json:"streams"`
+	UnknownHosts     int `json:"unknown_hosts,omitempty"`
 }
 
 type skipped struct {
@@ -165,7 +170,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var skips []skipped
-	counts := map[string]int{"proxy_hosts": 0, "redirection_hosts": 0, "streams": 0, "certificates": 0, "access_lists": 0}
+	var counts importCounts
 	type pendingFiles struct {
 		id        int64
 		cert, key []byte
@@ -218,7 +223,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 			}
 			certMap[c.NPMID] = xc.ID
 			files = append(files, pendingFiles{xc.ID, c.CertPEM, c.KeyPEM})
-			counts["certificates"]++
+			counts.Certificates++
 		}
 		// Files must exist before the configuration is tested.
 		for _, f := range files {
@@ -271,7 +276,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 				skips = append(skips, skipped{"access_list", a.NPMID, err.Error()})
 				continue
 			}
-			if len(xa.Allow) > 0 && !contains(xa.Deny, "all") {
+			if len(xa.Allow) > 0 && !slices.Contains(xa.Deny, "all") {
 				xa.Deny = append(xa.Deny, "all") // NPM appends "deny all" after client rules
 			}
 			for _, u := range a.Users {
@@ -295,7 +300,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 			}
 			names[xa.Name] = true
 			aclMap[a.NPMID] = xa.ID
-			counts["access_lists"]++
+			counts.AccessLists++
 		}
 
 		for _, h := range snap.ProxyHosts {
@@ -339,7 +344,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 			if ir := ipRules[h.AccessListID]; ir != nil {
 				ir.hosts = append(ir.hosts, xh.ID)
 			}
-			counts["proxy_hosts"]++
+			counts.ProxyHosts++
 		}
 		for _, h := range snap.Redirects {
 			if !selected(in.RedirectIDs, h.NPMID) {
@@ -357,7 +362,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 			if err := tx.SaveRedirectionHost(ctx, xh); err != nil {
 				return err
 			}
-			counts["redirection_hosts"]++
+			counts.RedirectionHosts++
 		}
 		for _, h := range snap.Streams {
 			if !selected(in.StreamIDs, h.NPMID) {
@@ -375,7 +380,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 			if err := tx.SaveStream(ctx, xs); err != nil {
 				return err
 			}
-			counts["streams"]++
+			counts.Streams++
 		}
 		for _, ir := range ipRules {
 			if len(ir.hosts) == 0 {
@@ -386,14 +391,14 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 				if err := tx.SaveSecurityRule(ctx, &rule); err != nil {
 					return err
 				}
-				counts["security_rules"]++
+				counts.SecurityRules++
 			}
 		}
 		if snap.UnknownHosts != nil && (in.UnknownHosts == nil || *in.UnknownHosts) {
 			if err := tx.SetUnknownHosts(ctx, *snap.UnknownHosts); err != nil {
 				return err
 			}
-			counts["unknown_hosts"]++
+			counts.UnknownHosts++
 		}
 		return nil
 	})
@@ -435,15 +440,6 @@ func npmStream(h npmimport.Stream, certMap map[int64]int64) *store.Stream {
 		xs.CertificateID = &id
 	}
 	return xs
-}
-
-func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // npmPolicyName turns an NPM access list name into a valid Corvus policy name (letters,

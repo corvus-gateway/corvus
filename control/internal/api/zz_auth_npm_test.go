@@ -328,7 +328,4 @@ func TestZZNPMNames(t *testing.T) {
 	if !selected(nil, 5) || selected([]int64{}, 5) || !selected([]int64{1, 5}, 5) || selected([]int64{1}, 5) {
 		t.Error("selected")
 	}
-	if contains([]string{"a"}, "b") || !contains([]string{"a", "all"}, "all") {
-		t.Error("contains")
-	}
 }

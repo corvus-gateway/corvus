@@ -497,15 +497,12 @@ func (s *Server) trafficLogs(w http.ResponseWriter, r *http.Request) {
 var logViews sync.Map // user id → time of the last audited log view
 
 func (s *Server) firstLogView(r *http.Request) bool {
-	u := userFrom(r)
-	if u == nil {
-		return true
-	}
+	id := userFrom(r).ID
 	now := time.Now()
-	if last, ok := logViews.Load(u.ID); ok && now.Sub(last.(time.Time)) < 10*time.Minute {
+	if last, ok := logViews.Load(id); ok && now.Sub(last.(time.Time)) < 10*time.Minute {
 		return false
 	}
-	logViews.Store(u.ID, now)
+	logViews.Store(id, now)
 	return true
 }
 

@@ -136,16 +136,6 @@ type proxyHostInput struct {
 	CertificateRequest *certRequest `json:"certificate_request"`
 }
 
-// requestCertificate creates a pending ACME certificate for h inside tx.
-func (s *Server) requestCertificate(r *http.Request, tx *store.Store, h *store.ProxyHost, req *certRequest) (*store.Certificate, *store.DNSCredential, error) {
-	c, created, err := s.orderCertificate(r, tx, h.Domains, req)
-	if err != nil {
-		return nil, nil, err
-	}
-	h.CertificateID = &c.ID
-	return c, created, nil
-}
-
 // orderCertificate creates a pending ACME certificate for domains inside tx (and the
 // DNS credential entered with it, which is returned when one was created).
 func (s *Server) orderCertificate(r *http.Request, tx *store.Store, hostDomains []string, req *certRequest) (*store.Certificate, *store.DNSCredential, error) {
@@ -360,9 +350,10 @@ func (s *Server) createProxyHost(w http.ResponseWriter, r *http.Request) {
 	v, err := s.Deployer.Apply(r.Context(), userID(r), "create proxy host "+strings.Join(in.Domains, ","), func(tx *store.Store) error {
 		if in.CertificateRequest != nil {
 			var err error
-			if cert, newCred, err = s.requestCertificate(r, tx, h, in.CertificateRequest); err != nil {
+			if cert, newCred, err = s.orderCertificate(r, tx, h.Domains, in.CertificateRequest); err != nil {
 				return err
 			}
+			h.CertificateID = &cert.ID
 		}
 		if in.BasicAuth != nil {
 			h.AccessListID = nil
@@ -421,9 +412,10 @@ func (s *Server) updateProxyHost(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if in.CertificateRequest != nil {
-			if cert, newCred, err = s.requestCertificate(r, tx, h, in.CertificateRequest); err != nil {
+			if cert, newCred, err = s.orderCertificate(r, tx, h.Domains, in.CertificateRequest); err != nil {
 				return err
 			}
+			h.CertificateID = &cert.ID
 		}
 		if in.BasicAuth != nil {
 			h.AccessListID = before.AccessListID // replaced by applyBasicAuth below
