@@ -2,8 +2,10 @@ import { localeTag, numberLocale, type Lang } from "../i18n";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toMs, fmtNum as fmtNumIn, fmtCompact as fmtCompactIn } from "./units";
+import { relTimeIn } from "./time";
 
 export { toMs, fmtBytes, fmtMs, fmtUptime } from "./units";
+export { daysUntil } from "./time";
 
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 
@@ -16,16 +18,7 @@ export function fmtCompact(n: number | null | undefined): string {
 }
 
 export function relTime(iso: string | undefined, lang: Lang): string {
-  if (!iso) return "–";
-  const diff = (Date.now() - Date.parse(iso)) / 1000;
-  const rtf = new Intl.RelativeTimeFormat(localeTag(lang), { numeric: "auto" });
-  const abs = Math.abs(diff);
-  const sign = diff > 0 ? -1 : 1;
-  if (abs < 45) return rtf.format(0, "second");
-  if (abs < 3600) return rtf.format(sign * Math.round(abs / 60), "minute");
-  if (abs < 86400) return rtf.format(sign * Math.round(abs / 3600), "hour");
-  if (abs < 86400 * 30) return rtf.format(sign * Math.round(abs / 86400), "day");
-  return new Date(iso).toLocaleDateString(localeTag(lang));
+  return relTimeIn(iso, localeTag(lang), Date.now());
 }
 
 export function fmtDateTime(iso: string | number | undefined, lang: Lang): string {
@@ -33,12 +26,6 @@ export function fmtDateTime(iso: string | number | undefined, lang: Lang): strin
   const d = typeof iso === "number" ? new Date(toMs(iso)) : new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
   return d.toLocaleString(localeTag(lang), { dateStyle: "medium", timeStyle: "medium" });
-}
-
-export function daysUntil(iso: string | undefined): number | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? null : Math.floor((t - Date.now()) / 86400000);
 }
 
 export function download(name: string, content: string | Blob, type = "text/plain") {
