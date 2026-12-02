@@ -105,7 +105,7 @@ test("alerts: channel, detection rules, history", async ({ page, a11y }) => {
   await page.getByRole("combobox", { name: "Severity" }).first().selectOption({ index: 0 });
   await page.getByRole("main").getByRole("switch").first().click();
   await page.getByRole("main").getByRole("switch").first().click();
-  const cooldown = page.getByLabel(/Cooldown|Repeat/i).first();
+  const cooldown = page.getByRole("spinbutton", { name: /Cooldown|Repeat/i }).first();
   if (await cooldown.count()) await cooldown.fill("600");
   await page.getByRole("button", { name: /Save/ }).last().click();
   await expectToast(page, /./);

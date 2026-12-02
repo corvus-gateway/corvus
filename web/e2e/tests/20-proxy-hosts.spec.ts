@@ -97,6 +97,7 @@ test("every option of the proxy host form is operable and labelled", async ({ pa
   const addLoc = d.getByRole("button", { name: /Add location/i });
   if (await addLoc.count()) {
     await addLoc.first().click();
+    await d.getByLabel("Host / IP").last().fill("10.0.0.8"); // the location's own upstream
     await snap(page, "proxy-host-location-added");
   }
 
@@ -179,7 +180,8 @@ test("list: search, sort, switch, row menu, edit, delete — all from the keyboa
   await page.keyboard.press("Space");
   await expect(sw).not.toBeChecked();
   await expectToast(page, /./);
-  await page.keyboard.press("Space");
+  await expect(sw).toBeEnabled();
+  await sw.press("Space");
   await expect(sw).toBeChecked();
 
   // row menu

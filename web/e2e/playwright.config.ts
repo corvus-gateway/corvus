@@ -23,6 +23,7 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     locale: "en-US",
     timezoneId: "UTC",
+    reducedMotion: "reduce", // no half-faded elements when axe-core measures contrast
     actionTimeout: 15_000, // a locator that matches nothing fails here, not at the test timeout
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

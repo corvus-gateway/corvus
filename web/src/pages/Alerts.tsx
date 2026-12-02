@@ -182,7 +182,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
               {res.data.map((c) => {
                 const m = kindMeta(c.kind);
                 return (
-                  <Card key={c.id} className={cn("flex flex-col p-4 animate-rise", !c.enabled && "opacity-80")}>
+                  <Card key={c.id} className={cn("flex flex-col p-4 animate-rise", !c.enabled && "bg-surface-2")}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-surface-2"><m.icon className={cn("h-5 w-5", m.color)} aria-hidden /></span>

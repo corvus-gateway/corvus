@@ -58,7 +58,7 @@ export function TemplateSheet({ open, onClose, hosts, lists, onCreated }: {
         {res.loading ? <TableSkeleton cols={2} rows={5} /> : res.error && !res.data ? <ErrorBox error={res.error} /> : (
           <ul className="max-h-[22rem] space-y-2 overflow-y-auto pr-1" role="listbox" aria-label={t("tplSelect")}>
             {(res.data ?? []).map((x) => (
-              <li key={x.id}>
+              <li key={x.id} role="presentation">
                 <button type="button" role="option" aria-selected={sel === x.id} onClick={() => setSel(x.id)}
                   className={cn("w-full rounded-md border px-3 py-2.5 text-left transition", sel === x.id ? "border-brand bg-brand/5" : "border-line hover:border-fg-subtle")}>
                   <div className="flex flex-wrap items-center gap-2">

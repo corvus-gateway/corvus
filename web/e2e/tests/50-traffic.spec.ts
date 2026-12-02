@@ -153,7 +153,8 @@ test("traffic monitor: request logs and events", async ({ page, a11y }) => {
   await page.getByRole("tab", { name: "Request logs" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("main").getByRole("row").nth(1)).toBeVisible();
+  await expect(page.locator("main .skeleton")).toHaveCount(0);
+  await expect(page.getByRole("tabpanel")).toContainText("app.example.com");
   await a11y("traffic-events");
   await snap(page, "traffic-events");
   await page.getByLabel("Event type").selectOption({ index: 3 });

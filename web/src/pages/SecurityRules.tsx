@@ -60,7 +60,7 @@ const actionKey: Record<RuleEventAction, Key> = {
 export function ActionBadge({ action, code }: { action: RuleEventAction; code?: number }) {
   const { t } = useI18n();
   const label = actionKey[action] ? t(actionKey[action]) : action;
-  return <Badge tone={actionTone[action] ?? "neutral"} dot>{label}{action === "block" && code ? <span className="num opacity-80">· {code}</span> : null}</Badge>;
+  return <Badge tone={actionTone[action] ?? "neutral"} dot>{label}{action === "block" && code ? <span className="num">· {code}</span> : null}</Badge>;
 }
 
 const statusLabel = (t: TFn, c: number) => ({ 403: t("sc403"), 401: t("sc401"), 404: t("sc404"), 410: t("sc410"), 429: t("sc429"), 444: t("sc444") } as Record<number, string>)[c] ?? String(c);

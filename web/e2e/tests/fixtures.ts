@@ -45,9 +45,25 @@ export const test = base.extend<{ a11y: A11y }>({
     }
   },
 
+  // A full page load starts the counters again, and the pagehide hand-over above does not
+  // always arrive before the page is gone: read them before every load the test asks for.
+  page: async ({ page }, use) => {
+    const collect = async () => {
+      const json = await page.evaluate(() => JSON.stringify((window as any).__coverage__ ?? null)).catch(() => "null");
+      if (json !== "null") addCoverage(json);
+    };
+    const goto = page.goto.bind(page);
+    const reload = page.reload.bind(page);
+    page.goto = async (...a: Parameters<Page["goto"]>) => { await collect(); return goto(...a); };
+    page.reload = async (...a: Parameters<Page["reload"]>) => { await collect(); return reload(...a); };
+    await use(page);
+  },
+
   a11y: async ({ page }, use, testInfo) => {
     await use(async (screen, o = {}) => {
       for (const theme of o.themes ?? (["light", "dark"] as const)) {
+        // a toast on its way out is half transparent: let it go first
+        await expect(page.locator('[data-sonner-toast][data-removed="true"]')).toHaveCount(0).catch(() => undefined);
         if (o.media) await page.emulateMedia({ colorScheme: theme });
         else await setTheme(page, theme);
         let b = new AxeBuilder({ page }).withTags(TAGS);

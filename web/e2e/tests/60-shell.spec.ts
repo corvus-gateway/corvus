@@ -332,7 +332,7 @@ test.describe("signed out", () => {
     await off.click();
     await a11y("mfa-disable-dialog", { themes: ["light"] });
     await dialog(page).getByLabel("Password").fill(ADMIN.password);
-    await dialog(page).getByLabel("Authenticator or recovery code").fill(totp(secret));
+    await dialog(page).getByLabel("Authenticator or recovery code").fill(codes[1].trim()); // a code is accepted once: the current one was used above
     await dialog(page).getByRole("button", { name: "Turn off two-step verification" }).click();
     await expectToast(page, /./);
     await expect(page.getByRole("button", { name: "Set up two-step verification" })).toBeVisible();
@@ -347,7 +347,7 @@ test.describe("signed out", () => {
     await expect(page.locator("main h1")).toBeVisible();
     // admin-only navigation is not offered
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    await expect(nav.getByRole("link", { name: "Users" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Users", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Proxy hosts" })).toBeVisible();
     for (const path of ["/proxy-hosts", "/redirection-hosts", "/streams", "/waitrooms", "/rate-limits", "/security-rules", "/ip-lists", "/signin-users", "/bans", "/certificates", "/network", "/settings/pages", "/alerts", "/deployments", "/settings/retention", "/traffic", "/account"]) {
       await gotoPage(page, path);
