@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCovParseAndDefaults(t *testing.T) {
@@ -312,6 +314,47 @@ func TestCovNewHTTPClientAndDiscover(t *testing.T) {
 	remote := NewHTTPClient("https://idp.example.com")
 	if _, err := remote.Get("https://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("loopback from a remote client: %v", err)
+	}
+}
+
+// The dial hook is the only check for names and for whatever a name resolves to,
+// so it is driven directly: guardTransport would stop the literals first.
+func TestCovDialGuard(t *testing.T) {
+	dial := func(c *http.Client, addr string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		conn, err := c.Transport.(*guardTransport).base.(*http.Transport).DialContext(ctx, "tcp", addr)
+		if err == nil {
+			_ = conn.Close()
+		}
+		return err
+	}
+	remote := NewHTTPClient("https://idp.example.com")
+	for _, addr := range []string{"127.0.0.1:1", "localhost:1", "169.254.169.254:80", "0.0.0.0:1"} {
+		if err := dial(remote, addr); err == nil || !strings.Contains(err.Error(), "not allowed") {
+			t.Errorf("%s from a remote issuer: %v", addr, err)
+		}
+	}
+	if l, err := net.Listen("tcp6", "[::1]:0"); err != nil {
+		t.Log("no IPv6 here, skipping the IPv6 destinations")
+	} else {
+		_ = l.Close()
+		// a zoned literal, and the metadata address behind NAT64 and 6to4
+		for _, addr := range []string{"[fe80::1%lo]:1", "[64:ff9b::a9fe:a9fe]:80", "[2002:a9fe:a9fe::1]:80", "[::1]:1"} {
+			if err := dial(remote, addr); err == nil || !strings.Contains(err.Error(), "not allowed") {
+				t.Errorf("%s from a remote issuer: %v", addr, err)
+			}
+		}
+	}
+
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	if err := dial(NewHTTPClient("http://localhost:8080"), addr); err != nil {
+		t.Errorf("loopback for a local issuer: %v", err)
+	}
+	if err := dial(remote, addr); err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Errorf("a listening loopback port from a remote issuer: %v", err)
 	}
 }
 
