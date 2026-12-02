@@ -2,10 +2,10 @@ import { localeTag, numberLocale, type Lang } from "../i18n";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toMs, fmtNum as fmtNumIn, fmtCompact as fmtCompactIn } from "./units";
-import { relTime as relTimeIn } from "./time";
+import { relTime as relTimeIn, fmtDateTime as fmtDateTimeIn } from "./time";
 
 export { toMs, fmtBytes, fmtMs, fmtUptime } from "./units";
-export { daysUntil } from "./time";
+export { daysUntil, fmtClock } from "./time";
 
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 
@@ -23,11 +23,9 @@ export function relTime(t: string | number | undefined, lang: Lang): string {
   return relTimeIn(iso, localeTag(lang), Date.now());
 }
 
+/** Exact date and time of an ISO string or a numeric timestamp (seconds or ms, as toMs reads it). */
 export function fmtDateTime(iso: string | number | undefined, lang: Lang): string {
-  if (iso == null || iso === "") return "–";
-  const d = typeof iso === "number" ? new Date(toMs(iso)) : new Date(iso);
-  if (Number.isNaN(d.getTime())) return "–";
-  return d.toLocaleString(localeTag(lang), { dateStyle: "medium", timeStyle: "medium" });
+  return fmtDateTimeIn(typeof iso === "number" ? toMs(iso) : iso, localeTag(lang));
 }
 
 export function download(name: string, content: string | Blob, type = "text/plain") {
@@ -55,11 +53,4 @@ export function genPassword(len = 20): string {
   const buf = new Uint32Array(len);
   crypto.getRandomValues(buf);
   return Array.from(buf, (n) => chars[n % chars.length]).join("");
-}
-
-/** HH:MM(:SS) in 24h, independent of locale quirks (ko-KR renders "13시 3분"). */
-export function fmtClock(ms: number, seconds = true): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}${seconds ? ":" + p(d.getSeconds()) : ""}`;
 }

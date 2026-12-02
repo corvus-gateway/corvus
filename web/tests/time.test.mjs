@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { daysUntil, relTime } from "../src/lib/time.ts";
+import { daysUntil, fmtClock, fmtDateTime, relTime } from "../src/lib/time.ts";
 
 const now = Date.parse("2026-01-01T00:00:00Z");
 const at = (ms) => new Date(now + ms).toISOString();
@@ -57,5 +57,41 @@ describe("daysUntil", () => {
     assert.equal(daysUntil(at(1 * DAY), now), 1);
     assert.equal(daysUntil(at(1.5 * DAY), now), 1);
     assert.equal(daysUntil(at(-1 * HOUR), now), -1);
+  });
+});
+
+describe("fmtClock", () => {
+  // Built with the local-time constructor, so the result does not depend on the machine's time zone.
+  const local = (h, m, s) => new Date(2026, 0, 2, h, m, s).getTime();
+
+  it("pads hours, minutes and seconds to two digits", () => {
+    assert.equal(fmtClock(local(3, 4, 5)), "03:04:05");
+  });
+
+  it("leaves out the seconds when asked", () => {
+    assert.equal(fmtClock(local(3, 4, 5), false), "03:04");
+  });
+
+  it("uses the 24-hour clock at both ends of the day", () => {
+    assert.equal(fmtClock(local(0, 0, 0)), "00:00:00");
+    assert.equal(fmtClock(local(23, 59, 59)), "23:59:59");
+    assert.equal(fmtClock(local(13, 3, 0), false), "13:03");
+  });
+});
+
+describe("fmtDateTime", () => {
+  it("returns a dash for missing or unparseable input", () => {
+    assert.equal(fmtDateTime(undefined, "en-US"), "–");
+    assert.equal(fmtDateTime("", "en-US"), "–");
+    assert.equal(fmtDateTime("nope", "en-US"), "–");
+    assert.equal(fmtDateTime(Number.NaN, "en-US"), "–");
+  });
+
+  it("formats an ISO string and the same instant in milliseconds alike", () => {
+    const iso = "2026-03-04T05:06:07Z";
+    const out = fmtDateTime(iso, "en-US");
+    assert.notEqual(out, "–");
+    assert.equal(fmtDateTime(Date.parse(iso), "en-US"), out);
+    assert.equal(out, new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "medium" }));
   });
 });

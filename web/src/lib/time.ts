@@ -18,3 +18,18 @@ export function daysUntil(iso: string | undefined, now = Date.now()): number | n
   const t = Date.parse(iso);
   return Number.isNaN(t) ? null : Math.floor((t - now) / 86400000);
 }
+
+/** HH:MM(:SS) in 24h, independent of locale quirks (ko-KR renders "13시 3분"). */
+export function fmtClock(ms: number, seconds = true): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}${seconds ? ":" + p(d.getSeconds()) : ""}`;
+}
+
+/** Date and time in the medium style of a locale; a number is epoch milliseconds. "–" when missing or unparseable. */
+export function fmtDateTime(t: string | number | undefined, locale: string): string {
+  if (t == null || t === "") return "–";
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return "–";
+  return d.toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" });
+}
