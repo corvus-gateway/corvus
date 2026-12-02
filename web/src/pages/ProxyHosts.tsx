@@ -328,18 +328,18 @@ export default function ProxyHosts() {
               <p className="text-xs leading-5 text-fg-subtle">{t("spPageDesc")}</p>
               <StaticPageFields value={pageOf(f.page)} onChange={(page) => set({ page })} error={error} host={f.domains[0] ?? ""} htmlMissing={!!editing?.htmlMissing} />
             </>) : (<>
-            <Field label={t("scheme")}>
-              <Segmented label={t("scheme")} value={f.forward_scheme as "http" | "https"} onChange={(v) => set({ forward_scheme: v, forward_port: f.forward_port === 80 && v === "https" ? 443 : f.forward_port === 443 && v === "http" ? 80 : f.forward_port })}
-                options={[{ value: "http", label: "http" }, { value: "https", label: "https" }]} />
-            </Field>
-            <div className="grid grid-cols-[1fr_7rem] gap-3">
-              <IdField label={t("forwardHost")} required error={fieldErr(error, "forward_host")}>{(id) => <Input id={id} className="font-mono" value={f.forward_host} onChange={(e) => set({ forward_host: e.target.value })} placeholder="app / 10.0.0.12" invalid={!!fieldErr(error, "forward_host")} />}</IdField>
-              <IdField label={t("forwardPort")} required error={fieldErr(error, "forward_port")}>{(id) => <NumberInput id={id} min={1} max={65535} value={f.forward_port} onChange={(v) => set({ forward_port: v })} />}</IdField>
-            </div>
-            {showPool && <PoolFields value={f.extra_targets ?? []} onChange={(v) => set({ extra_targets: v })} error={error} port={f.forward_port} />}
-            {can && <ConnCheck scheme={f.forward_scheme} host={f.forward_host} port={f.forward_port} extra={(f.extra_targets ?? []).map((x) => ({ host: x.forward_host, port: x.forward_port }))} />}
-            {editing?.id != null && upErrById.has(editing.id) && <UpstreamCallout err={upErrById.get(editing.id)!} />}
-            <SwitchRow label={t("websocket")} description={t("websocketDesc")} checked={f.websocket} onChange={(v) => set({ websocket: v })} />
+              <Field label={t("scheme")}>
+                <Segmented label={t("scheme")} value={f.forward_scheme as "http" | "https"} onChange={(v) => set({ forward_scheme: v, forward_port: f.forward_port === 80 && v === "https" ? 443 : f.forward_port === 443 && v === "http" ? 80 : f.forward_port })}
+                  options={[{ value: "http", label: "http" }, { value: "https", label: "https" }]} />
+              </Field>
+              <div className="grid grid-cols-[1fr_7rem] gap-3">
+                <IdField label={t("forwardHost")} required error={fieldErr(error, "forward_host")}>{(id) => <Input id={id} className="font-mono" value={f.forward_host} onChange={(e) => set({ forward_host: e.target.value })} placeholder="app / 10.0.0.12" invalid={!!fieldErr(error, "forward_host")} />}</IdField>
+                <IdField label={t("forwardPort")} required error={fieldErr(error, "forward_port")}>{(id) => <NumberInput id={id} min={1} max={65535} value={f.forward_port} onChange={(v) => set({ forward_port: v })} />}</IdField>
+              </div>
+              {showPool && <PoolFields value={f.extra_targets ?? []} onChange={(v) => set({ extra_targets: v })} error={error} port={f.forward_port} />}
+              {can && <ConnCheck scheme={f.forward_scheme} host={f.forward_host} port={f.forward_port} extra={(f.extra_targets ?? []).map((x) => ({ host: x.forward_host, port: x.forward_port }))} />}
+              {editing?.id != null && upErrById.has(editing.id) && <UpstreamCallout err={upErrById.get(editing.id)!} />}
+              <SwitchRow label={t("websocket")} description={t("websocketDesc")} checked={f.websocket} onChange={(v) => set({ websocket: v })} />
             </>)}
           </FormSection>
 

@@ -137,8 +137,8 @@ export default function Certificates() {
                       {st === "pending" ? <Badge tone="info" icon={Loader2} className="[&_svg]:animate-spin">{t("certPending")}</Badge>
                         : st === "error" ? <Tip label={c.last_error || t("certError")}><span tabIndex={0} className={tipTrigger}><Badge tone="danger" icon={AlertCircle}>{t("certError")}</Badge></span></Tip>
                           : renewErr ? <Tip label={t("renewFailedTip", { e: c.last_error! })}><span tabIndex={0} className={tipTrigger}><Badge tone={d !== null && d <= 7 ? "danger" : "warn"} icon={AlertCircle}>{t("renewFailed")}</Badge></span></Tip>
-                          : soon ? <Badge tone={d! <= 7 ? "danger" : "warn"} dot>{d! < 0 ? t("expired") : t("expiringSoon")}</Badge>
-                            : <Badge tone="ok" dot>{t("certValid")}</Badge>}
+                            : soon ? <Badge tone={d! <= 7 ? "danger" : "warn"} dot>{d! < 0 ? t("expired") : t("expiringSoon")}</Badge>
+                              : <Badge tone="ok" dot>{t("certValid")}</Badge>}
                       {(st === "error" || renewErr) && c.last_error && (c.last_error_hint
                         // known cause: the actionable line (the raw error stays in the badge tooltip)
                         ? <ErrorHint code={c.last_error_hint} className="mt-1 max-w-[20rem]" />

@@ -230,35 +230,35 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
               const id = `${l.ts}|${l.ip}|${l.method}|${l.path}`;
               const isOpen = open === id;
               return (
-              <Fragment key={i}>
-              <Tr aria-expanded={isOpen} {...clickableRow(() => setOpen(isOpen ? "" : id))}>
-                <Td className="whitespace-nowrap font-mono text-xs text-fg-muted" title={fmtDateTime(toMs(l.ts), lang)}>{fmtClock(toMs(l.ts))}</Td>
-                <Td className="max-w-[28rem]"><div className="flex items-baseline gap-1"><span className={methodCls}>{l.method}</span><span className="truncate font-mono text-xs" title={l.path}>{l.path}</span></div><div className="text-xs text-fg-subtle">{l.host}</div></Td>
-                <Td><Badge tone={statusTone(l.status)}>{l.status}</Badge></Td>
-                <Td className={cn("num hidden text-right sm:table-cell", l.rt_ms > 1000 ? "text-warn" : "text-fg-muted")}>{fmtMs(l.rt_ms)}</Td>
-                <Td className="num hidden text-right text-fg-muted md:table-cell">{fmtBytes(l.bytes)}</Td>
-                <Td className="hidden font-mono text-xs text-fg-muted lg:table-cell">{l.ip}</Td>
-                <Td className="hidden text-xs xl:table-cell">{l.wr ? <Badge tone="brand">{l.wr}</Badge> : <span className="text-fg-subtle">–</span>}</Td>
-              </Tr>
-              {isOpen && (
-                <tr className="bg-surface-2/50">
-                  <td colSpan={7} className="px-4 py-3">
-                    <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[max-content_1fr]">
-                      <LogField label={t("when")}>{fmtDateTime(toMs(l.ts), lang)}</LogField>
-                      <LogField label={t("request")} copy={`${l.host}${l.path}`}>{l.method} {l.host}{l.path}</LogField>
-                      <LogField label="IP" copy={l.ip}>{l.ip}</LogField>
-                      {l.wr && <LogField label={t("waitroom")}>{l.wr}</LogField>}
-                      {l.rule && <LogField label={t("rule")}>{l.rule}</LogField>}
-                      <LogField label="User-Agent" copy={l.ua || undefined}>{l.ua || "–"}</LogField>
-                      <LogField label={t("referrer")}>{l.ref || "–"}</LogField>
-                      {l.utm_source && <LogField label="utm_source">{l.utm_source}</LogField>}
-                      {l.utm_medium && <LogField label="utm_medium">{l.utm_medium}</LogField>}
-                      {l.utm_campaign && <LogField label="utm_campaign">{l.utm_campaign}</LogField>}
-                    </dl>
-                  </td>
-                </tr>
-              )}
-              </Fragment>
+                <Fragment key={i}>
+                  <Tr aria-expanded={isOpen} {...clickableRow(() => setOpen(isOpen ? "" : id))}>
+                    <Td className="whitespace-nowrap font-mono text-xs text-fg-muted" title={fmtDateTime(toMs(l.ts), lang)}>{fmtClock(toMs(l.ts))}</Td>
+                    <Td className="max-w-[28rem]"><div className="flex items-baseline gap-1"><span className={methodCls}>{l.method}</span><span className="truncate font-mono text-xs" title={l.path}>{l.path}</span></div><div className="text-xs text-fg-subtle">{l.host}</div></Td>
+                    <Td><Badge tone={statusTone(l.status)}>{l.status}</Badge></Td>
+                    <Td className={cn("num hidden text-right sm:table-cell", l.rt_ms > 1000 ? "text-warn" : "text-fg-muted")}>{fmtMs(l.rt_ms)}</Td>
+                    <Td className="num hidden text-right text-fg-muted md:table-cell">{fmtBytes(l.bytes)}</Td>
+                    <Td className="hidden font-mono text-xs text-fg-muted lg:table-cell">{l.ip}</Td>
+                    <Td className="hidden text-xs xl:table-cell">{l.wr ? <Badge tone="brand">{l.wr}</Badge> : <span className="text-fg-subtle">–</span>}</Td>
+                  </Tr>
+                  {isOpen && (
+                    <tr className="bg-surface-2/50">
+                      <td colSpan={7} className="px-4 py-3">
+                        <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[max-content_1fr]">
+                          <LogField label={t("when")}>{fmtDateTime(toMs(l.ts), lang)}</LogField>
+                          <LogField label={t("request")} copy={`${l.host}${l.path}`}>{l.method} {l.host}{l.path}</LogField>
+                          <LogField label="IP" copy={l.ip}>{l.ip}</LogField>
+                          {l.wr && <LogField label={t("waitroom")}>{l.wr}</LogField>}
+                          {l.rule && <LogField label={t("rule")}>{l.rule}</LogField>}
+                          <LogField label="User-Agent" copy={l.ua || undefined}>{l.ua || "–"}</LogField>
+                          <LogField label={t("referrer")}>{l.ref || "–"}</LogField>
+                          {l.utm_source && <LogField label="utm_source">{l.utm_source}</LogField>}
+                          {l.utm_medium && <LogField label="utm_medium">{l.utm_medium}</LogField>}
+                          {l.utm_campaign && <LogField label="utm_campaign">{l.utm_campaign}</LogField>}
+                        </dl>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

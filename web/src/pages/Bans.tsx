@@ -15,7 +15,7 @@ import { copyText, fmtDateTime, relTime } from "../lib/utils";
 
 interface IPBan { id: number; ip: string; reason: string; source: "auto" | "manual"; offenses: number; created_at: string; expires_at: string | null }
 interface AutoBan { enabled: boolean; threshold: number; window_s: number; duration_s: number; max_duration_s: number; permanent_after: number; include_scans: boolean; scan_threshold: number; exempt: string[];
-  bad_behaviour: boolean; bad_behaviour_codes: number[]; bad_behaviour_threshold: number; bad_behaviour_window_s: number }
+  bad_behaviour: boolean; bad_behaviour_codes: number[]; bad_behaviour_threshold: number; bad_behaviour_window_s: number; }
 
 const DURATIONS: { v: number; k: "dur15m" | "dur1h" | "dur24h" | "dur7d" | "durForever" }[] = [
   { v: 900, k: "dur15m" }, { v: 3600, k: "dur1h" }, { v: 86400, k: "dur24h" }, { v: 7 * 86400, k: "dur7d" }, { v: 0, k: "durForever" },

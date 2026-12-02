@@ -97,10 +97,10 @@ function ImportNpmInner() {
               </div>
             )}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <Field label={t("npmPath")} hint={t("npmPathHint")} error={fieldErr(prev.error, "path")} className="flex-1" htmlFor="npm-path">
-              <Input id="npm-path" className="font-mono" value={path} onChange={(e) => setPath(e.target.value)} placeholder={DEFAULT_PATH} />
-            </Field>
-            <Button type="submit" variant="primary" loading={prev.busy} disabled={!path.trim()} className="sm:mb-[22px]"><FolderSearch className="h-4 w-4" />{t("preview")}</Button>
+              <Field label={t("npmPath")} hint={t("npmPathHint")} error={fieldErr(prev.error, "path")} className="flex-1" htmlFor="npm-path">
+                <Input id="npm-path" className="font-mono" value={path} onChange={(e) => setPath(e.target.value)} placeholder={DEFAULT_PATH} />
+              </Field>
+              <Button type="submit" variant="primary" loading={prev.busy} disabled={!path.trim()} className="sm:mb-[22px]"><FolderSearch className="h-4 w-4" />{t("preview")}</Button>
             </div>
           </form>
           {missing ? <Callout tone="warn" title={t("comingSoon")}>{t("comingSoonDesc")}</Callout> : !fieldErr(prev.error, "path") ? <ErrorBox error={prev.error} /> : <ErrorHint code={hintOf(prev.error)} />}

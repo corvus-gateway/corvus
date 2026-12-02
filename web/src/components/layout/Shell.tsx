@@ -163,35 +163,35 @@ export function Shell() {
           <div className="w-full px-4 pb-10 sm:px-6 lg:px-8">
             {/* keyed by the route: a page that failed does not keep the next one from showing */}
             <ErrorBoundary key={loc.pathname}>
-            <Suspense fallback={<div className="space-y-4 pt-6"><Skeleton className="h-7 w-48" /><Skeleton className="h-40" /><Skeleton className="h-64" /></div>}>
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/proxy-hosts" element={<ProxyHosts />} />
-                <Route path="/redirection-hosts" element={<RedirectionHosts />} />
-                <Route path="/streams" element={<Streams />} />
-                <Route path="/waitrooms" element={<Waitrooms />} />
-                <Route path="/traffic" element={<Traffic />} />
-                <Route path="/rate-limits" element={<RateLimits />} />
-                <Route path="/security-rules" element={<SecurityRules />} />
-                <Route path="/ip-lists" element={<IpLists />} />
-                <Route path="/signin-users" element={<SigninUsers />} />
-                <Route path="/bans" element={<Bans />} />
-                <Route path="/settings/retention" element={<Retention />} />
-                <Route path="/access-lists" element={<Navigate to="/proxy-hosts" replace />} />
-                <Route path="/certificates" element={<Certificates />} />
-                <Route path="/network" element={<NetworkPage />} />
-                <Route path="/settings/pages" element={<CustomPages />} />
-                <Route path="/deployments" element={<Deployments />} />
-                <Route path="/audit" element={<Audit />} />
-                <Route path="/alerts" element={<Alerts />} />
-                <Route path="/import" element={<ImportNpm />} />
-                <Route path="/users" element={<UsersPage />} />
-                <Route path="/settings/sso" element={<SsoPage />} />
-                <Route path="/settings/tokens" element={<ApiTokens />} />
-                <Route path="/account" element={<Account />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
+              <Suspense fallback={<div className="space-y-4 pt-6"><Skeleton className="h-7 w-48" /><Skeleton className="h-40" /><Skeleton className="h-64" /></div>}>
+                <Routes>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/proxy-hosts" element={<ProxyHosts />} />
+                  <Route path="/redirection-hosts" element={<RedirectionHosts />} />
+                  <Route path="/streams" element={<Streams />} />
+                  <Route path="/waitrooms" element={<Waitrooms />} />
+                  <Route path="/traffic" element={<Traffic />} />
+                  <Route path="/rate-limits" element={<RateLimits />} />
+                  <Route path="/security-rules" element={<SecurityRules />} />
+                  <Route path="/ip-lists" element={<IpLists />} />
+                  <Route path="/signin-users" element={<SigninUsers />} />
+                  <Route path="/bans" element={<Bans />} />
+                  <Route path="/settings/retention" element={<Retention />} />
+                  <Route path="/access-lists" element={<Navigate to="/proxy-hosts" replace />} />
+                  <Route path="/certificates" element={<Certificates />} />
+                  <Route path="/network" element={<NetworkPage />} />
+                  <Route path="/settings/pages" element={<CustomPages />} />
+                  <Route path="/deployments" element={<Deployments />} />
+                  <Route path="/audit" element={<Audit />} />
+                  <Route path="/alerts" element={<Alerts />} />
+                  <Route path="/import" element={<ImportNpm />} />
+                  <Route path="/users" element={<UsersPage />} />
+                  <Route path="/settings/sso" element={<SsoPage />} />
+                  <Route path="/settings/tokens" element={<ApiTokens />} />
+                  <Route path="/account" element={<Account />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </ErrorBoundary>
           </div>
         </main>
@@ -271,7 +271,6 @@ function UserMenu({ name, email, onLogout }: { name: string; email: string; onLo
     </Menu.Root>
   );
 }
-
 
 /** Sidebar notice: a newer release is out; opens its release notes. */
 function UpdateLink({ update, iconOnly }: { update: { version: string; url: string }; iconOnly?: boolean }) {

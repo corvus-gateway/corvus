@@ -18,5 +18,5 @@ export const clickableRow = (fn: () => void) => ({
   },
   className: "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
 });
-export const Td =({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) =>
+export const Td = ({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) =>
   <td className={cn("px-4 py-2.5 align-middle", className)} {...p} />;

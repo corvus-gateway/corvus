@@ -115,11 +115,11 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={
       <span className="flex items-center gap-2">{danger && <AlertTriangle className="h-4 w-4 text-danger" aria-hidden />}{title}</span>}
-      description={description}
-      footer={<>
-        <Button onClick={() => onOpenChange(false)} disabled={busy}>{cancelLabel ?? t("cancel")}</Button>
-        <Button variant={danger ? "danger" : "primary"} loading={busy} onClick={run}>{confirmLabel}</Button>
-      </>}>
+    description={description}
+    footer={<>
+      <Button onClick={() => onOpenChange(false)} disabled={busy}>{cancelLabel ?? t("cancel")}</Button>
+      <Button variant={danger ? "danger" : "primary"} loading={busy} onClick={run}>{confirmLabel}</Button>
+    </>}>
       {children}
     </Modal>
   );
