@@ -23,7 +23,7 @@ func TestZZHWaitrooms(t *testing.T) {
 	m := e.zzhExpect(201, "POST", "/api/waitrooms", map[string]any{"name": " Shop ", "capacity": 50})
 	wr := zzhObj(t, m, "waitroom")
 	wid := id(wr)
-	if wr["name"] != "shop" || wr["active_ttl"] != float64(120) || wr["grant_ttl"] != float64(30) || wr["queue_ttl"] != float64(120) ||
+	if wr["name"] != "shop" || wr["active_ttl"] != float64(120) || wr["grant_ttl"] != float64(30) || wr["queue_ttl"] != float64(300) ||
 		wr["refresh"] != float64(15) || wr["fail_mode"] != "open" || wr["max_queue"] != float64(100000) || wr["max_new_per_ip"] != float64(60) ||
 		wr["enabled"] != true {
 		t.Fatalf("defaults: %v", wr)

@@ -515,7 +515,7 @@ func (in waitroomInput) apply(wr *store.Waitroom) {
 	wr.Capacity = in.Capacity
 	wr.ActiveTTL = def(in.ActiveTTL, 120)
 	wr.GrantTTL = def(in.GrantTTL, 30)
-	wr.QueueTTL = def(in.QueueTTL, 120)
+	wr.QueueTTL = def(in.QueueTTL, 300)
 	wr.Refresh = def(in.Refresh, 15)
 	wr.AdmitRate = in.AdmitRate
 	wr.FailMode = in.FailMode

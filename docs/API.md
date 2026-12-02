@@ -490,7 +490,7 @@ setting controls.
 | `capacity` | Required | 1–10,000,000 |
 | `active_ttl` | `120` | 10–86,400 |
 | `grant_ttl` | `30` | 5–3,600 |
-| `queue_ttl` | `120` | 10–86,400. The console's new-queue form instead starts at `300`. |
+| `queue_ttl` | `300` | 10–86,400 |
 | `refresh` | `15` | 1–3,600, and at most half of `active_ttl` |
 | `admit_rate` | `0` | 0–100,000 |
 | `fail_mode` | `open` | `open` or `closed` |
