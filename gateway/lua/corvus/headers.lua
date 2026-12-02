@@ -33,8 +33,10 @@ local BASIC = {
 
 local STRICT = {
   -- Report-only: violations are reported in the browser console, nothing is blocked.
-  { "Content-Security-Policy-Report-Only",
-    "default-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'" },
+  {
+    "Content-Security-Policy-Report-Only",
+    "default-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+  },
   { "Cross-Origin-Opener-Policy", "same-origin" },
 }
 
@@ -81,7 +83,9 @@ function _M.header_filter(level)
   local secure = ngx.var.https == "on"
   if type(cookies) == "table" then
     local out = {}
-    for i = 1, #cookies do out[i] = _M.cookie_flags(cookies[i], secure) end
+    for i = 1, #cookies do
+      out[i] = _M.cookie_flags(cookies[i], secure)
+    end
     h["Set-Cookie"] = out
   else
     h["Set-Cookie"] = _M.cookie_flags(cookies, secure)

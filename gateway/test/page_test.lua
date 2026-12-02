@@ -7,7 +7,8 @@ local eq = T.eq
 -- minimal ngx stand-in: records what serve() sends
 local sent
 ngx = {
-  HTTP_OK = 200, ERR = 4,
+  HTTP_OK = 200,
+  ERR = 4,
   var = { host = "shop.example.com" },
   log = function() end,
   print = function(s) sent.body = (sent.body or "") .. s end,
@@ -31,7 +32,11 @@ local function write(name, s)
 end
 
 -- render: the marker is replaced (every occurrence), the host HTML-escaped
-eq(page.render("<p>{{HOST}}</p><title>{{HOST}}</title>", "a.example.com"), "<p>a.example.com</p><title>a.example.com</title>", "marker replaced")
+eq(
+  page.render("<p>{{HOST}}</p><title>{{HOST}}</title>", "a.example.com"),
+  "<p>a.example.com</p><title>a.example.com</title>",
+  "marker replaced"
+)
 eq(page.render("<p>{{HOST}}</p>", "<x\"&'>"), "<p>&lt;x&quot;&amp;&#39;&gt;</p>", "host escaped")
 eq(page.render("<p>{{HOST}}</p>", "%1"), "<p>%1</p>", "no pattern expansion in the host")
 eq(page.render("none", nil), "none", "no marker")

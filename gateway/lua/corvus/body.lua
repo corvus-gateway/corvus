@@ -25,20 +25,20 @@ local _M = {}
 local json = cjson_new()
 json.decode_max_depth(64)
 
-local MAX_ITEMS = 100000         -- normalised items per request
-local MAX_PARTS = 1000           -- multipart parts before "anomaly"
-local MAX_BRACKETS = 32          -- PHP array nesting in a field name before "anomaly"
-local MAX_JSON_IN_STRING = 3     -- levels of JSON decoded inside string values
+local MAX_ITEMS = 100000 -- normalised items per request
+local MAX_PARTS = 1000 -- multipart parts before "anomaly"
+local MAX_BRACKETS = 32 -- PHP array nesting in a field name before "anomaly"
+local MAX_JSON_IN_STRING = 3 -- levels of JSON decoded inside string values
 
 -- Results of inspect() for bodies that were read but could not be inspected completely.
 -- Hosts in block mode refuse them; hosts that only log record them as not inspected.
 _M.UNINSPECTED = {
-  ["encoded"] = true,              -- Content-Encoding (compressed body)
-  ["unreadable"] = true,           -- buffered body file could not be read
-  ["items-overflow"] = true,       -- normalisation stopped at a limit
-  ["unsupported-charset"] = true,  -- JSON/form body in a charset the decoders cannot read
-  ["unparsed-json"] = true,        -- declared as JSON, but not readable as JSON here
-  ["regex-error"] = true,          -- a signature could not be evaluated (match limit)
+  ["encoded"] = true, -- Content-Encoding (compressed body)
+  ["unreadable"] = true, -- buffered body file could not be read
+  ["items-overflow"] = true, -- normalisation stopped at a limit
+  ["unsupported-charset"] = true, -- JSON/form body in a charset the decoders cannot read
+  ["unparsed-json"] = true, -- declared as JSON, but not readable as JSON here
+  ["regex-error"] = true, -- a signature could not be evaluated (match limit)
 }
 
 -- High-signal signatures (id, PCRE, options). Matched against the normalised text.
@@ -98,7 +98,10 @@ end
 -- Items are collected in acc (acc.n = count). When a limit stops the walk (item count,
 -- nesting depth), acc.truncated is set: the body was only partly inspected.
 local function add(acc, v)
-  if acc.n >= MAX_ITEMS then acc.truncated = true return end
+  if acc.n >= MAX_ITEMS then
+    acc.truncated = true
+    return
+  end
   acc.n = acc.n + 1
   acc[acc.n] = v
 end
@@ -115,9 +118,7 @@ end
 local function decode_json(acc, s)
   local ok, obj, err = pcall(json.decode, s)
   if not ok then return nil end
-  if obj == nil and type(err) == "string" and find(err, "nested", 1, true) then
-    acc.truncated = true
-  end
+  if obj == nil and type(err) == "string" and find(err, "nested", 1, true) then acc.truncated = true end
   return obj
 end
 
@@ -139,11 +140,16 @@ end
 
 flatten = function(acc, obj, depth)
   for k, v in pairs(obj) do
-    if acc.n >= MAX_ITEMS then acc.truncated = true return end
+    if acc.n >= MAX_ITEMS then
+      acc.truncated = true
+      return
+    end
     if type(k) == "string" then add(acc, k) end
     local t = type(v)
-    if t == "string" then add_value(acc, v, depth)
-    elseif t == "table" then flatten(acc, v, depth)
+    if t == "string" then
+      add_value(acc, v, depth)
+    elseif t == "table" then
+      flatten(acc, v, depth)
     end
   end
 end
@@ -157,7 +163,10 @@ end
 
 local function decode_form(acc, s)
   for pair in s:gmatch("[^&]+") do
-    if acc.n >= MAX_ITEMS then acc.truncated = true return end
+    if acc.n >= MAX_ITEMS then
+      acc.truncated = true
+      return
+    end
     local k, v = pair:match("^([^=]*)=?(.*)$")
     add_form_value(acc, k)
     add_form_value(acc, v)
@@ -194,7 +203,7 @@ local function parse_params(h, disposition)
       local buf, i = {}, pos + 1
       while true do
         local c = byte(h, i)
-        if not c then return nil end            -- unterminated
+        if not c then return nil end -- unterminated
         if c == 34 then break end
         if c == 92 and i < n and not disposition then i = i + 1 end -- quoted pair
         buf[#buf + 1] = sub(h, i, i)
@@ -221,7 +230,11 @@ local function param(list, name)
   local v, dup = nil, false
   for _, p in ipairs(list) do
     if p[1] == name then
-      if v ~= nil then dup = true else v = p[2] end
+      if v ~= nil then
+        dup = true
+      else
+        v = p[2]
+      end
     end
   end
   return v, dup
@@ -265,7 +278,11 @@ local function decode_multipart(acc, s, list, meta)
   end
   local delim = "--" .. boundary
   local _, start, close = next_delim(s, delim, 1)
-  if not start then meta.anomaly = true add(acc, s) return end
+  if not start then
+    meta.anomaly = true
+    add(acc, s)
+    return
+  end
   if close then return end
   local parts = 0
   while true do
@@ -273,7 +290,10 @@ local function decode_multipart(acc, s, list, meta)
     if not a then meta.anomaly = true end -- no close delimiter: the rest is one part
     local part = sub(s, start, (a or #s + 1) - 1)
     parts = parts + 1
-    if parts > MAX_PARTS then meta.anomaly = true break end
+    if parts > MAX_PARTS then
+      meta.anomaly = true
+      break
+    end
     -- the header section ends at the first empty line (CRLF or LF, whichever is first);
     -- a part that starts with the empty line has no headers
     local hs, he = find("\n" .. part, "\n\r?\n")
@@ -284,7 +304,9 @@ local function decode_multipart(acc, s, list, meta)
       local cd, ncd = nil, 0
       for line in sub(part, 1, hs - 1):gmatch("[^\r\n]+") do
         local v = line:match(CD_HEADER)
-        if v then cd, ncd = v, ncd + 1 end
+        if v then
+          cd, ncd = v, ncd + 1
+        end
       end
       local name, filename
       if cd then
@@ -307,7 +329,7 @@ local function decode_multipart(acc, s, list, meta)
         if depth > MAX_BRACKETS then meta.anomaly = true end
       end
       if filename then
-        add(acc, filename)                       -- file contents are not inspected
+        add(acc, filename) -- file contents are not inspected
       else
         add_value(acc, sub(part, he), 1)
       end
@@ -319,9 +341,40 @@ end
 
 -- EBCDIC code pages (IBM/cp numbers): their bytes for JSON and form syntax are not ASCII.
 local EBCDIC = {}
-for _, n in ipairs({ 37, 273, 277, 278, 280, 284, 285, 290, 297, 420, 423, 424, 500, 870, 871,
-  875, 880, 905, 918, 1025, 1026, 1047, 1140, 1141, 1142, 1143, 1144, 1145, 1146, 1147, 1148,
-  1149 }) do
+for _, n in ipairs({
+  37,
+  273,
+  277,
+  278,
+  280,
+  284,
+  285,
+  290,
+  297,
+  420,
+  423,
+  424,
+  500,
+  870,
+  871,
+  875,
+  880,
+  905,
+  918,
+  1025,
+  1026,
+  1047,
+  1140,
+  1141,
+  1142,
+  1143,
+  1144,
+  1145,
+  1146,
+  1147,
+  1148,
+  1149,
+}) do
   EBCDIC[n] = true
 end
 
@@ -331,9 +384,17 @@ end
 -- ISO-8859-*, windows-125x ...) are read as bytes: the JSON and form syntax is ASCII.
 local function foreign_charset(cs)
   cs = gsub(lower(trim(cs)), "[%-_%s]", "")
-  if find(cs, "^utf16") or find(cs, "^utf32") or find(cs, "^ucs[24]") or find(cs, "^utf7")
-    or find(cs, "^iso10646") or find(cs, "^csucs4") or find(cs, "^unicode")
-    or find(cs, "^csunicode") or find(cs, "ebcdic", 1, true) then
+  if
+    find(cs, "^utf16")
+    or find(cs, "^utf32")
+    or find(cs, "^ucs[24]")
+    or find(cs, "^utf7")
+    or find(cs, "^iso10646")
+    or find(cs, "^csucs4")
+    or find(cs, "^unicode")
+    or find(cs, "^csunicode")
+    or find(cs, "ebcdic", 1, true)
+  then
     return true
   end
   local num = cs:match("^c?s?ibm(%d+)$") or cs:match("^cp(%d+)$")
@@ -352,8 +413,12 @@ local function normalise(raw, ctype)
     -- a body in an encoding that is not ASCII-compatible, or with NUL bytes, may be
     -- decoded differently by the application than here
     local cs = list and param(list, "charset")
-    if (cs and foreign_charset(cs)) or find(raw, "\0", 1, true)
-      or sub(raw, 1, 2) == "\254\255" or sub(raw, 1, 2) == "\255\254" then
+    if
+      (cs and foreign_charset(cs))
+      or find(raw, "\0", 1, true)
+      or sub(raw, 1, 2) == "\254\255"
+      or sub(raw, 1, 2) == "\255\254"
+    then
       meta.charset = true
     end
   end
@@ -363,8 +428,10 @@ local function normalise(raw, ctype)
     -- a UTF-8 byte order mark is not part of the document (parsers skip it)
     if sub(raw, 1, 3) == "\239\187\191" then raw = sub(raw, 4) end
     local obj = decode_json(acc, raw)
-    if type(obj) == "table" then flatten(acc, obj, 1)
-    elseif type(obj) == "string" then add_value(acc, obj, 1)
+    if type(obj) == "table" then
+      flatten(acc, obj, 1)
+    elseif type(obj) == "string" then
+      add_value(acc, obj, 1)
     else
       add(acc, raw)
       -- Declared as JSON but not readable as JSON here (text after the document, for

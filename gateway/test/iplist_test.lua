@@ -25,13 +25,19 @@ local function write(p, d)
   f:write(d)
   f:close()
 end
-local function hex(s) return (s:gsub("..", function(x) return string.char(tonumber(x, 16)) end)) end
-local function tohex(s) return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end)) end
+local function hex(s)
+  return (s:gsub("..", function(x) return string.char(tonumber(x, 16)) end))
+end
+local function tohex(s)
+  return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+end
 local function v4(s)
   local a, b, c, d = s:match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
   return string.char(tonumber(a), tonumber(b), tonumber(c), tonumber(d))
 end
-local function u32(n) return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256, math.floor(n / 16777216) % 256) end
+local function u32(n)
+  return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256, math.floor(n / 16777216) % 256)
+end
 local function u64(n) return u32(n % 4294967296) .. u32(math.floor(n / 4294967296)) end
 
 -- the golden file: lookups at every boundary
@@ -42,21 +48,33 @@ eq(err, nil, "golden file opens")
 eq(l and l.n4, 6, "IPv4 ranges (adjacent /8s merged)")
 eq(l and l.n6, 4, "IPv6 ranges (nested /80 merged)")
 for addr, want in pairs({
-  ["0.0.0.0"] = true, ["0.0.0.1"] = false, ["9.255.255.255"] = false, ["10.0.0.0"] = true,
-  ["10.200.3.4"] = true, ["11.255.255.255"] = true, ["12.0.0.0"] = false,
-  ["192.0.2.0"] = false, ["192.0.2.1"] = true, ["192.0.2.2"] = false, ["192.0.2.3"] = true,
-  ["198.51.99.255"] = false, ["198.51.100.0"] = true, ["198.51.100.255"] = true, ["198.51.101.0"] = false,
-  ["255.255.255.254"] = false, ["255.255.255.255"] = true,
+  ["0.0.0.0"] = true,
+  ["0.0.0.1"] = false,
+  ["9.255.255.255"] = false,
+  ["10.0.0.0"] = true,
+  ["10.200.3.4"] = true,
+  ["11.255.255.255"] = true,
+  ["12.0.0.0"] = false,
+  ["192.0.2.0"] = false,
+  ["192.0.2.1"] = true,
+  ["192.0.2.2"] = false,
+  ["192.0.2.3"] = true,
+  ["198.51.99.255"] = false,
+  ["198.51.100.0"] = true,
+  ["198.51.100.255"] = true,
+  ["198.51.101.0"] = false,
+  ["255.255.255.254"] = false,
+  ["255.255.255.255"] = true,
 }) do
   eq(iplist.has(l, v4(addr)), want, "IPv4 " .. addr)
 end
 for addr, want in pairs({
-  ["00000000000000000000000000000000"] = true,   -- ::
-  ["00000000000000000000000000000001"] = false,  -- ::1
+  ["00000000000000000000000000000000"] = true, -- ::
+  ["00000000000000000000000000000001"] = false, -- ::1
   ["20010db7ffffffffffffffffffffffff"] = false,
-  ["20010db8000000000000000000000000"] = true,   -- 2001:db8:: (first)
-  ["20010db800000000ffff000000000001"] = true,   -- inside the nested /80
-  ["20010db80000ffffffffffffffffffff"] = true,   -- last of the /48
+  ["20010db8000000000000000000000000"] = true, -- 2001:db8:: (first)
+  ["20010db800000000ffff000000000001"] = true, -- inside the nested /80
+  ["20010db80000ffffffffffffffffffff"] = true, -- last of the /48
   ["20010db8000100000000000000000000"] = false,
   ["20010db8000100000000000000000005"] = true,
   ["20010db8000100000000000000000006"] = false,
@@ -69,9 +87,7 @@ eq(iplist.has(l, "abc"), false, "malformed address")
 
 -- an empty list matches nothing
 local tmp = os.tmpname()
-local function file(payload, n4, n6)
-  return "CVIPSET\0" .. u32(1) .. u32(0) .. u64(n4) .. u64(n6) .. T.sha256(payload) .. payload
-end
+local function file(payload, n4, n6) return "CVIPSET\0" .. u32(1) .. u32(0) .. u64(n4) .. u64(n6) .. T.sha256(payload) .. payload end
 local empty = file("", 0, 0)
 write(tmp, empty)
 local e = iplist.open(tmp, tohex(T.sha256(empty)))
@@ -80,7 +96,7 @@ eq(e and iplist.has(e, v4("1.2.3.4")), false, "empty list: IPv4")
 eq(e and iplist.has(e, hex("20010db8000000000000000000000001")), false, "empty list: IPv6")
 
 -- a single IPv4 range, binary search on one element
-local one = file(u32(16909060) .. u32(16909060), 1, 0)  -- 1.2.3.4
+local one = file(u32(16909060) .. u32(16909060), 1, 0) -- 1.2.3.4
 write(tmp, one)
 local o = iplist.open(tmp, nil)
 eq(o and iplist.has(o, v4("1.2.3.4")), true, "single range: hit")
@@ -111,15 +127,22 @@ eq(why and why:find("cannot open", 1, true) ~= nil, true, "missing file: reason"
 os.remove(tmp)
 
 -- ip.src conditions in corvus/rules.lua: inline networks and list files together
-for _, m in ipairs({ "cjson.safe", "corvus.body", "corvus.ualist", "corvus.challenge",
-  "corvus.underattack", "corvus.accesslog", "corvus.ipkey" }) do
+for _, m in ipairs({
+  "cjson.safe",
+  "corvus.body",
+  "corvus.ualist",
+  "corvus.challenge",
+  "corvus.underattack",
+  "corvus.accesslog",
+  "corvus.ipkey",
+}) do
   package.loaded[m] = {}
 end
 ngx.re = { find = function() return nil end }
 local rules = require("corvus.rules")
 local compile, test = rules._compile_cond, rules._test
 local ref = { { p = GOLDEN, h = GOLDEN_SHA } }
-local cin = compile({ f = "ip.src", op = "in", v = { "cb007100/24" }, l = ref })  -- 203.0.113.0/24 inline
+local cin = compile({ f = "ip.src", op = "in", v = { "cb007100/24" }, l = ref }) -- 203.0.113.0/24 inline
 local cout = compile({ f = "ip.src", op = "not_in", v = {}, l = ref })
 local function run(c, bin)
   ngx.var = { binary_remote_addr = bin }

@@ -19,14 +19,14 @@
 --
 -- This module only holds the pure decision; the request plumbing is in corvus/rules.lua.
 
-local challenge = require "corvus.challenge"
+local challenge = require("corvus.challenge")
 
 local sub, type, tonumber = string.sub, type, tonumber
 
 local _M = {}
 
-_M.RULE = 0     -- rule id inside challenge tokens
-_M.TAG = "ua"   -- rule part of $corvus_rule
+_M.RULE = 0 -- rule id inside challenge tokens
+_M.TAG = "ua" -- rule part of $corvus_rule
 
 -- Host settings from rules.json ("under_attack": {on, mode, difficulty, ttl, bind}) →
 -- { on = bool, ch = challenge settings } or nil when the mode is off.

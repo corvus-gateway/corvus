@@ -22,8 +22,8 @@
 -- (PIN mode). Disabling or deleting a user, changing a password or PIN, resetting two-step
 -- sign-in and "end sessions" change or remove that version (see normalize_state).
 
-local challenge = require "corvus.challenge"
-local crypto = require "corvus.crypto"
+local challenge = require("corvus.challenge")
+local crypto = require("corvus.crypto")
 
 local find, sub, match, lower = string.find, string.sub, string.match, string.lower
 local tonumber, type, pairs, ipairs = tonumber, type, pairs, ipairs
@@ -33,10 +33,10 @@ local _M = {}
 _M.COOKIE = "__corvus_login"
 _M.NONCE_COOKIE = "__corvus_lt"
 _M.PAGE = "/__corvus/login"
-_M.FORM_TTL = 600            -- s; the sign-in form must be sent within 10 minutes
-_M.MAX_HOURS = 720           -- hours; longest session corvus-control allows (30 days)
+_M.FORM_TTL = 600 -- s; the sign-in form must be sent within 10 minutes
+_M.MAX_HOURS = 720 -- hours; longest session corvus-control allows (30 days)
 
-local KEYS, CURRENT   -- kid → derived key; CURRENT signs new tokens
+local KEYS, CURRENT -- kid → derived key; CURRENT signs new tokens
 
 -- Installs the signing keys (current + optional previous). Returns false when the
 -- current secret is missing or too short.
@@ -65,7 +65,11 @@ function _M.settings(c)
   if type(c) ~= "table" then return nil end
   local mode = c.mode == "users" and "users" or "pin"
   local hours = math.floor(tonumber(c.hours) or 168)
-  if hours < 1 then hours = 1 elseif hours > _M.MAX_HOURS then hours = _M.MAX_HOURS end
+  if hours < 1 then
+    hours = 1
+  elseif hours > _M.MAX_HOURS then
+    hours = _M.MAX_HOURS
+  end
   local ex = {}
   if type(c.exclude) == "table" then
     for _, p in ipairs(c.exclude) do
@@ -154,9 +158,7 @@ end
 -- pushed state (normalize_state). No state yet (nothing pushed): never valid.
 function _M.session_ok(s, hid, mode, st)
   if not s or not st then return false end
-  if mode == "pin" then
-    return s.uid == 0 and st.hosts[hid] ~= nil and st.hosts[hid] == s.ver
-  end
+  if mode == "pin" then return s.uid == 0 and st.hosts[hid] ~= nil and st.hosts[hid] == s.ver end
   if s.uid == 0 or st.users[s.uid] == nil or st.users[s.uid] ~= s.ver then return false end
   local a = st.access[hid]
   return a ~= nil and a[s.uid] == true
@@ -170,9 +172,7 @@ end
 
 -- ------------------------------------------------------------------ form token
 
-local function form_bind(hid, hostname, nonce)
-  return "form|" .. tostring(hid) .. "|" .. (hostname or "") .. "|" .. (nonce or "")
-end
+local function form_bind(hid, hostname, nonce) return "form|" .. tostring(hid) .. "|" .. (hostname or "") .. "|" .. (nonce or "") end
 
 function _M.make_form(hid, hostname, nonce, now)
   local p = "k1." .. CURRENT.kid .. "." .. (now + _M.FORM_TTL)
@@ -210,7 +210,10 @@ function _M.excluded(uri, raw, list)
   if type(list) ~= "table" or #list == 0 or type(uri) ~= "string" then return false end
   local hit
   for _, p in ipairs(list) do
-    if sub(uri, 1, #p) == p then hit = p break end
+    if sub(uri, 1, #p) == p then
+      hit = p
+      break
+    end
   end
   if not hit then return false end
   if type(raw) ~= "string" then return false end
@@ -219,8 +222,14 @@ function _M.excluded(uri, raw, list)
   if q then path = sub(raw, 1, q - 1) end
   if sub(path, 1, #hit) ~= hit then return false end
   local l = lower(path)
-  if find(l, "%2f", 1, true) or find(l, "%5c", 1, true) or find(l, "%2e", 1, true) or find(path, "\\", 1, true)
-    or find(path, "/../", 1, true) or find(path, "/./", 1, true) then
+  if
+    find(l, "%2f", 1, true)
+    or find(l, "%5c", 1, true)
+    or find(l, "%2e", 1, true)
+    or find(path, "\\", 1, true)
+    or find(path, "/../", 1, true)
+    or find(path, "/./", 1, true)
+  then
     return false
   end
   return true
@@ -250,9 +259,7 @@ function _M.strip_cookie(header)
   local out = {}
   for part in (header .. ";"):gmatch("([^;]*);") do
     local name = match(part, "^%s*([^=%s]+)")
-    if name and name ~= _M.COOKIE then
-      out[#out + 1] = match(part, "^%s*(.-)%s*$")
-    end
+    if name and name ~= _M.COOKIE then out[#out + 1] = match(part, "^%s*(.-)%s*$") end
   end
   return table.concat(out, "; ")
 end

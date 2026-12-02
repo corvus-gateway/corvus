@@ -30,8 +30,8 @@
 -- host) it was issued to. Nonces are not tracked: replaying a solved challenge from
 -- the same client within its 5-minute lifetime only yields another pass for it.
 
-local crypto = require "corvus.crypto"
-local ipkey = require "corvus.ipkey"
+local crypto = require("corvus.crypto")
+local ipkey = require("corvus.ipkey")
 
 local byte, find, sub, match = string.byte, string.find, string.sub, string.match
 local tonumber, type = tonumber, type
@@ -40,12 +40,12 @@ local _M = {}
 
 _M.COOKIE = "__corvus_ch"
 _M.VERIFY_PATH = "/__corvus/challenge/verify"
-_M.TOKEN_TTL = 300                 -- s; time to solve a challenge
+_M.TOKEN_TTL = 300 -- s; time to solve a challenge
 _M.MIN_BITS, _M.MAX_BITS, _M.DEFAULT_BITS = 12, 24, 16
 _M.MIN_TTL, _M.MAX_TTL, _M.DEFAULT_TTL = 300, 7 * 86400, 86400
 local MAX_RETURN = 2048
 
-local KEYS, CURRENT   -- kid → derived key; CURRENT signs new tokens
+local KEYS, CURRENT -- kid → derived key; CURRENT signs new tokens
 
 -- Installs the signing keys (current + optional previous). Returns false when the
 -- current secret is missing or too short. Same secret as the access queue, separate
@@ -75,12 +75,22 @@ function _M.settings(c)
   c = type(c) == "table" and c or {}
   local js = c.mode ~= "cookie"
   local bits = math.floor(tonumber(c.difficulty) or _M.DEFAULT_BITS)
-  if bits < _M.MIN_BITS then bits = _M.MIN_BITS elseif bits > _M.MAX_BITS then bits = _M.MAX_BITS end
+  if bits < _M.MIN_BITS then
+    bits = _M.MIN_BITS
+  elseif bits > _M.MAX_BITS then
+    bits = _M.MAX_BITS
+  end
   local ttl = math.floor(tonumber(c.ttl) or _M.DEFAULT_TTL)
-  if ttl < _M.MIN_TTL then ttl = _M.MIN_TTL elseif ttl > _M.MAX_TTL then ttl = _M.MAX_TTL end
+  if ttl < _M.MIN_TTL then
+    ttl = _M.MIN_TTL
+  elseif ttl > _M.MAX_TTL then
+    ttl = _M.MAX_TTL
+  end
   return {
-    mode = js and "j" or "c", name = js and "js" or "cookie",
-    bits = js and bits or 0, ttl = ttl,
+    mode = js and "j" or "c",
+    name = js and "js" or "cookie",
+    bits = js and bits or 0,
+    ttl = ttl,
     bind = c.bind == "ip_ua" and "u" or "i",
     level = js and bits or 0,
   }
@@ -116,14 +126,26 @@ end
 
 local mac = crypto.mac
 
-local function ua_hash(ua)
-  return crypto.to_hex(crypto.sha256_bin(ua or ""))
-end
+local function ua_hash(ua) return crypto.to_hex(crypto.sha256_bin(ua or "")) end
 
 -- s: rule settings (see _M.settings); nonce: 32 hex digits.
 function _M.make_challenge(rid, s, nonce, ip, host, now)
-  local p = "c1." .. CURRENT.kid .. "." .. rid .. "." .. s.mode .. "." .. s.bits .. "." .. s.ttl .. "." .. s.bind
-    .. "." .. (now + _M.TOKEN_TTL) .. "." .. nonce
+  local p = "c1."
+    .. CURRENT.kid
+    .. "."
+    .. rid
+    .. "."
+    .. s.mode
+    .. "."
+    .. s.bits
+    .. "."
+    .. s.ttl
+    .. "."
+    .. s.bind
+    .. "."
+    .. (now + _M.TOKEN_TTL)
+    .. "."
+    .. nonce
   return p .. "." .. mac(CURRENT, p, (ip or "") .. "|" .. (host or ""))
 end
 
@@ -192,9 +214,7 @@ end
 -- ------------------------------------------------------------------ request helpers
 
 -- Client key (IPv4 address or IPv6 /64), host and User-Agent of the request.
-local function client()
-  return ipkey.client(ngx.var.remote_addr), ngx.var.host or "", ngx.var.http_user_agent or ""
-end
+local function client() return ipkey.client(ngx.var.remote_addr), ngx.var.host or "", ngx.var.http_user_agent or "" end
 
 -- The request's valid pass (see parse_pass) or nil. The cookie is verified once per
 -- request (cache: the rule engine's per-request ctx table).
@@ -213,9 +233,7 @@ function _M.pass(ctx)
 end
 
 -- Whether the request carries a pass satisfying rule settings s.
-function _M.passed(ctx, s)
-  return _M.satisfies(_M.pass(ctx), s)
-end
+function _M.passed(ctx, s) return _M.satisfies(_M.pass(ctx), s) end
 
 -- Placeholder values for the challenge page (see corvus/rules.lua send_page).
 function _M.page_vars(rid, s, ret)
@@ -223,7 +241,9 @@ function _M.page_vars(rid, s, ret)
   local ip, host = client()
   return {
     TOKEN = _M.make_challenge(rid, s, nonce, ip, host, ngx.time()),
-    MODE = s.name, BITS = s.bits, RETURN = _M.safe_return(ret),
+    MODE = s.name,
+    BITS = s.bits,
+    RETURN = _M.safe_return(ret),
   }
 end
 
@@ -254,8 +274,12 @@ function _M.verify(args, rule_ok)
   if not rule_ok(tok.rid) then return false, nil, "rule" end
   if tok.mode == "j" and not _M.pow_ok(tok.nonce, c, tok.bits) then return false, tok.rid, "work" end
   local level = tok.mode == "j" and tok.bits or 0
-  local cookie = _M.COOKIE .. "=" .. _M.make_pass(level, tok.bind, tok.ttl, ip, host, ua, now)
-    .. "; Path=/; Max-Age=" .. tok.ttl .. "; HttpOnly; SameSite=Lax"
+  local cookie = _M.COOKIE
+    .. "="
+    .. _M.make_pass(level, tok.bind, tok.ttl, ip, host, ua, now)
+    .. "; Path=/; Max-Age="
+    .. tok.ttl
+    .. "; HttpOnly; SameSite=Lax"
   if ngx.var.scheme == "https" then cookie = cookie .. "; Secure" end
   return true, tok.rid, cookie
 end

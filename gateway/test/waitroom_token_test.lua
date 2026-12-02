@@ -11,10 +11,13 @@ local wr = require("corvus.waitroom")
 local crypto = require("corvus.crypto")
 
 local fam = wr._ua_family
-local chrome130 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-local chrome131 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+local chrome130 =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+local chrome131 =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 local firefox = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
-local iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+local iphone =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
 eq(fam(chrome130), fam(chrome131), "a browser update keeps the family")
 eq(fam(chrome130) ~= fam(firefox), true, "another browser is another family")
 eq(fam(chrome130) ~= fam(iphone), true, "another device is another family")
@@ -78,6 +81,10 @@ p = wr._parse_token(v2("q"), "q", "shop", wr._binding(room), nil)
 eq(p and p.legacy, true, "v2 queue token still accepted, marked legacy")
 p = wr._parse_token(v2("a", "203.0.113"), "a", "shop", wr._binding(netroom), "203.0.113")
 eq(p and p.sid, sid, "v2 network-bound admission token from the same network")
-eq(wr._parse_token(v2("a", "203.0.113"), "a", "shop", wr._binding(netroom), "198.51.100"), nil, "v2 admission token from another network")
+eq(
+  wr._parse_token(v2("a", "203.0.113"), "a", "shop", wr._binding(netroom), "198.51.100"),
+  nil,
+  "v2 admission token from another network"
+)
 
 T.done("waitroom_token_test")

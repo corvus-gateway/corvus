@@ -9,10 +9,19 @@ local eq = T.eq
 local JSON = {}
 package.loaded["cjson.safe"] = {
   decode = function(s) return JSON[s] end,
-  encode = function(v) if type(v) == "string" then return '"' .. v .. '"' end return "{}" end,
+  encode = function(v)
+    if type(v) == "string" then return '"' .. v .. '"' end
+    return "{}"
+  end,
 }
-for _, m in ipairs({ "corvus.body", "corvus.ualist", "corvus.challenge",
-  "corvus.underattack", "corvus.accesslog", "corvus.ipkey" }) do
+for _, m in ipairs({
+  "corvus.body",
+  "corvus.ualist",
+  "corvus.challenge",
+  "corvus.underattack",
+  "corvus.accesslog",
+  "corvus.ipkey",
+}) do
   package.loaded[m] = {}
 end
 ngx.re = { find = function() return nil end }
@@ -34,7 +43,9 @@ local function dict()
     if self:get(k) ~= nil then return false, "exists" end
     return self:set(k, v, ttl)
   end
-  function d:delete(k) self.data[k], self.exp[k] = nil, nil end
+  function d:delete(k)
+    self.data[k], self.exp[k] = nil, nil
+  end
   function d:get_keys()
     self.sweeps = self.sweeps + 1
     local out = {}
@@ -90,7 +101,11 @@ JSON["rec77"] = { id = "h77", ip = "192.0.2.77" }
 bans:set("192.0.2.78", "bb", 900)
 
 -- full push (no "removed"): the whole store is swept
-eq(push({ ips = { ["203.0.113.1"] = 0, ["203.0.113.2"] = now + 600, ["198.51.100.9"] = now - 5 } }), "2", "full push: entries set")
+eq(
+  push({ ips = { ["203.0.113.1"] = 0, ["203.0.113.2"] = now + 600, ["198.51.100.9"] = now - 5 } }),
+  "2",
+  "full push: entries set"
+)
 eq(bans:get("203.0.113.1"), "0", "permanent ban")
 eq(bans:get("203.0.113.2"), tostring(now + 600), "ban with expiry")
 eq(bans.exp["203.0.113.2"], now + 600, "ban expires with its end")
@@ -123,8 +138,11 @@ eq(bans.exp["203.0.113.1"], now + 60, "TTL updated")
 bans:set("192.0.2.88", "bb", 900)
 q:set("p:192.0.2.88", "rec88", 900)
 JSON["rec88"] = { id = "h88" }
-push({ ips = { ["203.0.113.1"] = now + 60, ["192.0.2.88"] = now + 1800 }, removed = {},
-  ack = { ["192.0.2.77"] = "h77", ["192.0.2.88"] = "h88" } })
+push({
+  ips = { ["203.0.113.1"] = now + 60, ["192.0.2.88"] = now + 1800 },
+  removed = {},
+  ack = { ["192.0.2.77"] = "h77", ["192.0.2.88"] = "h88" },
+})
 eq(q:get("p:192.0.2.77"), nil, "acknowledged record dropped")
 eq(bans:get("192.0.2.77"), nil, "acknowledged ban not kept by corvus-control removed")
 eq(q:get("p:192.0.2.88"), nil, "acknowledged record dropped (kept ban)")
@@ -142,7 +160,9 @@ eq(bans:get("192.0.2.99"), "bb", "its ban kept")
 push({ ips = { ["203.0.113.5"] = 0 } })
 eq(bans.sweeps, 2, "full push sweeps")
 local keys = {}
-for _, k in ipairs(bans:get_keys(0)) do keys[#keys + 1] = k end
+for _, k in ipairs(bans:get_keys(0)) do
+  keys[#keys + 1] = k
+end
 table.sort(keys)
 eq(table.concat(keys, " "), "192.0.2.99 203.0.113.5", "store after full push")
 
@@ -176,8 +196,18 @@ local function denied(what, header, key)
   ngx.shared = { corvus_bans = bans, corvus_bb_q = q, corvus_ua = dict() }
   for name, call in pairs({
     bans = function() return push({ ips = { ["198.51.100.1"] = 0 } }) end,
-    hits = function() out, ngx.status = nil, 200; rules.bad_behaviour_hits(); return out end,
-    ua = function() out, ngx.status = nil, 200; body = "ua"; JSON.ua = { hosts = {} }; rules.set_under_attack(); return out end,
+    hits = function()
+      out, ngx.status = nil, 200
+      rules.bad_behaviour_hits()
+      return out
+    end,
+    ua = function()
+      out, ngx.status = nil, 200
+      body = "ua"
+      JSON.ua = { hosts = {} }
+      rules.set_under_attack()
+      return out
+    end,
   }) do
     eq(call(), "forbidden", what .. ": " .. name)
     eq(ngx.status, 403, what .. ": " .. name .. " status")

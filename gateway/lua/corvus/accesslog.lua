@@ -30,12 +30,12 @@ local concat = table.concat
 
 local _M = {}
 
-local CHUNK = 16384      -- bytes per datagram (a full buffer is sent at once)
-local INTERVAL = 0.5     -- seconds: flush of a partly filled buffer
-local MAX_URI, MAX_UA = 1024, 512  -- corvus-control keeps less (traffic.go)
-local MAX_REF, MAX_UTM = 256, 300  -- corvus-control keeps 200 and 100 (decoded; source.go)
+local CHUNK = 16384 -- bytes per datagram (a full buffer is sent at once)
+local INTERVAL = 0.5 -- seconds: flush of a partly filled buffer
+local MAX_URI, MAX_UA = 1024, 512 -- corvus-control keeps less (traffic.go)
+local MAX_REF, MAX_UTM = 256, 300 -- corvus-control keeps 200 and 100 (decoded; source.go)
 
-local PATH            -- unix datagram socket of corvus-control
+local PATH -- unix datagram socket of corvus-control
 local buf, nbuf, size = {}, 0, 0
 local started = false
 local warned = 0
@@ -54,7 +54,7 @@ local function esc(s, max)
   if find(s, NEED) then s = gsub(s, NEED, ESC) end
   return s
 end
-_M.escape = esc  -- unit tests
+_M.escape = esc -- unit tests
 
 local function send(_premature, lines)
   local sock = ngx.socket.udp()
@@ -91,9 +91,7 @@ local function tick(premature)
   flush()
 end
 
-function _M.init(path)
-  PATH = path
-end
+function _M.init(path) PATH = path end
 
 -- Appends the current request (log phase).
 function _M.record()
@@ -117,13 +115,24 @@ function _M.record()
   local args = var.args
   -- nginx matches $arg_ names case-insensitively (UTM_Source=x sets $arg_utm_source)
   if args and find(args, "[Uu][Tt][Mm]_") then
-    src = src .. "\t" .. esc(var.arg_utm_source, MAX_UTM) .. "\t" .. esc(var.arg_utm_medium, MAX_UTM)
-      .. "\t" .. esc(var.arg_utm_campaign, MAX_UTM)
+    src = src
+      .. "\t"
+      .. esc(var.arg_utm_source, MAX_UTM)
+      .. "\t"
+      .. esc(var.arg_utm_medium, MAX_UTM)
+      .. "\t"
+      .. esc(var.arg_utm_campaign, MAX_UTM)
   else
     src = src .. "\t\t\t"
   end
-  local line = "c1\t" .. (var.corvus_log_fields or "") .. "\t" .. esc(var.uri, MAX_URI)
-    .. "\t" .. esc(var.http_user_agent, MAX_UA) .. src .. "\n"
+  local line = "c1\t"
+    .. (var.corvus_log_fields or "")
+    .. "\t"
+    .. esc(var.uri, MAX_URI)
+    .. "\t"
+    .. esc(var.http_user_agent, MAX_UA)
+    .. src
+    .. "\n"
   nbuf = nbuf + 1
   buf[nbuf] = line
   size = size + #line

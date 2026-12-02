@@ -23,9 +23,9 @@
 -- (SHA-256 of the whole file different from the name the configuration gives), or whose
 -- ranges are not sorted and disjoint. corvus/rules.lua then rejects the configuration.
 
-local ffi = require "ffi"
-local bit = require "bit"
-local crypto = require "corvus.crypto"
+local ffi = require("ffi")
+local bit = require("bit")
+local crypto = require("corvus.crypto")
 local C = ffi.C
 local byte = string.byte
 local bswap, rshift = bit.bswap, bit.rshift
@@ -42,16 +42,14 @@ for _, decl in ipairs({
   pcall(ffi.cdef, decl)
 end
 
-local O_RDONLY, O_CLOEXEC = 0, 0x80000   -- Linux (x86-64, arm64)
+local O_RDONLY, O_CLOEXEC = 0, 0x80000 -- Linux (x86-64, arm64)
 local PROT_READ, MAP_SHARED, SEEK_END = 1, 1, 2
 local MAGIC, HEADER = "CVIPSET\0", 64
 local u8p, u32p, u64p = ffi.typeof("const uint8_t *"), ffi.typeof("const uint32_t *"), ffi.typeof("const uint64_t *")
 
 local _M = {}
 
-local function errstr()
-  return ffi.string(C.strerror(ffi.errno()))
-end
+local function errstr() return ffi.string(C.strerror(ffi.errno())) end
 
 -- SHA-256 of len bytes at p, in 1 MiB pieces (resty.sha256 takes strings).
 local function sha256_hex(p, len)
@@ -81,7 +79,7 @@ local function check_order(l)
     local fh, fl, th, tl = b[o], b[o + 1], b[o + 2], b[o + 3]
     if fh > th or (fh == th and fl > tl) then return false end
     if i > 0 then
-      local ph, pl = b[o - 2], b[o - 1]   -- last of the previous range
+      local ph, pl = b[o - 2], b[o - 1] -- last of the previous range
       if fh < ph or (fh == ph and fl <= pl) then return false end
     end
   end
@@ -100,7 +98,7 @@ function _M.open(path, want)
   end
   local m = C.mmap(nil, size, PROT_READ, MAP_SHARED, fd, 0)
   local merr = (ffi.cast("intptr_t", m) == -1) and errstr() or nil
-  C.close(fd)  -- the mapping stays valid
+  C.close(fd) -- the mapping stays valid
   if merr then return nil, "cannot map: " .. merr end
   -- unmapped when collected or when the Lua VM is closed (old configuration, see above)
   local base = ffi.gc(ffi.cast(u8p, m), function(p) C.munmap(ffi.cast("void *", p), size) end)
@@ -109,21 +107,17 @@ function _M.open(path, want)
   end
   local h = ffi.cast(u64p, base + 16)
   local n4, n6 = tonumber(h[0]), tonumber(h[1])
-  if n4 > 2 ^ 40 or n6 > 2 ^ 40 or HEADER + n4 * 8 + n6 * 32 ~= size then
-    return nil, "file size does not match its header"
-  end
-  if want and sha256_hex(base, size) ~= want then
-    return nil, "checksum mismatch"
-  end
+  if n4 > 2 ^ 40 or n6 > 2 ^ 40 or HEADER + n4 * 8 + n6 * 32 ~= size then return nil, "file size does not match its header" end
+  if want and sha256_hex(base, size) ~= want then return nil, "checksum mismatch" end
   local l = {
-    base = base, size = size,  -- base keeps the mapping alive
-    n4 = n4, n6 = n6,
+    base = base,
+    size = size, -- base keeps the mapping alive
+    n4 = n4,
+    n6 = n6,
     v4 = ffi.cast(u32p, base + HEADER),
     v6 = ffi.cast(u64p, base + HEADER + n4 * 8),
   }
-  if not check_order(l) then
-    return nil, "ranges are not sorted and disjoint"
-  end
+  if not check_order(l) then return nil, "ranges are not sorted and disjoint" end
   return l
 end
 
@@ -138,10 +132,14 @@ function _M.has(l, bin)
     local x = ((b1 * 256 + b2) * 256 + b3) * 256 + b4
     local a = l.v4
     if a[0] > x then return false end
-    local lo, hi = 0, n - 1   -- last range whose first address is <= x
+    local lo, hi = 0, n - 1 -- last range whose first address is <= x
     while lo < hi do
       local mid = rshift(lo + hi + 1, 1)
-      if a[mid * 2] <= x then lo = mid else hi = mid - 1 end
+      if a[mid * 2] <= x then
+        lo = mid
+      else
+        hi = mid - 1
+      end
     end
     return x <= a[lo * 2 + 1]
   elseif len == 16 then
@@ -157,7 +155,11 @@ function _M.has(l, bin)
       local mid = rshift(lo + hi + 1, 1)
       local o = mid * 4
       fh = a[o]
-      if fh < xh or (fh == xh and a[o + 1] <= xl) then lo = mid else hi = mid - 1 end
+      if fh < xh or (fh == xh and a[o + 1] <= xl) then
+        lo = mid
+      else
+        hi = mid - 1
+      end
     end
     local o = lo * 4
     local th = a[o + 2]

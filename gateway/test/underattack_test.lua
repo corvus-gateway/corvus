@@ -62,8 +62,18 @@ eq(ua.decide(auto, now + 900, now, "/shop", false, js16u), "pass", "decide: js I
 
 -- an expired or foreign pass parses to nil and is challenged
 eq(ch.parse_pass(ch.make_pass(16, "u", 600, ip, host, agent, now), ip, host, agent, now + 600), nil, "pass expired")
-eq(ua.decide(auto, now + 900, now, "/shop", false, ch.parse_pass(ch.make_pass(16, "u", 600, ip, "other.example", agent, now), ip, host, agent, now)),
-  "challenge", "decide: pass of another host")
+eq(
+  ua.decide(
+    auto,
+    now + 900,
+    now,
+    "/shop",
+    false,
+    ch.parse_pass(ch.make_pass(16, "u", 600, ip, "other.example", agent, now), ip, host, agent, now)
+  ),
+  "challenge",
+  "decide: pass of another host"
+)
 
 -- the virtual rule id round-trips through a challenge token
 local tok = ch.make_challenge(ua.RULE, on.ch, "0123456789abcdef0123456789abcdef", ip, host, now)

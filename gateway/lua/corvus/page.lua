@@ -15,15 +15,13 @@
 
 local _M = {}
 
-local CACHE_MAX = 512  -- files per worker before the cache starts over
+local CACHE_MAX = 512 -- files per worker before the cache starts over
 local cache, cached = {}, 0
 
 local HTML_ESC = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" }
 
 -- escape returns s (nil: "") as text safe in HTML content and attribute values.
-function _M.escape(s)
-  return (string.gsub(tostring(s or ""), "[&<>\"']", HTML_ESC))
-end
+function _M.escape(s) return (string.gsub(tostring(s or ""), "[&<>\"']", HTML_ESC)) end
 
 -- load returns the file's contents (cached), or nil and an error.
 function _M.load(path)
@@ -34,7 +32,9 @@ function _M.load(path)
   body = f:read("*a")
   f:close()
   if not body then return nil, "cannot read " .. path end
-  if cached >= CACHE_MAX then cache, cached = {}, 0 end
+  if cached >= CACHE_MAX then
+    cache, cached = {}, 0
+  end
   cache[path], cached = body, cached + 1
   return body
 end
@@ -57,7 +57,7 @@ function _M.serve(path, status, has_host)
   ngx.header["Content-Length"] = #body
   if status ~= 200 then ngx.header["Cache-Control"] = "no-store" end
   ngx.print(body)
-  return ngx.exit(ngx.HTTP_OK)  -- status already set; finalize the request
+  return ngx.exit(ngx.HTTP_OK) -- status already set; finalize the request
 end
 
 return _M

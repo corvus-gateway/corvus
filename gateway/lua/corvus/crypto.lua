@@ -4,8 +4,8 @@
 -- constant-time comparison, base64url, and the derived signing keys of the challenge
 -- and the login page.
 
-local rsha256 = require "resty.sha256"
-local bit = require "bit"
+local rsha256 = require("resty.sha256")
+local bit = require("bit")
 
 local byte, char, format, rep = string.byte, string.char, string.format, string.rep
 
@@ -21,12 +21,16 @@ local sha256_bin = _M.sha256_bin
 -- Lower-case hex of a binary string (table lookup: about 5x faster than gsub + format,
 -- and it runs on every request for User-Agent-bound challenge passes).
 local HEX = {}
-for i = 0, 255 do HEX[i] = format("%02x", i) end
+for i = 0, 255 do
+  HEX[i] = format("%02x", i)
+end
 local concat = table.concat
 
 function _M.to_hex(s)
   local t = {}
-  for i = 1, #s do t[i] = HEX[byte(s, i)] end
+  for i = 1, #s do
+    t[i] = HEX[byte(s, i)]
+  end
   return concat(t)
 end
 
@@ -45,26 +49,22 @@ function _M.hmac_key(secret)
   return { ipad = table.concat(ipad), opad = table.concat(opad), kid = _M.to_hex(sha256_bin(secret)):sub(1, 8) }
 end
 
-function _M.hmac(key, msg)
-  return sha256_bin(key.opad .. sha256_bin(key.ipad .. msg))
-end
+function _M.hmac(key, msg) return sha256_bin(key.opad .. sha256_bin(key.ipad .. msg)) end
 
 -- Constant-time string comparison (length is not secret: MACs have a fixed size).
 function _M.const_eq(a, b)
   if type(a) ~= "string" or type(b) ~= "string" or #a ~= #b then return false end
   local r = 0
-  for i = 1, #a do r = bit.bor(r, bit.bxor(byte(a, i), byte(b, i))) end
+  for i = 1, #a do
+    r = bit.bor(r, bit.bxor(byte(a, i), byte(b, i)))
+  end
   return r == 0
 end
 
-function _M.b64url(s)
-  return (ngx.encode_base64(s):gsub("[+/=]", { ["+"] = "-", ["/"] = "_", ["="] = "" }))
-end
+function _M.b64url(s) return (ngx.encode_base64(s):gsub("[+/=]", { ["+"] = "-", ["/"] = "_", ["="] = "" })) end
 
 -- Token MAC: base64url HMAC over the payload | the values the token is bound to.
-function _M.mac(key, payload, bindv)
-  return _M.b64url(_M.hmac(key, payload .. "|" .. bindv))
-end
+function _M.mac(key, payload, bindv) return _M.b64url(_M.hmac(key, payload .. "|" .. bindv)) end
 
 -- ------------------------------------------------------------------ derived keys
 
@@ -73,9 +73,7 @@ local MIN_SECRET = 32
 
 -- A separate key per label from the same secret: a token of one kind can never be
 -- presented as another.
-local function derive(secret, label)
-  return _M.hmac_key(_M.hmac(_M.hmac_key(secret), label))
-end
+local function derive(secret, label) return _M.hmac_key(_M.hmac(_M.hmac_key(secret), label)) end
 
 -- Signing keys derived from the current secret and, during rotation, the previous one.
 -- Returns the key that signs new tokens and the kid → key table used to verify, or nil
@@ -94,14 +92,12 @@ end
 -- n random bytes as hex: from the strong generator, or the ordinary one when that has
 -- none to give.
 function _M.random_hex(n)
-  local rrandom = require "resty.random"
+  local rrandom = require("resty.random")
   return _M.to_hex(rrandom.bytes(n, true) or rrandom.bytes(n))
 end
 
 -- A random secret for a module that runs without a configured one: its tokens then
 -- end with the next restart.
-function _M.temp_secret()
-  return _M.random_hex(32)
-end
+function _M.temp_secret() return _M.random_hex(32) end
 
 return _M

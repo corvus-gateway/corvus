@@ -17,19 +17,19 @@
 --
 -- Expressions are in disjunctive normal form: any group whose conditions all match.
 
-local cjson = require "cjson.safe"
-local body = require "corvus.body"
-local ualist = require "corvus.ualist"
-local challenge = require "corvus.challenge"
-local crypto = require "corvus.crypto"
-local underattack = require "corvus.underattack"
-local login = require "corvus.login"
-local page = require "corvus.page"
-local accesslog = require "corvus.accesslog"
-local ipkey = require "corvus.ipkey"
-local iplist = require "corvus.iplist"
-local ffi = require "ffi"
-local bit = require "bit"
+local cjson = require("cjson.safe")
+local body = require("corvus.body")
+local ualist = require("corvus.ualist")
+local challenge = require("corvus.challenge")
+local crypto = require("corvus.crypto")
+local underattack = require("corvus.underattack")
+local login = require("corvus.login")
+local page = require("corvus.page")
+local accesslog = require("corvus.accesslog")
+local ipkey = require("corvus.ipkey")
+local iplist = require("corvus.iplist")
+local ffi = require("ffi")
+local bit = require("bit")
 
 local find, sub, lower, byte = string.find, string.sub, string.lower, string.byte
 local re_find = ngx.re.find
@@ -37,10 +37,11 @@ local tonumber, type, pairs, ipairs = tonumber, type, pairs, ipairs
 
 local _M = {}
 
-local HOSTS = {}      -- host id → { rules = {...}, cf = bool, exploits = bool }
-local GEO             -- country range table (see control/internal/geoip)
+local HOSTS = {} -- host id → { rules = {...}, cf = bool, exploits = bool }
+local GEO -- country range table (see control/internal/geoip)
 local BLOCK_PAGE = "<!doctype html><title>Blocked</title><p>Access denied.</p>"
-local ERROR_PAGE = "<!doctype html><title>Unavailable</title><p>The site is temporarily unavailable. Please try again shortly.</p>"
+local ERROR_PAGE =
+  "<!doctype html><title>Unavailable</title><p>The site is temporarily unavailable. Please try again shortly.</p>"
 local CHALLENGE_PAGE = [[<!doctype html><meta charset=utf-8><title>Checking your browser</title>]]
   .. [[<form method=post action="/__corvus/challenge/verify"><input type=hidden name=t value="{{TOKEN}}">]]
   .. [[<input type=hidden name=r value="{{RETURN}}"><button>Continue</button></form>]]
@@ -111,7 +112,9 @@ local function ip_matcher(nets)
       end
     end
   end
-  for _, fam in pairs(m) do table.sort(fam.lens, function(a, b) return a > b end) end
+  for _, fam in pairs(m) do
+    table.sort(fam.lens, function(a, b) return a > b end)
+  end
   return m
 end
 
@@ -129,9 +132,7 @@ local function list_files(refs)
     if not l then
       local err
       l, err = iplist.open(r.p, r.h)
-      if not l then
-        error("corvus rules: IP list file " .. tostring(r.p) .. ": " .. tostring(err), 0)
-      end
+      if not l then error("corvus rules: IP list file " .. tostring(r.p) .. ": " .. tostring(err), 0) end
       LIST_FILES[r.h] = l
     end
     out[i] = l
@@ -179,8 +180,9 @@ local function load_geo(path)
     return nil
   end
   return {
-    data = data,  -- keeps the buffer alive for the pointers below
-    n4 = n4, n6 = n6,
+    data = data, -- keeps the buffer alive for the pointers below
+    n4 = n4,
+    n6 = n6,
     s4 = ffi.cast("const uint32_t*", p + 16),
     c4 = 16 + n4 * 4,
     s6 = p + 16 + n4 * 6,
@@ -196,9 +198,13 @@ local function geo_lookup(bin)
     local b1, b2, b3, b4 = byte(bin, 1, 4)
     local x = ((b1 * 256 + b2) * 256 + b3) * 256 + b4
     lo, hi = 0, g.n4 - 1
-    while lo < hi do   -- last index with start <= x
+    while lo < hi do -- last index with start <= x
       local mid = math.floor((lo + hi + 1) / 2)
-      if tonumber(g.s4[mid]) <= x then lo = mid else hi = mid - 1 end
+      if tonumber(g.s4[mid]) <= x then
+        lo = mid
+      else
+        hi = mid - 1
+      end
     end
     local o = g.c4 + lo * 2
     return sub(g.data, o + 1, o + 2)
@@ -207,7 +213,11 @@ local function geo_lookup(bin)
     lo, hi = 0, g.n6 - 1
     while lo < hi do
       local mid = math.floor((lo + hi + 1) / 2)
-      if ffi.C.memcmp(g.s6 + mid * 16, key, 16) <= 0 then lo = mid else hi = mid - 1 end
+      if ffi.C.memcmp(g.s6 + mid * 16, key, 16) <= 0 then
+        lo = mid
+      else
+        hi = mid - 1
+      end
     end
     local o = g.c6 + lo * 2
     return sub(g.data, o + 1, o + 2)
@@ -228,7 +238,9 @@ local function compile_cond(c)
     cc.ua = ualist.new(v)
   elseif c.op == "in" or c.op == "not_in" then
     cc.set = {}
-    for _, x in ipairs(v) do cc.set[cc.ci and lower(x) or x] = true end
+    for _, x in ipairs(v) do
+      cc.set[cc.ci and lower(x) or x] = true
+    end
   elseif c.op == "matches" or c.op == "not_matches" then
     cc.re, cc.reopt = v[1], cc.ci and "joi" or "jo"
     -- ngx.re.find returns nil, nil, err for a pattern PCRE rejects (pcall catches the rest)
@@ -265,46 +277,49 @@ function _M.init(path)
       groups[gi] = cs
     end
     compiled[i] = {
-      id = r.id, action = r.action, status = r.status or 403, skip_auth = r.skip_auth and true or false,
-      tag = r.id .. ":" .. r.action, groups = groups,
+      id = r.id,
+      action = r.action,
+      status = r.status or 403,
+      skip_auth = r.skip_auth and true or false,
+      tag = r.id .. ":" .. r.action,
+      groups = groups,
       ch = r.action == "challenge" and challenge.settings(r.challenge) or nil,
     }
   end
   HOSTS = {}
   for hid, h in pairs(cfg.hosts or {}) do
     local list = {}
-    for _, idx in ipairs(h.rules or {}) do list[#list + 1] = compiled[idx] end
+    for _, idx in ipairs(h.rules or {}) do
+      list[#list + 1] = compiled[idx]
+    end
     -- keys: proxy host id (number) or "r<id>" for redirection hosts
     local under_attack = underattack.settings(h.under_attack)
-    HOSTS[tonumber(hid) or hid] = { rules = list, cf = h.cf and true or false, exploits = h.exploits and true or false,
-      body = h.body or "off", body_max = tonumber(h.body_max) or 1048576,
+    HOSTS[tonumber(hid) or hid] = {
+      rules = list,
+      cf = h.cf and true or false,
+      exploits = h.exploits and true or false,
+      body = h.body or "off",
+      body_max = tonumber(h.body_max) or 1048576,
       under_attack = under_attack,
       under_attack_rule = under_attack and { id = underattack.RULE, ch = under_attack.ch } or nil,
-      login = login.settings(h.login) }
+      login = login.settings(h.login),
+    }
     local hc = HOSTS[tonumber(hid) or hid]
     hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login
   end
   GEO = load_geo(cfg.geo)
   if cfg.body_signatures then body.set_signatures(cfg.body_signatures) end
-  if cfg.block_page then
-    BLOCK_PAGE = read_file(cfg.block_page) or BLOCK_PAGE
-  end
-  if cfg.error_page then
-    ERROR_PAGE = read_file(cfg.error_page) or ERROR_PAGE
-  end
-  if cfg.challenge_page then
-    CHALLENGE_PAGE = read_file(cfg.challenge_page) or CHALLENGE_PAGE
-  end
-  if cfg.login_page then
-    LOGIN_PAGE = read_file(cfg.login_page) or LOGIN_PAGE
-  end
+  if cfg.block_page then BLOCK_PAGE = read_file(cfg.block_page) or BLOCK_PAGE end
+  if cfg.error_page then ERROR_PAGE = read_file(cfg.error_page) or ERROR_PAGE end
+  if cfg.challenge_page then CHALLENGE_PAGE = read_file(cfg.challenge_page) or CHALLENGE_PAGE end
+  if cfg.login_page then LOGIN_PAGE = read_file(cfg.login_page) or LOGIN_PAGE end
   challenge.init()
   login.init()
 end
 
 -- ------------------------------------------------------------------ under attack
 
-local UNDER_ATTACK_EXEMPT_V, UNDER_ATTACK_EXEMPT = nil, nil  -- per-worker exempt networks and their version
+local UNDER_ATTACK_EXEMPT_V, UNDER_ATTACK_EXEMPT = nil, nil -- per-worker exempt networks and their version
 
 local function under_attack_exempt()
   local d = ngx.shared.corvus_ua
@@ -341,18 +356,27 @@ local function field(ctx, c, host)
     end
     if not v then v = geo_lookup(ngx.var.binary_remote_addr or "") end
     if v then ngx.var.corvus_cc = v end
-  elseif f == "http.host" then v = ngx.var.host
-  elseif f == "http.path" then v = ngx.var.uri
-  elseif f == "http.query" then v = ngx.var.args or ""
-  elseif f == "http.method" then v = ngx.req.get_method()
-  elseif f == "http.scheme" then v = ngx.var.scheme
-  elseif f == "http.user_agent" then v = ngx.var.http_user_agent
-  elseif f == "http.user_agent_list" then  -- lower-cased once for all list conditions
+  elseif f == "http.host" then
+    v = ngx.var.host
+  elseif f == "http.path" then
+    v = ngx.var.uri
+  elseif f == "http.query" then
+    v = ngx.var.args or ""
+  elseif f == "http.method" then
+    v = ngx.req.get_method()
+  elseif f == "http.scheme" then
+    v = ngx.var.scheme
+  elseif f == "http.user_agent" then
+    v = ngx.var.http_user_agent
+  elseif f == "http.user_agent_list" then -- lower-cased once for all list conditions
     v = ngx.var.http_user_agent
     if v then v = lower(v) end
-  elseif f == "http.referer" then v = ngx.var.http_referer
-  elseif f == "http.header" then v = ngx.var[c.var]
-  elseif f == "http.body" then v = body.text(host.body_max)  -- normalised (see corvus/body.lua)
+  elseif f == "http.referer" then
+    v = ngx.var.http_referer
+  elseif f == "http.header" then
+    v = ngx.var[c.var]
+  elseif f == "http.body" then
+    v = body.text(host.body_max) -- normalised (see corvus/body.lua)
   end
   ctx[key] = (v == nil) and false or v
   return v
@@ -364,8 +388,13 @@ local function regex_error(c, err)
   local now = ngx.time()
   if now - regex_err_logged < 60 then return end
   regex_err_logged = now
-  ngx.log(ngx.WARN, "corvus rules: regex could not be evaluated (", tostring(err),
-    "), rule condition treated as ", c.on_error and "matching" or "not matching")
+  ngx.log(
+    ngx.WARN,
+    "corvus rules: regex could not be evaluated (",
+    tostring(err),
+    "), rule condition treated as ",
+    c.on_error and "matching" or "not matching"
+  )
 end
 
 local function test(ctx, c, host)
@@ -379,12 +408,12 @@ local function test(ctx, c, host)
     return not hit
   end
   if c.f == "http.user_agent_list" then
-    local hit = ualist.match(c.ua, v)  -- absent User-Agent: never "in" a list
+    local hit = ualist.match(c.ua, v) -- absent User-Agent: never "in" a list
     if op == "in" then return hit end
     return not hit
   end
   if c.f == "ip.country" and v == nil then
-    return false  -- no country information: never match (avoid blocking everyone)
+    return false -- no country information: never match (avoid blocking everyone)
   end
   if v == nil then
     -- absent header/value: only negative operators match
@@ -420,7 +449,10 @@ local function matches(ctx, rule, host)
   for _, g in ipairs(rule.groups) do
     local all = true
     for _, c in ipairs(g) do
-      if not test(ctx, c, host) then all = false break end
+      if not test(ctx, c, host) then
+        all = false
+        break
+      end
     end
     if all then return true end
   end
@@ -436,17 +468,23 @@ local function send_page(tpl, status, vars)
   ngx.header["Cache-Control"] = "no-store"
   local html = string.gsub(tpl, "{{(%u+)}}", function(k)
     local v
-    if vars and vars[k] ~= nil then v = vars[k]
-    elseif k == "STATUS" then v = status
-    elseif k == "RID" then v = ngx.var.request_id or "-"
-    elseif k == "HOST" then v = ngx.var.host
-    elseif k == "IP" then v = ngx.var.remote_addr
-    elseif k == "TIME" then v = ngx.http_time(ngx.time())
+    if vars and vars[k] ~= nil then
+      v = vars[k]
+    elseif k == "STATUS" then
+      v = status
+    elseif k == "RID" then
+      v = ngx.var.request_id or "-"
+    elseif k == "HOST" then
+      v = ngx.var.host
+    elseif k == "IP" then
+      v = ngx.var.remote_addr
+    elseif k == "TIME" then
+      v = ngx.http_time(ngx.time())
     end
     return page.escape(v)
   end)
   ngx.print(html)
-  return ngx.exit(ngx.HTTP_OK)  -- status already set; finalize the request
+  return ngx.exit(ngx.HTTP_OK) -- status already set; finalize the request
 end
 
 local function deny(status)
@@ -456,9 +494,7 @@ end
 
 -- content_by_lua of the per-host error_page locations (@corvus_e502 …): only
 -- errors nginx generates itself (upstream refused / timed out / invalid response).
-function _M.upstream_error(status)
-  return send_page(ERROR_PAGE, status)
-end
+function _M.upstream_error(status) return send_page(ERROR_PAGE, status) end
 
 -- Challenge page. Status 403 (as Cloudflare's challenge pages): the request did not
 -- reach the site, and unlike 503 (+ Retry-After) it neither invites HTTP clients to
@@ -481,7 +517,7 @@ local function challenge_rule(host, rid)
   return nil
 end
 
-local function is_acme(uri)  -- byte test first: no substring for ordinary paths
+local function is_acme(uri) -- byte test first: no substring for ordinary paths
   return byte(uri, 2) == 46 and sub(uri, 1, 28) == "/.well-known/acme-challenge/"
 end
 
@@ -536,7 +572,11 @@ local function login_check(host_id, lg, uri)
     local raw = ngx.var.http_cookie
     if raw then
       local rest = login.strip_cookie(ngx.req.get_headers()["cookie"] or raw)
-      if rest == "" then ngx.req.clear_header("Cookie") else ngx.req.set_header("Cookie", rest) end
+      if rest == "" then
+        ngx.req.clear_header("Cookie")
+      else
+        ngx.req.set_header("Cookie", rest)
+      end
     end
     if lg.pass_user and s.uid > 0 then
       local name = login.header_name(st.names[s.uid])
@@ -548,7 +588,7 @@ local function login_check(host_id, lg, uri)
     return
   end
   ngx.var.corvus_rule = "login:required"
-  ngx.ctx.corvus_no_bb = true   -- not bad behaviour (see _M.log)
+  ngx.ctx.corvus_no_bb = true -- not bad behaviour (see _M.log)
   ngx.header["Cache-Control"] = "no-store"
   if login.wants_page(ngx.req.get_method(), ngx.var.http_accept) then
     return ngx.redirect(login.PAGE .. "?r=" .. ngx.escape_uri(login.return_target(ngx.var.request_uri)), 302)
@@ -593,9 +633,7 @@ function _M.rewrite(host_id)
         end
       else
         ngx.var.corvus_rule = rule.tag
-        if a == "block" then
-          return deny(rule.status)
-        end
+        if a == "block" then return deny(rule.status) end
         -- allow: skip later rules, attack-pattern blocking and rate limiting; with "skip
         -- Basic auth" also the login page
         ngx.var.corvus_skip = "1"
@@ -623,7 +661,7 @@ function _M.rewrite(host_id)
     if sig and body.UNINSPECTED[sig] and host.body ~= "block" then sig = "skip:" .. sig end
     if sig then
       if sub(sig, 1, 5) == "skip:" then
-        ngx.var.corvus_body = sig            -- not inspected: log only
+        ngx.var.corvus_body = sig -- not inspected: log only
       else
         ngx.var.corvus_body = sig .. ":" .. host.body
         if host.body == "block" then return deny(403) end
@@ -745,22 +783,29 @@ function _M.login_page(host_id)
   local ret = login.return_target(post_arg(args, "r", 2048))
   local user = lg.mode == "users" and post_arg(args, "username", 128) or ""
   local now = ngx.time()
-  if not login.check_form(post_arg(args, "csrf", 100), host_id, ngx.var.host,
-      ngx.var["cookie_" .. login.NONCE_COOKIE], now) then
+  if not login.check_form(post_arg(args, "csrf", 100), host_id, ngx.var.host, ngx.var["cookie_" .. login.NONCE_COOKIE], now) then
     -- the form is too old, or was not loaded in this browser: show a fresh one
     return login_view(host_id, lg, "signin", { ERROR = "expired", RETURN = ret, USER = user }, 403)
   end
   local step = login.safe_step(post_arg(args, "step", 128))
   local req = cjson.encode({
-    host_id = host_id, host = ngx.var.host or "", client = ipkey.client(ngx.var.remote_addr),
-    username = user, secret = step == "" and post_arg(args, "secret", 1024) or "",
-    step = step, code = step ~= "" and (string.gsub(post_arg(args, "code", 16), "%s", "")) or "",
+    host_id = host_id,
+    host = ngx.var.host or "",
+    client = ipkey.client(ngx.var.remote_addr),
+    username = user,
+    secret = step == "" and post_arg(args, "secret", 1024) or "",
+    step = step,
+    code = step ~= "" and (string.gsub(post_arg(args, "code", 16), "%s", "")) or "",
   })
   local res = ngx.location.capture("/__corvus/signin-check", { method = ngx.HTTP_POST, body = req })
   local out = res and res.status == 200 and cjson.decode(res.body or "")
   if type(out) ~= "table" then
-    ngx.log(ngx.ERR, "corvus login: the sign-in check is unavailable (status ",
-      tostring(res and res.status), "); nobody can sign in until corvus-control answers")
+    ngx.log(
+      ngx.ERR,
+      "corvus login: the sign-in check is unavailable (status ",
+      tostring(res and res.status),
+      "); nobody can sign in until corvus-control answers"
+    )
     return login_view(host_id, lg, "signin", { ERROR = "unavailable", RETURN = ret, USER = user }, 503)
   end
   local tag = login.rule_tag(out.event)
@@ -783,8 +828,13 @@ function _M.login_page(host_id)
   if result == "totp" or result == "enroll" then
     local st = login.safe_step(out.step)
     if st ~= "" then
-      return login_view(host_id, lg, result, { ERROR = failed and "code" or "", RETURN = ret, STEP = st,
-        QR = login.safe_qr(out.qr_png), KEY = login.safe_key(out.key) }, failed and 401 or 200)
+      return login_view(host_id, lg, result, {
+        ERROR = failed and "code" or "",
+        RETURN = ret,
+        STEP = st,
+        QR = login.safe_qr(out.qr_png),
+        KEY = login.safe_key(out.key),
+      }, failed and 401 or 200)
     end
   elseif result == "limited" then
     local after = math.floor(tonumber(out.retry_after) or 60)
@@ -809,8 +859,8 @@ function _M.logout(host_id)
   ngx.req.read_body()
   local args = ngx.req.get_post_args(4)
   if type(args) ~= "table" then args = {} end
-  local same = login.check_form(post_arg(args, "csrf", 100), host_id, ngx.var.host,
-    ngx.var["cookie_" .. login.NONCE_COOKIE], ngx.time())
+  local same =
+    login.check_form(post_arg(args, "csrf", 100), host_id, ngx.var.host, ngx.var["cookie_" .. login.NONCE_COOKIE], ngx.time())
   if not same then
     local origin = ngx.var.http_origin
     same = type(origin) == "string" and origin == ngx.var.scheme .. "://" .. (ngx.var.http_host or "")
@@ -897,7 +947,7 @@ function _M.set_bans()
       -- unchanged entries are not rewritten (a write locks the dict longer than a read)
       if d:get(ip) == v or d:set(ip, v, ttl) then n = n + 1 end
     elseif not pending(ip) then
-      d:delete(ip)  -- already over
+      d:delete(ip) -- already over
     end
   end
   if type(cfg.removed) == "table" then
@@ -987,7 +1037,9 @@ function _M.set_signin_sessions()
     d:incr("v", 1, 0)
   end
   local n = 0
-  for _ in pairs(st.users) do n = n + 1 end
+  for _ in pairs(st.users) do
+    n = n + 1
+  end
   ngx.say(n)
 end
 
@@ -999,8 +1051,8 @@ end
 -- is queued (corvus_bb_q "p:<ip>"); corvus-control polls the records, stores the ban
 -- with its escalation and acknowledges them with the next ban-list push.
 
-local BB_V, BB_CFG = nil, nil  -- per-worker compiled settings and their version
-local BB_AT = -1               -- when this worker last checked the version (ngx.now())
+local BB_V, BB_CFG = nil, nil -- per-worker compiled settings and their version
+local BB_AT = -1 -- when this worker last checked the version (ngx.now())
 
 -- Settings pushed by corvus-control; each worker looks for a new version at most once a
 -- second (a shared-dict read per request is measurable on the hot path).
@@ -1022,10 +1074,14 @@ local function bb_config()
       local codes, list = {}, {}
       for _, x in ipairs(c.codes) do
         x = tonumber(x)
-        if x then codes[x] = true; list[#list + 1] = x end
+        if x then
+          codes[x] = true
+          list[#list + 1] = x
+        end
       end
       cfg = {
-        codes = codes, list = list,
+        codes = codes,
+        list = list,
         threshold = math.max(tonumber(c.threshold) or 10, 1),
         window = math.max(tonumber(c.window) or 60, 1),
         duration = math.max(tonumber(c.duration) or 900, 1),
@@ -1050,7 +1106,7 @@ function _M.log(host_id, room)
     local wr = ngx.ctx.corvus_wr
     if wr then ngx.var.corvus_wr = wr end
   end
-  accesslog.record()  -- the host's access log (nginx's own access_log is off there)
+  accesslog.record() -- the host's access log (nginx's own access_log is off there)
   local cfg = bb_config()
   if not cfg then return end
   local status = tonumber(ngx.var.status)
@@ -1078,17 +1134,18 @@ function _M.log(host_id, room)
   for _, code in ipairs(cfg.list) do
     local k = base .. "|" .. code
     local c = d:get(k)
-    if c then counts[tostring(code)] = c; d:delete(k) end
+    if c then
+      counts[tostring(code)] = c
+      d:delete(k)
+    end
   end
   d:delete(base)
   local id = tostring(ngx.now()) .. "-" .. tostring(math.random(1, 1000000000))
-  local rec = cjson.encode({ id = id, ip = ip, host = ngx.var.corvus_host, counts = counts,
-    window = cfg.window, t = ngx.time() })
+  local rec = cjson.encode({ id = id, ip = ip, host = ngx.var.corvus_host, counts = counts, window = cfg.window, t = ngx.time() })
   -- pending record first: a concurrent ban-list push then keeps the local ban
   q:set("p:" .. ip, rec, cfg.duration)
   bans:set(ip, "bb", cfg.duration)
-  ngx.log(ngx.WARN, "corvus: bad behaviour ban ", ip, " on ", ngx.var.corvus_host,
-    " (", n, " responses in ", cfg.window, "s)")
+  ngx.log(ngx.WARN, "corvus: bad behaviour ban ", ip, " on ", ngx.var.corvus_host, " (", n, " responses in ", cfg.window, "s)")
 end
 
 -- Status-port handler: pending gateway bans, {"hits": [<record>, ...], "epoch": "<id>"}.
@@ -1112,7 +1169,7 @@ function _M.bad_behaviour_hits()
       end
     end
   end
-  ngx.say('{"hits":[', table.concat(out, ","), '],"epoch":', cjson.encode(epoch), '}')
+  ngx.say('{"hits":[', table.concat(out, ","), '],"epoch":', cjson.encode(epoch), "}")
 end
 
 -- Exposed for tests.

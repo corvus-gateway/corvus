@@ -7,36 +7,36 @@
 -- Redis failure follows the room's fail policy ("open" | "closed"); a holder of a
 -- still-valid admission token is always let through.
 
-local redis = require "resty.redis"
-local cjson = require "cjson.safe"
-local crypto = require "corvus.crypto"
-local ipkey = require "corvus.ipkey"
+local redis = require("resty.redis")
+local cjson = require("cjson.safe")
+local crypto = require("corvus.crypto")
+local ipkey = require("corvus.ipkey")
 
 local ngx = ngx
 local _M = {}
 
-local NOT_FOUND, ACTIVE, _WAITING, FULL = 0, 1, 2, 4  -- result codes of gateway/redis/waitroom.lua
+local NOT_FOUND, ACTIVE, _WAITING, FULL = 0, 1, 2, 4 -- result codes of gateway/redis/waitroom.lua
 local PROMOTE_MAX = 200
 local COOKIE_PREFIX = "corvus_"
 
 local SECRET, DEBUG_KEY, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASS
-local hmac_key, CURRENT, KEYS   -- defined in the token section below
+local hmac_key, CURRENT, KEYS -- defined in the token section below
 local SCRIPT, SCRIPT_SHA
 local ROOMS = {}
 
 local DEFAULTS = {
-  capacity   = 500,   -- max concurrently admitted sessions
-  active_ttl = 120,   -- s; an admitted session with no request for this long frees its slot
-  grant_ttl  = 30,    -- s; time a promoted waiter has to come back and claim the slot
-  queue_ttl  = 300,   -- s; a waiter that stops polling for this long loses its place
-  refresh    = 15,    -- s; token age after which the gateway re-checks Redis (revocation lag)
-  admit_rate = 0,     -- admissions per second (0 = unlimited, capacity only)
-  fail       = "open",-- behaviour when Redis is unavailable: "open" | "closed"
-  poll_min   = 3,     -- s; suggested poll interval near the front of the line
-  poll_max   = 30,    -- s; suggested poll interval far back in the line
-  max_queue  = 100000,-- waiters per room; beyond this new visitors get 429 (protects Redis memory)
-  max_new_per_ip = 60,-- new queue entries per client IP per minute (0 = unlimited)
-  bind_ip    = false, -- also bind queue and admission tokens to the client's network (/24, IPv6 /48)
+  capacity = 500, -- max concurrently admitted sessions
+  active_ttl = 120, -- s; an admitted session with no request for this long frees its slot
+  grant_ttl = 30, -- s; time a promoted waiter has to come back and claim the slot
+  queue_ttl = 300, -- s; a waiter that stops polling for this long loses its place
+  refresh = 15, -- s; token age after which the gateway re-checks Redis (revocation lag)
+  admit_rate = 0, -- admissions per second (0 = unlimited, capacity only)
+  fail = "open", -- behaviour when Redis is unavailable: "open" | "closed"
+  poll_min = 3, -- s; suggested poll interval near the front of the line
+  poll_max = 30, -- s; suggested poll interval far back in the line
+  max_queue = 100000, -- waiters per room; beyond this new visitors get 429 (protects Redis memory)
+  max_new_per_ip = 60, -- new queue entries per client IP per minute (0 = unlimited)
+  bind_ip = false, -- also bind queue and admission tokens to the client's network (/24, IPv6 /48)
 }
 
 -- ---------------------------------------------------------------- init
@@ -53,9 +53,7 @@ end
 -- (falls back to $CORVUS_POLICY_FILE, then /etc/corvus/policy.json).
 function _M.init(policy_path)
   SECRET = os.getenv("CORVUS_WR_SECRET")
-  if not SECRET or #SECRET < 32 then
-    error("corvus: CORVUS_WR_SECRET must be set (at least 32 characters)")
-  end
+  if not SECRET or #SECRET < 32 then error("corvus: CORVUS_WR_SECRET must be set (at least 32 characters)") end
   CURRENT = hmac_key(SECRET)
   KEYS = { [CURRENT.kid] = CURRENT }
   local prev = os.getenv("CORVUS_WR_SECRET_PREV")
@@ -82,7 +80,11 @@ function _M.init(policy_path)
     end
     local c = { name = name, cookie = name:gsub("-", "_") }
     for k, v in pairs(DEFAULTS) do
-      if cfg[k] == nil then c[k] = v else c[k] = cfg[k] end
+      if cfg[k] == nil then
+        c[k] = v
+      else
+        c[k] = cfg[k]
+      end
     end
     if c.fail ~= "open" and c.fail ~= "closed" then error("corvus: room " .. name .. ": fail must be open|closed") end
     c.enabled = cfg.enabled ~= false
@@ -109,15 +111,11 @@ end
 
 -- Client key for per-client limits: the IPv4 address, or the IPv6 /64 (one host's
 -- privacy addresses all share it).
-local function client_key()
-  return ipkey.client(ngx.var.remote_addr)
-end
+local function client_key() return ipkey.client(ngx.var.remote_addr) end
 
 -- Browser family: the User-Agent with every run of digits replaced by "0", so a
 -- browser update keeps the family while another browser or device does not.
-local function ua_family(ua)
-  return ((ua or ""):gsub("%d+", "0"))
-end
+local function ua_family(ua) return ((ua or ""):gsub("%d+", "0")) end
 _M._ua_family = ua_family -- tests
 
 -- What a token is bound to: the browser family, plus the client network when the room
@@ -153,18 +151,23 @@ local function parse_token(tok, kind, room, bind, bind_v2)
   if not key then return nil end
   local p = "v" .. v .. "." .. kid .. "." .. k .. "." .. r .. "." .. sid .. "." .. iat .. "." .. exp
   local b
-  if v == "3" then b = "|" .. bind else b = bind_v2 and ("|" .. bind_v2) or "" end
+  if v == "3" then
+    b = "|" .. bind
+  else
+    b = bind_v2 and ("|" .. bind_v2) or ""
+  end
   if not const_eq(b64url(hmac(key, p .. b)), sig) then return nil end
   exp = tonumber(exp)
   if ngx.time() >= exp then return nil end
   return { sid = sid, iat = tonumber(iat), exp = exp, legacy = v == "2" }
 end
 _M._make_token, _M._parse_token, _M._binding = make_token, parse_token, binding -- tests
-function _M._set_secret(s) CURRENT = hmac_key(s); KEYS = { [CURRENT.kid] = CURRENT } end -- tests
+function _M._set_secret(s)
+  CURRENT = hmac_key(s)
+  KEYS = { [CURRENT.kid] = CURRENT }
+end -- tests
 
-local function new_sid()
-  return crypto.random_hex(16)
-end
+local function new_sid() return crypto.random_hex(16) end
 
 -- ---------------------------------------------------------------- cookies
 
@@ -173,7 +176,11 @@ local function add_cookie(name, value, max_age)
   -- example a payment provider's 3-D Secure step) keeps the place. These cookies only
   -- hold a place in line; /leave checks the Origin. Browsers need Secure for None.
   local c = name .. "=" .. value .. "; Path=/; Max-Age=" .. max_age .. "; HttpOnly"
-  if ngx.var.scheme == "https" then c = c .. "; Secure; SameSite=None" else c = c .. "; SameSite=Lax" end
+  if ngx.var.scheme == "https" then
+    c = c .. "; Secure; SameSite=None"
+  else
+    c = c .. "; SameSite=Lax"
+  end
   local ctx = ngx.ctx
   ctx.corvus_cookies = ctx.corvus_cookies or {}
   table.insert(ctx.corvus_cookies, c)
@@ -181,7 +188,11 @@ end
 
 local function issue_admission(room, sid)
   local now = ngx.time()
-  add_cookie(COOKIE_PREFIX .. "a_" .. room.cookie, make_token("a", room.name, sid, now, now + room.active_ttl, binding(room)), room.active_ttl)
+  add_cookie(
+    COOKIE_PREFIX .. "a_" .. room.cookie,
+    make_token("a", room.name, sid, now, now + room.active_ttl, binding(room)),
+    room.active_ttl
+  )
 end
 
 local function issue_queue(room, sid)
@@ -190,12 +201,16 @@ local function issue_queue(room, sid)
   add_cookie(COOKIE_PREFIX .. "q_" .. room.cookie, make_token("q", room.name, sid, now, now + ttl, binding(room)), ttl)
 end
 
-local function clear_cookie(kind, room)
-  add_cookie(COOKIE_PREFIX .. kind .. "_" .. room.cookie, "", 0)
-end
+local function clear_cookie(kind, room) add_cookie(COOKIE_PREFIX .. kind .. "_" .. room.cookie, "", 0) end
 
 local function admission_from_cookie(room)
-  return parse_token(ngx.var["cookie_" .. COOKIE_PREFIX .. "a_" .. room.cookie], "a", room.name, binding(room), room.bind_ip and client_net() or nil)
+  return parse_token(
+    ngx.var["cookie_" .. COOKIE_PREFIX .. "a_" .. room.cookie],
+    "a",
+    room.name,
+    binding(room),
+    room.bind_ip and client_net() or nil
+  )
 end
 
 -- A v2 queue token was never network-bound, so it is only accepted when the room
@@ -230,7 +245,9 @@ function _M.header_filter()
   if type(existing) == "string" then
     table.insert(cookies, 1, existing)
   elseif type(existing) == "table" then
-    for i = #existing, 1, -1 do table.insert(cookies, 1, existing[i]) end
+    for i = #existing, 1, -1 do
+      table.insert(cookies, 1, existing[i])
+    end
   end
   ngx.header["Set-Cookie"] = cookies
   ngx.header["Cache-Control"] = "private, no-store"
@@ -281,15 +298,45 @@ local function run(room, op, sid)
   end
   local p = "corvus:wr:{" .. room.name .. "}:"
   local res
-  res, err = red:evalsha(SCRIPT_SHA, 6,
-    p .. "active", p .. "queue", p .. "seen", p .. "seq", p .. "rate", p .. "granted",
-    op, sid or "", room.capacity, room.active_ttl * 1000, room.grant_ttl * 1000,
-    room.queue_ttl * 1000, room.admit_rate, PROMOTE_MAX, room.max_queue)
+  res, err = red:evalsha(
+    SCRIPT_SHA,
+    6,
+    p .. "active",
+    p .. "queue",
+    p .. "seen",
+    p .. "seq",
+    p .. "rate",
+    p .. "granted",
+    op,
+    sid or "",
+    room.capacity,
+    room.active_ttl * 1000,
+    room.grant_ttl * 1000,
+    room.queue_ttl * 1000,
+    room.admit_rate,
+    PROMOTE_MAX,
+    room.max_queue
+  )
   if not res and err and err:find("NOSCRIPT", 1, true) then
-    res, err = red:eval(SCRIPT, 6,
-      p .. "active", p .. "queue", p .. "seen", p .. "seq", p .. "rate", p .. "granted",
-      op, sid or "", room.capacity, room.active_ttl * 1000, room.grant_ttl * 1000,
-      room.queue_ttl * 1000, room.admit_rate, PROMOTE_MAX, room.max_queue)
+    res, err = red:eval(
+      SCRIPT,
+      6,
+      p .. "active",
+      p .. "queue",
+      p .. "seen",
+      p .. "seq",
+      p .. "rate",
+      p .. "granted",
+      op,
+      sid or "",
+      room.capacity,
+      room.active_ttl * 1000,
+      room.grant_ttl * 1000,
+      room.queue_ttl * 1000,
+      room.admit_rate,
+      PROMOTE_MAX,
+      room.max_queue
+    )
   end
   if not res then
     -- Redis out of memory is overload, not an outage: answer "busy" instead of the
@@ -351,8 +398,12 @@ local function send_waiting(room, res)
   end
   ngx.header["Retry-After"] = tostring(retry)
   return send_json(WAIT_STATUS, {
-    status = "waiting", room = room.name, rank = res.rank, ticket = res.ticket,
-    waiting = res.waiting, retry_after = retry,
+    status = "waiting",
+    room = room.name,
+    rank = res.rank,
+    ticket = res.ticket,
+    waiting = res.waiting,
+    retry_after = retry,
   })
 end
 
@@ -428,7 +479,9 @@ local function fail(room, err)
     ngx.header["Retry-After"] = "10"
     ngx.status = 503
     ngx.header["Content-Type"] = "text/html; charset=utf-8"
-    ngx.print("<!doctype html><meta charset=utf-8><title>Corvus</title><p>잠시 후 다시 시도해 주세요. / Please try again shortly.</p>")
+    ngx.print(
+      "<!doctype html><meta charset=utf-8><title>Corvus</title><p>잠시 후 다시 시도해 주세요. / Please try again shortly.</p>"
+    )
     return ngx.exit(503)
   end
   ngx.header["Retry-After"] = "10"
@@ -473,9 +526,7 @@ function _M.access()
     issue_queue(room, new_sid())
     ngx.ctx.corvus_wr = "cookie-check"
     ngx.header["Cache-Control"] = "no-store"
-    if wants_html() then
-      return ngx.redirect(ngx.var.request_uri, 302)
-    end
+    if wants_html() then return ngx.redirect(ngx.var.request_uri, 302) end
     ngx.header["Retry-After"] = "1"
     return send_json(WAIT_STATUS, { status = "retry", room = room.name, retry_after = 1 })
   end
@@ -558,8 +609,13 @@ function _M.endpoint()
       return send_json(200, { status = "active", room = room.name, active = res.active, capacity = room.capacity })
     end
     return send_json(200, {
-      status = "waiting", room = room.name, rank = res.rank, ticket = res.ticket,
-      waiting = res.waiting, active = res.active, capacity = room.capacity,
+      status = "waiting",
+      room = room.name,
+      rank = res.rank,
+      ticket = res.ticket,
+      waiting = res.waiting,
+      active = res.active,
+      capacity = room.capacity,
       poll = poll_interval(room, res.rank),
     })
   end
@@ -602,7 +658,10 @@ function _M.endpoint()
     local res, err = run(room, "stats", "")
     if not res then return send_json(503, { status = "unavailable", error = tostring(err) }) end
     return send_json(200, {
-      room = room.name, capacity = room.capacity, active = res.active, waiting = res.waiting,
+      room = room.name,
+      capacity = room.capacity,
+      active = res.active,
+      waiting = res.waiting,
       server_time_ms = math.floor(ngx.now() * 1000),
     })
   end

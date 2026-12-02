@@ -13,10 +13,17 @@ eq(hex("\0\1\15\16\127\128\255"), "00010f107f80ff", "to_hex byte values")
 eq(hex(""), "", "to_hex empty")
 eq(hex(crypto.sha256_bin("")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "sha256 empty")
 eq(hex(crypto.sha256_bin("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "sha256 abc")
-eq(hex(crypto.sha256_bin(string.rep("a", 1000))), "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3", "sha256 multi-block")
+eq(
+  hex(crypto.sha256_bin(string.rep("a", 1000))),
+  "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3",
+  "sha256 multi-block"
+)
 -- RFC 4231 test case 2
-eq(hex(crypto.hmac(crypto.hmac_key("Jefe"), "what do ya want for nothing?")),
-  "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "HMAC-SHA256 RFC 4231 #2")
+eq(
+  hex(crypto.hmac(crypto.hmac_key("Jefe"), "what do ya want for nothing?")),
+  "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+  "HMAC-SHA256 RFC 4231 #2"
+)
 eq(crypto.const_eq("abc", "abc"), true, "const_eq equal")
 eq(crypto.const_eq("abc", "abd"), false, "const_eq differs")
 eq(crypto.const_eq("abc", "ab"), false, "const_eq length")
@@ -38,14 +45,24 @@ local nonce = "0123456789abcdef0123456789abcdef"
 local function zbits(n) return lzb(crypto.sha256_bin(nonce .. n)) end
 -- first counter with at least 8 zero bits, and one with exactly k bits
 local found
-for n = 0, 100000 do if zbits(n) >= 8 then found = n break end end
+for n = 0, 100000 do
+  if zbits(n) >= 8 then
+    found = n
+    break
+  end
+end
 eq(found ~= nil, true, "a counter with 8 zero bits exists")
 local k = zbits(found)
 eq(ch.pow_ok(nonce, tostring(found), 8), true, "pow: solution accepted")
 eq(ch.pow_ok(nonce, tostring(found), k), true, "pow: exactly k bits accepted at k")
 eq(ch.pow_ok(nonce, tostring(found), k + 1), false, "pow: rejected at k+1 bits")
 local miss
-for n = 0, 1000 do if zbits(n) == 0 then miss = n break end end
+for n = 0, 1000 do
+  if zbits(n) == 0 then
+    miss = n
+    break
+  end
+end
 eq(ch.pow_ok(nonce, tostring(miss), 1), false, "pow: no zero bit rejected at 1")
 eq(ch.pow_ok(nonce, tostring(miss), 0), true, "pow: difficulty 0 accepts any counter")
 eq(ch.pow_ok(nonce, "", 0), false, "pow: empty counter")
@@ -78,19 +95,30 @@ local now = 1700000000
 -- Pinned outputs, computed with the code before the key setup moved to corvus/crypto.lua
 -- (#471): a change in the derived key, the key id or a MAC would silently invalidate
 -- every challenge and pass issued before an upgrade.
-eq(ch.make_challenge(7, ch.settings({ difficulty = 16, ttl = 3600 }), nonce, "203.0.113.5", "example.com", now),
+eq(
+  ch.make_challenge(7, ch.settings({ difficulty = 16, ttl = 3600 }), nonce, "203.0.113.5", "example.com", now),
   "c1.649cc841.7.j.16.3600.i.1700000300.0123456789abcdef0123456789abcdef.GXedJ9jtfrebP7Rvuzsjcf5Aj8Q0WPL4x9g0rs3BTJs",
-  "pinned challenge token")
-eq(ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now),
-  "p1.649cc841.16.i.1700003600.Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk", "pinned pass (address)")
-eq(ch.make_pass(0, "u", 3600, "2001:db8::", "example.com", "UA/1.0", now),
-  "p1.649cc841.0.u.1700003600.B46FpJZnejloMtW4XCwhw9WPnMzA6G4WFEBuoiDJAlA", "pinned pass (address + User-Agent)")
+  "pinned challenge token"
+)
+eq(
+  ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now),
+  "p1.649cc841.16.i.1700003600.Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk",
+  "pinned pass (address)"
+)
+eq(
+  ch.make_pass(0, "u", 3600, "2001:db8::", "example.com", "UA/1.0", now),
+  "p1.649cc841.0.u.1700003600.B46FpJZnejloMtW4XCwhw9WPnMzA6G4WFEBuoiDJAlA",
+  "pinned pass (address + User-Agent)"
+)
 do
   local cur, keys = crypto.keyring("corvus challenge v1", A)
   eq(cur.kid, "649cc841", "keyring: pinned key id")
   eq(keys[cur.kid], cur, "keyring: current key is in the table")
-  eq(crypto.mac(cur, "p1.649cc841.16.i.1700003600", "203.0.113.5|example.com"),
-    "Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk", "mac: pinned output")
+  eq(
+    crypto.mac(cur, "p1.649cc841.16.i.1700003600", "203.0.113.5|example.com"),
+    "Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk",
+    "mac: pinned output"
+  )
   eq(crypto.keyring("corvus login v1", A).kid, "9b3accf8", "keyring: the label selects the key")
   local cur2, keys2 = crypto.keyring("corvus challenge v1", B, A)
   eq(cur2.kid, "5f3ad36e", "keyring: pinned key id after rotation")
@@ -109,7 +137,11 @@ do
   eq(s1 ~= s2, true, "temp_secret: a new value per call")
 end
 eq(ch.set_secrets("short"), false, "short secret refused again")
-eq(ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now):sub(1, 11), "p1.649cc841", "refused secret keeps the installed keys")
+eq(
+  ch.make_pass(16, "i", 3600, "203.0.113.5", "example.com", "UA/1.0", now):sub(1, 11),
+  "p1.649cc841",
+  "refused secret keeps the installed keys"
+)
 local js16 = ch.settings({ difficulty = 16, ttl = 3600 })
 local tok = ch.make_challenge(7, js16, nonce, "203.0.113.5", "example.com", now)
 local c = ch.parse_challenge(tok, "203.0.113.5", "example.com", now + 10)
@@ -119,8 +151,16 @@ eq(c and c.exp, now + ch.TOKEN_TTL, "challenge expires after TOKEN_TTL")
 eq(select(2, ch.parse_challenge(tok, "203.0.113.6", "example.com", now)), "signature", "challenge bound to IP")
 eq(select(2, ch.parse_challenge(tok, "203.0.113.5", "other.example", now)), "signature", "challenge bound to host")
 eq(select(2, ch.parse_challenge(tok, "203.0.113.5", "example.com", now + ch.TOKEN_TTL)), "expired", "challenge expires")
-eq(select(2, ch.parse_challenge(tok:gsub("%.j%.16%.", ".j.12."), "203.0.113.5", "example.com", now)), "signature", "lowered difficulty detected")
-eq(select(2, ch.parse_challenge(tok:gsub("%.3600%.", ".604800."), "203.0.113.5", "example.com", now)), "signature", "longer pass lifetime detected")
+eq(
+  select(2, ch.parse_challenge(tok:gsub("%.j%.16%.", ".j.12."), "203.0.113.5", "example.com", now)),
+  "signature",
+  "lowered difficulty detected"
+)
+eq(
+  select(2, ch.parse_challenge(tok:gsub("%.3600%.", ".604800."), "203.0.113.5", "example.com", now)),
+  "signature",
+  "longer pass lifetime detected"
+)
 eq(select(2, ch.parse_challenge(tok .. "x", "203.0.113.5", "example.com", now)), "signature", "tampered MAC")
 eq(select(2, ch.parse_challenge("c1.zz", "203.0.113.5", "example.com", now)), "malformed", "malformed token")
 eq(select(2, ch.parse_challenge(nil, "203.0.113.5", "example.com", now)), "malformed", "missing token")
@@ -141,11 +181,19 @@ eq(pp and (pp.level .. pp.bind .. ":" .. pp.exp), "16i:" .. (now + 3600), "pass 
 eq(select(2, ch.parse_pass(p, "198.51.100.1", "example.com", ua, now)), "signature", "pass not valid from another IP")
 eq(select(2, ch.parse_pass(p, "203.0.113.5", "other.example", ua, now)), "signature", "pass not valid on another host")
 eq(select(2, ch.parse_pass(p, "203.0.113.5", "example.com", ua, now + 3600)), "expired", "pass expires")
-eq(select(2, ch.parse_pass(p:gsub("^p1%.(%x+)%.16%.", "p1.%1.24."), "203.0.113.5", "example.com", ua, now)), "signature", "raised level detected")
+eq(
+  select(2, ch.parse_pass(p:gsub("^p1%.(%x+)%.16%.", "p1.%1.24."), "203.0.113.5", "example.com", ua, now)),
+  "signature",
+  "raised level detected"
+)
 local pu = ch.make_pass(0, "u", 3600, "203.0.113.5", "example.com", ua, now)
 eq(ch.parse_pass(pu, "203.0.113.5", "example.com", ua, now) ~= nil, true, "IP+UA pass with the same UA")
 eq(select(2, ch.parse_pass(pu, "203.0.113.5", "example.com", "Other/1", now)), "signature", "IP+UA pass refused for another UA")
-eq(select(2, ch.parse_pass(pu:gsub("%.u%.", ".i."), "203.0.113.5", "example.com", ua, now)), "signature", "binding downgrade detected")
+eq(
+  select(2, ch.parse_pass(pu:gsub("%.u%.", ".i."), "203.0.113.5", "example.com", ua, now)),
+  "signature",
+  "binding downgrade detected"
+)
 eq(select(2, ch.parse_pass("p1.x.1.i.1.", "203.0.113.5", "example.com", ua, now)), "malformed", "malformed pass")
 
 local sat = ch.satisfies
@@ -188,12 +236,22 @@ local function rule_ok(id) return rules[id] == true end
 local s8 = ch.settings({ difficulty = 12, ttl = 600 })
 local t8 = ch.make_challenge(7, s8, nonce, "203.0.113.5", "example.com", now)
 local sol
-for n = 0, 200000 do if zbits(n) >= 12 then sol = tostring(n) break end end
+for n = 0, 200000 do
+  if zbits(n) >= 12 then
+    sol = tostring(n)
+    break
+  end
+end
 local ok, rid, res = ch.verify({ t = t8, c = sol }, rule_ok)
-local _  -- receives the results a check below does not look at
+local _ -- receives the results a check below does not look at
 eq(ok, true, "verify: solved")
 eq(rid, 7, "verify: rule id")
-eq(type(res) == "string" and res:match("^__corvus_ch=p1%.%x+%.12%.i%.%d+%.[%w_-]+; Path=/; Max%-Age=600; HttpOnly; SameSite=Lax$") ~= nil, true, "verify: cookie flags (HTTP)")
+eq(
+  type(res) == "string"
+    and res:match("^__corvus_ch=p1%.%x+%.12%.i%.%d+%.[%w_-]+; Path=/; Max%-Age=600; HttpOnly; SameSite=Lax$") ~= nil,
+  true,
+  "verify: cookie flags (HTTP)"
+)
 local cookie = res and res:match("^__corvus_ch=([^;]+)")
 eq(ch.parse_pass(cookie, "203.0.113.5", "example.com", ua, now) ~= nil, true, "verify: issued pass parses")
 ngx.var.scheme = "https"
@@ -209,7 +267,11 @@ eq(tostring(ok) .. ":" .. tostring(rid) .. ":" .. tostring(res), "false:nil:rule
 rules[7] = true
 ngx.var.remote_addr = "198.51.100.9"
 ok, rid, res = ch.verify({ t = t8, c = sol }, rule_ok)
-eq(tostring(ok) .. ":" .. tostring(rid) .. ":" .. tostring(res), "false:7:signature", "verify: token from another IP (rule kept for re-challenge)")
+eq(
+  tostring(ok) .. ":" .. tostring(rid) .. ":" .. tostring(res),
+  "false:7:signature",
+  "verify: token from another IP (rule kept for re-challenge)"
+)
 ngx.var.remote_addr = "203.0.113.5"
 local tc = ch.make_challenge(7, ch.settings({ mode = "cookie" }), nonce, "203.0.113.5", "example.com", now)
 ok, _, res = ch.verify({ t = tc }, rule_ok)
@@ -247,8 +309,17 @@ do
   env.CORVUS_WR_SECRET, env.CORVUS_WR_SECRET_PREV = B, A
   ch.init()
   eq(ch.make_pass(0, "i", 60, "203.0.113.5", "example.com", "", now):sub(1, 11), "p1.5f3ad36e", "init: key from CORVUS_WR_SECRET")
-  eq(ch.parse_pass("p1.649cc841.16.i.1700003600.Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk", "203.0.113.5", "example.com", "", now) ~= nil,
-    true, "init: CORVUS_WR_SECRET_PREV still verifies")
+  eq(
+    ch.parse_pass(
+      "p1.649cc841.16.i.1700003600.Ga2CM248_KYfqQyz7oGgD3d17Ps1rchxSUwoEdilDuk",
+      "203.0.113.5",
+      "example.com",
+      "",
+      now
+    ) ~= nil,
+    true,
+    "init: CORVUS_WR_SECRET_PREV still verifies"
+  )
   eq(#logged, 0, "init: nothing logged with a secret")
   env = {}
   -- the temporary key must come from crypto.temp_secret, never from a fixed value
@@ -257,9 +328,21 @@ do
   ch.init()
   crypto.temp_secret = temp_secret
   local t = ch.make_pass(0, "i", 60, "203.0.113.5", "example.com", "", now)
-  eq(t:sub(1, 11), "p1." .. crypto.keyring("corvus challenge v1", C).kid, "init: temporary key is derived from crypto.temp_secret")
-  eq(t:sub(1, 11) ~= "p1.5f3ad36e" and ch.parse_pass(t, "203.0.113.5", "example.com", "", now) ~= nil, true, "init: temporary key without the secret")
-  eq(table.concat(logged, "\n"), ngx.WARN .. " corvus challenge: CORVUS_WR_SECRET not set, using a temporary key", "init: warning text")
+  eq(
+    t:sub(1, 11),
+    "p1." .. crypto.keyring("corvus challenge v1", C).kid,
+    "init: temporary key is derived from crypto.temp_secret"
+  )
+  eq(
+    t:sub(1, 11) ~= "p1.5f3ad36e" and ch.parse_pass(t, "203.0.113.5", "example.com", "", now) ~= nil,
+    true,
+    "init: temporary key without the secret"
+  )
+  eq(
+    table.concat(logged, "\n"),
+    ngx.WARN .. " corvus challenge: CORVUS_WR_SECRET not set, using a temporary key",
+    "init: warning text"
+  )
   os.getenv, ngx.log = getenv, log
 end
 
