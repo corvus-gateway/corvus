@@ -92,7 +92,7 @@ function ActiveStrip({ items }: { items: AlertActive[] | null }) {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={sevTone[a.severity]} dot>{t(sevKey[a.severity])}</Badge>
               <span className="font-medium">{alertTitle(t, a)}</span>
-              <time className="text-fg-subtle" dateTime={new Date(toMs(a.since)).toISOString()} title={fmtDateTime(toMs(a.since), lang)}>{t("since", { t: relTime(toMs(a.since), lang) })}</time>
+              <time className="text-fg-subtle" dateTime={new Date(toMs(a.since)).toISOString()} title={fmtDateTime(toMs(a.since), lang)}>{t("since", { t: relTime(new Date(toMs(a.since)).toISOString(), lang) })}</time>
               <span className="ml-auto flex flex-wrap gap-1.5">
                 {IP_RULES.has(a.rule) && <>
                   <Link to={`/traffic?tab=logs&range=1h&q=${encodeURIComponent(a.key)}`}><Button size="sm" variant="ghost"><Search className="h-3.5 w-3.5" />{t("alViewLogs")}</Button></Link>
@@ -392,7 +392,7 @@ function History() {
                   return (
                     <Fragment key={h.id}>
                       <Tr aria-expanded={isOpen} {...clickableRow(() => setOpen(isOpen ? null : h.id))}>
-                        <Td className="whitespace-nowrap"><div className="text-sm">{relTime(toMs(h.ts), lang)}</div><div className="num text-xs text-fg-subtle">{fmtDateTime(toMs(h.ts), lang)}</div></Td>
+                        <Td className="whitespace-nowrap"><div className="text-sm">{relTime(new Date(toMs(h.ts)).toISOString(), lang)}</div><div className="num text-xs text-fg-subtle">{fmtDateTime(toMs(h.ts), lang)}</div></Td>
                         <Td><Badge tone={stTone[h.status] ?? "neutral"} dot>{t(stKey[h.status] ?? "stTest")}</Badge></Td>
                         <Td><Badge tone={sevTone[h.severity] ?? "neutral"}>{t(sevKey[h.severity] ?? "sevInfo")}</Badge></Td>
                         <Td className="max-w-[24rem]"><div className="truncate text-sm font-medium">{h.title}</div><div className="text-xs text-fg-subtle">{ruleName(t, h.rule)}</div></Td>
