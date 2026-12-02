@@ -48,10 +48,6 @@ func (b *Builder) Add(p netip.Prefix) {
 	b.v6.add(Range6{first, last}, chunk6)
 }
 
-// AddRange4 / AddRange6 add an inclusive range (first <= last).
-func (b *Builder) AddRange4(r Range4) { b.v4.add(r, chunk4) }
-func (b *Builder) AddRange6(r Range6) { b.v6.add(r, chunk6) }
-
 // Len is the number of networks added so far.
 func (b *Builder) Len() int { return b.v4.len() + b.v6.len() }
 

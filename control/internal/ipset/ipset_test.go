@@ -189,6 +189,24 @@ func TestMergeAgainstNaive(t *testing.T) {
 	}
 }
 
+// Encode returns the file content. It is written independently of Dir.Write on purpose:
+// the tests compare the two, and the golden file shared with the gateway comes from here.
+func (s *Set) Encode() []byte {
+	var payload []byte
+	for _, r := range s.V4 {
+		payload = binary.LittleEndian.AppendUint32(payload, r.First)
+		payload = binary.LittleEndian.AppendUint32(payload, r.Last)
+	}
+	for _, r := range s.V6 {
+		payload = binary.LittleEndian.AppendUint64(payload, r.First.Hi)
+		payload = binary.LittleEndian.AppendUint64(payload, r.First.Lo)
+		payload = binary.LittleEndian.AppendUint64(payload, r.Last.Hi)
+		payload = binary.LittleEndian.AppendUint64(payload, r.Last.Lo)
+	}
+	sum := sha256.Sum256(payload)
+	return append(header(len(s.V4), len(s.V6), sum[:]), payload...)
+}
+
 func TestRoundTripAndCorruption(t *testing.T) {
 	s := randomSet(rand.New(rand.NewPCG(3, 4)), 5000, 700)
 	data := s.Encode()

@@ -295,42 +295,6 @@ type Header struct {
 // Size is the file size the header implies.
 func (h Header) Size() int64 { return HeaderSize + int64(h.N4)*size4 + int64(h.N6)*size6 }
 
-// writePayload writes the ranges in file order, in chunks.
-func (s *Set) writePayload(w io.Writer) error {
-	buf := make([]byte, 0, 64<<10)
-	flush := func(force bool) error {
-		if len(buf) == 0 || (!force && len(buf)+size6 <= cap(buf)) {
-			return nil
-		}
-		_, err := w.Write(buf)
-		buf = buf[:0]
-		return err
-	}
-	for _, r := range s.V4 {
-		buf = binary.LittleEndian.AppendUint32(buf, r.First)
-		buf = binary.LittleEndian.AppendUint32(buf, r.Last)
-		if err := flush(false); err != nil {
-			return err
-		}
-	}
-	for _, r := range s.V6 {
-		buf = binary.LittleEndian.AppendUint64(buf, r.First.Hi)
-		buf = binary.LittleEndian.AppendUint64(buf, r.First.Lo)
-		buf = binary.LittleEndian.AppendUint64(buf, r.Last.Hi)
-		buf = binary.LittleEndian.AppendUint64(buf, r.Last.Lo)
-		if err := flush(false); err != nil {
-			return err
-		}
-	}
-	return flush(true)
-}
-
-func (s *Set) header() []byte {
-	h := sha256.New()
-	_ = s.writePayload(h)
-	return header(len(s.V4), len(s.V6), h.Sum(nil))
-}
-
 func header(n4, n6 int, payloadSum []byte) []byte {
 	b := make([]byte, HeaderSize)
 	copy(b, Magic)
@@ -339,35 +303,6 @@ func header(n4, n6 int, payloadSum []byte) []byte {
 	binary.LittleEndian.PutUint64(b[24:], uint64(n6))
 	copy(b[32:], payloadSum)
 	return b
-}
-
-// WriteTo writes the file and returns its size; the SHA-256 of what was written is the
-// file's name (see Dir).
-func (s *Set) WriteTo(w io.Writer) (int64, error) {
-	cw := &countWriter{w: w}
-	if _, err := cw.Write(s.header()); err != nil {
-		return cw.n, err
-	}
-	err := s.writePayload(cw)
-	return cw.n, err
-}
-
-type countWriter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *countWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
-}
-
-// Encode returns the file content.
-func (s *Set) Encode() []byte {
-	var b strings.Builder
-	_, _ = s.WriteTo(&b)
-	return []byte(b.String())
 }
 
 // Errors of a damaged file.
