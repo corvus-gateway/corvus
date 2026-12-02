@@ -34,9 +34,16 @@ export default function Bans() {
   const addBan = useSubmit();
   const lift = useSubmit();
   const perm = useSubmit();
+  // The ban being made permanent: only its button spins, the others are disabled meanwhile.
+  const [permId, setPermId] = useState<number | null>(null);
   const makePermanent = async (b: IPBan) => {
-    const r = await perm.run(() => api.post(`/api/bans/${b.id}/permanent`, {}), { success: t("madePermanentOk") });
-    if (r !== undefined) bans.reload();
+    setPermId(b.id);
+    try {
+      const r = await perm.run(() => api.post(`/api/bans/${b.id}/permanent`, {}), { success: t("madePermanentOk") });
+      if (r !== undefined) bans.reload();
+    } finally {
+      setPermId(null);
+    }
   };
 
   const filtered = useMemo(() => {
@@ -151,7 +158,7 @@ export default function Bans() {
                     <Td className="hidden text-fg-muted sm:table-cell" title={fmtDateTime(b.created_at, lang)}>{relTime(b.created_at, lang)}</Td>
                     <Td className="text-fg-muted" title={b.expires_at ? fmtDateTime(b.expires_at, lang) : undefined}>{b.expires_at ? fmtDateTime(b.expires_at, lang) : t("banUntilRemoved")}</Td>
                     <Td>{can && <div className="flex flex-wrap justify-end gap-1.5">
-                      {b.expires_at && <Button size="sm" variant="ghost" loading={perm.busy} onClick={() => void makePermanent(b)}><Lock className="h-3.5 w-3.5" />{t("makePermanent")}</Button>}
+                      {b.expires_at && <Button size="sm" variant="ghost" loading={perm.busy && permId === b.id} disabled={perm.busy} onClick={() => void makePermanent(b)}><Lock className="h-3.5 w-3.5" />{t("makePermanent")}</Button>}
                       <Button size="sm" onClick={() => { lift.setError(null); setLifting(b); }}><ShieldOff className="h-3.5 w-3.5" />{t("unban")}</Button>
                     </div>}</Td>
                   </Tr>
