@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -43,5 +45,39 @@ func TestRecoveryCodes(t *testing.T) {
 	codes, hashes := NewRecoveryCodes(10)
 	if len(codes) != 10 || len(hashes) != 10 || RecoveryHash(" "+codes[3]+" ") != hashes[3] {
 		t.Fatal("recovery codes")
+	}
+}
+
+func TestTOTPURL(t *testing.T) {
+	raw := TOTPURL("Corvus", "anna@photos.example.com", "JBSWY3DPEHPK3PXP")
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("url.Parse(%q): %v", raw, err)
+	}
+	if u.Scheme != "otpauth" || u.Host != "totp" || u.Path != "/Corvus:anna@photos.example.com" {
+		t.Errorf("TOTPURL = %q: scheme %q, host %q, path %q", raw, u.Scheme, u.Host, u.Path)
+	}
+	q := u.Query()
+	for key, want := range map[string]string{
+		"secret":    "JBSWY3DPEHPK3PXP",
+		"issuer":    "Corvus",
+		"algorithm": "SHA1",
+		"digits":    "6",
+		"period":    "30",
+	} {
+		if got := q.Get(key); got != want {
+			t.Errorf("TOTPURL query %s = %q, want %q", key, got, want)
+		}
+	}
+
+	// url.Parse decodes the path, so the escaping is checked on the raw string.
+	raw = TOTPURL("Corvus", "a b/c", "S")
+	if !strings.HasPrefix(raw, "otpauth://totp/Corvus:a%20b%2Fc?") {
+		t.Errorf("TOTPURL did not escape the account: %q", raw)
+	}
+	if u, err := url.Parse(raw); err != nil {
+		t.Errorf("url.Parse(%q): %v", raw, err)
+	} else if u.Path != "/Corvus:a b/c" {
+		t.Errorf("TOTPURL(%q) does not round-trip: path %q", "a b/c", u.Path)
 	}
 }
