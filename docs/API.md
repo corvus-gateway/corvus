@@ -607,6 +607,23 @@ one such as `traffic_spike`, `redis_down`, `login_failed`), so a client can buil
 | DELETE | `/api/tokens/{id}` | session | Revoke a token |
 | POST | `/api/import/npm/preview`, `/apply` | admin | Import from Nginx Proxy Manager (`/apply` takes `proxy_host_ids`, `redirection_host_ids`, `stream_ids`, `certificate_ids`, `access_list_ids`; omitted = all) |
 
+**User fields** (`POST /api/users`, `PUT /api/users/{id}`): `email` (required on `POST`, trimmed and
+lower-cased; an invalid one returns `422` with code `invalid`, a duplicate `422` with code
+`duplicate`), `name` (at most 64 bytes; on `POST`, an empty one becomes the part of the email before
+`@`), `role` (`admin`, `operator` or `viewer`) and `password` (at least 10 characters and at most 72
+bytes, else `422` with code `weak`). On `PUT`, an omitted or empty `role`, an omitted `disabled` and an
+omitted `name` keep their values, `name: ""` clears the name (the email is shown instead), `email` is
+ignored, and an empty `password` keeps the current one. A new role, disabling the user or a new
+`password` ends the user's sessions, and a new `password` also deletes the API tokens the user
+created. `409 conflict` is returned for changing your own role or disabling yourself, setting your own
+password here (use the account page), and a change that leaves no active administrator. `DELETE`
+returns `409 conflict` for your own account and for the last active administrator.
+
+**Token fields** (`POST /api/tokens`): `name` (required, at most 64 bytes, no quotes, backslashes,
+tabs or line breaks), `role` (`admin`, `operator` or `viewer`, and not above your own role, else `422`
+with code `forbidden`) and `expires_days` (`0` never expires, up to `3650`). The `201` response is the
+token record plus `token`, the plain token, which is shown only in this response.
+
 `PUT /api/settings/network` takes `{ "trusted_proxies": [...], "real_ip_header", "mask_ips",
 "admin_allow": [...], "proxy_protocol": { "enabled", "http_port", "https_port", "trusted": [...] } }`.
 `trusted_proxies` is always replaced (send the current list to keep it); the other fields keep
