@@ -550,7 +550,7 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 (1–64 characters, unique; a duplicate returns `422` with code `duplicate`), `kind` (`slack`,
 `mattermost`, `discord`, `teams`, `telegram` or `webhook`), `enabled` (omitted means `true`),
 `min_severity` (`info`, `warning` or `critical`; default `warning`), `events` (rule ids from the
-catalog that this channel receives; an unknown id returns `422`), and the destination for its kind:
+catalog that this channel receives; an empty list means every rule; an unknown id returns `422`), and the destination for its kind:
 `url` (Slack, Mattermost, Discord, Teams, webhook), `username` and `channel` (Mattermost),
 `bot_token` and `chat_id` (Telegram), `secret` and `clear_secret` (webhook).
 
@@ -560,14 +560,17 @@ stored value and an explicit `""` clears it. `clear_secret: true` removes the we
 secret. Fields that belong to another kind are cleared on every save, and a new `kind` starts with
 no stored destination. `PUT` replaces the rest of the channel: `name` is required again, a missing
 `enabled` sets it to `true`, a missing `min_severity` becomes `warning` and a missing `events`
-becomes `[]`.
+becomes `[]`, so the channel then receives every rule.
 
 A channel in a response carries `id`, `name`, `kind`, `enabled`, `min_severity`, `events`,
 `target_hint` (the destination, masked), `created_at` and `updated_at`, plus `username`, `channel`
 and `has_secret` (whether a signing secret is set), which are left out when empty or false. `GET`
 returns a bare array of channels; `POST` and `PUT` return `{"channel": {…}}`.
 
-**Alert settings** (`GET / PUT /api/alerts/rules`): `{"settings": {…}, "rules": […]}`. `rules` is
+**Alert settings** (`GET / PUT /api/alerts/rules`): `GET` returns `{"settings": {…}, "rules": […]}`.
+`PUT` takes only the settings object as its body (`cooldown_s`, `send_resolved`, `language`,
+`public_url`, `rules`) and returns the same wrapper as `GET`. Sending the wrapper back as the body
+returns `400`, since unknown fields such as `settings` are refused. `rules` in the wrapper is
 the read-only catalog, each entry `{"id", "default", "params", "unit"}` where `params` names the
 tunable fields (`null` when a rule has none) and `unit` is left out when empty. `settings` is
 `cooldown_s` (60–86400), `send_resolved`, `language` (`ko` or `en`), `public_url` (http(s) URL or

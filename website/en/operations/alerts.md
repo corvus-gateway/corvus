@@ -21,8 +21,8 @@ Open **Alerts → Channels → Add channel** and pick the type:
 | Telegram | Bot token from @BotFather, and the `chat_id` of the chat you invited the bot to |
 | Webhook | Any URL that accepts JSON `POST`. With a secret, requests carry an HMAC signature (`X-Corvus-Signature`) |
 
-Choose the **Minimum severity** and, if you like, only some rules. Click **Send test** to check the
-connection.
+Choose the **Minimum severity** and, if you like, only some rules under **Rules to receive**. Leave it
+empty to receive alerts from every rule. Click **Send test** to check the connection.
 
 Alerts are sent directly to the destination (proxy environment variables such as `HTTPS_PROXY` are
 not used). Destinations on the Corvus host itself (loopback, link-local such as cloud metadata) are
