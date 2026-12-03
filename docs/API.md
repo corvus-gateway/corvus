@@ -595,10 +595,10 @@ one such as `traffic_spike`, `redis_down`, `login_failed`), so a client can buil
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET / PUT | `/api/settings/network` | viewer / admin | Trusted proxies, real IP header, admin allowlist, PROXY protocol listeners (see below) |
+| GET / PUT | `/api/settings/network` | viewer / admin (session) | Trusted proxies, real IP header, admin allowlist, PROXY protocol listeners (see below) |
 | POST | `/api/settings/network/cloudflare/refresh` | admin | Refresh Cloudflare IP ranges |
-| GET / PUT | `/api/settings/sso` | admin | OIDC settings |
-| POST | `/api/settings/sso/test` | admin | Test OIDC discovery |
+| GET / PUT | `/api/settings/sso` | admin / admin (session) | OIDC settings (see below) |
+| POST | `/api/settings/sso/test` | admin | Test OIDC discovery (see below) |
 | GET / POST | `/api/users` | admin (session) | Users |
 | PUT / DELETE | `/api/users/{id}` | admin (session) | Update / delete (your own password goes through `/api/auth/password`) |
 | POST | `/api/users/{id}/reset-mfa` | admin (session) | Reset a user's MFA |
@@ -623,6 +623,33 @@ any stream (`422`, field `proxy_protocol.http_port` / `proxy_protocol.https_port
 Streams can't use the ports while they are enabled. `trusted` is also used by streams with
 `proxy_protocol_in`, whatever `enabled` is: while such a stream exists, it can't be emptied (field
 `proxy_protocol.trusted`, code `required`).
+
+`GET /api/settings/sso` returns `{ "enabled", "display_name", "issuer", "client_id",
+"client_secret_set", "scopes", "allowed_domains", "role_claim", "admin_values", "operator_values",
+"default_role", "auto_provision", "sync_role", "trust_email", "redirect_uri" }`, and `PUT` returns the
+same. `client_secret_set` (whether a client secret is stored; the secret is never returned) and
+`redirect_uri` (the callback URL to register at the identity provider) are read-only: `PUT` accepts
+and ignores them, so a client can send back what `GET` returned. `PUT` requires a signed-in session
+(API tokens get `403 session_required`) and takes the same fields plus write-only `client_secret`
+(an empty value keeps the stored secret; at most 1024 bytes, else `422`, field `client_secret`, code
+`invalid`) and `clear_client_secret: true`, which removes the stored secret (a public client, PKCE
+only). An omitted `sync_role` or `trust_email` keeps its stored value; `sync_role` is on when no
+issuer was saved before. Changing `issuer` (a trailing `/` does not count) drops the stored client
+secret and turns `trust_email` off unless the same request sets them. Every other field replaces the
+stored value, so an omitted `auto_provision` becomes `false`. When `enabled` is `true`, the issuer's
+discovery document is fetched before saving; a failure returns `422`, field `issuer`, code
+`discovery`.
+
+The settings are checked as they are saved: `display_name` defaults to `SSO` and is at most 64
+characters; `issuer` and `client_id` are required while `enabled` is `true` (code `required`);
+`client_id` is at most 256 characters with no spaces; `scopes` default to `openid email profile`,
+`openid` is always added, and there are at most 20; `allowed_domains` holds at most 50 domains;
+`admin_values` and `operator_values` at most 100 values each; `default_role` is `viewer` (the
+default) or `deny`. A value outside these returns `422` with the field's name and code `invalid`.
+
+`POST /api/settings/sso/test` takes `{ "issuer" }`, saves nothing, and returns
+`{ "ok": true, "discovery": {…} }`; a discovery failure returns `422`, field `issuer`, code
+`discovery`.
 
 ### Backup and restore
 
