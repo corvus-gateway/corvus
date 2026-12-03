@@ -306,9 +306,9 @@ but Cloudflare's addresses (a firewall on the tunnel server).
 | **Rate limit policy** | Limits requests per IP. See [Bans & rate limits](../security/bans.md#rate-limits) |
 | **Require sign-in** | **None**; **Password protection**: asks for a username and password before the site opens (HTTP Basic auth), good for staging sites and internal tools; or **Login page**: a Corvus login page with one PIN or password, or with sign-in users and optional two-step verification. See [Login page](../security/login-page.md) |
 | **Block known exploit paths** | Blocks common attack patterns: SQL injection, path traversal, scanner probes. **On by default** |
-| **Request body inspection** | Checks JSON, form and multipart bodies for known exploit payloads: **Off**, **Log only** or **Block**. In **Block** mode, bodies that cannot be fully inspected (compressed, malformed multipart, a body declared as JSON that is not valid JSON, a charset other than UTF-8 or another ASCII-compatible one, too many fields) are refused too. Bodies above the inspection size limit pass and are logged as not inspected |
+| **Request body inspection** | Checks JSON, form and multipart bodies for known exploit payloads: **Off**, **Log only** or **Block**. In **Block** mode, bodies that cannot be fully inspected (compressed, malformed multipart, a body declared as JSON that is not valid JSON, a charset other than UTF-8 or another ASCII-compatible one, too many fields) are refused too. Bodies above **Inspection size limit (KiB)** pass and are logged as not inspected; the limit is 1024 KiB by default, can be set from 16 to 8192, and its field appears when inspection is not **Off**. New hosts use **Log only** |
 | **Under attack mode** | Makes every visitor pass a browser challenge. See [Challenge & under attack](../security/challenge.md) |
-| **Security headers** | Adds browser security headers (**Basic** or **Strict**). Headers your app already sends are never replaced |
+| **Security headers** | Adds browser security headers (**Basic** or **Strict**). Headers your app already sends are never replaced. **Off** by default |
 
 ### Access queue
 

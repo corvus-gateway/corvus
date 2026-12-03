@@ -132,7 +132,7 @@ Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forwar
 `forward_port`, `websocket`, `ssl_forced`, `http2`, `certificate_id` or `certificate_request`,
 `client_ip` (`direct`, `cloudflare`, `trusted_proxies`), `waitroom_id`, `waitroom_path`,
 `rate_limit_id`, `access_list_id` or `basic_auth`, `block_exploits`, `body_inspection`
-(`off`, `log`, `block`), `body_max_kb`, `security_headers`, `under_attack`, `under_attack_config`,
+(`off`, `log`, `block`; default `log`), `body_max_kb` (KiB, 16-8192, default 1024), `security_headers`, `under_attack`, `under_attack_config`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
 `content`, `page`, `notes`, `login`, `enabled`.
 `under_attack`, `under_attack_config`, `locations`, `extra_targets`, `content`, `page`, `notes` and
