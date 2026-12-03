@@ -68,6 +68,9 @@ extra:
 extra_css:
   - assets/extra.css
 
+extra_javascript:
+  - assets/a11y.js   # keyboard access to the navigation drawer on narrow screens
+
 markdown_extensions:
   - admonition
   - attr_list

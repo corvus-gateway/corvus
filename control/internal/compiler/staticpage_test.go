@@ -196,7 +196,10 @@ func TestRenderStaticPageTemplates(t *testing.T) {
 	if b, _ := PreviewStaticPage(store.StaticPage{Template: store.PageCustom, HTML: "<p>{{HOST}}</p>"}, "ko", "x.example.com"); string(b) != "<p>{{HOST}}</p>" {
 		t.Errorf("custom preview changed: %s", b)
 	}
-	if _, err := RenderStaticPage(store.StaticPage{Template: "nope"}, "en", ""); err == nil {
+	// #272: the error does not repeat the template name the request sent
+	if _, err := RenderStaticPage(store.StaticPage{Template: "nope<script>"}, "en", ""); err == nil {
 		t.Error("unknown template rendered")
+	} else if strings.Contains(err.Error(), "nope") {
+		t.Errorf("the error repeats the requested template name: %v", err)
 	}
 }

@@ -17,18 +17,10 @@ import { localeTag, useI18n } from "../i18n";
 import { toggleSort } from "../lib/sort";
 import { cn, daysUntil } from "../lib/utils";
 import { ErrorHint } from "../components/ErrorHint";
+import { sortCerts, type CertSort } from "../lib/certSort";
 
 type Challenge = "http-01" | "dns-01";
 interface Acme { domains: string[]; email: string; challenge: Challenge; dnsc: DnsChoice; staging: boolean }
-type CertSort = { key: "name" | "expires"; dir: 1 | -1 };
-
-// Certificates without an expiry date stay last in both directions.
-function sortCerts(a: Certificate, b: Certificate, s: CertSort): number {
-  if (s.key === "name") return a.name.localeCompare(b.name) * s.dir;
-  if (!a.not_after || !b.not_after) return (a.not_after ? 0 : 1) - (b.not_after ? 0 : 1);
-  return (a.not_after < b.not_after ? -1 : a.not_after > b.not_after ? 1 : 0) * s.dir;
-}
-
 const acmeBlank: Acme = { domains: [], email: "", challenge: "http-01", dnsc: { provider: "cloudflare", creds: "", name: "" }, staging: false };
 
 function statusOf(c: Certificate): "valid" | "pending" | "error" {

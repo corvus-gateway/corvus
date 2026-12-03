@@ -97,4 +97,42 @@ eq(every, 2, "timer creation retried with the next request")
 al2.record()
 eq(every, 2, "timer not started again once it works")
 
+-- the datagrams: sent to corvus-control's unix socket by the periodic flush and when the
+-- worker exits; when corvus-control is not listening the records are dropped, which is
+-- noted at most once a minute
+package.loaded["corvus.accesslog"] = nil
+local tick, deliveries, peer, sock_err = nil, {}, nil, nil
+ngx.timer.every = function(_, fn) tick = fn; return true end
+ngx.timer.at = function(_, fn, data) fn(false, data); return true end
+ngx.socket = { udp = function()
+  return {
+    setpeername = function(_, p) peer = p; if sock_err == "peer" then return nil, "no such file" end return true end,
+    send = function(_, d) if sock_err == "send" then return nil, "would block" end deliveries[#deliveries + 1] = d; return true end,
+    close = function() end,
+  }
+end }
+local al3 = require("corvus.accesslog")
+al3.init("/data/run/corvus-access.sock")
+ngx.var = { corvus_log_fields = "1\th\tGET\t200\t0\t0\t1.1.1.1\t-\t\t\t\t\t\t", uri = "/p" }
+al3.record()
+al3.record()
+tick(false)
+eq(#deliveries, 1, "periodic flush sends the buffered records as one datagram")
+eq(peer, "unix:/data/run/corvus-access.sock", "sent to corvus-control's socket")
+eq(select(2, deliveries[1]:gsub("\n", "")), 2, "both records in the datagram")
+tick(false)
+eq(#deliveries, 1, "nothing buffered: nothing sent")
+al3.record()
+tick(true)
+eq(#deliveries, 2, "worker exit: the rest is sent at once")
+tick(true)
+eq(#deliveries, 2, "worker exit with an empty buffer: nothing sent")
+logged, sock_err = 0, "send"
+al3.record(); tick(false)
+eq(logged, 1, "dropped records are noted")
+sock_err = "peer"
+al3.record(); tick(false)
+eq(logged, 1, "at most once a minute")
+eq(#deliveries, 2, "nothing delivered while corvus-control is not listening")
+
 T.done("accesslog_test")

@@ -1,0 +1,14 @@
+{
+  "name": "corvus-website-a11y",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Accessibility checks for the built website (site/): axe-core and keyboard checks in Chromium.",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.65.2"
+  }
+}

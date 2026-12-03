@@ -162,7 +162,6 @@ EN = {
     "video_h": "Watch the 2-minute intro",
     "video_p": ("Adding a site with free HTTPS, attack blocking and bans, security rules and the "
                 "browser challenge, live traffic and the waiting room."),
-    "video_aria": "Watch the 2-minute intro video on YouTube",
     "video_len": "YouTube · 1:43",
 
     # Final

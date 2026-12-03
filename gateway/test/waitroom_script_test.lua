@@ -8,94 +8,18 @@ local eq = T.eq
 
 local chunk = assert(loadfile("gateway/redis/waitroom.lua"))
 
--- ---------------------------------------------------------------- fake store
-
-local db, clock_ms = {}, 0
-
-local function zset(k)
-  db[k] = db[k] or { z = {} }
-  return db[k].z
-end
-
-local function sorted(k)
-  local out = {}
-  for m, s in pairs(zset(k)) do out[#out + 1] = { m, s } end
-  table.sort(out, function(a, b) if a[2] ~= b[2] then return a[2] < b[2] end return a[1] < b[1] end)
-  return out
-end
-
-local function num(v)
-  if v == "-inf" then return -math.huge end
-  if v == "+inf" then return math.huge end
-  return tonumber(v)
-end
-
-local cmd = {}
-function cmd.TIME() return { tostring(math.floor(clock_ms / 1000)), tostring((clock_ms % 1000) * 1000) } end
-function cmd.ZADD(k, ...)
-  local a = { ... }
-  local xx = a[1] == "XX"
-  if xx then table.remove(a, 1) end
-  local z = zset(k)
-  for i = 1, #a, 2 do
-    local s, m = tonumber(a[i]), a[i + 1]
-    if not xx or z[m] then z[m] = s end
-  end
-  return 1
-end
-function cmd.ZREM(k, m) local z = zset(k); local had = z[m] ~= nil; z[m] = nil; return had and 1 or 0 end
-function cmd.ZSCORE(k, m) local s = zset(k)[m]; if s == nil then return false end return tostring(s) end
-function cmd.ZCARD(k) local n = 0; for _ in pairs(zset(k)) do n = n + 1 end return n end
-function cmd.ZRANK(k, m)
-  for i, e in ipairs(sorted(k)) do if e[1] == m then return i - 1 end end
-  return false
-end
-function cmd.ZPOPMIN(k)
-  local s = sorted(k)
-  if #s == 0 then return {} end
-  zset(k)[s[1][1]] = nil
-  return { s[1][1], tostring(s[1][2]) }
-end
-function cmd.ZREMRANGEBYSCORE(k, lo, hi)
-  for _, e in ipairs(sorted(k)) do if e[2] >= num(lo) and e[2] <= num(hi) then zset(k)[e[1]] = nil end end
-  return 0
-end
-function cmd.ZRANGEBYSCORE(k, lo, hi, _, off, cnt)
-  local out = {}
-  for _, e in ipairs(sorted(k)) do
-    if e[2] >= num(lo) and e[2] <= num(hi) then out[#out + 1] = e[1] end
-  end
-  local res = {}
-  for i = (off or 0) + 1, math.min(#out, (off or 0) + (cnt or #out)) do res[#res + 1] = out[i] end
-  return res
-end
-function cmd.INCR(k) db[k] = db[k] or { v = 0 }; db[k].v = db[k].v + 1; return db[k].v end
-function cmd.HMGET(k, ...)
-  local h, out = (db[k] or {}).h or {}, {}
-  for i, f in ipairs({ ... }) do out[i] = h[f] or false end
-  return out
-end
-function cmd.HSET(k, ...)
-  db[k] = db[k] or { h = {} }
-  local a = { ... }
-  for i = 1, #a, 2 do db[k].h[a[i]] = tostring(a[i + 1]) end
-  return 1
-end
-function cmd.PEXPIRE() return 1 end
-
-local fake = { call = function(name, ...) return assert(cmd[name:upper()], name)(...) end, error_reply = function(e) return { err = e } end }
+local F = require("fakevalkey")
+local db, zset, at = F.db, F.zset, F.at
 
 local KEYS = { "active", "queue", "seen", "seq", "rate", "granted" }
 local CAP, ACTIVE_TTL, GRANT_TTL, QUEUE_TTL = 1, 120000, 30000, 120000
 
 local function run(op, sid)
-  local env = setmetatable({ KEYS = KEYS, ARGV = { op, sid, CAP, ACTIVE_TTL, GRANT_TTL, QUEUE_TTL, 0, 200, 0 }, redis = fake }, { __index = _G })
-  local r = setfenv(chunk, env)()
+  local r = F.eval(chunk, KEYS, { op, sid, CAP, ACTIVE_TTL, GRANT_TTL, QUEUE_TTL, 0, 200, 0 })
   return { code = r[1], rank = r[2], ticket = r[3], waiting = r[4], active = r[5], new = r[6] }
 end
 
 local ACTIVE, WAITING, NOT_FOUND = 1, 2, 0
-local function at(sec) clock_ms = sec * 1000 end
 
 -- ---------------------------------------------------------------- basics
 at(0)

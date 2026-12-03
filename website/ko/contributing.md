@@ -125,6 +125,11 @@ mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어
 
 `build.sh`는 MkDocs를 strict 모드로 실행하므로 깨진 내부 링크가 있으면 CI처럼 빌드가 실패합니다.
 
+CI는 빌드한 사이트의 접근성도 검사합니다(모든 페이지에 axe-core로 WCAG 2.1 A·AA, 키보드 조작, 포커스
+표시, 320px 폭에서의 리플로). 빌드 후 `website/tools/a11y/run.sh`로 같은 검사를 실행할 수 있습니다
+(Docker 필요). 이미지에는 무엇을 보여 주는지 알 수 있는 대체 텍스트를 넣고, 제목은 순서대로
+(`#` 하나, 그다음 `##`, `###`) 사용하세요.
+
 ## 풀 리퀘스트
 
 1. 오타 수정보다 큰 변경이라면 **먼저 이슈를 만들거나** 기존 이슈에 댓글을 남겨 주세요. 코드를
@@ -150,7 +155,13 @@ mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어
 - **업그레이드.** 생성되는 설정이 유효하고, 기존 설치가 업그레이드 후에도 그대로 동작해야 합니다.
 - **문서와 문구.** 사용자에게 보이는 변경은 문서(`website/en`, `website/ko`)와 콘솔 문구를 함께
   고칩니다.
-- **라이선스.** 기여한 내용은 Apache License 2.0으로 배포됩니다.
+- **라이선스와 서명(sign-off).** 기여한 내용은 Apache License 2.0으로 배포됩니다. 커밋마다
+  `git commit -s`로 서명해 주세요. `Signed-off-by` 줄은
+  [Developer Certificate of Origin](https://developercertificate.org/)에 따라 이 변경을 기여할 권한이
+  있다는 뜻입니다. 서명이 없으면 풀 리퀘스트의 `dco` 검사가 실패합니다. 브랜치의 모든 커밋에 한 번에
+  넣으려면 `git rebase --signoff origin/main`을 쓰세요. 자세한 내용은
+  [CONTRIBUTING.md](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#developer-certificate-of-origin)에
+  있습니다.
 
 ## 번역 { #translating }
 
