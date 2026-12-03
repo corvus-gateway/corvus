@@ -21,6 +21,50 @@ Corvus는 문제와 공격을 감시하다가 팀 채팅으로 알려 줍니다.
 | Telegram | @BotFather에서 받은 봇 토큰, 그리고 봇을 초대한 채팅의 `chat_id` |
 | Webhook | JSON `POST`를 받는 아무 URL. 비밀 값을 설정하면 요청에 HMAC 서명(`X-Corvus-Signature`)이 붙습니다 |
 
+### 웹훅 형식
+
+웹훅 채널은 `Content-Type: application/json`, `User-Agent: corvus-alerts`로 `POST`를 보냅니다.
+본문은 하나의 JSON 객체입니다.
+
+```json
+{
+  "source": "corvus-sentinel",
+  "rule": "error_rate",
+  "severity": "critical",
+  "status": "firing",
+  "title": "5xx error rate spike · app.example.com",
+  "text": "Error rate over the last 5 min is 12.5% (50 of 400 requests returned 5xx). Check the backend.",
+  "fields": { "Host": "app.example.com", "5xx": "12.5%", "Threshold": "5%" },
+  "labels": { "rule": "error_rate", "key": "app.example.com" },
+  "link": "https://corvus.example.com/traffic",
+  "time": "2025-01-01T12:00:00Z"
+}
+```
+
+- `severity`는 `info`, `warning`, `critical` 중 하나이고, `status`는 `firing`, `resolved`, `test` 중 하나입니다.
+- `fields`는 라벨과 값을 짝지은 객체이며, 라벨은 전역 알림 설정의 알림 언어로 표시됩니다.
+- **테스트 전송** 메시지는 `labels`가 `null`이고 `rule`은 `test`, `severity`는 `info`, `status`는 `test`입니다.
+- `link`는 **관리 콘솔 주소**를 설정하지 않으면 빈 문자열입니다. `time`은 UTC 기준 RFC 3339 형식입니다.
+- 해제된 알림의 `title`은 현지화된 접두사로 시작합니다. 알림 언어가 한국어이면 "해제됨 · "입니다.
+
+채널에 비밀 값이 있으면 헤더가 두 개 더 붙습니다.
+
+- `X-Corvus-Timestamp`: 초 단위 Unix 시간.
+- `X-Corvus-Signature`: `sha256=` 뒤에 `<timestamp>.<원본 본문>`의 HMAC-SHA256(비밀 값이 키) 16진수 값.
+
+검증하려면 타임스탬프, 점, 본문을 **받은 그대로**(JSON을 파싱하기 전) 이어 붙여 HMAC을 계산하고,
+헤더 값과 상수 시간으로 비교하세요. 재전송 공격을 막으려면 오래된 타임스탬프(예: 5분 이상)는 거부합니다.
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: bytes, timestamp: str, body: bytes, signature: str) -> bool:
+    if abs(time.time() - int(timestamp)) > 300:
+        return False
+    mac = hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest("sha256=" + mac, signature)
+```
+
 **최소 등급**을 고르고, 원하면 **받을 규칙**에서 일부 규칙만 고릅니다. 선택하지 않으면 모든 규칙의
 알림을 받습니다. **테스트 전송**을 눌러 연결을 확인하세요.
 
