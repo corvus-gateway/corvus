@@ -381,6 +381,28 @@ The same fields work for `POST /api/certificates/acme`.
 
 **Rate limit fields** (`/api/rate-limits`): `name` (1–64 characters of `A-Z a-z 0-9`, space, `_ . -`, unique; duplicate returns `422` with code `duplicate`), `requests_per_second` (1–100000), `burst` (0–100000), `max_connections` (0–100000), `status_code` (`429`, `503` or `403`; `0` defaults to `429`), `dry_run`, `exempt_cidrs`, `enabled` (omitted means `true`); read-only `hosts` (proxy hosts using the policy). `PUT /api/rate-limits/{id}` replaces the whole policy, and `DELETE` is refused with `409 conflict` while any proxy host references it.
 
+**Ban fields** (`POST /api/bans`): `ip` (one IPv4 or IPv6 address; a CIDR range, a loopback or an
+unspecified address returns `422`, and networks belong in security rules), `duration_s` (`0` means
+until removed, up to `31536000`, 365 days; anything outside returns `422`) and `reason` (optional, at
+most 200 characters with no control characters; when empty or invalid, `manual` is stored). Banning an
+IP that was banned before adds one to its `offenses`. A ban in a response carries `id`, `ip`,
+`reason`, `source` (`auto` or `manual`), `offenses`, `created_at`, `expires_at` (`null` means until
+removed) and `created_by` (left out when empty). `POST` returns `201` with the ban, `GET` returns the
+active (not expired) bans as a bare array, newest first, `POST /api/bans/{id}/permanent` returns the
+updated ban, and `DELETE` returns `{"status": "ok"}`.
+
+**Access list fields** (`POST /api/access-lists`, `PUT /api/access-lists/{id}`): `name` (1–64
+characters of `A-Z a-z 0-9`, space, `_ . -`, starting with a letter or digit, unique; a duplicate on
+create returns `422` with code `duplicate`) and `users`, a list of `{ "username", "password" }` with
+at least one entry and no repeated username. `username` is 1–64 characters of `A-Z a-z 0-9 . _ @ -`.
+`password` is write-only, 8–72 bytes, and required for a new user; on `PUT`, an empty or missing
+`password` keeps the stored one for that username. `PUT` replaces the whole user list, so users left
+out are removed. The old `satisfy`, `allow` and `deny` fields are accepted and ignored: IP rules
+belong in security rules. `POST` (`201`) and `PUT` return `{ "access_list", "version" }`, where the
+access list has `id`, `name`, `users` (usernames only), read-only `hosts` (the proxy hosts using it),
+`created_at` and `updated_at`. `DELETE` returns `{ "version" }` and is refused with `409 conflict`
+while a proxy host uses the list.
+
 **Sign-in user fields**: `username` (1-64 of `a-z 0-9 . _ @ -`, stored lower-case), `password`
 (write-only, at least 8 characters; required for new users, omitted or `""` keeps it), `totp_required`
 (two-step verification, enrolled by the user at the first sign-in), `enabled`, `note`, `group_ids`;
