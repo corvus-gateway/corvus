@@ -55,6 +55,9 @@ services:
 
 All settings, certificates and history are stored in `./data`.
 
+From 1.10.9 on, the same image is also on Docker Hub as `corvusgateway/gateway` (same tags, same
+digest). Use it instead of `ghcr.io/corvus-gateway/gateway` if you prefer; both are signed.
+
 ## 2. Start it
 
 ```bash

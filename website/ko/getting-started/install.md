@@ -55,6 +55,9 @@ services:
 
 모든 설정, 인증서, 기록은 `./data`에 저장됩니다.
 
+1.10.9부터는 같은 이미지가 Docker Hub에도 `corvusgateway/gateway`로 올라갑니다(태그와 다이제스트가
+같습니다). 원하면 `ghcr.io/corvus-gateway/gateway` 대신 써도 되고, 둘 다 서명되어 있습니다.
+
 ## 2. 시작
 
 ```bash

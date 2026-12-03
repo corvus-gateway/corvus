@@ -49,6 +49,10 @@ gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.8 --owner corvus
 gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.9.2 --owner corvus-gateway
 ```
 
+From 1.10.9 on, the Docker Hub copy `docker.io/corvusgateway/gateway` has the same digest and its
+own signature and provenance: the same commands work with that name in place of
+`ghcr.io/corvus-gateway/gateway`.
+
 Each [GitHub release](https://github.com/corvus-gateway/corvus/releases) also has these files:
 
 | File | Content |

@@ -9,10 +9,15 @@
 # Steps: build the image natively for amd64 and arm64, smoke-test each architecture; on a v*
 # tag also publish one multi-arch tag to GHCR, sign it (keyless cosign), attach build
 # provenance, and attach the SBOMs, the provenance, the source archive and signed checksums
-# to a draft GitHub release, which is published by hand with the release notes.
+# to a draft GitHub release, which is published by hand with the release notes. When the
+# Docker Hub secrets are set, the same image (same digest) is also copied to
+# docker.io/corvusgateway/gateway with the same tags, and signed and attested there.
 name: build-image
 on:
   workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME: { required: false }
+      DOCKERHUB_TOKEN: { required: false }
 permissions:
   contents: read
 
@@ -139,6 +144,9 @@ jobs:
       packages: write
       id-token: write        # keyless signing (Sigstore) and attestations
       attestations: write
+    env:
+      HUB_IMAGE: docker.io/corvusgateway/gateway
+      HUB_ENABLED: ${{ secrets.DOCKERHUB_TOKEN != '' }}
     steps:
       # the tagged source, for the signed source archive attached to the release
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -220,3 +228,37 @@ jobs:
             gh release create "$tag" rel/* --draft $pre --verify-tag --title "$tag" \
               --notes "Release notes follow."
           fi
+      # Docker Hub copy: the same image index, byte for byte (the digest is checked), so the
+      # SBOMs and provenance above describe it too. It gets its own signature and provenance in
+      # Docker Hub so cosign and gh attestation verify work the same way from either registry.
+      # Skipped while the DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets are not set.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.HUB_ENABLED == 'true'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Copy the image to Docker Hub
+        if: env.HUB_ENABLED == 'true'
+        env:
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          tags="-t ${HUB_IMAGE}:${v} -t ${HUB_IMAGE}:latest"
+          case "$v" in *-*) tags="-t ${HUB_IMAGE}:${v}" ;; esac
+          major="${v%%.*}"; minor="${v#*.}"; minor="${major}.${minor%%.*}"
+          case "$v" in *-*) ;; *) tags="$tags -t ${HUB_IMAGE}:${minor} -t ${HUB_IMAGE}:${major}" ;; esac
+          docker buildx imagetools create $tags "${IMAGE}@${DIGEST}"
+          hub=$(docker buildx imagetools inspect "${HUB_IMAGE}:${v}" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "Docker Hub ${hub}, GHCR ${DIGEST}"
+          test "$hub" = "$DIGEST"
+      - name: Sign the Docker Hub image (keyless)
+        if: env.HUB_ENABLED == 'true' && !github.event.repository.private
+        env:
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: cosign sign --yes "${HUB_IMAGE}@${DIGEST}"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: env.HUB_ENABLED == 'true' && !github.event.repository.private
+        with:
+          subject-name: ${{ env.HUB_IMAGE }}
+          subject-digest: ${{ steps.manifest.outputs.digest }}
+          push-to-registry: true

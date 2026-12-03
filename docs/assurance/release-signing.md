@@ -4,7 +4,7 @@
 
 | Release result | Signature | How to verify |
 |---|---|---|
-| Container image `ghcr.io/corvus-gateway/gateway:<version>` (amd64, arm64) | Keyless Sigstore signature (cosign) and SLSA v1.0 build provenance, made by `.github/workflows/build-image.yml` | [Verify the image](https://corvusgateway.org/docs/reference/hardened/#verify-the-image) |
+| Container image `ghcr.io/corvus-gateway/gateway:<version>` (amd64, arm64), and from 1.10.9 the same digest as `docker.io/corvusgateway/gateway:<version>` | Keyless Sigstore signature (cosign) and SLSA v1.0 build provenance, made by `.github/workflows/build-image.yml` | [Verify the image](https://corvusgateway.org/docs/reference/hardened/#verify-the-image) |
 | Release files: SBOMs, provenance, image digest | `SHA256SUMS` signed keylessly (`SHA256SUMS.sigstore.json`) | same page, "Check the downloaded files" |
 | Source archive `corvus-<version>-source.tar.gz` (first release after 1.10.8) | listed in the signed `SHA256SUMS` | same page |
 

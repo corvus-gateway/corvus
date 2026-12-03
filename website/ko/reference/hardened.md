@@ -49,6 +49,9 @@ gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.8 --owner corvus
 gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.9.2 --owner corvus-gateway
 ```
 
+1.10.9부터 Docker Hub의 `docker.io/corvusgateway/gateway`는 다이제스트가 같고 서명과 빌드 출처도 따로
+붙어 있습니다. 위 명령에서 `ghcr.io/corvus-gateway/gateway`를 이 이름으로 바꿔도 똑같이 확인됩니다.
+
 각 [GitHub 릴리즈](https://github.com/corvus-gateway/corvus/releases)에는 다음 파일도 첨부됩니다.
 
 | 파일 | 내용 |
