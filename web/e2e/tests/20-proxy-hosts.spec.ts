@@ -65,6 +65,9 @@ test("validation errors are tied to their fields, announced, and focus moves to 
   await a11y("discard-confirm");
   await confirm.getByRole("button", { name: "Keep editing" }).click();
   await expect(d.getByLabel("Host / IP")).toHaveValue("bad host name!");
+  // Back in the form when focus is back where it was. Not before: the form only takes Escape
+  // again once it is the top layer, a moment after the confirmation has gone.
+  await expect(d.getByLabel("Host / IP"), "focus returns to the field Escape was pressed in").toBeFocused();
   await page.keyboard.press("Escape");
   await dialog(page).getByRole("button", { name: "Discard" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -82,6 +82,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
   const enable = async (code: string) => {
     const r = await confirm.run(() => api.post<{ recovery_codes: string[] }>("/api/auth/mfa/enable", { code }), { deployed: false, silentError: true });
     if (r) { setWizard((w) => (w ? { ...w, codes: r.recovery_codes ?? [] } : w)); onChanged(); }
+    else setWizard((w) => (w ? { ...w, code: "" } : w)); // a rejected code: empty boxes for the next try
   };
   const disable = async () => {
     const r = await off.run(() => api.post("/api/auth/mfa/disable", dis), { success: t("mfaDisabled"), deployed: false });
@@ -121,7 +122,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
               <li className="flex gap-3"><Step n={2} /><div className="flex-1"><div className="font-medium">{t("mfaStep2")}</div>
                 <div className="mt-3 space-y-3">
                   <ErrorBox error={confirm.error} />
-                  <CodeInput value={wizard.code} onChange={(c) => setWizard({ ...wizard, code: c })} onComplete={enable} disabled={confirm.busy} />
+                  <CodeInput value={wizard.code} onChange={(c) => setWizard((w) => (w ? { ...w, code: c } : w))} onComplete={enable} disabled={confirm.busy} />
                   <Button variant="primary" className="w-full justify-center" loading={confirm.busy} disabled={wizard.code.length !== 6} onClick={() => enable(wizard.code)}>{t("verifyAndEnable")}</Button>
                 </div></div></li>
             </ol>

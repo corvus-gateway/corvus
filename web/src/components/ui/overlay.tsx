@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -38,7 +38,7 @@ export function useReturnFocus(open: boolean) {
     // after the menu or sheet that is closing has finished its own focus handling
     setTimeout(() => {
       const a = document.activeElement;
-      if (a && a !== document.body && !a.closest('[role="menu"]')) return; // something took focus already (e.g. the next dialog)
+      if (a && a !== document.body) return; // something took focus already (the next dialog, a menu opened meanwhile)
       (el?.isConnected ? el : document.getElementById("main"))?.focus({ preventScroll: !el?.isConnected });
     }, 0);
   };
@@ -53,6 +53,17 @@ export function SheetCancel({ children }: { children?: ReactNode }) {
 /** Escape pressed in an open combobox closes its list, not the dialog around it. */
 function keepOpenForPopup(e: KeyboardEvent) {
   if (e.target instanceof Element && e.target.closest('[role="combobox"][aria-expanded="true"]')) e.preventDefault();
+}
+
+/** Escape that no layer took. Radix listens for Escape on the top layer only, and a sheet under
+ *  a confirmation that has just closed becomes the top layer one render later: Escape pressed in
+ *  that moment would do nothing. Here it closes the dialog that has focus, as it would a moment later. */
+function escapeNotTaken(close: () => void) {
+  return (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.preventDefault();
+    close();
+  };
 }
 
 /** Right-hand slide-over. With `onSubmit` the body + footer are wrapped in a <form>.
@@ -93,6 +104,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
         <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup}
+          onKeyDown={escapeNotTaken(() => { if (!confirm) change(false); })} // with the confirmation open the key came from there
           className={cn("fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-sheet focus:outline-none data-[state=open]:animate-slide-in-right data-[state=closed]:animate-slide-out-right", width)}>
           <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
@@ -121,7 +133,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
-        <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup} className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-line bg-surface shadow-pop focus:outline-none data-[state=open]:animate-pop-in", width)}>
+        <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup} onKeyDown={escapeNotTaken(() => onOpenChange(false))} className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-line bg-surface shadow-pop focus:outline-none data-[state=open]:animate-pop-in", width)}>
           <div className="px-5 pt-5">
             <Dialog.Title className="text-base font-semibold tracking-tight text-fg">{title}</Dialog.Title>
             <Dialog.Description className={cn("mt-1.5 text-sm text-fg-muted", !description && "sr-only")}>{description ?? String(title)}</Dialog.Description>
@@ -162,6 +174,14 @@ export interface MenuItem {
   label: string; icon?: LucideIcon; onSelect: () => void; danger?: boolean; hidden?: boolean; disabled?: boolean; separatorBefore?: boolean;
 }
 
+/** Closing a menu puts focus back on its button, but Radix does that a moment later (after the
+ *  menu has gone). By then the user may already be somewhere else — on the next row's button, in
+ *  the menu that opened from it, in a dialog: only put focus back when it was lost with the menu. */
+function returnFocusIfLost(e: Event) {
+  const a = document.activeElement;
+  if (a && a !== document.body) e.preventDefault();
+}
+
 const menuContent =
   "z-50 min-w-[11rem] overflow-hidden rounded-[3px] border border-line bg-surface py-1 shadow-pop data-[state=open]:animate-pop-in";
 const menuItem =
@@ -179,7 +199,7 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label?: string })
         <IconButton label={label ?? t("actions")} className="data-[state=open]:bg-surface-3"><MoreHorizontal className="h-4 w-4" /></IconButton>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content align="end" sideOffset={4} className={menuContent}>
+        <Dropdown.Content align="end" sideOffset={4} className={menuContent} onCloseAutoFocus={returnFocusIfLost}>
           {visible.map((i, idx) => (
             <div key={idx}>
               {i.separatorBefore && idx > 0 && <Dropdown.Separator className="my-1 h-px bg-line" />}
@@ -196,7 +216,10 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label?: string })
 
 export const Menu = {
   Root: (p: Dropdown.DropdownMenuProps) => <Dropdown.Root modal={false} {...p} />, Trigger: Dropdown.Trigger, Portal: Dropdown.Portal,
-  Content: ({ className, ...p }: Dropdown.DropdownMenuContentProps) => <Dropdown.Content sideOffset={6} className={cn(menuContent, className)} {...p} />,
+  Content: ({ className, onCloseAutoFocus, ...p }: Dropdown.DropdownMenuContentProps) => (
+    <Dropdown.Content sideOffset={6} className={cn(menuContent, className)}
+      onCloseAutoFocus={(e) => { onCloseAutoFocus?.(e); returnFocusIfLost(e); }} {...p} />
+  ),
   Item: ({ className, ...p }: Dropdown.DropdownMenuItemProps) => <Dropdown.Item className={cn(menuItem, className)} {...p} />,
   Label: ({ className, ...p }: Dropdown.DropdownMenuLabelProps) => <Dropdown.Label className={cn("px-2.5 py-1.5 text-xs text-fg-subtle", className)} {...p} />,
   Separator: () => <Dropdown.Separator className="my-1 h-px bg-line" />,

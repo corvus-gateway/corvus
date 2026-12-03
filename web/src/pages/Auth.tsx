@@ -220,14 +220,26 @@ function SsoButton() {
   );
 }
 
-/** Six single-digit boxes with auto-advance, backspace-back and paste support. */
+/** Six single-digit boxes with auto-advance, backspace-back and paste support.
+ *  The boxes are disabled while a code is checked, which drops keyboard focus; when they are
+ *  enabled again and the caller has cleared the rejected code, focus goes back to the first box. */
 export function CodeInput({ value, onChange, onComplete, disabled, autoFocus }: {
   value: string; onChange: (v: string) => void; onComplete?: (v: string) => void; disabled?: boolean; autoFocus?: boolean;
 }) {
   const { t } = useI18n();
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const checked = useRef(false); // the boxes were disabled for a check since focus was last put back
   const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? "");
   useEffect(() => { if (autoFocus) refs.current[0]?.focus(); }, [autoFocus]);
+  useEffect(() => {
+    if (disabled) { checked.current = true; return; }
+    if (!checked.current || value) return;
+    checked.current = false;
+    // Unless the user has moved on: focus is still on a box, or on what took it when the box
+    // was disabled (<body>, or the dialog around the boxes).
+    const a = document.activeElement, first = refs.current[0];
+    if (first && (!a || a.contains(first) || refs.current.includes(a as HTMLInputElement))) first.focus();
+  }, [disabled, value]);
   const set = (next: string) => {
     const v = next.replace(/\D/g, "").slice(0, 6);
     onChange(v);
@@ -246,6 +258,14 @@ export function CodeInput({ value, onChange, onComplete, disabled, autoFocus }: 
             if (ch && i < 5) refs.current[Math.min(i + 1, v.length)]?.focus();
           }}
           onKeyDown={(e) => {
+            // Typing the digit a box already holds changes nothing, so no change event would
+            // move on to the next box: move on here.
+            if (/^\d$/.test(e.key) && e.key === digits[i] && !e.ctrlKey && !e.metaKey && !e.altKey) {
+              e.preventDefault();
+              if (i < 5) refs.current[i + 1]?.focus();
+              else if (value.length === 6) onComplete?.(value);
+              return;
+            }
             if (e.key === "Backspace" && !digits[i] && i > 0) { refs.current[i - 1]?.focus(); }
             if (e.key === "ArrowLeft" && i > 0) refs.current[i - 1]?.focus();
             if (e.key === "ArrowRight" && i < 5) refs.current[i + 1]?.focus();

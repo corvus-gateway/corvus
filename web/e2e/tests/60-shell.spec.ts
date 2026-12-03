@@ -286,7 +286,9 @@ test.describe("signed out", () => {
     // a wrong code first: error announced, the boxes are cleared for another try
     await typeCode(page, d, "000000");
     await expect(d.getByRole("alert")).toBeVisible();
-    for (const box of await d.getByRole("group", { name: "Verification code" }).getByRole("textbox").all()) await box.fill("");
+    const boxes = d.getByRole("group", { name: "Verification code" }).getByRole("textbox");
+    for (const box of await boxes.all()) await expect(box).toHaveValue("");
+    await expect(boxes.first(), "focus is back on the first box for the next try").toBeFocused();
     await typeCode(page, d, totp(secret));
     await expect(d).toHaveAccessibleName("Save your recovery codes");
     await a11y("mfa-recovery-codes");
