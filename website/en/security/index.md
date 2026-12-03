@@ -87,3 +87,10 @@ save, Corvus goes back to `CORVUS_RULES_URL`.
 
 Setting only `CORVUS_RULES_URL` does not start any automatic checks. Turn on **Check daily**, or press
 **Check now**, to use it.
+
+!!! note "Saving stores the URL shown in the field"
+    Pressing **Save** stores whatever the **Update URL** field shows, including a value that came from
+    `CORVUS_RULES_URL`. Turning on **Check daily** enables **Save**, so following the steps above saves
+    the env URL too. From then on the saved URL is used, and a later change to `CORVUS_RULES_URL` has
+    no effect until you clear the field and press **Save** again. **Check now** uses the URL without
+    saving anything.
