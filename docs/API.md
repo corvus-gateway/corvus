@@ -409,8 +409,9 @@ at least one entry and no repeated username. `username` is 1–64 characters of 
 `password` keeps the stored one for that username. `PUT` replaces the whole user list, so users left
 out are removed. The old `satisfy`, `allow` and `deny` fields are accepted and ignored: IP rules
 belong in security rules. `POST` (`201`) and `PUT` return `{ "access_list", "version" }`, where the
-access list has `id`, `name`, `users` (usernames only), read-only `hosts` (the proxy hosts using it),
-`created_at` and `updated_at`. `DELETE` returns `{ "version" }` and is refused with `409 conflict`
+access list has `id`, `name`, `users` (usernames only), read-only `hosts`, `created_at` and
+`updated_at`. `hosts` (the proxy hosts using the list) is counted only by `GET`: in the `POST` and
+`PUT` responses it is `0`, even for a list in use. `DELETE` returns `{ "version" }` and is refused with `409 conflict`
 while a proxy host uses the list.
 
 **Sign-in user fields**: `username` (1-64 of `a-z 0-9 . _ @ -`, stored lower-case), `password`
