@@ -15,6 +15,12 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm          # website accessibility checks (CI only)
+    directory: /website/tools/a11y
+    schedule: { interval: weekly }
+    groups:
+      a11y:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /deploy
     schedule: { interval: weekly }

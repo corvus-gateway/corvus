@@ -45,16 +45,72 @@ A few things we look for before merging — we can help with any of them:
   (`ko.ts` or a `*.i18n.ts` module; an English text there is fine) and add the English text to`
   `en.ts` / `en/*.ts` (the type check requires it). Other languages are welcome but optional; they fall
   back to English. See [Translating](https://corvusgateway.org/docs/contributing/#translating).
-- **License:** by contributing you agree that your contribution is licensed under the
-  [Apache License 2.0](LICENSE).
+- **License and sign-off:** by contributing you agree that your contribution is licensed under the
+  [Apache License 2.0](LICENSE), and you sign off each commit to state that you have the right to
+  contribute it — see [Developer Certificate of Origin](#developer-certificate-of-origin) below.
 
 All changes, including the maintainer's own, reach `main` through a pull request with passing checks.
+
+### Developer Certificate of Origin
+
+Corvus uses the [Developer Certificate of Origin 1.1](https://developercertificate.org/) (DCO)
+instead of a contributor license agreement. It is a short statement that you wrote the change, or
+otherwise have the right to submit it under the project's license (for example, your employer
+allows it), and that the contribution and your sign-off are public. Please read it; it is one
+paragraph and four points.
+
+You agree to it by adding a `Signed-off-by` line with your name and the email address of the
+commit to **every commit**. Git writes it for you with `-s`:
+
+```sh
+git commit -s -m "Fix the port check for IPv6 backends"
+```
+
+```text
+Fix the port check for IPv6 backends
+
+Signed-off-by: Your Name <you@example.com>
+```
+
+- Use a name you are known by and the same email address as the commit author
+  (`git config user.name` / `user.email`). A GitHub `…@users.noreply.github.com` address is fine.
+- If you edit a file in the GitHub web editor, type the `Signed-off-by:` line yourself as the last
+  line of the commit message.
+- Only you can sign off your commits; a maintainer cannot add the line for you. If part of a change
+  was written by someone else, they sign off too (one line per person). Changes produced with AI
+  tools are signed off by the person who submits them, who takes responsibility for them.
+
+The `dco` check on a pull request fails when a commit has no matching sign-off. To fix it:
+
+```sh
+git commit --amend --signoff --no-edit      # the last commit
+git rebase --signoff origin/main            # every commit of the branch
+git push --force-with-lease
+```
+
+You can run the same check before pushing: `.github/scripts/dco-check.sh origin/main..HEAD`.
+A pull request is merged only when the check passes. Pull requests are squash-merged; the
+sign-offs of the original commits stay in the pull request, and GitHub copies them into the
+squashed commit message. Contributions merged before the DCO was adopted are tracked in
+[docs/assurance/dco-history.md](docs/assurance/dco-history.md).
 
 ### Test policy
 
 New functionality **must** come with automated tests, and bug fixes should add a test that fails
-without the fix. CI measures statement coverage of the Go control plane and fails below 80%. A pull request that adds behaviour without tests is not merged until tests are
+without the fix. A pull request that adds behaviour without tests is not merged until tests are
 added (we are happy to help write them).
+
+CI measures how much of the project's own code the tests run and fails below 80%:
+
+- **Go** (control plane and `tools/`, every package): statement coverage with `go test -cover`.
+- **Lua** (gateway modules and the Redis script): line coverage with LuaCov,
+  `gateway/test/coverage.sh`.
+<!-- web-coverage: the console (TypeScript) gate is added here by the console coverage change -->
+
+What is measured, with which tools, the current numbers and how to run the same measurement
+locally are in [docs/assurance/test-coverage.md](docs/assurance/test-coverage.md). The bug fixes
+of the last six months and their regression tests are listed in
+[docs/assurance/regression-tests.md](docs/assurance/regression-tests.md).
 
 ### What reviewers check
 
@@ -92,5 +148,12 @@ docker build -f deploy/Dockerfile -t corvus/gateway:ci .
 CORVUS_IMAGE=corvus/gateway:ci deploy/dev/ci-itest.sh
 deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:ci
 ```
+
+The image build takes toolchain options as build arguments and adds them to the project's own
+flags: `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` for the C code (nginx, LuaJIT, OpenSSL, PCRE2, zlib),
+`GOFLAGS`, `GO_GCFLAGS`, `GO_LDFLAGS` for `corvus-control`. A build that keeps all debugging
+information: `docker build -f deploy/Dockerfile --build-arg GO_LDFLAGS= -t corvus:debug .`
+`deploy/dev/repro-check.sh` builds the image twice from scratch and compares the results bit
+for bit. Details: [docs/assurance/reproducible-build.md](docs/assurance/reproducible-build.md).
 
 The HTTP API used by the console is described in [docs/API.md](docs/API.md).

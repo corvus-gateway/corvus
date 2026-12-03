@@ -13,8 +13,8 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 - **Reliability first.** Bug-fix releases for problems reported by users, each tested as a release
   candidate before the final version.
-- **Tests.** Keep statement coverage of the control plane at 80% or more (enforced in CI, about
-  90% today) and extend the integration suite (`deploy/dev/itest.sh`) to more gateway scenarios.
+- **Tests.** Keep test coverage of all Go and gateway Lua code at 80% or more (enforced in CI;
+  [numbers and scope](docs/assurance/test-coverage.md)) and extend the integration suite (`deploy/dev/itest.sh`) to more gateway scenarios.
 - **Help for contributors.** Smaller console fixes, tests and docs collected in issues labelled
   [`good first issue`](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue), with
   quick reviews. More than 20 people have had pull requests merged since November 2026.

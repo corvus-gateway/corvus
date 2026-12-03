@@ -17,26 +17,13 @@ import { useI18n } from "../i18n";
 import { isIpOrCidr } from "../lib/ip";
 import { LIMITS, isUaEntry, listKind } from "../lib/rules";
 import { toggleSort } from "../lib/sort";
+import { countOf, sortIpLists, updatedOf, type IpListSort } from "../lib/ipListSort";
 import { cn, fmtDateTime, fmtNum, relTime } from "../lib/utils";
 
 type Source = "manual" | "url";
 interface Form { name: string; description: string; kind: ListKind; source: Source; url: string; refresh: number; text: string }
 const blank: Form = { name: "", description: "", kind: "ip", source: "manual", url: "", refresh: 3600, text: "" };
 const parseItems = (text: string) => [...new Set(text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean))];
-/** Entries of a list: IP lists fed from a URL keep them in a file and report only the count. */
-const countOf = (r: IpList) => r.item_count ?? r.items?.length ?? 0;
-const updatedOf = (r: IpList) => (r.source_url ? r.fetched_at : r.updated_at);
-type IpListSort = { key: "name" | "entries" | "updated"; dir: 1 | -1 };
-
-// Lists without an update time stay last in both directions.
-function sortIpLists(a: IpList, b: IpList, s: IpListSort): number {
-  if (s.key === "name") return a.name.localeCompare(b.name) * s.dir;
-  if (s.key === "entries") return (countOf(a) - countOf(b)) * s.dir;
-  const ua = updatedOf(a);
-  const ub = updatedOf(b);
-  if (!ua || !ub) return (ua ? 0 : 1) - (ub ? 0 : 1);
-  return (ua < ub ? -1 : ua > ub ? 1 : 0) * s.dir;
-}
 const PREVIEW = 100;
 
 /** Presets only prefill the form; nothing is fetched until the operator saves. */

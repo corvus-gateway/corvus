@@ -35,7 +35,7 @@ redis.call('ZREMRANGEBYSCORE', K_ACTIVE, '-inf', now)
 
 -- Prune a bounded number of abandoned waiters anywhere in the line (not only at
 -- the head), so stale entries cannot accumulate.
-local stale = redis.call('ZRANGEBYSCORE', K_SEEN, '-inf', now - queue_ttl, 'LIMIT', 0, 50)
+local stale = redis.call('ZRANGE', K_SEEN, '-inf', now - queue_ttl, 'BYSCORE', 'LIMIT', 0, 50)
 for i = 1, #stale do
   redis.call('ZREM', K_QUEUE, stale[i])
   redis.call('ZREM', K_SEEN, stale[i])

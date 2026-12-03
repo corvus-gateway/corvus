@@ -32,6 +32,15 @@ a GitHub security advisory, and reporters are credited unless they prefer otherw
 
 Release notes describe security fixes without exploit details.
 
+## Credits
+
+Reporters are named in the advisory (GitHub's *Credits* field) and in the release notes of the
+fixing version, unless they ask to stay anonymous.
+
+| Advisories | Fixed in | Found by |
+|---|---|---|
+| [GHSA-4hp4-7pv9-rjqw](https://github.com/corvus-gateway/corvus/security/advisories/GHSA-4hp4-7pv9-rjqw), [GHSA-m546-q688-m9mj](https://github.com/corvus-gateway/corvus/security/advisories/GHSA-m546-q688-m9mj), [GHSA-2v7w-w9mf-qj9p](https://github.com/corvus-gateway/corvus/security/advisories/GHSA-2v7w-w9mf-qj9p), [GHSA-8qrf-9qx8-86m5](https://github.com/corvus-gateway/corvus/security/advisories/GHSA-8qrf-9qx8-86m5), [GHSA-2m32-prxh-97fp](https://github.com/corvus-gateway/corvus/security/advisories/GHSA-2m32-prxh-97fp), [GHSA-47vq-qgrw-7r39](https://github.com/corvus-gateway/corvus/security/advisories/GHSA-47vq-qgrw-7r39) | [1.2.5](https://github.com/corvus-gateway/corvus/releases/tag/v1.2.5) | The project's own security review of 10 November 2026; no outside reporter |
+
 ## Supported versions
 
 Security fixes are released for the latest minor version of 1.x. Upgrade with

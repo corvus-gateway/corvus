@@ -25,7 +25,7 @@ services:
 | `CORVUS_ADMIN_CERT` | PEM path inside the container for the admin TLS certificate (default `/data/certs/default/fullchain.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_ADMIN_KEY` | PEM path inside the container for the admin TLS private key (default `/data/certs/default/privkey.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_DB_URL` | Use PostgreSQL instead of SQLite, e.g. `postgres://corvus:…@db:5432/corvus` |
-| `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_USER` and `CORVUS_REDIS_PASSWORD` for authentication. Default: built-in |
+| `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_USER` and `CORVUS_REDIS_PASSWORD` for authentication. Needs Redis 6.2 or later, or any Valkey. Default: built-in |
 | `CORVUS_REDIS_USER` | Username for external Redis/Valkey authentication. Default: `corvus` |
 | `CORVUS_REDIS_PORT` | Port of the built-in access-queue store on 127.0.0.1 (default `6379`). Change it with `network_mode: host` if the host already uses 6379 |
 | `CORVUS_REDIS_MAXMEMORY` | Memory limit of the built-in access-queue store (Valkey). Default: `256mb` |

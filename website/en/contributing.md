@@ -125,6 +125,11 @@ mkdocs serve -f website/mkdocs.yml       # live preview of the English docs
 
 `build.sh` runs MkDocs in strict mode, so a broken internal link fails the build, as it does in CI.
 
+CI also checks the accessibility of the built site (WCAG 2.1 A and AA with axe-core on every page,
+keyboard use, a visible focus indicator, reflow at 320 px). Run the same checks after a build with
+`website/tools/a11y/run.sh` (needs Docker). Give images an alt text that says what they show, and
+keep headings in order (one `#` title, then `##`, `###`).
+
 ## Pull requests
 
 1. **Start with an issue** (or comment on an existing one) for anything bigger than a typo, so we
@@ -151,7 +156,12 @@ What reviewers look for (we can help with any of it):
   keep working after an upgrade.
 - **Docs and strings.** User-facing changes update the documentation (`website/en` and
   `website/ko`) and add console strings.
-- **License.** Contributions are licensed under the Apache License 2.0.
+- **License and sign-off.** Contributions are licensed under the Apache License 2.0. Sign off each
+  commit with `git commit -s`: the `Signed-off-by` line states that you have the right to
+  contribute the change under the [Developer Certificate of Origin](https://developercertificate.org/).
+  The `dco` check on the pull request fails without it; `git rebase --signoff origin/main` adds it
+  to every commit of a branch. Details are in
+  [CONTRIBUTING.md](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#developer-certificate-of-origin).
 
 ## Translating
 

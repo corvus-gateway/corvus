@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Loader2, Lock } from "lucide-react";
 import type { Certificate } from "../api";
 import { useResource } from "../hooks/useResource";
+import { sortHosts, toggleHostSort, type HostSort } from "../lib/hostSort";
 import { useI18n } from "../i18n";
 import { Badge } from "./ui/display";
 import { Tip, tipTrigger } from "./ui/overlay";
@@ -44,7 +45,7 @@ export function MoreDomains({ domains }: { domains: string[] }) {
   );
 }
 
-export type HostSort = { key: "domain" | "updated"; dir: 1 | -1 };
+export type { HostSort } from "../lib/hostSort";
 const PAGE_FROM = 100; // lists longer than this are paged
 
 /** Case-insensitive search (the caller's text per host), sorting and client-side paging. */
@@ -55,24 +56,20 @@ export function useHostList<T extends { domains: string[]; updated_at: string }>
   const s = q.trim().toLowerCase();
   const rows = useMemo(() => {
     const list = s ? (items ?? []).filter((h) => text(h).toLowerCase().includes(s)) : [...(items ?? [])];
-    if (sort) {
-      const k = sort.key === "domain" ? (h: T) => h.domains[0] ?? "" : (h: T) => h.updated_at ?? "";
-      list.sort((a, b) => (sort.key === "domain" ? k(a).localeCompare(k(b)) : k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0) * sort.dir);
-    }
+    if (sort) list.sort((a, b) => sortHosts(a, b, sort));
     return list;
   }, [items, s, sort]);
   useEffect(() => { setOffset(0); }, [s, sort]);
   const paged = rows.length > PAGE_FROM;
   const off = paged && offset >= rows.length ? 0 : offset;
-  const toggle = (key: HostSort["key"]) =>
-    setSort((cur) => (cur?.key !== key ? { key, dir: key === "updated" ? -1 : 1 } : cur.dir === (key === "updated" ? -1 : 1) ? { key, dir: cur.dir === 1 ? -1 : 1 } : null));
+  const toggle = (key: HostSort["key"]) => setSort((cur) => toggleHostSort(cur, key));
   return {
     rows, shown: paged ? rows.slice(off, off + limit) : rows, sort, toggle,
     pager: paged ? { total: rows.length, limit, offset: off, onOffset: setOffset, onLimit: setLimit, sizes: [50, 100, 200] as const } : null,
   };
 }
 
-/** Column header that sorts the list (ascending → descending → original order). */
+/** Column header that sorts the list; the caller's toggle sets the cycle (Last updated starts newest-first, see toggleHostSort). */
 export function SortTh<K extends string = HostSort["key"]>({ label, k, sort, onSort, className }: { label: string; k: K; sort: { key: K; dir: 1 | -1 } | null; onSort: (k: K) => void; className?: string }) {
   const { t } = useI18n();
   const on = sort?.key === k;

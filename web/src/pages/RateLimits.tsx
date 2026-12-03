@@ -10,20 +10,12 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { SortTh } from "../components/hosts";
 import { useCan } from "../lib/rbac";
+import { sortRateLimits, type RateLimitSort } from "../lib/rateLimitSort";
 import { toggleSort } from "../lib/sort";
 import { useI18n } from "../i18n";
 
 type Form = Omit<RateLimit, "id" | "hosts">;
 const blank: Form = { name: "", requests_per_second: 10, burst: 20, max_connections: 0, status_code: 429, dry_run: false, exempt_cidrs: [], enabled: true };
-type RateLimitSort = { key: "name" | "rps" | "hosts"; dir: 1 | -1 };
-
-// Policies without a host count stay last in both directions.
-function sortRateLimits(a: RateLimit, b: RateLimit, s: RateLimitSort): number {
-  if (s.key === "name") return a.name.localeCompare(b.name) * s.dir;
-  if (s.key === "rps") return (a.requests_per_second - b.requests_per_second) * s.dir;
-  if (a.hosts == null || b.hosts == null) return (a.hosts == null ? 1 : 0) - (b.hosts == null ? 1 : 0);
-  return (a.hosts - b.hosts) * s.dir;
-}
 const pick = (r: RateLimit): Form => ({ name: r.name, requests_per_second: r.requests_per_second, burst: r.burst, max_connections: r.max_connections, status_code: r.status_code, dry_run: r.dry_run, exempt_cidrs: r.exempt_cidrs ?? [], enabled: r.enabled });
 
 // The only status codes the control plane accepts when a request is rate limited

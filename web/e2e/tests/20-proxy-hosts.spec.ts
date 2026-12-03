@@ -137,10 +137,10 @@ test("every option of the proxy host form is operable and labelled", async ({ pa
   await expect(d.getByRole("switch", { name: "WebSocket support" })).not.toBeChecked();
 
   // "Request a new certificate" shows the Let's Encrypt fields (not submitted: no ACME server here)
-  await d.getByLabel("Certificate").selectOption({ label: "Request a new certificate (Let's Encrypt)" });
+  await d.getByLabel("Certificate", { exact: true }).selectOption({ label: "Request a new certificate (Let's Encrypt)" });
   await snap(page, "proxy-host-acme");
   await a11y("proxy-host-acme-fields", { themes: ["light"] });
-  await d.getByLabel("Certificate").selectOption({ label: "None" });
+  await d.getByLabel("Certificate", { exact: true }).selectOption({ label: "None" });
 
   // connection check runs against the forward target (nothing listens there: a failure is reported in text)
   const check = d.getByRole("button", { name: "Check connection" }).first();
