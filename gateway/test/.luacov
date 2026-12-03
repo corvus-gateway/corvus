@@ -1,0 +1,14 @@
+-- LuaCov configuration for the gateway unit tests (gateway/test/coverage.sh).
+-- Measured: every Lua file the project ships in the image — the gateway modules and the
+-- Redis/Valkey script. Nothing is excluded. The tests themselves and the OpenResty
+-- stand-ins in gateway/test/ are not product code and are not measured.
+local dir = os.getenv("LUACOV_DIR") or "."
+return {
+  statsfile = dir .. "/luacov.stats.out",
+  reportfile = dir .. "/luacov.report.out",
+  include = {
+    "gateway/lua/corvus/.+$",
+    "gateway/redis/.+$",
+  },
+  exclude = {},
+}

@@ -42,6 +42,39 @@ server-sent events (SSE) stay open.
 To reach services that listen only on the host's `127.0.0.1`, run Corvus with
 [host networking](../getting-started/install.md#run-it-with-host-networking-optional).
 
+#### HTTPS backends: certificate verification
+
+When the scheme is **https**, the gateway encrypts the connection to your service. **Verify the
+backend certificate** decides whether it also checks who answers:
+
+- **On** (the default for hosts you create): the backend's certificate must be issued by a trusted
+  CA and match the expected name. If the check fails, the TLS handshake is aborted and **nothing of
+  the request is sent** to the backend (no path, no cookies, no `Authorization` header); the
+  visitor gets the 502 error page and the gateway log says `upstream SSL certificate verify error`.
+- **Off**: the connection is encrypted but the certificate is not checked, so someone who can
+  intercept traffic between the gateway and the backend could read and change it. Use it only on a
+  network you trust. The form shows a warning while it is off.
+
+| Field | Meaning |
+|---|---|
+| **Certificate name** | The name the certificate must be issued for (also sent as SNI). Empty: the forward host. Set it when the forward host is an IP address or an internal name the certificate does not carry |
+| **Trusted CA certificate (PEM)** | Empty: the public CAs of the image (Let's Encrypt and so on). Paste your private CA, or the backend's self-signed certificate, and this host trusts only that |
+
+The setting applies to the forward host, to every backend of a [pool](#several-backends-round-robin)
+and to the host's https [custom locations](locations.md) (each location's own forward host is the
+expected name unless you set one). **Check connection** verifies the same way, and reports
+*Certificate not trusted* when the gateway would refuse the backend. The gateway speaks TLS 1.2 or
+1.3 to backends; older versions are not compiled in.
+
+A host that forwards to the Corvus console itself (`https`, port 9443) needs nothing: the gateway
+trusts exactly the console's own self-signed certificate.
+
+!!! note "Hosts from before this setting"
+    Hosts created with Corvus 1.10 or earlier, and hosts [imported from NPM](../getting-started/migrate-npm.md),
+    keep working as before: they have verification **off**, and the form shows it. Turn it on per
+    host when the backend has a certificate the gateway can check. Directives such as
+    `proxy_ssl_trusted_certificate` in a host's advanced configuration are left alone.
+
 #### Check connection
 
 **Check connection** under the host and port tries the target the way the gateway reaches it,
@@ -52,7 +85,8 @@ before you save:
 - names are looked up with the gateway's DNS resolver as **full names, without search domains**, so
   a short name such as `nas` fails here exactly as it would for visitors;
 - a TCP connection is opened (5 second limit), and for **https** a TLS handshake is made with the
-  forward host as SNI. Certificates are not verified, as the gateway does not verify them either;
+  forward host as SNI. The certificate is verified when the host
+  [verifies it](#https-backends-certificate-verification), and not otherwise, as the gateway will;
 - a name with several addresses is tried on each of them (up to 8), since the gateway spreads
   requests over all of them: the check fails if one fails, and names that address;
 - a host with [several backends](#several-backends-round-robin) has each of them checked at once,
@@ -104,7 +138,9 @@ one (the [forward targets](#forward-targets) above, no duplicates).
   tried again with real requests. A `POST`, `PATCH` or `LOCK` request that already reached a backend
   is never repeated on another one (it might have been processed): that request gets the error
   page.
-- With **https**, the first backend's host name is sent as SNI to all backends.
+- With **https**, the first backend's host name (or the **Certificate name**) is sent as SNI to
+  all backends, and with [certificate verification](#https-backends-certificate-verification) every
+  backend's certificate must carry it.
 - A host with a single target behaves exactly as before: every request goes to it, without failure
   tracking.
 

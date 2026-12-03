@@ -24,8 +24,8 @@ services:
 | `CORVUS_ADMIN_LISTEN` | Address and port for the admin console and API (default `:9443`). If changed, update the `ports:` mapping in `docker-compose.yml`; streams cannot use this port |
 | `CORVUS_ADMIN_CERT` | PEM path inside the container for the admin TLS certificate (default `/data/certs/default/fullchain.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_ADMIN_KEY` | PEM path inside the container for the admin TLS private key (default `/data/certs/default/privkey.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
-| `CORVUS_DB_URL` | Use PostgreSQL instead of SQLite, e.g. `postgres://corvus:…@db:5432/corvus` |
-| `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_USER` and `CORVUS_REDIS_PASSWORD` for authentication. Default: built-in |
+| `CORVUS_DB_URL` | Use PostgreSQL instead of SQLite, e.g. `postgres://corvus:…@db:5432/corvus`. When the database is on another machine, add `?sslmode=verify-full` (and `sslrootcert=` for a private CA) so the connection is encrypted and the server's certificate is checked; without `sslmode` the driver encrypts only if the server offers it and does not verify |
+| `CORVUS_REDIS_HOST` | Use an external Redis/Valkey for the access queue (several gateways sharing one queue); with `CORVUS_REDIS_USER` and `CORVUS_REDIS_PASSWORD` for authentication. Needs Redis 6.2 or later, or any Valkey. Default: built-in |
 | `CORVUS_REDIS_USER` | Username for external Redis/Valkey authentication. Default: `corvus` |
 | `CORVUS_REDIS_PORT` | Port of the built-in access-queue store on 127.0.0.1 (default `6379`). Change it with `network_mode: host` if the host already uses 6379 |
 | `CORVUS_REDIS_MAXMEMORY` | Memory limit of the built-in access-queue store (Valkey). Default: `256mb` |
@@ -34,6 +34,8 @@ services:
 | `CORVUS_IMPORT_DIR` | Directory with read-only NPM volumes for [Import from NPM](../getting-started/migrate-npm.md) |
 | `CORVUS_RULES_URL` | Optional URL of a signed managed-rules bundle |
 | `CORVUS_SETUP_TOKEN` | Choose the one-time [setup token](../getting-started/install.md#3-read-the-setup-token) yourself (at least 12 characters) instead of reading a random one from the logs. Only used while no administrator exists |
+| `CORVUS_DB_URL_FILE`, `CORVUS_REDIS_PASSWORD_FILE`, `CORVUS_SETUP_TOKEN_FILE` | Read that value from a file instead of the environment, e.g. a [Docker secret](https://docs.docker.com/compose/how-tos/use-secrets/) at `/run/secrets/corvus_db_url`. The file holds only the value; replace it and restart the container to rotate the credential. Setting both the variable and its `_FILE` form is an error |
+| `CORVUS_CA_BUNDLE` | PEM file with the public CAs used to [verify HTTPS backends](../proxy/proxy-hosts.md#https-backends-certificate-verification) (default `/etc/ssl/certs/ca-certificates.crt`). A host's own **Trusted CA certificate** replaces it for that host |
 | `CORVUS_UPDATE_CHECK=false` | Don't check for new releases. By default Corvus asks GitHub for the latest release twice a day (nothing about your installation is sent) and shows **Update** with a link to the release notes at the bottom of the console's sidebar |
 | `CORVUS_ADMIN_TLS=false` | Serve the admin console over plain HTTP instead of HTTPS, for a reverse proxy in front of it that handles TLS. Session cookies are then not marked *Secure*: keep port 9443 reachable only from that proxy or a trusted network |
 | `CORVUS_ADMIN_TRUSTED_PROXIES` | Reverse proxies in front of the admin console whose `X-Forwarded-For` is trusted, e.g. `10.0.0.5,172.30.0.0/16`. Corvus's own proxy hosts need no entry. Only list addresses that nobody else can connect from |

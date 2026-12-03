@@ -4,7 +4,7 @@ import { ApiError, api, isMissing, type Certificate } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
-import { Field, FormSection, IdField, Input, SearchInput, SwitchRow, TagInput, Textarea, fieldErr } from "../components/ui/form";
+import { Field, FormSection, IdField, Input, SearchInput, SwitchRow, TagInput, Textarea, fieldErr, radioKeys } from "../components/ui/form";
 import { ConfirmDialog, RowMenu, Sheet, SheetCancel, Tip, tipTrigger, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
@@ -17,18 +17,10 @@ import { localeTag, useI18n } from "../i18n";
 import { toggleSort } from "../lib/sort";
 import { cn, daysUntil } from "../lib/utils";
 import { ErrorHint } from "../components/ErrorHint";
+import { sortCerts, type CertSort } from "../lib/certSort";
 
 type Challenge = "http-01" | "dns-01";
 interface Acme { domains: string[]; email: string; challenge: Challenge; dnsc: DnsChoice; staging: boolean }
-interface CertSort { key: "name" | "expires"; dir: 1 | -1 }
-
-// Certificates without an expiry date stay last in both directions.
-function sortCerts(a: Certificate, b: Certificate, s: CertSort): number {
-  if (s.key === "name") return a.name.localeCompare(b.name) * s.dir;
-  if (!a.not_after || !b.not_after) return (a.not_after ? 0 : 1) - (b.not_after ? 0 : 1);
-  return (a.not_after < b.not_after ? -1 : a.not_after > b.not_after ? 1 : 0) * s.dir;
-}
-
 const acmeBlank: Acme = { domains: [], email: "", challenge: "http-01", dnsc: { provider: "cloudflare", creds: "", name: "" }, staging: false };
 
 function statusOf(c: Certificate): "valid" | "pending" | "error" {
@@ -101,6 +93,11 @@ export default function Certificates() {
   const step0Ok = !!wf && wf.domains.length > 0 && /.+@.+\..+/.test(wf.email);
   const step1Ok = !!wf && (wf.challenge === "http-01" ? !wildcard : dnsReady(wf.dnsc));
   const setW = (p: Partial<Acme>) => setWizard((x) => (x ? { ...x, form: { ...x.form, ...p } } : x));
+  const pickChallenge = (v: Acme["challenge"]) => {
+    if (!wf) return;
+    setW(v === "dns-01" && !wf.dnsc.creds ? { challenge: v, dnsc: { ...newDnsChoice(providers[0]), credential: wf.dnsc.credential } } : { challenge: v });
+  };
+  const challengeKeys = radioKeys<Acme["challenge"]>(["http-01", "dns-01"], wf?.challenge, pickChallenge);
   const steps = [t("acmeStepDomains"), t("acmeStepChallenge"), t("acmeStepReview")];
   // Shared by the header and the empty state: each opens its form without an earlier error.
   const openUpload = () => { up.setError(null); setUpload({ name: "", certificate: "", private_key: "" }); };
@@ -189,8 +186,8 @@ export default function Certificates() {
           <ol className="flex items-center gap-2 border-b border-line px-6 py-3" aria-label={t("wizardSteps")}>
             {steps.map((s, i) => (
               <li key={s} className="flex flex-1 items-center gap-2 last:flex-none" aria-current={i === w.step ? "step" : undefined}>
-                <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-2xs font-semibold", i < w.step ? "bg-brand-solid text-white" : i === w.step ? "border-2 border-brand text-brand" : "border border-line-strong text-fg-subtle")}>
-                  {i < w.step ? <Check className="h-3 w-3" /> : i + 1}
+                <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-2xs font-semibold", i < w.step ? "bg-brand-solid text-on-brand" : i === w.step ? "border-2 border-brand text-brand" : "border border-line-strong text-fg-subtle")}>
+                  {i < w.step ? <><Check className="h-3 w-3" aria-hidden /><span className="sr-only">{t("stepDone")}</span></> : i + 1}
                 </span>
                 <span className={cn("truncate text-xs font-medium", i === w.step ? "text-fg" : "text-fg-subtle")}>{s}</span>
                 {i < steps.length - 1 && <span aria-hidden className="h-px flex-1 bg-line" />}
@@ -208,12 +205,12 @@ export default function Certificates() {
           )}
           {w.step === 1 && (
             <FormSection title={t("acmeStepChallenge")} description={t("acmeChallengeDesc")}>
-              <div role="radiogroup" aria-label={t("acmeStepChallenge")} className="grid gap-3">
+              <div role="radiogroup" aria-label={t("acmeStepChallenge")} className="grid gap-3" onKeyDown={challengeKeys.onKeyDown}>
                 {([
                   { v: "http-01" as const, icon: Globe, title: "HTTP-01", desc: t("http01Desc") },
                   { v: "dns-01" as const, icon: Cloud, title: t("dns01Title"), desc: t("dns01Desc") },
                 ]).map((o) => (
-                  <button key={o.v} type="button" role="radio" aria-checked={wf.challenge === o.v} onClick={() => setW(o.v === "dns-01" && !wf.dnsc.creds ? { challenge: o.v, dnsc: { ...newDnsChoice(providers[0]), credential: wf.dnsc.credential } } : { challenge: o.v })}
+                  <button key={o.v} type="button" role="radio" aria-checked={wf.challenge === o.v} tabIndex={challengeKeys.tabIndex(o.v)} onClick={() => pickChallenge(o.v)}
                     className={cn("flex items-start gap-3 rounded-xl border p-4 text-left transition", wf.challenge === o.v ? "border-brand bg-brand/5 ring-1 ring-brand/40" : "border-line hover:border-line-strong hover:bg-surface-2")}>
                     <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", wf.challenge === o.v ? "bg-brand/15 text-brand" : "bg-surface-3 text-fg-muted")}><o.icon className="h-4 w-4" /></span>
                     <span><span className="block text-sm font-semibold">{o.title}</span><span className="mt-0.5 block text-xs leading-5 text-fg-muted">{o.desc}</span></span>

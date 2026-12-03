@@ -1,0 +1,20 @@
+{
+  "name": "corvus-web-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "End-to-end, accessibility and coverage checks of the admin console (Playwright + axe-core + Istanbul)",
+  "scripts": {
+    "test": "playwright test",
+    "report": "node coverage-report.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
+    "istanbul-lib-report": "3.0.1",
+    "istanbul-reports": "3.2.0",
+    "vite-plugin-istanbul": "9.0.1"
+  }
+}

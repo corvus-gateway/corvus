@@ -57,6 +57,7 @@ gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.9.2 --owner corvus-
 | `corvus-<버전>.intoto.jsonl` | 빌드 출처(SLSA v1, in-toto 형식) |
 | `corvus-<버전>.provenance.sigstore.json` | 같은 빌드 출처의 Sigstore 번들 |
 | `corvus-<버전>.image-digest.txt` | 이 파일들이 가리키는 이미지 다이제스트 |
+| `corvus-<버전>-source.tar.gz` | 태그된 커밋의 소스 코드(`git archive`) |
 | `SHA256SUMS`, `SHA256SUMS.sigstore.json` | 위 파일들의 체크섬과 그 서명 |
 
 내려받은 파일 확인:
@@ -68,4 +69,16 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
 sha256sum -c SHA256SUMS
 ```
 
-파일 첨부는 1.2.4부터입니다.
+파일 첨부는 1.2.4부터, 소스 아카이브는 1.10.8 다음 릴리스부터입니다. `SHA256SUMS`에 소스 아카이브도
+들어 있으므로 위 두 명령으로 소스까지 검증됩니다. GitHub가 "Source code"로 만들어 주는 압축 파일은
+서명되지 않으니, 검증된 소스가 필요하면 `corvus-<버전>-source.tar.gz`를 쓰세요. 내려받은 파일만
+확인하려면 `sha256sum -c --ignore-missing SHA256SUMS`를 쓰면 됩니다.
+
+1.10.8까지의 릴리스 Git 태그는 서명되어 있지 않습니다. 이미지 서명과 빌드 출처 증명에는 릴리스를
+빌드한 커밋이 들어 있으니, 체크아웃한 소스는 그 커밋과 비교하세요.
+
+```bash
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.8 --owner corvus-gateway \
+  --format json --jq '.[0].verificationResult.statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit'
+git rev-parse 'v1.10.8^{commit}'      # 같은 커밋이 나와야 합니다
+```

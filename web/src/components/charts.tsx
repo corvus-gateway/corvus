@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useI18n } from "../i18n";
+import { chartSummary } from "../lib/chart";
 import { cn, fmtClock, toMs } from "../lib/utils";
 
 /** Measures an element's width (ResizeObserver). */
@@ -67,11 +69,15 @@ export function Sparkline({ values, color = "rgb(var(--chart-1))", height = 32, 
 export interface Series { key: string; label: string; color: string }
 export interface ChartPoint { t: number | string; v: Record<string, number> }
 
-/** Time chart: stacked areas or overlaid lines, hover crosshair + tooltip, responsive. */
-export function TimeChart({ points, series, mode = "stacked", height = 220, format = (n) => String(Math.round(n * 10) / 10), empty }: {
-  points: ChartPoint[]; series: Series[]; mode?: "stacked" | "lines"; height?: number;
+/** Time chart: stacked areas or overlaid lines, hover crosshair + tooltip, responsive.
+ *  `label` names the chart for assistive technology; the accessible name also carries the
+ *  time span and each series' latest and highest value, and the Left/Right/Home/End keys move
+ *  the crosshair so single values can be read (and are announced) without a pointer. */
+export function TimeChart({ points, series, label, mode = "stacked", height = 220, format = (n) => String(Math.round(n * 10) / 10), empty }: {
+  points: ChartPoint[]; series: Series[]; label: string; mode?: "stacked" | "lines"; height?: number;
   format?: (n: number) => string; empty?: string;
 }) {
+  const { t } = useI18n();
   const uid = useId();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -123,12 +129,26 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
     setHover(Math.min(points.length - 1, Math.max(0, Math.round(rel * (points.length - 1)))));
   };
 
+  const onKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const last = points.length - 1;
+    const to = e.key === "ArrowRight" ? Math.min((hover ?? -1) + 1, last) : e.key === "ArrowLeft" ? Math.max((hover ?? points.length) - 1, 0)
+      : e.key === "Home" ? 0 : e.key === "End" ? last : e.key === "Escape" && hover != null ? -1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    if (e.key === "Escape") e.stopPropagation();
+    setHover(to < 0 ? null : to);
+  };
+
   const hp = hover != null ? points[hover] : null;
+  const summary = chartSummary(points, series).map((s) => t("chartSeries", { name: s.label, last: format(s.last), max: format(s.max) }));
+  const name = `${t("chartSummary", { title: label, from: fmtClock(toMs(points[0].t), false), to: fmtClock(toMs(points[points.length - 1].t), false) })} ${summary.join("; ")}. ${t("chartKeysHint")}`;
   const tipLeft = geo && hover != null ? geo.x(hover) : 0;
   return (
     <div ref={ref} className="relative w-full min-w-0 select-none" style={{ height }}>
       {geo && (
-        <svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} className="block touch-none" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img">
+        <svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} className="block touch-none rounded-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand" onPointerMove={onMove} onPointerLeave={() => setHover(null)}
+          role="img" aria-label={name} tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setHover(null)}>
           <defs>
             {geo.layers.map((l, i) => (
               <linearGradient key={i} id={`${uid}-${i}`} x1="0" x2="0" y1="0" y2="1">
@@ -138,7 +158,7 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
             ))}
           </defs>
           {geo.ticks.map((tk) => (
-            <g key={tk}>
+            <g key={tk} aria-hidden>
               <line x1={padL} x2={w - padR} y1={geo.y(tk)} y2={geo.y(tk)} stroke="rgb(var(--line))" strokeDasharray={tk === 0 ? undefined : "2 4"} />
               <text x={padL - 8} y={geo.y(tk) + 3.5} textAnchor="end" className="fill-fg-subtle text-[10px]">{format(tk)}</text>
             </g>
@@ -167,12 +187,16 @@ export function TimeChart({ points, series, mode = "stacked", height = 220, form
           <div className="mb-1 font-medium text-fg num">{fmtClock(geo.times[hover!])}</div>
           {series.map((s) => (
             <div key={s.key} className="flex items-center justify-between gap-4 py-px">
-              <span className="flex items-center gap-1.5 text-fg-muted"><span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />{s.label}</span>
+              <span className="flex items-center gap-1.5 text-fg-muted"><span aria-hidden className="h-2 w-2 rounded-sm" style={{ background: s.color }} />{s.label}</span>
               <span className="num font-medium text-fg">{format(hp.v[s.key] ?? 0)}</span>
             </div>
           ))}
         </div>
       )}
+      {/* the value under the crosshair, announced when it is moved with the keyboard */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {hp && geo && `${fmtClock(geo.times[hover!])}: ${series.map((s) => `${s.label} ${format(hp.v[s.key] ?? 0)}`).join(", ")}`}
+      </div>
     </div>
   );
 }

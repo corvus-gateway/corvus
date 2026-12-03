@@ -128,6 +128,10 @@ type proxyHostInput struct {
 	// Login page in front of the host (#294); omitted = unchanged (new hosts: none).
 	Login *loginInput `json:"login"`
 
+	// Certificate check for HTTPS backends; omitted = unchanged (new hosts: verify
+	// against the system CAs, the forward host as the expected name).
+	BackendTLS *store.BackendTLS `json:"backend_tls"`
+
 	// BasicAuth edits the host's password protection; when present it replaces access_list_id.
 	BasicAuth      *basicAuthInput `json:"basic_auth"`
 	BasicAuthUsers []string        `json:"basic_auth_users"` // read-only; accepted and ignored
@@ -179,6 +183,9 @@ func (in proxyHostInput) apply(h *store.ProxyHost) {
 	}
 	if in.Notes != nil {
 		h.Notes = *in.Notes
+	}
+	if in.BackendTLS != nil {
+		h.BackendTLS = *in.BackendTLS
 	}
 }
 
@@ -335,7 +342,9 @@ func (s *Server) createProxyHost(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	h := &store.ProxyHost{}
+	// A new host verifies the certificate of an HTTPS backend unless the request says
+	// otherwise (hosts from before the setting keep "off", see migration 0037).
+	h := &store.ProxyHost{BackendTLS: store.BackendTLS{Verify: true}}
 	in.apply(h)
 	var cert *store.Certificate
 	var newCred *store.DNSCredential

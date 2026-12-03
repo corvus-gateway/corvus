@@ -224,9 +224,11 @@ func TestStageValid(t *testing.T) {
 func TestStageRejects(t *testing.T) {
 	ok := []entry{{name: "secrets/data_key", body: "KEY"}, {name: "corvus.db", body: "DB"}}
 	cases := map[string][]byte{
-		"traversal":       build(t, append(ok, entry{name: "secrets/../../evil", body: "x"}), manifestFor(ok)),
-		"dotdot top":      build(t, append(ok, entry{name: "../evil", body: "x"}), manifestFor(ok)),
-		"absolute":        build(t, append(ok, entry{name: "/etc/passwd", body: "x"}), manifestFor(ok)),
+		"traversal":  build(t, append(ok, entry{name: "secrets/../../evil", body: "x"}), manifestFor(ok)),
+		"dotdot top": build(t, append(ok, entry{name: "../evil", body: "x"}), manifestFor(ok)),
+		"absolute":   build(t, append(ok, entry{name: "/etc/passwd", body: "x"}), manifestFor(ok)),
+		// #154: no entry name contains ".." at all, also not inside a file name
+		"dots in a name":  build(t, append(ok, entry{name: "certs/1/a..b.pem", body: "x"}), manifestFor(append(ok, entry{name: "certs/1/a..b.pem", body: "x"}))),
 		"windows path":    build(t, append(ok, entry{name: "certs\\..\\x", body: "x"}), manifestFor(ok)),
 		"symlink":         build(t, append(ok, entry{name: "certs/link", typ: tar.TypeSymlink, link: "/etc/shadow"}), manifestFor(ok)),
 		"hardlink":        build(t, append(ok, entry{name: "certs/link", typ: tar.TypeLink, link: "secrets/data_key"}), manifestFor(ok)),

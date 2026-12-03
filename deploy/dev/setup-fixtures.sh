@@ -5,7 +5,8 @@
 #   - fixtures/...       : HTTPS file server for list feeds (service "fixtures", trusted by corvus
 #                          via CORVUS_TEST_FEED_*): a test CA, a server certificate and two IP
 #                          blocklists of 1.2 million entries, with and without the private ranges
-#                          the integration checks connect from
+#                          the integration checks connect from. It is also the HTTPS backend of
+#                          the backend certificate verification checks (/probe logs each request)
 set -eu
 cd "$(dirname "$0")"
 
@@ -74,11 +75,19 @@ http {
     client_body_temp_path /tmp/fixtures-body;
     proxy_temp_path /tmp/fixtures-proxy;
     default_type text/plain;
+    # Backend certificate verification checks (itest.sh): every request that reaches
+    # /probe is written to the container log with its Cookie and Authorization headers,
+    # so the checks can tell whether the gateway sent them.
+    log_format probe 'probe uri=$uri cookie="$http_cookie" authorization="$http_authorization"';
     server {
         listen 8443 ssl;
         ssl_certificate /fixtures/tls/cert.pem;
         ssl_certificate_key /fixtures/tls/key.pem;
         root /fixtures/www;
+        location /probe {
+            access_log /dev/stderr probe;
+            return 200 "probe ok\n";
+        }
     }
 }
 CONF

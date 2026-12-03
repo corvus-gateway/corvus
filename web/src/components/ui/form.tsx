@@ -2,6 +2,7 @@ import { createContext, forwardRef, useContext, useId, useState, type InputHTMLA
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { ChevronDown, Search, X } from "lucide-react";
 import { ApiError } from "../../api";
+import { nextRadioIndex } from "../../lib/tabs";
 import { cn } from "../../lib/utils";
 import { useI18n } from "../../i18n";
 
@@ -13,10 +14,13 @@ export function fieldErr(error: unknown, ...fields: string[]): string | undefine
 
 // A Field tells its controls whether it shows an error and which hint/error text describes
 // them, so invalid inputs are marked and announced without wiring every control by hand.
-const FieldCtx = createContext<{ invalid: boolean; describedBy?: string } | null>(null);
-function useFieldAria(invalid?: boolean) {
+// A Field that is not tied to one control with htmlFor also names the controls inside it
+// (aria-labelledby its label), unless they bring their own id or label.
+const FieldCtx = createContext<{ invalid: boolean; describedBy?: string; labelId?: string; required?: boolean } | null>(null);
+function useFieldAria(invalid?: boolean, own?: { id?: string; "aria-label"?: string; "aria-labelledby"?: string }) {
   const c = useContext(FieldCtx);
-  return { "aria-invalid": (invalid || c?.invalid) || undefined, "aria-describedby": c?.describedBy };
+  const named = !!(own?.id || own?.["aria-label"] || own?.["aria-labelledby"]);
+  return { "aria-invalid": (invalid || c?.invalid) || undefined, "aria-describedby": c?.describedBy, "aria-labelledby": named ? undefined : c?.labelId, "aria-required": c?.required || undefined };
 }
 
 const control =
@@ -26,13 +30,13 @@ const control =
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   function Input({ className, invalid, ...rest }, ref) {
-    return <input ref={ref} {...useFieldAria(invalid)} className={cn(control, "h-9 px-3", className)} {...rest} />;
+    return <input ref={ref} {...useFieldAria(invalid, rest)} className={cn(control, "h-9 px-3", className)} {...rest} />;
   },
 );
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(
   function Textarea({ className, invalid, ...rest }, ref) {
-    return <textarea ref={ref} {...useFieldAria(invalid)} className={cn(control, "px-3 py-2", className)} {...rest} />;
+    return <textarea ref={ref} {...useFieldAria(invalid, rest)} className={cn(control, "px-3 py-2", className)} {...rest} />;
   },
 );
 
@@ -40,7 +44,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   function Select({ className, invalid, children, ...rest }, ref) {
     return (
       <div className="relative">
-        <select ref={ref} {...useFieldAria(invalid)} className={cn(control, "h-9 appearance-none pl-3 pr-9", className)} {...rest}>{children}</select>
+        <select ref={ref} {...useFieldAria(invalid, rest)} className={cn(control, "h-9 appearance-none pl-3 pr-9", className)} {...rest}>{children}</select>
         <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
       </div>
     );
@@ -52,12 +56,13 @@ export function Field({ label, hint, error, required, children, className, htmlF
 }) {
   const id = useId();
   const descId = hint || error ? `${id}-desc` : undefined;
+  const labelId = `${id}-label`;
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label htmlFor={htmlFor} className="flex items-center gap-1 text-sm font-semibold text-fg">
+      <label id={labelId} htmlFor={htmlFor} className="flex items-center gap-1 text-sm font-semibold text-fg">
         {label}{required && <span aria-hidden className="text-danger">*</span>}
       </label>
-      <FieldCtx.Provider value={{ invalid: !!error, describedBy: descId }}>{children}</FieldCtx.Provider>
+      <FieldCtx.Provider value={{ invalid: !!error, describedBy: descId, labelId: htmlFor ? undefined : labelId, required }}>{children}</FieldCtx.Provider>
       {hint && !error && <p id={descId} className="text-xs leading-4 text-fg-subtle">{hint}</p>}
       {error && <p id={descId} role="alert" className="text-xs leading-4 text-danger">{error}</p>}
     </div>
@@ -99,15 +104,38 @@ export function SwitchRow({ label, description, checked, onChange, disabled }: {
   );
 }
 
+/**
+ * Keyboard behaviour of a radio group built from `role="radio"` buttons (ARIA radio group
+ * pattern): the group is one tab stop (the checked option, else the first), and the arrow
+ * keys move to the next / previous enabled option and select it. `values` are the enabled
+ * options in order; put `onKeyDown` on the `role="radiogroup"` element and `tabIndex(v)` on
+ * each option.
+ */
+export function radioKeys<T>(values: readonly T[], value: T | null | undefined, onChange: (v: T) => void) {
+  const at = values.findIndex((v) => v === value);
+  return {
+    tabIndex: (v: T) => (v === (at >= 0 ? value : values[0]) ? 0 : -1),
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const to = nextRadioIndex(e.key, at, values.length);
+      if (to === null) return;
+      e.preventDefault();
+      onChange(values[to]);
+      e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)')[to]?.focus();
+    },
+  };
+}
+
 export function Segmented<T extends string>({ value, onChange, options, label, className }: {
   value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; disabled?: boolean }[]; label: string; className?: string;
 }) {
+  const keys = radioKeys(options.filter((o) => !o.disabled).map((o) => o.value), value, onChange);
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex w-full divide-x divide-line-strong overflow-hidden rounded-[3px] border border-line-strong bg-surface", className)}>
+    <div role="radiogroup" aria-label={label} onKeyDown={keys.onKeyDown} className={cn("inline-flex w-full divide-x divide-line-strong overflow-hidden rounded-[3px] border border-line-strong bg-surface", className)}>
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} disabled={o.disabled}
-          onClick={() => onChange(o.value)}
-          className={cn("flex-1 shrink-0 whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-40",
+          tabIndex={keys.tabIndex(o.value)} onClick={() => onChange(o.value)}
+          className={cn("flex-1 shrink-0 whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-inset disabled:opacity-40",
             value === o.value ? "bg-brand-solid text-on-brand" : "text-fg-muted hover:bg-surface-2 hover:text-fg")}>
           {o.label}
         </button>
@@ -122,8 +150,9 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
   /** Values may contain spaces/commas: only Enter, blur and pasted newlines commit. */
   lineMode?: boolean; renderChip?: (v: string) => ReactNode; disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState("");
-  const aria = useFieldAria(invalid);
+  const aria = useFieldAria(invalid, { "aria-label": label });
   invalid = !!aria["aria-invalid"];
   const sep = lineMode ? /\r?\n+/ : /[\s,;]+/;
   const commit = (raw: string) => {
@@ -147,8 +176,8 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
         <span key={v} className={cn("group inline-flex items-center gap-1 rounded-[3px] border border-line bg-surface-2 py-0.5 pl-2 pr-1 font-mono text-xs text-fg",
           validate && !validate(v) && "border-danger/50 text-danger")}>
           {renderChip ? renderChip(v) : v}
-          {!disabled && <button type="button" aria-label={`remove ${v}`} onClick={() => onChange(value.filter((x) => x !== v))}
-            className="grid h-4 w-4 place-items-center rounded text-fg-subtle hover:bg-surface-3 hover:text-fg"><X className="h-3 w-3" /></button>}
+          {!disabled && <button type="button" aria-label={t("removeItem", { name: v })} onClick={() => onChange(value.filter((x) => x !== v))}
+            className="grid h-4 w-4 place-items-center rounded text-fg-subtle hover:bg-surface-3 hover:text-fg"><X className="h-3 w-3" aria-hidden /></button>}
         </span>
       ))}
       <input aria-label={label} aria-invalid={aria["aria-invalid"]} aria-describedby={aria["aria-describedby"]} disabled={disabled} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => commit(draft)}

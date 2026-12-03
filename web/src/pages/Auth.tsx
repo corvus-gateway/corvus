@@ -238,7 +238,7 @@ export function CodeInput({ value, onChange, onComplete, disabled, autoFocus }: 
     <div className="flex justify-between gap-2" role="group" aria-label={t("verificationCodeLabel")}>
       {digits.map((d, i) => (
         <input key={i} ref={(el) => { refs.current[i] = el; }} value={d} inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={1}
-          disabled={disabled} aria-label={`${i + 1}/6`}
+          disabled={disabled} aria-label={t("codeDigit", { n: i + 1 })}
           onChange={(e) => {
             const ch = e.target.value.replace(/\D/g, "").slice(-1);
             const arr = [...digits]; arr[i] = ch;

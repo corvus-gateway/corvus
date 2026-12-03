@@ -57,6 +57,7 @@ Each [GitHub release](https://github.com/corvus-gateway/corvus/releases) also ha
 | `corvus-<version>.intoto.jsonl` | Build provenance (SLSA v1, in-toto envelope) |
 | `corvus-<version>.provenance.sigstore.json` | The same provenance as a Sigstore bundle |
 | `corvus-<version>.image-digest.txt` | The image digest the files describe |
+| `corvus-<version>-source.tar.gz` | The source code of the tagged commit (`git archive`) |
 | `SHA256SUMS`, `SHA256SUMS.sigstore.json` | Checksums of the files above and their signature |
 
 Check the downloaded files:
@@ -68,4 +69,17 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
 sha256sum -c SHA256SUMS
 ```
 
-Files are attached from 1.2.4 on.
+Files are attached from 1.2.4 on, the source archive from the first release after 1.10.8.
+`SHA256SUMS` covers the source archive, so the two commands above also verify the source. The
+archives GitHub generates under "Source code" are not signed; use `corvus-<version>-source.tar.gz`
+when you need a verified copy of the source. To check only the files you downloaded, use
+`sha256sum -c --ignore-missing SHA256SUMS`.
+
+Git tags of releases up to 1.10.8 are not signed. The signature of the image and its provenance
+name the exact commit a release was built from, which is what to compare a checkout against:
+
+```bash
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.8 --owner corvus-gateway \
+  --format json --jq '.[0].verificationResult.statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit'
+git rev-parse 'v1.10.8^{commit}'      # must print the same commit
+```

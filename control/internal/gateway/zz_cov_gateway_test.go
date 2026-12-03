@@ -38,7 +38,7 @@ if [ "$1" = "-t" ]; then
 	if grep -q chatty "$conf"; then echo "nginx: the configuration file $conf syntax is ok"; fi
 	exit 0
 fi
-echo "$@" > "$dir/args"
+printf '%s\n' "$*" > "$dir/args"
 trap 'echo hup >> "$dir/hups"' HUP
 trap 'exit 0' QUIT
 while true; do sleep 0.02; done

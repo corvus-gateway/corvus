@@ -17,7 +17,7 @@ import { useApp } from "../lib/app";
 import { roleKey, useCan, type Role } from "../lib/rbac";
 import { toggleSort } from "../lib/sort";
 import { sortUsers, type UserSort } from "../lib/userSort";
-import { copyText, genPassword, relTime } from "../lib/utils";
+import { copyText, fmtDateTime, genPassword, relTime } from "../lib/utils";
 
 const ROLES: Role[] = ["admin", "operator", "viewer"];
 const roleDesc = { admin: "roleAdminDesc", operator: "roleOperatorDesc", viewer: "roleViewerDesc" } as const;
@@ -118,7 +118,7 @@ export default function Users() {
                       <Td><Badge tone={roleTone[u.role as Role] ?? "neutral"}>{roleKey[u.role] ? t(roleKey[u.role]) : u.role}</Badge></Td>
                       <Td className="hidden sm:table-cell">{u.mfa_enabled ? <Badge tone="ok" dot>{t("on")}</Badge> : <span className="text-xs text-fg-subtle">{t("off")}</span>}</Td>
                       <Td>{u.disabled ? <Badge tone="warn" dot>{t("userInactive")}</Badge> : <Badge tone="ok" dot>{t("userActive")}</Badge>}</Td>
-                      <Td className="hidden text-fg-muted lg:table-cell">{u.last_login_at ? relTime(u.last_login_at, lang) : "–"}</Td>
+                      <Td className="hidden text-fg-muted lg:table-cell">{u.last_login_at ? (<time dateTime={u.last_login_at} title={fmtDateTime(u.last_login_at, lang)}>{relTime(u.last_login_at, lang)}</time>) : "–"}</Td>
                       <Td className="text-right"><RowMenu items={[
                         { label: t("edit"), icon: Pencil, onSelect: () => open(u) },
                         self

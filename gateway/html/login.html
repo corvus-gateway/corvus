@@ -7,9 +7,9 @@
 <meta name="color-scheme" content="light dark">
 <title>Sign in</title>
 <style>
-  :root { --bg: #f5f6f8; --card: #fff; --fg: #0f172a; --muted: #5b6474; --line: #e7e9ee; --tile: #f6f7f9; --acc: #4f46e5; --acc-soft: rgba(79,70,229,.10); --bad: #c2410c; --bad-soft: rgba(194,65,12,.08); }
+  :root { --bg: #f5f6f8; --card: #fff; --fg: #0f172a; --muted: #5b6474; --line: #e7e9ee; --tile: #f6f7f9; --acc: #4f46e5; --on-acc: #fff; --acc-soft: rgba(79,70,229,.10); --bad: #b23a0a; --bad-soft: rgba(194,65,12,.08); }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0b0d12; --card: #14171d; --fg: #eef1f6; --muted: #a3abba; --line: #232832; --tile: #1a1e26; --acc: #a5b4fc; --acc-soft: rgba(165,180,252,.14); --bad: #fb923c; --bad-soft: rgba(251,146,60,.10); }
+    :root { --bg: #0b0d12; --card: #14171d; --fg: #eef1f6; --muted: #a3abba; --line: #232832; --tile: #1a1e26; --acc: #a5b4fc; --on-acc: #0b0d12; --acc-soft: rgba(165,180,252,.14); --bad: #fb923c; --bad-soft: rgba(251,146,60,.10); }
   }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--bg); color: var(--fg);
@@ -20,10 +20,11 @@
   .site { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; color: var(--muted); margin: 0 0 16px; overflow-wrap: anywhere; }
   p { margin: 0 0 16px; color: var(--muted); }
   html:lang(ko) p { word-break: keep-all; }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+  label, .lbl { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
   input[type=text], input[type=password] { display: block; width: 100%; font: inherit; color: var(--fg); background: var(--tile); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 0 0 14px; }
   input:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
-  button, .btn { display: inline-block; font: inherit; font-weight: 600; color: #fff; background: var(--acc); border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer; text-decoration: none; }
+  button:focus-visible, .btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  button, .btn { display: inline-block; font: inherit; font-weight: 600; color: var(--on-acc); background: var(--acc); border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer; text-decoration: none; }
   button.quiet { color: var(--fg); background: var(--tile); border: 1px solid var(--line); }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .err { display: none; color: var(--bad); background: var(--bad-soft); border-radius: 10px; padding: 9px 12px; margin: 0 0 16px; font-size: 14px; }
@@ -87,8 +88,8 @@
       <input type="hidden" name="step" value="{{STEP}}">
       <p data-t="10">Two-step sign-in is required. Scan this QR code with an authenticator app (or enter the key), then enter the code it shows.</p>
       <img class="qr" src="{{QR}}" alt="QR code" width="200" height="200">
-      <label data-t="11">Key</label>
-      <div class="key">{{KEY}}</div>
+      <div class="lbl" id="e-key-l" data-t="11">Key</div>
+      <div class="key" role="group" aria-labelledby="e-key-l">{{KEY}}</div>
       <label for="e-code" data-t="8">Code</label>
       <input type="text" id="e-code" name="code" inputmode="numeric" pattern="[0-9 ]{6,8}" autocomplete="one-time-code" maxlength="8" required>
       <button type="submit" data-t="9">Verify</button>
@@ -133,9 +134,14 @@
       break;
     }
   }
+  var errs = document.querySelectorAll(".err"), shown = null;
+  for (var m = 0; m < errs.length; m++) if (errs[m].offsetParent !== null) { shown = errs[m]; shown.id = "err"; break; }
   var vis = document.querySelectorAll("input[type=text], input[type=password]");
   for (var k = 0; k < vis.length; k++) {
-    if (vis[k].offsetParent !== null && !vis[k].value) { vis[k].focus(); break; }
+    if (vis[k].offsetParent !== null && !vis[k].value) {
+      if (shown) vis[k].setAttribute("aria-describedby", "err");
+      vis[k].focus(); break;
+    }
   }
 })();
 </script>

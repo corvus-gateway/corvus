@@ -9,9 +9,9 @@ import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { ErrorHint, useErrorToast, useHintText } from "../components/ErrorHint";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, ComingSoon, EmptyState, Skeleton, TableSkeleton, type Tone } from "../components/ui/display";
-import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Segmented, Select, Switch, SwitchRow, fieldErr } from "../components/ui/form";
+import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Segmented, Select, Switch, SwitchRow, fieldErr, radioKeys } from "../components/ui/form";
 import { ConfirmDialog, RowMenu, Sheet, SheetCancel, Tip, tipTrigger, useDirty } from "../components/ui/overlay";
-import { Table, THead, Td, Th, Tr, clickableRow } from "../components/ui/table";
+import { RowButton, Table, THead, Td, Th, Tr, clickableRow } from "../components/ui/table";
 import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
@@ -182,7 +182,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
               {res.data.map((c) => {
                 const m = kindMeta(c.kind);
                 return (
-                  <Card key={c.id} className={cn("flex flex-col p-4 animate-rise", !c.enabled && "opacity-80")}>
+                  <Card key={c.id} className={cn("flex flex-col p-4 animate-rise", !c.enabled && "bg-surface-2")}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-surface-2"><m.icon className={cn("h-5 w-5", m.color)} aria-hidden /></span>
@@ -214,9 +214,10 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
         {f && (<>
           {error && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
           <FormSection title={t("chKindPick")}>
-            <div role="radiogroup" aria-label={t("chKindPick")} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div role="radiogroup" aria-label={t("chKindPick")} className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+              onKeyDown={radioKeys(isEdit ? [f.kind] : KINDS.map((k) => k.kind), f.kind, (kind) => set({ kind })).onKeyDown}>
               {KINDS.map((k) => (
-                <button key={k.kind} type="button" role="radio" aria-checked={f.kind === k.kind} disabled={isEdit && f.kind !== k.kind} onClick={() => set({ kind: k.kind })}
+                <button key={k.kind} type="button" role="radio" aria-checked={f.kind === k.kind} disabled={isEdit && f.kind !== k.kind} tabIndex={f.kind === k.kind ? 0 : -1} onClick={() => set({ kind: k.kind })}
                   className={cn("flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-medium transition disabled:opacity-40",
                     f.kind === k.kind ? "border-brand bg-brand/5 ring-1 ring-brand/40" : "border-line hover:border-line-strong hover:bg-surface-2")}>
                   <k.icon className={cn("h-5 w-5", k.color)} aria-hidden />{k.label}
@@ -390,7 +391,7 @@ function History() {
                   const isOpen = open === h.id;
                   return (
                     <Fragment key={h.id}>
-                      <Tr aria-expanded={isOpen} {...clickableRow(() => setOpen(isOpen ? null : h.id))}>
+                      <Tr {...clickableRow(() => setOpen(isOpen ? null : h.id))}>
                         <Td className="whitespace-nowrap"><div className="text-sm">{relTime(new Date(toMs(h.ts)).toISOString(), lang)}</div><div className="num text-xs text-fg-subtle">{fmtDateTime(toMs(h.ts), lang)}</div></Td>
                         <Td><Badge tone={stTone[h.status] ?? "neutral"} dot>{t(stKey[h.status] ?? "stTest")}</Badge></Td>
                         <Td><Badge tone={sevTone[h.severity] ?? "neutral"}>{t(sevKey[h.severity] ?? "sevInfo")}</Badge></Td>
@@ -404,7 +405,7 @@ function History() {
                             )) : <span className="text-xs text-fg-subtle">{t("noDelivery")}</span>}
                           </div>
                         </Td>
-                        <Td><ChevronDown className={cn("h-4 w-4 text-fg-subtle transition", isOpen && "rotate-180")} aria-hidden /></Td>
+                        <Td><RowButton expanded={isOpen} onClick={() => setOpen(isOpen ? null : h.id)} className="grid h-6 w-6 place-items-center text-fg-subtle hover:bg-surface-3"><ChevronDown className={cn("h-4 w-4 transition", isOpen && "rotate-180")} aria-hidden /><span className="sr-only">{t("details")}: {h.title}</span></RowButton></Td>
                       </Tr>
                       {isOpen && (
                         <tr className="border-b border-line bg-surface-2/40"><td colSpan={6} className="px-4 py-3">

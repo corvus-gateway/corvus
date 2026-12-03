@@ -134,9 +134,9 @@ Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forwar
 `rate_limit_id`, `access_list_id` or `basic_auth`, `block_exploits`, `body_inspection`
 (`off`, `log`, `block`), `body_max_kb`, `security_headers`, `under_attack`, `under_attack_config`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
-`content`, `page`, `notes`, `login`, `enabled`.
-`under_attack`, `under_attack_config`, `locations`, `extra_targets`, `content`, `page`, `notes` and
-`login` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
+`content`, `page`, `notes`, `login`, `backend_tls`, `enabled`.
+`under_attack`, `under_attack_config`, `locations`, `extra_targets`, `content`, `page`, `notes`,
+`login` and `backend_tls` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
 `"extra_targets": []` all extra backends).
 
 `login` is the login page in front of the host (console: *Protection → Require sign-in → Login
@@ -216,8 +216,18 @@ connection error or timeout; never a `POST`, `PATCH` or `LOCK` request once it w
 timeout towards a pool is 3 s (10 s otherwise) unless `advanced_config` sets `proxy_connect_timeout`. Custom locations
 and streams have a single target.
 
-`POST /api/proxy-hosts/check` (operator; `forward_scheme`, `forward_host`, `forward_port`) tries a
-forward target the way the gateway reaches it. With `extra_targets` every backend is checked and the
+`backend_tls` is the certificate check for the host's HTTPS backends (forward host, pool and https
+locations): `{"verify": true, "name": "", "ca": ""}`. With `verify` the backend's certificate must
+chain to the trusted CAs and be issued for `name` (default: the forward host; also sent as SNI),
+otherwise the gateway closes the connection before sending the request and answers 502. `ca` is a
+PEM bundle of certificates (at most 64 KB) trusted instead of the public CAs. A host created without
+`backend_tls` verifies (`{"verify": true}`); hosts that existed before the field have
+`{"verify": false}`, which renders no `proxy_ssl_verify` at all.
+
+`POST /api/proxy-hosts/check` (operator; `forward_scheme`, `forward_host`, `forward_port`, optional
+`backend_tls`, default verify) tries a
+forward target the way the gateway reaches it. For https the certificate is verified as `backend_tls`
+says; a certificate the gateway would refuse answers `ok: false` with `kind: "certificate"`. With `extra_targets` every backend is checked and the
 answer adds `targets` (one result per backend, in order); `ok` is then `true` only when all work.
 `GET /api/upstream-errors` (viewer) lists hosts whose upstream failed recently; for a host with
 several backends it adds `backends` (their number) and `all_down` (`true` when no backend was left

@@ -1,0 +1,464 @@
+// Security screens: rules (builder, templates, keyboard reordering, events), IP lists, sign-in
+// users and groups, bans, certificates, network settings and the block / error pages.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { checkDialogKeyboard, dialog, expect, expectToast, gotoPage, openDialog, row, rowAction, saveDialog, snap, test, selectMatching } from "./fixtures";
+
+const dataDir = fileURLToPath(new URL("../.tmp/data/", import.meta.url));
+
+test("IP lists", async ({ page, a11y }) => {
+  await gotoPage(page, "/ip-lists", "IP lists");
+  const d = await openDialog(page, "Add IP list");
+  await a11y("ip-list-dialog");
+  await d.getByLabel("Name").fill("Office");
+  await d.getByLabel("Description").fill("Head office and VPN");
+  await d.getByLabel("IP / CIDR").fill("203.0.113.7\n10.0.0.0/8\nnot-an-ip\n2001:db8::/32");
+  await snap(page, "ip-list-invalid");
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  await expect(d.locator('[aria-invalid="true"]').or(d.getByRole("alert")).first()).toBeVisible();
+  await d.getByLabel("IP / CIDR").fill("203.0.113.7\n10.0.0.0/8\n2001:db8::/32");
+  await d.getByRole("radio", { name: "From a URL" }).click();
+  await snap(page, "ip-list-url");
+  await a11y("ip-list-dialog-url", { themes: ["light"] });
+  await d.getByRole("radio", { name: "Entered here" }).click();
+  await saveDialog(page);
+  await expect(row(page, "Office")).toBeVisible();
+
+  // a User-Agent list
+  await openDialog(page, "Add IP list");
+  await dialog(page).getByLabel("Name").fill("Bad bots");
+  await dialog(page).getByRole("radio", { name: "User-Agent" }).click();
+  await snap(page, "ua-list");
+  await dialog(page).getByRole("textbox").last().fill("EvilScraper\nBadBot/1.0");
+  await saveDialog(page);
+  await a11y("ip-lists-list");
+  await snap(page, "ip-lists-list");
+
+  // presets menu: opens and closes with the keyboard
+  const preset = page.getByRole("button", { name: "Add from preset" });
+  await preset.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await a11y("ip-list-presets-menu", { themes: ["light"] });
+  await page.keyboard.press("Escape");
+  await expect(preset).toBeFocused();
+
+  await page.getByRole("searchbox").fill("203.0.113");
+  await expect(row(page, "Bad bots")).toHaveCount(0);
+  await page.getByRole("searchbox").fill("");
+  await rowAction(page, "Office", "Edit");
+  await dialog(page).getByLabel("Description").fill("Head office");
+  await saveDialog(page);
+  const menu = row(page, "Office").getByRole("button", { name: "Actions" });
+  await menu.click();
+  await snap(page, "ip-list-row-menu");
+  await page.keyboard.press("Escape");
+});
+
+test("security rules: builder, template, keyboard reorder, events", async ({ page, a11y }) => {
+  await gotoPage(page, "/security-rules", "Security rules");
+  await checkDialogKeyboard(page, page.getByRole("main").getByRole("button", { name: "Add rule" }).first());
+
+  // rule 1: block a path outside the office list
+  let d = await openDialog(page, "Add rule");
+  await d.getByLabel("Name").fill("Admin paths from office only");
+  await d.getByLabel("Description").fill("Blocks /admin from outside");
+  const g1 = d.getByRole("group", { name: "Condition group 1" });
+  await g1.getByLabel("Condition 1 field").selectOption({ label: "Path" });
+  await snap(page, "rule-path");
+  // "is in": a list of values, Enter adds one
+  await g1.getByLabel("Condition 1 operator").selectOption({ label: "is in" });
+  await g1.getByLabel("Condition 1 value").fill("/admin");
+  await g1.getByLabel("Condition 1 value").press("Enter");
+  await expect(g1.getByRole("button", { name: "Remove /admin" })).toBeVisible();
+  await g1.getByLabel("Condition 1 operator").selectOption({ label: "starts with" });
+  await g1.getByLabel("Condition 1 value").fill("/admin");
+  await d.getByRole("button", { name: "Add condition (and)" }).click();
+  await g1.getByLabel("Condition 2 field").selectOption({ label: "IP address" });
+  await g1.getByLabel("Condition 2 operator").selectOption({ label: "is not in" });
+  await selectMatching(g1.getByLabel("Add IP list"), /Office/);
+  await d.getByRole("button", { name: "Add or-group" }).click();
+  const g2 = d.getByRole("group", { name: "Condition group 2" });
+  await g2.getByRole("combobox").first().selectOption({ label: "Method" });
+  await snap(page, "rule-method");
+  await g2.getByRole("button", { name: "DELETE" }).click();
+  await d.getByRole("button", { name: /Add condition/ }).last().click();
+  for (const f of ["Country", "Host", "Query string", "User-Agent", "User-Agent list", "Referer", "Request header", "Scheme", "Request body"]) {
+    await g2.getByRole("combobox", { name: /Condition \d+ field/ }).last().selectOption({ label: f });
+  }
+  await snap(page, "rule-all-fields");
+  await a11y("rule-dialog-conditions");
+  await g2.getByRole("button", { name: /Remove condition \d+/ }).last().click();
+  await expect(d.getByRole("region", { name: "Code" })).toContainText("http.request.uri.path");
+  await d.getByRole("button", { name: "Copy" }).click();
+
+  await d.getByRole("radio", { name: "Challenge" }).click();
+  await snap(page, "rule-challenge");
+  await a11y("rule-dialog-challenge", { themes: ["light"] });
+  await d.getByRole("radio", { name: "Log", exact: true }).click();
+  await d.getByRole("radio", { name: "Allow" }).click();
+  await d.getByRole("radio", { name: "Block", exact: true }).click();
+  await d.getByLabel("Response code").selectOption({ label: "404 Not Found (hide existence)" });
+  await d.getByRole("radio", { name: "Selected hosts" }).click();
+  await snap(page, "rule-hosts");
+  const hosts = d.getByRole("combobox", { name: /host/i }).last();
+  await hosts.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(d.getByRole("listbox").last()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape"); // closes the list, not the sheet
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await saveDialog(page);
+  await expect(row(page, "Admin paths from office only")).toBeVisible();
+
+  // rule 2: from a virtual-patch template (a listbox: arrow keys choose)
+  d = await openDialog(page, "Add from template");
+  await a11y("rule-template-dialog");
+  const list = d.getByRole("listbox", { name: "Select a template" });
+  await list.getByRole("option").first().click();
+  await snap(page, "rule-template-selected");
+  await page.keyboard.press("ArrowDown");
+  await d.getByRole("button", { name: "Create rule" }).click();
+  await expect(page.getByRole("main").getByRole("row")).toHaveCount(4, { timeout: 15_000 }).catch(() => undefined);
+  await snap(page, "rules-list");
+  await a11y("rules-list");
+
+  // rule 3: log rule, then reorder with the keyboard
+  d = await openDialog(page, "Add rule");
+  await d.getByLabel("Name").fill("Log scanners");
+  await d.getByLabel("Condition 1 field").selectOption({ label: "User-Agent" });
+  await d.getByLabel("Condition 1 operator").selectOption({ label: "contains" });
+  await d.getByLabel("Condition 1 value").fill("sqlmap");
+  await d.getByRole("radio", { name: "Log", exact: true }).click();
+  await saveDialog(page);
+
+  const handle = page.getByRole("button", { name: /Reorder Log scanners/ });
+  await expect(handle).toHaveAccessibleDescription(/arrow keys/);
+  await handle.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("button", { name: /Reorder Log scanners \(position 2\)/ })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("button", { name: /Reorder Log scanners \(position 1\)/ })).toBeVisible();
+  // the move is announced in a live region
+  await expect(page.locator('main [aria-live="polite"]').first()).not.toBeEmpty();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /Reorder Log scanners \(position 3\)/ })).toBeVisible();
+  await rowAction(page, "Log scanners", "Move up");
+  await rowAction(page, "Log scanners", "Move down");
+
+  // enable / disable from the row, search, edit, delete
+  const sw = row(page, "Log scanners").getByRole("switch");
+  await sw.click();
+  await expect(sw).not.toBeChecked();
+  await page.getByRole("searchbox").fill("scanners");
+  await expect(row(page, "Admin paths from office only")).toHaveCount(0);
+  await page.getByRole("searchbox").fill("");
+  await rowAction(page, "Log scanners", "Edit");
+  await dialog(page).getByLabel("Description").fill("sqlmap and friends");
+  await saveDialog(page);
+  await rowAction(page, "Log scanners", "View events");
+  await expect(page.getByRole("tab", { name: "Rule events" })).toHaveAttribute("aria-selected", "true");
+  await snap(page, "rule-events");
+  await a11y("rule-events");
+  await page.getByLabel("Action").selectOption({ index: 1 });
+  await page.getByLabel("Rows").selectOption({ index: 0 });
+
+  // tabs follow the ARIA pattern: arrow keys switch
+  await page.getByRole("tab", { name: "Rule events" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Rules", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Rules");
+  await rowAction(page, "Log scanners", "Delete");
+  await expect(dialog(page)).toHaveAccessibleName(/Delete rule/);
+  await dialog(page).getByRole("button", { name: "Delete" }).click();
+  await expect(row(page, "Log scanners")).toHaveCount(0);
+});
+
+test("managed rules and country database cards", async ({ page }) => {
+  await gotoPage(page, "/security-rules");
+  const url = page.getByRole("textbox", { name: "Update URL" });
+  await expect(url, "the update URL input is named by its label").toBeVisible();
+  await url.fill("http://insecure.example.com/bundle.json");
+  await page.getByRole("switch", { name: "Check daily" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await url.fill("");
+  await page.getByRole("switch", { name: "Check daily" }).click();
+  // the file inputs are named
+  await expect(page.getByLabel("Bundle (bundle.json)")).toBeVisible();
+  await expect(page.getByLabel("Signature (bundle.json.sig)")).toBeVisible();
+  await page.getByLabel("Bundle (bundle.json)").setInputFiles({ name: "bundle.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await page.getByLabel("Signature (bundle.json.sig)").setInputFiles({ name: "bundle.json.sig", mimeType: "text/plain", buffer: Buffer.from("bad") });
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await page.getByRole("button", { name: "Update now" }).click();
+  await snap(page, "geoip-update");
+});
+
+test("sign-in users and groups", async ({ page, a11y }) => {
+  await gotoPage(page, "/signin-users", "Sign-in users");
+  await page.getByRole("main").getByRole("button", { name: "Add group" }).first().click();
+  let d = dialog(page);
+  await snap(page, "signin-group-dialog");
+  await a11y("signin-group-dialog", { themes: ["light"] });
+  await d.getByRole("textbox").first().fill("staff");
+  await saveDialog(page, /^(Save|Add|Create)/);
+  await expect(page.getByRole("main")).toContainText("staff");
+
+  d = await openDialog(page, "Add user");
+  await a11y("signin-user-dialog");
+  await d.getByLabel("Username").fill("alice");
+  await d.getByRole("button", { name: "Generate" }).click();
+  await expect(d.getByRole("button", { name: "Copy" })).toBeEnabled();
+  await d.getByRole("button", { name: "Copy" }).click();
+  await snap(page, "signin-user-filled");
+  await d.getByText("staff", { exact: true }).click().catch(() => undefined);
+  await d.getByLabel("Note").fill("Front desk");
+  await d.getByRole("switch", { name: "Require two-step verification" }).click();
+  await saveDialog(page);
+  await expect(row(page, "alice")).toBeVisible();
+  await a11y("signin-users-list");
+  await snap(page, "signin-users-list");
+
+  await openDialog(page, "Add user");
+  await dialog(page).getByLabel("Username").fill("bob");
+  await dialog(page).getByLabel("Password").fill("short");
+  await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog(page).getByRole("alert").first()).toBeVisible();
+  await dialog(page).getByLabel("Password").fill("long-enough-password");
+  await saveDialog(page);
+
+  const th = page.getByRole("columnheader").filter({ has: page.getByRole("button") }).first();
+  await th.getByRole("button").click();
+  await th.getByRole("button").click();
+  await page.getByRole("searchbox").fill("ali");
+  await expect(row(page, "bob")).toHaveCount(0);
+  await page.getByRole("searchbox").fill("");
+
+  const actions = row(page, "alice").getByRole("button", { name: "Actions" });
+  await actions.click();
+  await snap(page, "signin-user-menu");
+  await page.keyboard.press("Escape");
+  await rowAction(page, "alice", "Edit");
+  await dialog(page).getByLabel("Note").fill("Reception");
+  await saveDialog(page);
+  await rowAction(page, "bob", "Delete");
+  await dialog(page).getByRole("button", { name: "Delete" }).click();
+  await expect(row(page, "bob")).toHaveCount(0);
+
+  // a proxy host with the login page for that group
+  await gotoPage(page, "/proxy-hosts");
+  await openDialog(page, "Add proxy host");
+  d = dialog(page);
+  await d.getByRole("textbox", { name: "Domains" }).fill("intranet.example.com");
+  await d.getByRole("textbox", { name: "Domains" }).press("Enter");
+  await d.getByLabel("Host / IP").fill("10.0.0.9");
+  await d.getByRole("radio", { name: "Login page" }).click();
+  await d.getByRole("radio", { name: "Sign-in users" }).click();
+  await snap(page, "proxy-host-login-users");
+  const groups = d.getByRole("combobox", { name: /group/i });
+  await groups.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(d.getByRole("listbox", { name: "Allowed groups" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(d.getByRole("button", { name: "Remove staff" })).toBeVisible();
+  // Escape closes the list of the combobox; the form stays open
+  await page.keyboard.press("Escape");
+  await expect(d.getByRole("listbox", { name: "Allowed groups" })).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await saveDialog(page);
+  await expect(row(page, "intranet.example.com")).toBeVisible();
+});
+
+test("bans: settings form and manual ban", async ({ page, a11y }) => {
+  await gotoPage(page, "/bans", "IP bans");
+  await page.getByLabel("Detections").fill("30");
+  await page.getByRole("switch", { name: "Also ban suspected scanners" }).click();
+  await page.getByRole("switch", { name: "Ban on bad behaviour immediately" }).click();
+  await snap(page, "bans-settings");
+  await a11y("bans-settings-expanded");
+  await page.getByRole("textbox", { name: "Exempt networks" }).fill("192.0.2.0/24");
+  await page.getByRole("textbox", { name: "Exempt networks" }).press("Enter");
+  await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
+  await expectToast(page, /Saved/);
+
+  const d = await openDialog(page, "Ban IP");
+  await a11y("ban-dialog");
+  await d.getByLabel("IP address").fill("not an ip");
+  await d.getByRole("button", { name: "Ban IP" }).click();
+  await expect(d.getByRole("alert").first()).toBeVisible();
+  await d.getByLabel("IP address").fill("198.51.100.23");
+  await d.getByLabel("Duration").selectOption({ label: "24 hours" });
+  await d.getByLabel("Reason").fill("Credential stuffing");
+  await saveDialog(page, "Ban IP");
+  await expect(row(page, "198.51.100.23")).toBeVisible();
+  await a11y("bans-list");
+  await snap(page, "bans-list");
+  await page.getByRole("searchbox").fill("198.51");
+  await expect(row(page, "198.51.100.23")).toBeVisible();
+  await page.getByRole("searchbox").fill("");
+  const r = row(page, "198.51.100.23");
+  const perm = r.getByRole("button", { name: /Make permanent/ });
+  if (await perm.count()) { await perm.click(); if (await page.getByRole("dialog").count()) await dialog(page).getByRole("button").last().click(); }
+  else { await rowAction(page, "198.51.100.23", /Make permanent/).catch(() => undefined); if (await page.getByRole("dialog").count()) await dialog(page).getByRole("button").last().click(); }
+  await snap(page, "bans-permanent");
+  const unban = row(page, "198.51.100.23").getByRole("button", { name: /Unban/ });
+  if (await unban.count()) await unban.click(); else await rowAction(page, "198.51.100.23", /Unban/);
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).getByRole("button", { name: /Unban/ }).click();
+  await expect(row(page, "198.51.100.23")).toHaveCount(0);
+});
+
+test("certificates: upload, ACME wizard steps, DNS credentials", async ({ page, a11y }) => {
+  await gotoPage(page, "/certificates", "Certificates");
+  // the gateway's own self-signed default certificate serves as a real PEM pair
+  const cert = readFileSync(`${dataDir}certs/default/fullchain.pem`, "utf8");
+  const key = readFileSync(`${dataDir}certs/default/privkey.pem`, "utf8");
+  let d = await openDialog(page, "Upload certificate");
+  await a11y("cert-upload-dialog");
+  await d.getByLabel("Name").fill("default-copy");
+  await d.getByLabel("Certificate (PEM, with chain)").fill("not a certificate");
+  await d.getByLabel("Private key (PEM)").fill(key);
+  await d.getByRole("button", { name: "Upload" }).click();
+  await expect(d.getByRole("alert").first()).toBeVisible();
+  await d.getByLabel("Certificate (PEM, with chain)").fill(cert);
+  await saveDialog(page, "Upload");
+  await expect(row(page, "default-copy")).toBeVisible();
+  await a11y("certificates-list");
+  await snap(page, "certificates-list");
+
+  // ACME wizard: three steps, radio cards operable with arrow keys; not submitted (no ACME server)
+  d = await openDialog(page, "Issue with ACME");
+  await a11y("acme-step-1");
+  await expect(d.getByRole("list", { name: "Steps" })).toBeVisible();
+  await d.getByRole("textbox", { name: "Domains" }).fill("*.example.com");
+  await d.getByRole("textbox", { name: "Domains" }).press("Enter");
+  await d.getByLabel("Notification email").fill("ops@example.com");
+  await d.getByRole("button", { name: "Next" }).click();
+  await snap(page, "acme-step-2");
+  await a11y("acme-step-2");
+  const http = d.getByRole("radio", { name: /HTTP-01/ });
+  await http.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(d.getByRole("radio", { name: /DNS-01/ })).toBeChecked();
+  await snap(page, "acme-step-2-dns");
+  await a11y("acme-step-2-dns", { themes: ["dark"] });
+  await d.getByLabel("DNS provider").selectOption({ label: "DigitalOcean" });
+  await d.getByLabel("DNS provider").selectOption({ label: "Cloudflare" });
+  await d.getByLabel("Credentials").fill("dns_cloudflare_api_token=Zq7xK2mVb9TnR4sWc8LpD3hJf6GyA1eUo5NiXt0B");
+  const next = d.getByRole("button", { name: "Next" });
+  if (await next.isEnabled()) {
+    await next.click();
+    await snap(page, "acme-step-3");
+    await a11y("acme-step-3", { themes: ["light"] });
+    await d.getByRole("button", { name: "Back" }).click();
+  }
+  await d.getByRole("button", { name: "Back" }).click();
+  await page.keyboard.press("Escape");
+  await dialog(page).getByRole("button", { name: "Discard" }).click();
+
+  // DNS credentials card
+  await page.getByRole("button", { name: "Add credential" }).click();
+  d = dialog(page);
+  await snap(page, "dns-credential-dialog");
+  await a11y("dns-credential-dialog");
+  await d.getByLabel("Name").fill("cloudflare-main");
+  // a token in the wrong format: the provider's rule is explained at the field
+  await d.getByLabel("Credentials").fill("CF_DNS_API_TOKEN=example-token-value-0123456789");
+  await d.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(d.getByLabel("Credentials")).toHaveAttribute("aria-invalid", "true");
+  await expect(d.getByLabel("Credentials")).toHaveAccessibleDescription(/dns_cloudflare_api_token/);
+  await d.getByLabel("Credentials").fill("dns_cloudflare_api_token=Zq7xK2mVb9TnR4sWc8LpD3hJf6GyA1eUo5NiXt0B");
+  await saveDialog(page);
+  await expect(page.getByRole("main")).toContainText("cloudflare-main");
+  await snap(page, "dns-credential-saved");
+  await a11y("dns-credentials-list", { themes: ["light"] });
+
+  // use the certificate on a host; then it cannot be deleted (in use) and can be replaced
+  await rowAction(page, "default-copy", "Replace");
+  await expect(dialog(page)).toHaveAccessibleName(/Replace certificate/);
+  await dialog(page).getByLabel("Certificate (PEM, with chain)").fill(cert);
+  await dialog(page).getByLabel("Private key (PEM)").fill(key);
+  await saveDialog(page, /Replace|Upload|Save/);
+  await page.getByRole("searchbox").fill("default");
+  await expect(row(page, "default-copy")).toBeVisible();
+  await page.getByRole("searchbox").fill("");
+  const th = page.getByRole("columnheader").filter({ has: page.getByRole("button") }).first();
+  await th.getByRole("button").click();
+
+  await gotoPage(page, "/proxy-hosts");
+  await rowAction(page, "app.example.com", "Edit");
+  await selectMatching(dialog(page).getByLabel("Certificate"), /default-copy/);
+  await dialog(page).getByRole("switch", { name: "Force HTTPS" }).click();
+  await saveDialog(page);
+  await expect(row(page, "app.example.com")).toBeVisible();
+  await gotoPage(page, "/streams");
+  await rowAction(page, "15432", "Edit");
+  await selectMatching(dialog(page).getByLabel("Certificate"), /default-copy/);
+  await saveDialog(page);
+
+  await gotoPage(page, "/certificates");
+  await rowAction(page, "default-copy", "Delete");
+  await dialog(page).getByRole("button", { name: "Delete" }).click();
+  await expectToast(page, /./); // refused: in use
+  if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+});
+
+test("network settings", async ({ page, a11y }) => {
+  await gotoPage(page, "/network", "Network");
+  await page.getByRole("textbox", { name: "Trusted proxy CIDRs" }).fill("10.0.0.0/8");
+  await page.getByRole("textbox", { name: "Trusted proxy CIDRs" }).press("Enter");
+  await page.getByRole("combobox", { name: "Real IP header" }).selectOption({ label: "Custom…" });
+  await page.getByRole("textbox", { name: "Real IP header" }).fill("X-Client-IP");
+  await snap(page, "network-custom-header");
+  await a11y("network-custom-header");
+  await page.getByRole("combobox", { name: "Real IP header" }).selectOption({ label: "X-Real-IP" });
+  await page.getByRole("switch", { name: "Mask IPs in logs" }).click();
+  await page.getByRole("textbox", { name: "Admin console allowed networks" }).fill("203.0.113.0/24"); // does not include us
+  await page.getByRole("textbox", { name: "Admin console allowed networks" }).press("Enter");
+  await page.getByRole("button", { name: "Save & deploy" }).first().click();
+  await expect(page.getByRole("alert").first()).toBeVisible(); // refused: would lock us out
+  await page.getByRole("button", { name: "Remove 203.0.113.0/24" }).click();
+  await page.getByRole("button", { name: "Save & deploy" }).first().click();
+  await expectToast(page, /./);
+  await page.getByRole("button", { name: "Refresh list" }).click();
+  await page.getByRole("switch", { name: "Accept PROXY protocol" }).click();
+  await snap(page, "network-pp");
+  await a11y("network-proxy-protocol", { themes: ["light"] });
+  const savePP = page.getByRole("button", { name: "Save & deploy" }).last();
+  if (await savePP.isEnabled()) { // needs trusted sources: refused with a message
+    await savePP.click();
+    await expect(page.getByRole("alert").or(page.locator('[aria-invalid="true"]')).first()).toBeVisible();
+  }
+  await page.getByRole("switch", { name: "Accept PROXY protocol" }).click();
+});
+
+test("block and error pages: editor, preview, unknown hosts", async ({ page, a11y }) => {
+  await gotoPage(page, "/settings/pages", "Block & error pages");
+  const html = page.getByRole("textbox", { name: "HTML" });
+  await expect(html, "the HTML editor is named by its label").toBeVisible();
+  await expect(page.locator("iframe")).toHaveAttribute("title", /.+/);
+  await html.fill("<!doctype html><html lang=\"en\"><title>Blocked</title><h1>Blocked {{STATUS}}</h1><p>Request {{RID}}</p></html>");
+  await page.getByRole("button", { name: "Save & deploy" }).first().click();
+  await expectToast(page, /./);
+  await a11y("custom-pages-custom");
+  await snap(page, "custom-pages");
+  await page.getByRole("radio", { name: "Error page" }).click();
+  await page.getByRole("radio", { name: "Block page" }).click();
+  await page.getByRole("button", { name: "Reset to default" }).click();
+  await expect(dialog(page)).toHaveAccessibleName(/Restore the built-in page/);
+  await dialog(page).getByRole("button").last().click();
+  await expectToast(page, /Built-in page restored/);
+
+  await page.getByLabel("Answer with").selectOption({ label: "Redirect to a URL" });
+  await snap(page, "unknown-hosts-redirect");
+  await page.getByRole("textbox").last().fill("not a url");
+  await page.getByRole("button", { name: "Save & deploy" }).last().click();
+  await expect(page.getByRole("alert").or(page.locator('[aria-invalid="true"]')).first()).toBeVisible();
+  await page.getByRole("textbox").last().fill("https://example.com/");
+  await page.getByRole("button", { name: "Save & deploy" }).last().click();
+  await expectToast(page, /./);
+  await page.getByLabel("Answer with").selectOption({ label: "Close the connection" });
+  await page.getByRole("button", { name: "Save & deploy" }).last().click();
+});

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -58,7 +59,21 @@ type Paths struct {
 	// settings (see WithNetwork); 0 = off. Every public server also listens on them.
 	PPHTTPPort  int
 	PPHTTPSPort int
+	// CABundle is the file with the public CAs a verified HTTPS backend must chain to
+	// ("" = DefaultCABundle); a host's own CA bundle replaces it for that host.
+	CABundle string
+	// ConsoleCert is the admin console's own certificate when it is the self-signed
+	// default ("" = unknown or the operator's own): a host that forwards to the console
+	// over HTTPS verifies against exactly this certificate.
+	ConsoleCert string
 }
+
+// DefaultCABundle is the public CA bundle of the image (Alpine ca-certificates).
+const DefaultCABundle = "/etc/ssl/certs/ca-certificates.crt"
+
+// backendVerifyDepth is the longest chain accepted from a backend: leaf, up to two
+// intermediates, root.
+const backendVerifyDepth = 3
 
 // WithNetwork returns p with the PROXY protocol listeners of the network settings.
 func (p Paths) WithNetwork(n store.NetworkSettings) Paths {
@@ -195,6 +210,7 @@ type hostView struct {
 	OwnAccessLog    bool     // the advanced configuration sets access_log (keep it working)
 	RateLimit       *store.RateLimit
 	AccessFile      string
+	BackendCAFile   string // CAs a verified HTTPS backend must chain to
 	Cloudflare      []string
 	TrustedProxies  []string
 	RealIPHeader    string
@@ -232,6 +248,65 @@ type target struct {
 	PageFile   string
 	PageStatus int
 	PageHost   bool
+	// Verify: the host checks the certificate of its HTTPS backends (store.BackendTLS).
+	// VerifyName is the name expected in it ("" = Addr), CAFile the trusted CAs and
+	// ConsoleCert the console's self-signed certificate (see Paths.ConsoleCert);
+	// HostAdvanced is the host's advanced configuration (server level).
+	Verify       bool
+	VerifyName   string
+	CAFile       string
+	OwnCA        bool // CAFile is the host's own bundle
+	OwnName      bool // VerifyName is the host's own setting
+	ConsoleCert  string
+	HostAdvanced string
+}
+
+// consoleVerified reports whether the target is the admin console with its self-signed
+// default certificate and the host has no settings of its own for the check: the
+// gateway then trusts exactly that certificate, under the name it always carries.
+func (t target) consoleVerified() bool {
+	return t.Verify && t.Console && t.ConsoleCert != "" && !t.OwnCA && !t.OwnName
+}
+
+// TLSName is the name sent as SNI to an HTTPS backend and, when the certificate is
+// verified, the name it must be issued for.
+func (t target) TLSName() string {
+	switch {
+	case t.consoleVerified():
+		return "localhost"
+	case t.Verify && t.VerifyName != "":
+		return t.VerifyName
+	}
+	return t.Addr
+}
+
+// VerifyDirectives are the nginx directives that make the gateway check an HTTPS
+// backend's certificate before the request is sent (none while the host has
+// verification off: the location then inherits whatever the advanced configuration
+// sets, as before). A directive the operator's advanced configuration sets itself, in
+// the location or for the whole host, is left to it (nginx rejects a second one in the
+// same block, and the host-wide one would silently lose).
+func (t target) VerifyDirectives() []string {
+	if !t.Verify || t.Scheme != "https" {
+		return nil
+	}
+	ca := t.CAFile
+	if t.consoleVerified() {
+		ca = t.ConsoleCert
+	}
+	var out []string
+	for _, d := range [][2]string{
+		{"proxy_ssl_verify", "on"},
+		{"proxy_ssl_verify_depth", strconv.Itoa(backendVerifyDepth)},
+		{"proxy_ssl_trusted_certificate", ca},
+		{"proxy_ssl_protocols", "TLSv1.2 TLSv1.3"},
+	} {
+		if topLevelDirective(t.Advanced, d[0]) || topLevelDirective(t.HostAdvanced, d[0]) {
+			continue
+		}
+		out = append(out, d[0]+" "+d[1]+";")
+	}
+	return out
 }
 
 // server is one server line of an upstream block.
@@ -320,7 +395,9 @@ func (v *hostView) targets(static map[string]string, hostGW string, self func(st
 		return target{Name: name, Scheme: scheme, Addr: addr,
 			Servers:   []server{{Addr: addr, Port: port, Resolve: !isIP(addr)}},
 			Console:   v.P.AdminPort > 0 && port == v.P.AdminPort && consoleAddr(host, addr, hostGW, self),
-			Websocket: v.Websocket, UpstreamTimeoutS: v.UpstreamTimeoutS, ErrorCodes: v.ErrorCodes, RateLimit: v.RateLimit}
+			Websocket: v.Websocket, UpstreamTimeoutS: v.UpstreamTimeoutS, ErrorCodes: v.ErrorCodes, RateLimit: v.RateLimit,
+			Verify: scheme == "https" && v.BackendTLS.Verify, VerifyName: v.verifyName(host), CAFile: v.BackendCAFile,
+			OwnCA: v.BackendTLS.CA != "", OwnName: v.BackendTLS.Name != "", ConsoleCert: v.P.ConsoleCert, HostAdvanced: v.AdvancedConfig}
 	}
 	if v.ServesPage {
 		// no upstream block: "/" (and a protected access queue path) serve the page
@@ -341,6 +418,20 @@ func (v *hostView) targets(static map[string]string, hostGW string, self func(st
 	v.Upstream = v.Host.Addr
 	v.Root = v.Host
 	v.addLocations(mk)
+}
+
+// verifyName is the name a verified backend's certificate must carry: the host's own
+// setting, else the forward host as entered when that is a name (a name from the
+// static hosts file is rendered as its address, but the certificate has the name);
+// "" = the rendered address.
+func (v *hostView) verifyName(host string) string {
+	if v.BackendTLS.Name != "" {
+		return v.BackendTLS.Name
+	}
+	if !isIP(host) && !isLoopback(host) {
+		return host
+	}
+	return ""
 }
 
 // addLocations adds the targets of the custom locations; a location "/" replaces the
@@ -640,6 +731,11 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 			v.ServesPage = true
 			v.Host = target{PageFile: file, PageStatus: hc.Page.Status, PageHost: hc.Page.Template != store.PageCustom}
 		}
+		if hc.BackendTLS.Verify {
+			if v.BackendCAFile, err = c.backendCA(dir, &hc); err != nil {
+				return err
+			}
+		}
 		v.targets(static, hostGW, c.self())
 		upstreams := v.LocUpstreams
 		if !v.ServesPage {
@@ -704,6 +800,26 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 		return err
 	}
 	return writeTemplate(filepath.Join(dir, "nginx.conf"), "nginx.conf.tmpl", mainView{Dir: slash, Name: filepath.Base(dir), P: c.P, Hosts: n, Redirects: nr, Streams: ns, RateLimits: enabledLimits, Unknown: unknown, PPTrusted: ppTrusted})
+}
+
+// backendCA returns the file with the CAs the host's verified HTTPS backends must chain
+// to: the host's own bundle, written into the version directory (tested, activated and
+// rolled back with the rest of the configuration), else the public CAs.
+func (c *Compiler) backendCA(dir string, h *store.ProxyHost) (string, error) {
+	if h.BackendTLS.CA == "" {
+		if c.P.CABundle != "" {
+			return c.P.CABundle, nil
+		}
+		return DefaultCABundle, nil
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "backend-ca"), 0o755); err != nil {
+		return "", err
+	}
+	file := filepath.Join(dir, "backend-ca", fmt.Sprintf("%d.pem", h.ID))
+	if err := os.WriteFile(file, []byte(h.BackendTLS.CA), 0o644); err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(file), nil
 }
 
 // certDir returns the certificate directory for id, or "" while its files don't exist

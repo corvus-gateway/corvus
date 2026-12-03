@@ -39,7 +39,7 @@ const formatting = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist/", "node_modules/", "coverage/"] },
+  { ignores: ["dist/", "node_modules/", "coverage/", "e2e/coverage/", "e2e/.tmp/"] },
   js.configs.recommended,
   { plugins: { "@stylistic": stylistic }, rules: formatting },
   {
@@ -59,8 +59,8 @@ export default tseslint.config(
     },
   },
   {
-    // unit tests (node:test) and tool configuration run in Node
-    files: ["tests/**/*.mjs", "*.config.{js,ts}"],
+    // unit tests (node:test), the end-to-end coverage report and tool configuration run in Node
+    files: ["tests/**/*.mjs", "e2e/**/*.mjs", "*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
 );

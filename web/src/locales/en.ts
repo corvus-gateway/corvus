@@ -1,3 +1,4 @@
+import { a11yStrings } from "./en/a11y";
 import { consoleStrings } from "./en/console";
 import { templatesStrings } from "./en/templates";
 import { retentionStrings } from "./en/retention";
@@ -25,6 +26,7 @@ import { consoleHostStrings } from "./en/consolehost";
 import { challengeStrings } from "./en/challenge";
 import { underAttackStrings } from "./en/underattack";
 import { signinStrings } from "./en/signin";
+import { backendTlsStrings } from "./en/backendtls";
 import { enSecurity } from "./security.en";
 import { enUsers } from "./users.en";
 import type { ko } from "./ko";
@@ -244,5 +246,7 @@ export const en: Record<keyof typeof ko, string> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...backendTlsStrings,
   ...consoleStrings,
+  ...a11yStrings,
 };

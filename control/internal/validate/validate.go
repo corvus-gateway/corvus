@@ -142,6 +142,7 @@ func ProxyHost(h *store.ProxyHost) error {
 	}
 	locations(&errs, h)
 	content(&errs, h)
+	backendTLS(&errs, h)
 	return errs.OrNil()
 }
 

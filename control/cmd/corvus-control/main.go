@@ -57,6 +57,34 @@ func env(key, def string) string {
 	return def
 }
 
+// secretEnv is env for settings that are (or contain) credentials: the database URL, the
+// password of an external Redis, a preset setup token. The value comes from KEY or from
+// the file named by KEY_FILE (a Docker or Kubernetes secret such as /run/secrets/db_url),
+// so that it need not be written into the compose file or the container's environment;
+// replacing the file and restarting the container rotates it. Setting both is an error,
+// as is a file that cannot be read or is empty.
+func secretEnv(key, def string) (string, error) {
+	v := strings.TrimSpace(os.Getenv(key))
+	file := strings.TrimSpace(os.Getenv(key + "_FILE"))
+	switch {
+	case file == "":
+		if v == "" {
+			return def, nil
+		}
+		return v, nil
+	case v != "":
+		return "", fmt.Errorf("%s and %s_FILE are both set: use one of them", key, key)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("%s_FILE: %w", key, err)
+	}
+	if v = strings.TrimSpace(string(b)); v == "" {
+		return "", fmt.Errorf("%s_FILE: %s is empty", key, file)
+	}
+	return v, nil
+}
+
 // defaultResolver picks the DNS server nginx uses for forward hosts: Docker's embedded
 // DNS (127.0.0.11) when the container is on a Docker network, otherwise the first
 // nameserver of resolv.conf (e.g. 127.0.0.53 with network_mode: host).
@@ -276,6 +304,13 @@ func run() error {
 		StatusPort:  9180,
 		ACMEPort:    9181,
 		DefaultCert: filepath.ToSlash(filepath.Join(dataDir, "certs", "default")),
+		// Public CAs for verified HTTPS backends (a host's own CA bundle replaces them).
+		CABundle: env("CORVUS_CA_BUNDLE", compiler.DefaultCABundle),
+	}
+	if env("CORVUS_ADMIN_CERT", "") == "" {
+		// the console serves the self-signed default certificate: hosts that forward to
+		// the console over HTTPS verify against exactly that certificate
+		paths.ConsoleCert = paths.DefaultCert + "/fullchain.pem"
 	}
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
@@ -290,7 +325,11 @@ func run() error {
 	}
 
 	// CORVUS_DB_URL=postgres://... selects PostgreSQL (multi-node / HA); default is SQLite in the data volume.
-	st, err := store.Open(env("CORVUS_DB_URL", filepath.Join(dataDir, "corvus.db")))
+	dbURL, err := secretEnv("CORVUS_DB_URL", filepath.Join(dataDir, "corvus.db"))
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(dbURL)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
@@ -317,7 +356,11 @@ func run() error {
 	// Redis authentication (H12). The bundled Redis loads an ACL file that we generate
 	// (embedded: in the data directory; separate container: a shared volume); an
 	// external Redis takes CORVUS_REDIS_USER/PASSWORD.
-	redisUser, redisPass := env("CORVUS_REDIS_USER", "corvus"), env("CORVUS_REDIS_PASSWORD", "")
+	redisUser := env("CORVUS_REDIS_USER", "corvus")
+	redisPass, err := secretEnv("CORVUS_REDIS_PASSWORD", "")
+	if err != nil {
+		return err
+	}
 	if redisPass == "" {
 		if redisPass, err = secret(filepath.Join(dataDir, "secrets", "redis_password"), true); err != nil {
 			return err
@@ -456,7 +499,10 @@ func run() error {
 	}
 
 	setup := auth.NewSetupToken()
-	preset := env("CORVUS_SETUP_TOKEN", "") // trimmed: a stray newline (CRLF env file) could never be typed
+	preset, err := secretEnv("CORVUS_SETUP_TOKEN", "") // trimmed: a stray newline (CRLF env file) could never be typed
+	if err != nil {
+		return err
+	}
 	if preset != "" {
 		if setup, err = auth.PresetSetupToken(preset); err != nil {
 			return fmt.Errorf("CORVUS_SETUP_TOKEN: %w", err)

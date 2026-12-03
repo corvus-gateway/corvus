@@ -46,6 +46,41 @@ func TestBanKeys(t *testing.T) {
 	}
 }
 
+func TestKeyNet(t *testing.T) {
+	for _, c := range []struct {
+		name, key, want string
+		ipLen           int
+	}{
+		{"IPv4 address", "192.0.2.7", "192.0.2.7/32", 4},
+		{"IPv4-mapped IPv6 address", "::ffff:192.0.2.7", "192.0.2.7/32", 4},
+		{"IPv6 address", "2001:db8::1", "2001:db8::1/128", 0},
+		{"IPv6 CIDR", "2001:db8:1:2::/64", "2001:db8:1:2::/64", 0},
+		{"normalized IPv4 CIDR", "10.1.2.3/8", "10.0.0.0/8", 0},
+		{"empty key", "", "", 0},
+		{"invalid key", "nope", "", 0},
+		{"invalid CIDR prefix", "1.2.3.4/33", "", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			n := keyNet(c.key)
+			if c.want == "" {
+				if n != nil {
+					t.Fatalf("keyNet(%q) = %v, want nil", c.key, n)
+				}
+				return
+			}
+			if n == nil {
+				t.Fatalf("keyNet(%q) = nil, want %q", c.key, c.want)
+			}
+			if got := n.String(); got != c.want {
+				t.Errorf("keyNet(%q).String() = %q, want %q", c.key, got, c.want)
+			}
+			if c.ipLen != 0 && len(n.IP) != c.ipLen {
+				t.Errorf("keyNet(%q).IP length = %d, want %d", c.key, len(n.IP), c.ipLen)
+			}
+		})
+	}
+}
+
 // Detections from several addresses of one IPv6 /64 add up to one ban of the /64,
 // which the gateway gets under its /64 key.
 func TestAutoBanIPv6Prefix(t *testing.T) {

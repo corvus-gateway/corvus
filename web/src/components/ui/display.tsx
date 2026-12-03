@@ -115,7 +115,7 @@ export function CodeBlock({ code, lines, className, maxHeight = "28rem", copy = 
         <pre className="m-0 min-w-max py-3 text-xs leading-5 text-fg">
           {rows.map((r, i) => (
             <div key={i} className="flex">
-              {lines && <span aria-hidden className="sticky left-0 w-11 shrink-0 select-none bg-surface-2 pr-3 text-right text-fg-subtle/70">{i + 1}</span>}
+              {lines && <span aria-hidden className="sticky left-0 w-11 shrink-0 select-none bg-surface-2 pr-3 text-right text-fg-subtle">{i + 1}</span>}
               <code className={cn("whitespace-pre pr-4", !lines && "pl-4")}>{r || " "}</code>
             </div>
           ))}

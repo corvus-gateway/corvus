@@ -1,3 +1,4 @@
+import { koA11y } from "./a11y.i18n";
 import { koConsole } from "./console.i18n";
 import { koTemplates } from "./templates.i18n";
 import { koRetention } from "./retention.i18n";
@@ -25,6 +26,7 @@ import { koConsoleHost } from "./consolehost.i18n";
 import { koChallenge } from "./challenge.i18n";
 import { koUnderAttack } from "./underattack.i18n";
 import { koSignin } from "./signin.i18n";
+import { koBackendTls } from "./backendtls.i18n";
 import { koSecurity } from "./security";
 import { koUsers } from "./users";
 import { koAlerts } from "./alerts";
@@ -242,5 +244,7 @@ export const ko = {
   ...koChallenge,
   ...koUnderAttack,
   ...koSignin,
+  ...koBackendTls,
   ...koConsole,
+  ...koA11y,
 } as const;

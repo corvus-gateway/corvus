@@ -1,13 +1,15 @@
 // Package conncheck tries a forward target the way the gateway reaches it: the name is
 // resolved through the gateway's DNS resolver as a fully-qualified name (nginx applies
 // no resolv.conf search domains), then a TCP connection is opened and, for https, a TLS
-// handshake is made with the forward host as SNI and no certificate verification (the
-// gateway does not verify backend certificates either).
+// handshake is made with the forward host as SNI. The certificate is verified when the
+// host verifies it (Checker.Verify, mirroring the rendered proxy_ssl_verify), and not
+// otherwise, exactly as the gateway will treat the backend.
 package conncheck
 
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -26,6 +28,7 @@ const (
 	KindTimeout     = "timeout"     // no answer: firewall dropping, wrong address, service down
 	KindUnreachable = "unreachable" // no route to the address (wrong network, overlapping subnet)
 	KindTLS         = "tls"         // TCP works, the TLS handshake does not (plain HTTP port?)
+	KindCertificate = "certificate" // TLS works, but the certificate is not trusted or has another name
 	KindOther       = "other"
 )
 
@@ -59,9 +62,21 @@ type Checker struct {
 	// name that resolves to one of Corvus's own loopback services is not probed either.
 	Refuse func(ip string, port int) string
 
+	// Verify (optional) makes an https check verify the backend's certificate the way
+	// a host with certificate verification does; nil = no verification (a host that
+	// has it turned off).
+	Verify *Verify
+
 	// Lookup and Dial replace DNS and TCP (tests); nil = real ones.
 	Lookup func(ctx context.Context, network, host string) ([]net.IP, error)
 	Dial   func(ctx context.Context, network, addr string) (net.Conn, error)
+}
+
+// Verify is how a backend certificate is checked: the name it must be issued for
+// ("" = the forward host) and the CAs it must chain to (nil = the system's).
+type Verify struct {
+	Name  string
+	Roots *x509.CertPool
 }
 
 // ResolverAddr turns an nginx resolver value into a host:port for DNS queries: the first
@@ -213,12 +228,26 @@ func (c *Checker) try(ctx context.Context, scheme, name, addr string) (string, e
 	}
 	defer conn.Close()
 	if scheme == "https" {
-		cfg := &tls.Config{InsecureSkipVerify: true} // #nosec G402 -- like the gateway: backend certificates are not verified
-		if net.ParseIP(name) == nil {
-			cfg.ServerName = name // SNI: the forward host (an IP address sends none)
+		cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+		if v := c.Verify; v != nil {
+			// like the gateway with proxy_ssl_verify on: chain and name must be right
+			cfg.RootCAs, cfg.ServerName = v.Roots, name
+			if v.Name != "" {
+				cfg.ServerName = v.Name
+			}
+		} else {
+			// the host has verification turned off, and so has the gateway for it
+			cfg.InsecureSkipVerify = true // #nosec G402 -- explicit per-host setting, mirrored here
+			if net.ParseIP(name) == nil {
+				cfg.ServerName = name // SNI: the forward host (an IP address sends none)
+			}
 		}
 		tc := tls.Client(conn, cfg)
 		if err := tc.HandshakeContext(ctx); err != nil {
+			var ce *tls.CertificateVerificationError
+			if errors.As(err, &ce) {
+				return KindCertificate, err
+			}
 			if ctx.Err() != nil {
 				// the port accepts connections but does not answer a TLS client hello
 				return KindTLS, errors.New("TCP connected, but no TLS response")

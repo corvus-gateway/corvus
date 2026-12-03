@@ -8,3 +8,88 @@
 .md-typeset figcaption { font-size: .75rem; color: var(--md-default-fg-color--light); }
 /* Sidebar-width panel screenshots (edit forms) stay readable instead of stretching. */
 .md-typeset img.panel { max-width: 560px; width: 100%; }
+
+/* ---------- Accessibility (WCAG 2.1 AA; checked by website/tools/a11y) ---------- */
+
+/* Links in running text are underlined: colour alone does not mark a link (1.4.1). */
+.md-typeset a:not(.headerlink):not(.md-button):not(.footnote-backref) {
+  text-decoration: underline;
+  text-decoration-thickness: .06em;
+  text-underline-offset: .18em;
+}
+
+/* Text colours that fell just below 4.5:1 (1.4.3): comments and names in code blocks, every
+   token on a highlighted line, links on the dark code background, search result details. */
+[data-md-color-scheme="default"] {
+  --md-code-hl-comment-color: #5e5e5e;
+  --md-code-hl-variable-color: #5e5e5e;
+  --md-code-hl-generic-color: #5e5e5e;
+  --md-code-hl-operator-color: #5e5e5e;
+  --md-code-hl-punctuation-color: #5e5e5e;
+  --md-code-hl-keyword-color: #2f5fb8;
+  --md-code-hl-string-color: #17683f;
+  --md-code-hl-constant-color: #5b45cf;
+  --md-code-hl-function-color: #963aa6;
+  --md-code-hl-number-color: #c21f1f;
+  --md-code-hl-special-color: #c40f4c;
+}
+[data-md-color-scheme="slate"],
+[data-md-color-scheme="slate"][data-md-color-primary="black"] {
+  --md-typeset-a-color: #8fb4ff;
+  --md-code-hl-comment-color: #a6abb7;
+  --md-code-hl-variable-color: #a6abb7;
+  --md-code-hl-generic-color: #a6abb7;
+  --md-code-hl-operator-color: #a6abb7;
+  --md-code-hl-punctuation-color: #a6abb7;
+  --md-code-hl-keyword-color: #8aabf0;
+  --md-code-hl-string-color: #6cc091;
+  --md-code-hl-constant-color: #ab9eee;
+  --md-code-hl-function-color: #d78ce5;
+  --md-code-hl-number-color: #f08b7f;
+  --md-code-hl-special-color: #f47fa5;
+}
+/* Buttons: dark text on the light blue of the dark scheme; one hover colour that keeps
+   white text above 4.5:1 in both schemes. */
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary { color: #101320; }
+.md-typeset .md-button:is(:hover, :focus) { color: #fff; background-color: #1d4ed8; border-color: #1d4ed8; }
+.md-search-result__meta { color: var(--md-default-fg-color); }
+/* Section titles inside the navigation drawer (narrow screens). */
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary .md-nav__title:not([for="__drawer"]) { color: var(--md-default-fg-color); }
+}
+[data-md-color-scheme="default"] .md-search-result mark { color: #1d4ed8; }
+.md-search-result mark { text-decoration: underline; }
+
+/* The closed search keeps a focusable results box of no height: hide it from the keyboard
+   and from screen readers until the search opens (2.4.3, 2.4.7). */
+[data-md-toggle="search"]:not(:checked) ~ .md-header .md-search__scrollwrap { visibility: hidden; }
+
+/* A visible focus indicator where the theme shows none (2.4.7). */
+.md-select__link:focus-visible,
+.md-search__input:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -2px;
+}
+label.md-header__button[role="button"]:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+/* Visitors who ask for less motion get no animated transitions (2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Pause button under an animated screenshot (assets/a11y.js). */
+.md-typeset .gif-toggle {
+  display: block; margin: .4rem auto 0; padding: .3rem .8rem; cursor: pointer;
+  font-size: .7rem; color: var(--md-default-fg-color);
+  border: 1px solid var(--md-default-fg-color--light); border-radius: 4px;
+}
+.md-typeset .gif-toggle:focus-visible { outline: 2px solid var(--md-accent-fg-color); outline-offset: 2px; }
+.md-typeset canvas.gif-still { max-width: 100%; height: auto; }

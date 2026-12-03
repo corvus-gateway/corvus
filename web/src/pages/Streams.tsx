@@ -16,7 +16,7 @@ import { useCan } from "../lib/rbac";
 import { toggleSort } from "../lib/sort";
 import { sortStreams, type StreamSort } from "../lib/streamSort";
 import { useI18n } from "../i18n";
-import { relTime } from "../lib/utils";
+import { fmtDateTime, relTime } from "../lib/utils";
 
 type Form = Omit<Stream, "id" | "created_at" | "updated_at">;
 type Proto = "tcp" | "udp" | "both";
@@ -112,7 +112,7 @@ export default function Streams() {
                     <Tr key={s.id}>
                       <Td>
                         <div className="flex items-center gap-2"><Mono className="font-medium text-fg">{s.incoming_port}</Mono><Badge>{protoLabel(s)}</Badge></div>
-                        <div className="mt-0.5 text-xs text-fg-subtle">{relTime(s.updated_at, lang)}</div>
+                        <div className="mt-0.5 text-xs text-fg-subtle"><time dateTime={s.updated_at} title={fmtDateTime(s.updated_at, lang)}>{relTime(s.updated_at, lang)}</time></div>
                         <NoteLine notes={s.notes} />
                       </Td>
                       <Td className="hidden md:table-cell">
@@ -185,14 +185,14 @@ export default function Streams() {
                 <SwitchRow label={t("streamPPOut")} description={t("streamPPOutDesc")} checked={!!f.proxy_protocol_out} onChange={(v) => set({ proxy_protocol_out: v })} />
               </div>
               {ppErr ? (
-                <p role="alert" className="text-xs text-danger">{ppErr}{ppErrIn && <> <Link to="/network#proxy-protocol" target="_blank" rel="noopener" className="whitespace-nowrap underline-offset-2 hover:underline">{t("streamPPOpenNetwork")} →</Link></>}</p>
+                <p role="alert" className="text-xs text-danger">{ppErr}{ppErrIn && <> <Link to="/network#proxy-protocol" target="_blank" rel="noopener" className="whitespace-nowrap underline underline-offset-2">{t("streamPPOpenNetwork")} →</Link></>}</p>
               ) : f.proxy_protocol_in && noTrusted ? (
                 <Callout tone="warn" icon={AlertTriangle}>
                   {t("streamPPNoTrusted")}{" "}
-                  <Link to="/network#proxy-protocol" target="_blank" rel="noopener" className="whitespace-nowrap text-brand underline-offset-2 hover:underline">{t("streamPPOpenNetwork")} →</Link>
+                  <Link to="/network#proxy-protocol" target="_blank" rel="noopener" className="whitespace-nowrap text-brand underline underline-offset-2">{t("streamPPOpenNetwork")} →</Link>
                 </Callout>
               ) : f.proxy_protocol_in && (
-                <Link to="/network#proxy-protocol" target="_blank" rel="noopener" className="inline-block text-xs text-brand underline-offset-2 hover:underline">{t("streamPPOpenNetwork")} →</Link>
+                <Link to="/network#proxy-protocol" target="_blank" rel="noopener" className="inline-block text-xs text-brand underline underline-offset-2">{t("streamPPOpenNetwork")} →</Link>
               )}
             </FormSection>
           )}

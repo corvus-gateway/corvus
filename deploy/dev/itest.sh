@@ -520,7 +520,8 @@ rm -f "$T/login.jar"
 chk "$(lsign itest-carol carol-pass-12)" 200 "two-step user: password accepted, enrolment shown"
 grep -q 'data-state="enroll"' "$T/lp.html" && ok "enrolment page" || bad "no enrolment page"
 grep -q 'src="data:image/png;base64,' "$T/lp.html" && ok "enrolment shows the QR code" || bad "no QR code"
-KEY=$(sed -n 's/.*<div class="key">\([A-Z2-7]*\)<\/div>.*/\1/p' "$T/lp.html")
+KEY=$(sed -n 's/.*<div class="key"[^>]*>\([A-Z2-7]*\)<\/div>.*/\1/p' "$T/lp.html")
+[ -n "$KEY" ] && ok "enrolment shows the key" || bad "no key on the enrolment page"
 ST=$(field step < "$T/lp.html")
 chk "$(lpost --data-urlencode "csrf=$(field csrf < "$T/lp.html")" --data-urlencode "r=/hdr" --data-urlencode "step=$ST" --data-urlencode "code=$(totp "$KEY" 5)" | status)" 401 "wrong code refused"
 grep -q 'data-error="code"' "$T/lp.html" && ok "wrong code: asked again" || bad "wrong code page"
@@ -839,6 +840,58 @@ if [ -n "${CORVUS_POOL_B_CONTAINER:-}" ]; then
 fi
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$BH
 
+echo "[backend certificate verification]"
+# The fixtures server (setup-fixtures.sh) as an HTTPS backend: its certificate is issued
+# for "fixtures" by the test CA, and it logs every request that reaches /probe with its
+# Cookie and Authorization headers. With verification on, a certificate that is not
+# trusted or is issued for another name ends in 502 and nothing reaches the backend:
+# the secrets in the request headers never appear in its log.
+# CORVUS_FIXTURES_CONTAINER and CORVUS_FIXTURE_CA are set by ci-itest.sh.
+if [ -z "${CORVUS_FIXTURES_CONTAINER:-}" ] || [ ! -s "${CORVUS_FIXTURE_CA:-}" ]; then
+  echo "  SKIP  CORVUS_FIXTURES_CONTAINER / CORVUS_FIXTURE_CA not set"
+else
+  CAJ=$($PY -c 'import json,sys; print(json.dumps(open(sys.argv[1]).read()))' "$CORVUS_FIXTURE_CA")
+  tv_body() { echo "{\"domains\":[\"tlsverify.corvus.test\"],\"forward_scheme\":\"https\",\"forward_host\":\"fixtures\",\"forward_port\":8443$1}"; }
+  TV=$(c -X POST $A/api/proxy-hosts -d "$(tv_body '')")
+  TVH=$(echo "$TV" | js "d['proxy_host']['id']")
+  chk "$(echo "$TV" | js "d['proxy_host']['backend_tls']['verify']")" True "a new HTTPS host verifies its backend by default"
+  # one request with secrets in the headers; prints the status and whether the backend saw them
+  tv_try() { # label
+    local s="itest-$1-$RANDOM$RANDOM" st seen
+    sleep 2
+    st=$(code -m 20 -H 'Host: tlsverify.corvus.test' -H "Cookie: session=$s" -H "Authorization: Bearer $s" "$G/probe")
+    sleep 1
+    seen=$(docker logs "$CORVUS_FIXTURES_CONTAINER" 2>&1 | grep -c "$s")
+    echo "$st seen=$seen"
+  }
+  chk "$(tv_try public-ca)" "502 seen=0" "certificate from an unknown CA: 502, request and its secrets never sent"
+  if [ -n "${CORVUS_CONTAINER:-}" ]; then
+    TC=$(docker exec "$CORVUS_CONTAINER" cat /data/nginx/current/hosts/$TVH.conf 2>/dev/null)
+    chk "$(echo "$TC" | grep -cE 'proxy_ssl_verify on;|proxy_ssl_name fixtures;|proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;|proxy_ssl_protocols TLSv1.2 TLSv1.3;')" 4 "rendered: verify on, expected name, public CAs, TLS 1.2+"
+    docker logs --since 30s "$CORVUS_CONTAINER" 2>&1 | grep -q 'upstream SSL certificate verify error' && ok "gateway log names the certificate verification error" || bad "no verification error in the gateway log"
+  fi
+  chk "$(c -X POST $A/api/proxy-hosts/check -d '{"forward_scheme":"https","forward_host":"fixtures","forward_port":8443}' | js "(d['ok'], d.get('kind'))")" "(False, 'certificate')" "check connection reports the untrusted certificate"
+  chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$TVH -d "$(tv_body ",\"backend_tls\":{\"verify\":true,\"ca\":$CAJ}")")" 200 "trust the backend's CA for this host"
+  chk "$(tv_try own-ca)" "200 seen=1" "trusted CA and matching name: request delivered"
+  chk "$(c -X POST $A/api/proxy-hosts/check -d "{\"forward_scheme\":\"https\",\"forward_host\":\"fixtures\",\"forward_port\":8443,\"backend_tls\":{\"verify\":true,\"ca\":$CAJ}}" | js "d['ok']")" True "check connection passes with the CA"
+  chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$TVH -d "$(tv_body ",\"backend_tls\":{\"verify\":true,\"name\":\"other.corvus.test\",\"ca\":$CAJ}")")" 200 "expect another name"
+  chk "$(tv_try wrong-name)" "502 seen=0" "trusted CA but the certificate has another name: 502, nothing sent"
+  chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$TVH -d "$(tv_body ",\"backend_tls\":{\"verify\":true,\"ca\":\"-----BEGIN PRIVATE KEY-----\\nAAAA\\n-----END PRIVATE KEY-----\"}")")" 422 "a CA bundle with anything but certificates is refused"
+  chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$TVH -d "$(tv_body ',"backend_tls":{"verify":false}')")" 200 "turn verification off for this host"
+  chk "$(tv_try off)" "200 seen=1" "verification off (explicit): request delivered as before"
+  c -o /dev/null -X DELETE $A/api/proxy-hosts/$TVH
+  # The admin console as an HTTPS backend (self-signed default certificate): a new host
+  # verifies it against exactly that certificate, with nothing to configure.
+  TVC=$(c -X POST $A/api/proxy-hosts -d '{"domains":["consoletls.corvus.test"],"forward_scheme":"https","forward_host":"corvus","forward_port":9443}' | js "d['proxy_host']['id']")
+  sleep 2
+  st=$(code -m 20 -H 'Host: consoletls.corvus.test' "$G/")
+  [ "$st" != 502 ] && [ "$st" != 000 ] && ok "console behind a verifying host answers ($st)" || bad "console behind a verifying host: $st"
+  if [ -n "${CORVUS_CONTAINER:-}" ]; then
+    chk "$(docker exec "$CORVUS_CONTAINER" grep -cE 'proxy_ssl_verify on;|proxy_ssl_name localhost;|proxy_ssl_trusted_certificate /data/certs/default/fullchain.pem;' /data/nginx/current/hosts/$TVC.conf)" 3 "rendered: the console's own certificate is the only one trusted"
+  fi
+  c -o /dev/null -X DELETE $A/api/proxy-hosts/$TVC
+fi
+
 echo "[custom locations]"
 # The host's own forward target is unreachable (demo:1); the locations route to demo:80.
 # whoami echoes the request line, so the forward path is visible.
@@ -935,7 +988,7 @@ echo "[access queue]"
 WR=$(c -X POST $A/api/waitrooms -d '{"name":"itest-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
 chk "$(put_host ",\"waitroom_id\":$WR,\"waitroom_path\":\"/\"")" 200 "attach access queue"
 WQ=$(mktemp)
-r=$(curl -s -D - -o /dev/null -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api" | tr -d '')
+r=$(curl -s -D - -o /dev/null -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api" | tr -d '\r')
 chk "$(echo "$r" | head -1 | cut -d' ' -f2)" 429 "cookie check for an API request: 429, not a server error"
 echo "$r" | grep -qi '^retry-after: 1' && ok "cookie check sends Retry-After" || bad "cookie check without Retry-After"
 chk "$(code -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api")" 200 "with the queue cookie: admitted"

@@ -18,7 +18,7 @@ so you can run several sites on one server with HTTPS and protection in front of
 [How it works](getting-started/how-it-works.md), including how to put Corvus in front of a web
 server you already run.
 
-![Corvus demo](img/demo.gif){ .shot }
+![Animated demo of the Corvus console](img/demo.gif){ .shot }
 
 :fontawesome-brands-youtube:{ style="color:#ff0000" } **[Watch the 2-minute intro video](https://youtu.be/wtd2yBssBUk)** on YouTube.
 
