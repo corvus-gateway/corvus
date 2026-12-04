@@ -190,6 +190,15 @@ func TestZZHManagedRules(t *testing.T) {
 
 	// upload a bundle
 	e.must(400, "POST", "/api/managed-rules/upload", "not an object")
+
+	// reject an oversized bundle
+	m = e.must(413, "POST", "/api/managed-rules/upload", map[string]any{
+		"bundle":    strings.Repeat("a", 9<<20),
+		"signature": "c2ln",
+	})
+	if m["error"] != "too_large" {
+		t.Fatalf("oversized upload: %v", m)
+	}
 	rules.installErr = errors.New("bad signature")
 	m = e.must(422, "POST", "/api/managed-rules/upload", map[string]any{"bundle": "{}", "signature": "c2ln"})
 	zzhHasField(t, m, "bundle", "rejected")

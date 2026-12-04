@@ -42,7 +42,7 @@ Bearer requests don't need it.
   | 409 | `conflict` | Conflicts with existing data (e.g. a domain already in use) |
   | 429 | `rate_limited` | Too many attempts (sign-in, MFA) |
   | 422 | `validation` | Invalid fields (see `fields`) |
-  | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB) |
+  | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB; managed-rules upload: 9 MB) |
   | 422 | `invalid_backup` | Uploaded backup failed its checks (`message` says why) |
   | 422 | `config_rejected` | The gateway rejected the generated configuration; nothing was changed (`output` contains the message) |
 
@@ -364,7 +364,7 @@ The same fields work for `POST /api/certificates/acme`.
 | POST | `/api/security-rules/geoip/refresh` | admin | Update the GeoIP database |
 | GET | `/api/managed-rules` | viewer | Active managed rule bundle |
 | PUT | `/api/settings/managed-rules` | admin | Managed-rule update settings |
-| POST | `/api/managed-rules/check`, `/upload` | admin | Check for / upload a signed bundle |
+| POST | `/api/managed-rules/check`, `/upload` | admin | Check for / upload a signed bundle; upload body limited to 9 MB (larger uploads return `413 too_large`) |
 | GET / POST | `/api/ip-lists` | viewer / operator | IP and User-Agent lists |
 | PUT / DELETE | `/api/ip-lists/{id}` | operator | Update / delete |
 | POST | `/api/ip-lists/{id}/refresh` | operator | Fetch a URL-fed list now; returns `{ "ip_list" }` (a failed fetch is reported in `fetch_error`) |

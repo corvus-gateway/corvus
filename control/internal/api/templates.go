@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -150,7 +151,17 @@ func (s *Server) uploadManagedRules(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 9<<20)
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		var mbe *http.MaxBytesError
+		if errors.As(err, &mbe) {
+			writeErr(
+				w,
+				http.StatusRequestEntityTooLarge,
+				"too_large",
+				"the rule bundle and signature are larger than 9 MB",
+			)
+			return
+		}
+		writeErr(w, http.StatusBadRequest, "bad_request", "invalid JSON body: "+err.Error())
 		return
 	}
 	st, err := s.Rules.Install(r.Context(), []byte(in.Bundle), []byte(in.Signature))
