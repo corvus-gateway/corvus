@@ -210,9 +210,17 @@ export async function rowAction(page: Page, rowText: string | RegExp, item: stri
   await expect(menu).toBeVisible();
   const target = menu.getByRole("menuitem", { name: item });
   await expect(target).toBeVisible();
-  for (let i = 0; i < 12; i++) {
-    if (await target.evaluate((el) => el === document.activeElement)) break;
+  // Position of the focused item in the menu (-1: focus is not on an item).
+  const items = menu.getByRole("menuitem");
+  const at = () => items.evaluateAll((els) => els.indexOf(document.activeElement as Element));
+  const want = await target.evaluate((el) => [...el.closest('[role="menu"]')!.querySelectorAll('[role="menuitem"]')].indexOf(el));
+  // Opened from the keyboard, the menu puts focus on its first item.
+  await expect.poll(at, { message: "focus moves into the menu" }).toBeGreaterThanOrEqual(0);
+  // Radix moves focus for an arrow key in a timeout after the keydown: wait until it has moved
+  // before looking again, or the next press lands after it and goes one item too far.
+  for (let now = await at(); now < want; now = await at()) {
     await page.keyboard.press("ArrowDown");
+    await expect.poll(at, { message: "menu items are reachable with the arrow keys" }).toBeGreaterThan(now);
   }
   await expect(target, "menu items are reachable with the arrow keys").toBeFocused();
   await page.keyboard.press("Enter");
