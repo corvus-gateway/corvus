@@ -37,12 +37,12 @@ cosign으로 키 없이(keyless) 서명됩니다. 따로 받아 둘 공개 키�
 두 경우를 모두 받아들입니다.
 
 ```bash
-cosign verify ghcr.io/corvus-gateway/gateway:1.10.8 \
+cosign verify ghcr.io/corvus-gateway/gateway:1.10.9 \
   --certificate-identity-regexp '^https://github.com/corvus-gateway/corvus/.github/workflows/(build-image|release).yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # 빌드 출처(SLSA Build Level 3) 확인, GitHub CLI 사용
-gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.8 --owner corvus-gateway \
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.9 --owner corvus-gateway \
   --signer-workflow corvus-gateway/corvus/.github/workflows/build-image.yml
 
 # 1.9.x 이하는 release.yml이 직접 빌드했으므로 --signer-workflow 없이
@@ -72,16 +72,16 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
 sha256sum -c SHA256SUMS
 ```
 
-파일 첨부는 1.2.4부터, 소스 아카이브는 1.10.8 다음 릴리스부터입니다. `SHA256SUMS`에 소스 아카이브도
+파일 첨부는 1.2.4부터, 소스 아카이브는 1.10.9부터입니다. `SHA256SUMS`에 소스 아카이브도
 들어 있으므로 위 두 명령으로 소스까지 검증됩니다. GitHub가 "Source code"로 만들어 주는 압축 파일은
 서명되지 않으니, 검증된 소스가 필요하면 `corvus-<버전>-source.tar.gz`를 쓰세요. 내려받은 파일만
 확인하려면 `sha256sum -c --ignore-missing SHA256SUMS`를 쓰면 됩니다.
 
-1.10.8까지의 릴리스 Git 태그는 서명되어 있지 않습니다. 이미지 서명과 빌드 출처 증명에는 릴리스를
+1.10.9까지의 릴리스 Git 태그는 서명되어 있지 않습니다. 이미지 서명과 빌드 출처 증명에는 릴리스를
 빌드한 커밋이 들어 있으니, 체크아웃한 소스는 그 커밋과 비교하세요.
 
 ```bash
-gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.8 --owner corvus-gateway \
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.9 --owner corvus-gateway \
   --format json --jq '.[0].verificationResult.statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit'
-git rev-parse 'v1.10.8^{commit}'      # 같은 커밋이 나와야 합니다
+git rev-parse 'v1.10.9^{commit}'      # 같은 커밋이 나와야 합니다
 ```
