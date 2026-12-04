@@ -6,6 +6,7 @@ import { relTime as relTimeIn, fmtDateTime as fmtDateTimeIn } from "./time";
 
 export { toMs, fmtBytes, fmtMs, fmtUptime } from "./units";
 export { daysUntil, fmtClock } from "./time";
+export { copyText } from "./clipboard";
 
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 
@@ -34,20 +35,6 @@ export function download(name: string, content: string | Blob, type = "text/plai
   const a = document.createElement("a");
   a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export async function copyText(s: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(s); return true; } catch {
-    try {
-      const back = document.activeElement; // selecting the helper moves focus: give it back
-      const ta = document.createElement("textarea");
-      ta.value = s; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      const ok = document.execCommand("copy"); ta.remove();
-      if (back instanceof HTMLElement) back.focus();
-      return ok;
-    } catch { return false; }
-  }
 }
 
 /** A random password from characters that are easy to tell apart. */

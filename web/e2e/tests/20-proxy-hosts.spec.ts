@@ -210,7 +210,15 @@ test("list: search, sort, switch, row menu, edit, delete — all from the keyboa
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
+  // The test browser refuses the Clipboard API, so this goes through the fallback, which must
+  // leave focus alone: it comes back to the menu button, not to <body> or a hidden field.
   await rowAction(page, "app.example.com", "Copy domain");
+  await expectToast(page, "Copied to clipboard");
+  await expect(trigger).toBeFocused();
+  // The same on a console served over plain HTTP, where there is no Clipboard API at all.
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
+  await rowAction(page, "app.example.com", "Copy domain");
+  await expect(trigger).toBeFocused();
 
   // delete: a confirmation dialog; Escape cancels and returns to the list
   await rowAction(page, "shop.example.com", "Delete");
