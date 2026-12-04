@@ -17,6 +17,8 @@ export const bansStrings: Record<BansKey, string> = {
   banIncludeScans: "Bloquear también posibles escáneres",
   banIncludeScansDesc: "Bloquea también las IP que reciben muchas respuestas 4xx en poco tiempo (escaneo de rutas).",
   banScanThreshold: "Respuestas 4xx",
+  banScanExclude: "Hosts y rutas excluidos de la detección de escáneres",
+  banScanExcludeHint: "Las respuestas 4xx en estos hosts (o en rutas que empiezan por el prefijo indicado) no cuentan para la detección de escáneres ni su alerta. Úsalo donde los clientes reciben muchos 4xx de forma legítima, como una app que reintenta con un token caducado. A diferencia de una regla Permitir, el bloqueo de ataques, los límites de tasa, las detecciones de seguridad y el mal comportamiento siguen aplicándose. Indica un dominio de un host proxy y, opcionalmente, una ruta (p. ej. app.example.com/api/auth/).",
   banBadBehaviour: "Bloquear de inmediato por mal comportamiento",
   banBadBehaviourDesc: "La pasarela cuenta las respuestas de error (p. ej. 404) por IP y sitio y bloquea la IP en cuanto alcanza el umbral dentro de la ventana, sin esperar a la siguiente comprobación. Usa las duraciones, el escalado y las redes exentas de esta página.",
   banBbThreshold: "Respuestas de error",

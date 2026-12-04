@@ -32,6 +32,11 @@ type Settings struct {
 	ScanThreshold  int      `json:"scan_threshold"`
 	Exempt         []string `json:"exempt"` // CIDRs never banned automatically
 
+	// ScanExclude: hosts ("app.example.com") or path prefixes on a host
+	// ("app.example.com/api/auth/") whose 4xx responses are not counted toward the
+	// scanner check (scanexclude.go). Every other check still applies to them.
+	ScanExclude []string `json:"scan_exclude"`
+
 	// Bad behaviour (BunkerWeb-style): the gateway counts responses with one of these
 	// status codes per client IP and proxy host, and bans the IP immediately once
 	// BadBehaviourThreshold is reached within BadBehaviourWindowS. Requires Enabled.
@@ -45,7 +50,7 @@ type Settings struct {
 var DefaultBadBehaviourCodes = []int{400, 401, 403, 404, 405, 429, 444}
 
 func DefaultSettings() Settings {
-	return Settings{Enabled: true, Threshold: 20, WindowS: 600, DurationS: 900, MaxDurationS: 7 * 86400, IncludeScans: false, ScanThreshold: 200, Exempt: []string{},
+	return Settings{Enabled: true, Threshold: 20, WindowS: 600, DurationS: 900, MaxDurationS: 7 * 86400, IncludeScans: false, ScanThreshold: 200, ScanExclude: []string{}, Exempt: []string{},
 		BadBehaviour: false, BadBehaviourCodes: append([]int(nil), DefaultBadBehaviourCodes...), BadBehaviourThreshold: 10, BadBehaviourWindowS: 60}
 }
 
@@ -65,6 +70,9 @@ func Load(ctx context.Context, s *store.Store) Settings {
 	}
 	if set.Exempt == nil {
 		set.Exempt = []string{}
+	}
+	if set.ScanExclude == nil {
+		set.ScanExclude = []string{}
 	}
 	return set
 }
@@ -126,6 +134,11 @@ func Validate(s *Settings) error {
 	if s.BadBehaviourWindowS < 10 || s.BadBehaviourWindowS > 3600 {
 		return fmt.Errorf("bad behaviour window must be 10-3600 seconds")
 	}
+	se, err := normalizeScanExclude(s.ScanExclude)
+	if err != nil {
+		return err
+	}
+	s.ScanExclude = se
 	ex, err := netcfg.NormalizeCIDRs(s.Exempt)
 	if err != nil {
 		return err
@@ -220,6 +233,9 @@ func (s *Service) Run(ctx context.Context) {
 // bans made in this round.
 func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 	set := Load(ctx, s.Store)
+	// the exclusions also keep the "possible scanner" alert quiet, so they apply even
+	// with automatic bans off
+	s.applyScanExclude(ctx, set)
 	if !set.Enabled || s.Traffic == nil {
 		return nil
 	}

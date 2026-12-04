@@ -17,6 +17,8 @@ export const bansStrings: Record<BansKey, string> = {
   banIncludeScans: "Auch Scanner-Verdacht sperren",
   banIncludeScansDesc: "Sperrt auch IPs, die in kurzer Zeit viele 4xx-Antworten erhalten (Pfad-Scanning).",
   banScanThreshold: "4xx-Antworten",
+  banScanExclude: "Von der Scanner-Erkennung ausgenommene Hosts und Pfade",
+  banScanExcludeHint: "4xx-Antworten auf diesen Hosts (oder auf Pfaden, die mit dem angegebenen Präfix beginnen) zählen nicht für die Scanner-Erkennung und deren Alarm. Für Clients, die regulär viele 4xx erhalten, etwa eine App, die mit abgelaufenem Token erneut anfragt. Anders als eine Erlauben-Regel bleiben Angriffsblockierung, Ratenbegrenzung, Sicherheitserkennung und Bad Behaviour aktiv. Eine Domain eines Proxy-Hosts, optional mit Pfad (z. B. app.example.com/api/auth/).",
   banBadBehaviour: "Bei Fehlverhalten sofort sperren",
   banBadBehaviourDesc: "Das Gateway zählt Fehlerantworten (z. B. 404) pro IP und Website und sperrt die IP sofort, sobald der Schwellwert im Zeitfenster erreicht ist – ohne auf die nächste Prüfung zu warten. Verwendet Sperrdauer, Eskalation und Ausnahmen dieser Seite.",
   banBbThreshold: "Fehlerantworten",

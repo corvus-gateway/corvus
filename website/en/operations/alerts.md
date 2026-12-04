@@ -87,7 +87,7 @@ threshold.
 | Exploit attempts | Many attack patterns are detected or blocked on a host | `warning` · 20 in 5 min |
 | Security events | Many security-rule and body-inspection detections on a host | `warning` · 20 in 5 min |
 | Repeated attack source | One IP triggers detections again and again, failed sign-ins on login pages included (the alert shows the IP; **Ban for 24 h** is one click) | `warning` · 10 from one IP in 10 min |
-| Possible scanner | One IP gets many 4xx responses in a short time | `warning` · 100 4xx responses from one IP in 5 min, when they are at least half of its requests |
+| Possible scanner | One IP gets many 4xx responses in a short time (hosts and paths [left out of scanner detection](../security/bans.md#leave-hosts-or-paths-out-of-scanner-detection) don't count) | `warning` · 100 4xx responses from one IP in 5 min, when they are at least half of its requests |
 | Access queue backlog | The number of waiting visitors reaches the threshold | `info` · 1 waiting visitor |
 | Cache DB disconnected | The access-queue store can't be reached | `critical` · no threshold |
 | Certificate expiring / issuance failed | A certificate expires soon or its renewal failed | `warning` · 14 days before expiry / while renewal keeps failing |

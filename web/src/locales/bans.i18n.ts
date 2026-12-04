@@ -16,6 +16,8 @@ export const koBans = {
   banIncludeScans: "스캐너 의심 IP도 차단",
   banIncludeScansDesc: "짧은 시간에 4xx 응답을 대량으로 받는 IP(경로 탐색)도 차단합니다.",
   banScanThreshold: "4xx 응답 기준",
+  banScanExclude: "스캐너 판정에서 뺄 호스트·경로",
+  banScanExcludeHint: "이 호스트(또는 호스트에서 이 경로로 시작하는 요청)의 4xx 응답은 스캐너 의심 판정과 알림에서 세지 않습니다. 만료된 토큰으로 재시도하는 앱처럼 정상적으로 4xx를 많이 받는 곳에 씁니다. 허용 규칙과 달리 공격 차단·속도 제한·보안 탐지·나쁜 행동 차단은 그대로 적용됩니다. 프록시 호스트의 도메인과 필요하면 경로를 적습니다(예: app.example.com/api/auth/).",
   banBadBehaviour: "나쁜 행동 즉시 차단",
   banBadBehaviourDesc: "게이트웨이가 IP·사이트별로 오류 응답(404 등)을 세어 기간 안에 기준에 닿으면 다음 점검을 기다리지 않고 바로 차단합니다. 차단 시간·반복 시 연장·예외 네트워크 설정을 함께 씁니다.",
   banBbThreshold: "오류 응답 수",

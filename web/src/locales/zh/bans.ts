@@ -17,6 +17,8 @@ export const bansStrings: Record<BansKey, string> = {
   banIncludeScans: "同时封禁疑似扫描器",
   banIncludeScansDesc: "同时封禁短时间内收到大量 4xx 响应的 IP（路径扫描）。",
   banScanThreshold: "4xx 响应数",
+  banScanExclude: "不计入扫描器检测的主机和路径",
+  banScanExcludeHint: "这些主机（或以指定前缀开头的路径）上的 4xx 响应不计入扫描器检测及其告警。适用于正常情况下会收到大量 4xx 的客户端，例如用过期令牌反复重试的应用。与“允许”规则不同，攻击拦截、速率限制、安全检测和不良行为封禁仍然生效。填写代理主机的域名，可选加上路径（例如 app.example.com/api/auth/）。",
   banBadBehaviour: "不良行为立即封禁",
   banBadBehaviourDesc: "网关按 IP 和站点统计错误响应（如 404），在时间窗口内达到阈值时立即封禁该 IP，无需等待下一次检查。使用本页的封禁时长、递增和例外网络设置。",
   banBbThreshold: "错误响应数",

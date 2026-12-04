@@ -12,9 +12,10 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
 import { copyText, fmtDateTime, relTime } from "../lib/utils";
+import { isScanExclude, normalizeScanExclude } from "../lib/scanExclude";
 
 interface IPBan { id: number; ip: string; reason: string; source: "auto" | "manual"; offenses: number; created_at: string; expires_at: string | null }
-interface AutoBan { enabled: boolean; threshold: number; window_s: number; duration_s: number; max_duration_s: number; permanent_after: number; include_scans: boolean; scan_threshold: number; exempt: string[];
+interface AutoBan { enabled: boolean; threshold: number; window_s: number; duration_s: number; max_duration_s: number; permanent_after: number; include_scans: boolean; scan_threshold: number; scan_exclude?: string[]; exempt: string[];
   bad_behaviour: boolean; bad_behaviour_codes: number[]; bad_behaviour_threshold: number; bad_behaviour_window_s: number; }
 
 const DURATIONS: { v: number; k: "dur15m" | "dur1h" | "dur24h" | "dur7d" | "durForever" }[] = [
@@ -98,9 +99,15 @@ export default function Bans() {
                       </div>
                       <SwitchRow label={t("banIncludeScans")} description={t("banIncludeScansDesc")} checked={s.include_scans} onChange={(v) => setS({ ...s, include_scans: v })} />
                       {s.include_scans && (
-                        <div className="sm:w-1/3">
-                          <IdField label={t("banScanThreshold")}>{(id) => <NumberInput id={id} min={20} max={100000} value={s.scan_threshold} onChange={(v) => setS({ ...s, scan_threshold: v })} />}</IdField>
-                        </div>
+                        <>
+                          <div className="sm:w-1/3">
+                            <IdField label={t("banScanThreshold")}>{(id) => <NumberInput id={id} min={20} max={100000} value={s.scan_threshold} onChange={(v) => setS({ ...s, scan_threshold: v })} />}</IdField>
+                          </div>
+                          <Field label={t("banScanExclude")} hint={t("banScanExcludeHint")}>
+                            <TagInput label={t("banScanExclude")} value={s.scan_exclude ?? []} validate={isScanExclude}
+                              onChange={(v) => setS({ ...s, scan_exclude: [...new Set(v.map((x) => normalizeScanExclude(x) ?? x.trim()))] })} placeholder="app.example.com/api/auth/" />
+                          </Field>
+                        </>
                       )}
                       <SwitchRow label={t("banBadBehaviour")} description={t("banBadBehaviourDesc")} checked={!!s.bad_behaviour} onChange={(v) => setS({ ...s, bad_behaviour: v })} />
                       {s.bad_behaviour && (

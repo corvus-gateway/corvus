@@ -17,6 +17,8 @@ export const bansStrings: Record<BansKey, string> = {
   banIncludeScans: "Bannir aussi les scanners suspects",
   banIncludeScansDesc: "Bannit aussi les IP qui reçoivent de nombreuses réponses 4xx en peu de temps (balayage de chemins).",
   banScanThreshold: "Réponses 4xx",
+  banScanExclude: "Hôtes et chemins exclus de la détection de scanners",
+  banScanExcludeHint: "Les réponses 4xx sur ces hôtes (ou sur les chemins commençant par le préfixe indiqué) ne comptent pas pour la détection de scanners ni pour son alerte. Pour les clients qui reçoivent légitimement beaucoup de 4xx, comme une application qui réessaie avec un jeton expiré. Contrairement à une règle Autoriser, le blocage des attaques, les limites de débit, les détections de sécurité et le mauvais comportement restent actifs. Indiquez un domaine d’un hôte proxy, éventuellement suivi d’un chemin (ex. app.example.com/api/auth/).",
   banBadBehaviour: "Bannir immédiatement en cas de mauvais comportement",
   banBadBehaviourDesc: "La passerelle compte les réponses d'erreur (par ex. 404) par IP et par site et bannit l'IP dès que le seuil est atteint dans la fenêtre, sans attendre la vérification suivante. Utilise les durées, l'escalade et les réseaux exemptés de cette page.",
   banBbThreshold: "Réponses d'erreur",

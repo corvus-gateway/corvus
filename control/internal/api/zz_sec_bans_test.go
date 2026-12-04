@@ -115,6 +115,7 @@ func TestSecAutoBanSettings(t *testing.T) {
 
 	valid := map[string]any{"enabled": true, "threshold": 5, "window_s": 120, "duration_s": 600, "max_duration_s": 0,
 		"permanent_after": 3, "include_scans": true, "scan_threshold": 0, "exempt": []string{"10.0.0.1"},
+		"scan_exclude":  []string{" App.Example.com/api/auth/", "app.example.com/api/auth/"},
 		"bad_behaviour": true, "bad_behaviour_codes": []int{404, 403, 404}, "bad_behaviour_threshold": 0, "bad_behaviour_window_s": 0}
 	if w, _ := e.zsAs(viewer, "PUT", "/api/settings/autoban", valid); w.Code != 403 {
 		t.Fatalf("viewer put: %d", w.Code)
@@ -125,6 +126,8 @@ func TestSecAutoBanSettings(t *testing.T) {
 		{"threshold": 5, "window_s": 120, "duration_s": 600, "permanent_after": 1},
 		{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_codes": []int{200}},
 		{"threshold": 5, "window_s": 120, "duration_s": 600, "exempt": []string{"x"}},
+		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"/api/auth"}},
+		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/a?b"}},
 	} {
 		m := e.must(422, "PUT", "/api/settings/autoban", bad)
 		if zsField(m) != "autoban" {
@@ -148,7 +151,8 @@ func TestSecAutoBanSettings(t *testing.T) {
 		t.Fatalf("codes: %v", c)
 	}
 	got := autoban.Load(context.Background(), e.s.Store)
-	if got.Threshold != 5 || got.PermanentAfter != 3 || len(got.Exempt) != 1 || got.Exempt[0] != "10.0.0.1/32" {
+	if got.Threshold != 5 || got.PermanentAfter != 3 || len(got.Exempt) != 1 || got.Exempt[0] != "10.0.0.1/32" ||
+		len(got.ScanExclude) != 1 || got.ScanExclude[0] != "app.example.com/api/auth/" {
 		t.Fatalf("stored: %+v", got)
 	}
 	m = e.must(200, "GET", "/api/settings/autoban", nil)

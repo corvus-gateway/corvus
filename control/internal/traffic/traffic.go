@@ -260,6 +260,10 @@ type Collector struct {
 	rulePos    int
 
 	counters map[string]*hostCounters // monotonic, for /metrics (counters.go)
+	// scanSkip (nil = none) reports whether a 4xx response on host (the proxy host's
+	// first domain) and path is left out of the per-IP scanner count; set by the
+	// automatic bans settings (SetScanSkip).
+	scanSkip func(host, path string) bool
 	evSeq    int64
 	ruleSeq  int64
 
@@ -507,8 +511,8 @@ func (c *Collector) Add(r *Record) {
 		}
 		if st != nil {
 			st.n++
-			if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" {
-				st.s4++ // scanner detection: challenge pages are not counted
+			if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
+				st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
 			}
 			st.host = r.H
 		}
@@ -954,6 +958,16 @@ func (c *Collector) EventCounts(since time.Time, kinds ...string) map[string]int
 		}
 	}
 	return out
+}
+
+// SetScanSkip sets which responses are left out of the per-IP 4xx count used to spot
+// scanners (IPCounts): f reports whether a request on host (the proxy host's first
+// domain, Record.H) and path (Record.U) is not counted; nil counts everything. It
+// applies to responses added from now on.
+func (c *Collector) SetScanSkip(f func(host, path string) bool) {
+	c.mu.Lock()
+	c.scanSkip = f
+	c.mu.Unlock()
 }
 
 // IPActivity is one client's recent request profile.

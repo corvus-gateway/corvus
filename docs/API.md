@@ -456,6 +456,7 @@ scanner 4xx responses or bad behaviour. The challenge page cannot be customized 
 | `duration_s`, `max_duration_s` | `900`, `604800` | First ban; doubles for each repeat offense up to the longest ban (at most 30 days) |
 | `permanent_after` | `0` | Ban permanently from this offense on (2–100, `0` = never) |
 | `include_scans`, `scan_threshold` | `false`, `200` | Also ban IPs with many 4xx responses (at least half of their requests) within the window |
+| `scan_exclude` | `[]` | Hosts (`app.example.com`) or path prefixes on a host (`app.example.com/api/auth/`) whose 4xx responses are not counted toward `include_scans` or the suspected scanner alert (at most 100) |
 | `exempt` | `[]` | CIDRs never banned automatically (loopback is always exempt) |
 | `bad_behaviour` | `false` | Ban on bad behaviour immediately (requires `enabled`) |
 | `bad_behaviour_codes` | `[400, 401, 403, 404, 405, 429, 444]` | Response status codes counted (400–599) |
@@ -467,6 +468,14 @@ requests a security rule allowed, challenge pages and the gateway's own endpoint
 access queue, challenge answers) are not counted. corvus-control then records the ban (source `auto`, reason like
 `bad behaviour: 12×404 on example.com in 60s`, audit action `ban.auto`) with the usual escalation;
 the first gateway-local ban lasts `duration_s`.
+
+`scan_exclude` is for clients that legitimately get many 4xx on one host or path, such as a mobile app
+retrying an expired token. The domain may be any domain of a proxy host (requests are matched by the
+proxy host that served them, under its first domain); the path is a plain prefix of the request path
+without the query string (`/api/auth/` matches `/api/auth/token`, `/api/auth` also matches `/api/authors`).
+Only the scanner count skips these responses: security detections, bad behaviour, rate limits and
+attack blocking still apply. Unlike an allow security rule, nothing else is turned off. Changes apply to
+responses from the next evaluation on (within seconds of saving); 4xx already counted stay in the window.
 
 **Lists** (`/api/ip-lists`) are referenced from security rules as `list:<id>`. Fields: `name`,
 `description`, `kind` (`ip`, default, or `user_agent`; cannot change while rules use the list),

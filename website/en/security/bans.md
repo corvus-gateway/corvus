@@ -21,6 +21,7 @@ ban and unban by hand. Bans apply to all proxy and redirection hosts, not to the
 | **Longest ban** | 7 days | … up to this (at most 30 days) |
 | **Permanent ban from offense** | 0 (never) | Ban permanently from the N-th offense |
 | **Also ban suspected scanners** | Off | Also ban IPs that get many 4xx responses in a short time (path scanning) |
+| **Hosts and paths left out of scanner detection** | – | 4xx responses on these hosts or path prefixes don't count toward the scanner check (see [below](#leave-hosts-or-paths-out-of-scanner-detection)) |
 | **Ban on bad behaviour immediately** | Off | The gateway counts error responses (e.g. 404) per IP **and site** and bans as soon as the threshold is reached, without waiting for the next check |
 | **Exempt networks** | – | IPs/CIDRs that are never banned automatically: office, monitoring, your own servers |
 
@@ -32,6 +33,33 @@ An exempt address or network inside a `/64` keeps that whole `/64` from being ba
 !!! warning "Shared IPs"
     Where many people share one public IP (company or mobile carrier NAT), they can be banned
     together. Don't set thresholds too low, and add known shared networks to **Exempt networks**.
+
+#### Leave hosts or paths out of scanner detection { #leave-hosts-or-paths-out-of-scanner-detection }
+
+Some clients get many 4xx responses without scanning anything: a mobile app that keeps retrying an
+expired token gets `401` from one API path, a status widget polls an endpoint that answers `404`
+until there is news. With **Also ban suspected scanners** on, their IPs can be banned, and
+**Exempt networks** don't help when they are phones on mobile networks.
+
+List those places under **Hosts and paths left out of scanner detection** (shown when **Also ban
+suspected scanners** is on), one per entry:
+
+- `app.example.com`: nothing on this proxy host counts toward the scanner check.
+- `app.example.com/api/auth/`: only requests whose path starts with `/api/auth/` are left out.
+
+The domain can be any domain of the proxy host. The path is a plain prefix of the request path
+without the query string, so `/api/auth` would also cover `/api/authors`; end it with `/` to stop at
+a path segment.
+
+Only the scanner count skips these responses (also for the
+[suspected scanner alert](../operations/alerts.md)). Attack-pattern blocking, security rules, rate
+limits, detections toward automatic bans and **Ban on bad behaviour immediately** still apply to
+them. That is the difference from an **Allow** [security rule](rules.md), which turns those off for
+the requests it matches: don't use an Allow rule just to stop scanner bans. If the same clients are
+banned by bad behaviour, raise its threshold or take `401` out of its status codes.
+
+A change applies to responses from a few seconds after saving; 4xx responses already counted stay in
+the window until it passes. To let a client that was already banned back in, **Unban** it.
 
 ### Manual bans
 

@@ -17,6 +17,8 @@ export const bansStrings: Record<BansKey, string> = {
   banIncludeScans: "スキャナーの疑いがある IP もブロック",
   banIncludeScansDesc: "短時間に大量の 4xx 応答を受けた IP（パススキャン）もブロックします。",
   banScanThreshold: "4xx 応答数",
+  banScanExclude: "スキャナー判定から除外するホスト・パス",
+  banScanExcludeHint: "これらのホスト（または指定したパスで始まるリクエスト）の 4xx 応答は、スキャナー疑いの判定とアラートに数えません。期限切れトークンで再試行するアプリなど、正常に 4xx を多く受けるところに使います。許可ルールと違い、攻撃ブロック・レート制限・セキュリティ検知・不正行為ブロックはそのまま適用されます。プロキシホストのドメインと、必要ならパスを入力します（例: app.example.com/api/auth/）。",
   banBadBehaviour: "不正な挙動を即時遮断",
   banBadBehaviourDesc: "ゲートウェイが IP・サイトごとにエラー応答（404 など）を数え、期間内に基準に達するとすぐに遮断します（次のチェックを待ちません）。このページの遮断時間・延長・例外ネットワークを使います。",
   banBbThreshold: "エラー応答数",
