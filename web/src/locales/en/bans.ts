@@ -18,7 +18,7 @@ export const bansStrings: Record<BansKey, string> = {
   banIncludeScansDesc: "Also bans IPs that receive many 4xx responses in a short time (path scanning).",
   banScanThreshold: "4xx responses",
   banScanExclude: "Hosts and paths left out of scanner detection",
-  banScanExcludeHint: "4xx responses on these hosts (or on paths starting with the given prefix) are not counted toward the suspected-scanner check and alert. Use it where clients legitimately get many 4xx, like an app retrying an expired token. Unlike an Allow rule, attack blocking, rate limits, security detections and bad behaviour still apply. Enter a proxy host domain, optionally followed by a path (e.g. app.example.com/api/auth/).",
+  banScanExcludeHint: "4xx responses on these hosts (or on paths starting with the given prefix) are not counted toward suspected scanners: neither for \"Also ban suspected scanners\" nor for the possible-scanner alert, which this list also applies to when automatic bans or scanner bans are off. Use it where clients legitimately get many 4xx, like an app retrying an expired token. Unlike an Allow rule, attack blocking, rate limits, security detections and bad behaviour still apply. Enter a proxy host domain (a subdomain covered by a wildcard domain works too), optionally followed by a decoded path without %-escapes (e.g. app.example.com/api/auth/).",
   banBadBehaviour: "Ban on bad behaviour immediately",
   banBadBehaviourDesc: "The gateway counts error responses (such as 404) per IP and site and bans the IP as soon as the threshold is reached within the window, without waiting for the next check. Uses the ban durations, escalation and exempt networks of this page.",
   banBbThreshold: "Error responses",

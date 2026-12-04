@@ -21,7 +21,8 @@ func TestNormalizeScanExclude(t *testing.T) {
 		t.Fatalf("nil → empty list: %v %v", got, err)
 	}
 	long := "/" + strings.Repeat("a", maxScanExcludePath)
-	for _, bad := range []string{"not a domain", "/api", "app.example.com/a b", "app.example.com/a?x=1", "app.example.com/a#x", "app.example.com" + long, "exa_mple.com"} {
+	for _, bad := range []string{"not a domain", "/api", "app.example.com/a b", "app.example.com/a?x=1", "app.example.com/a#x", "app.example.com" + long, "exa_mple.com",
+		"app.example.com/api%2Fauth", "app.example.com/caf%C3%A9", "app.example.com/50%"} { // logged paths are decoded
 		if _, err := normalizeScanExclude([]string{bad}); err == nil {
 			t.Errorf("%q: expected an error", bad)
 		}
@@ -48,11 +49,11 @@ func TestValidateScanExclude(t *testing.T) {
 }
 
 func TestScanMatcher(t *testing.T) {
-	if scanMatcher(nil, nil) != nil {
+	if scanMatcher(nil, hostNames{}) != nil {
 		t.Fatal("no entries → nil (count everything)")
 	}
 	m := scanMatcher([]string{"api.example.com/v1/token", "www.example.com", "static.example.net"},
-		primaryDomains([]store.ProxyHost{{Domains: []string{"app.example.com", "api.example.com"}}, {Domains: []string{"example.com", "www.example.com"}}, {}}))
+		loggedNames([]store.ProxyHost{{Domains: []string{"app.example.com", "api.example.com"}}, {Domains: []string{"example.com", "www.example.com"}}, {}}))
 	cases := []struct {
 		host, path string
 		want       bool
@@ -71,6 +72,75 @@ func TestScanMatcher(t *testing.T) {
 			t.Errorf("%s%s: %v, want %v", c.host, c.path, got, c.want)
 		}
 	}
+}
+
+// Subdomains covered by a host's wildcard domain are logged under that host's first
+// domain; the host is picked as nginx picks a server name (exact name, then the longest
+// matching wildcard, at any depth).
+func TestScanMatcherWildcard(t *testing.T) {
+	names := loggedNames([]store.ProxyHost{
+		{Domains: []string{"*.example.org"}},
+		{Domains: []string{"portal.example.org", "*.apps.example.org"}},
+		{Domains: []string{"exact.example.org"}},
+	})
+	for d, want := range map[string]string{
+		"api.example.org":      "*.example.org",
+		"a.b.example.org":      "*.example.org", // nginx's leading wildcard spans several labels
+		"web.apps.example.org": "portal.example.org",
+		"x.y.apps.example.org": "portal.example.org",
+		"exact.example.org":    "exact.example.org", // an exact name wins over a wildcard
+		"*.apps.example.org":   "portal.example.org",
+		"example.org":          "example.org", // "*.example.org" does not cover the bare domain
+		"api.example.net":      "api.example.net",
+		"notexample.org":       "notexample.org",
+	} {
+		if got := names.logged(d); got != want {
+			t.Errorf("%s: logged as %q, want %q", d, got, want)
+		}
+	}
+	m := scanMatcher([]string{"api.example.org/v1/token", "web.apps.example.org"}, names)
+	cases := []struct {
+		host, path string
+		want       bool
+	}{
+		{"*.example.org", "/v1/token/refresh", true},
+		{"*.example.org", "/v2/token", false},
+		{"portal.example.org", "/anything", true},
+		{"exact.example.org", "/v1/token", false},
+	}
+	for _, c := range cases {
+		if got := m(c.host, c.path); got != c.want {
+			t.Errorf("%s%s: %v, want %v", c.host, c.path, got, c.want)
+		}
+	}
+}
+
+// After a restart the stored exclusions are installed before any traffic is counted,
+// not only at the first evaluation.
+func TestInstallScanExclude(t *testing.T) {
+	_, tc, st := setup(t)
+	ctx := context.Background()
+	if err := st.SaveProxyHost(ctx, &store.ProxyHost{Domains: []string{"*.example.org"}, ForwardScheme: "http", ForwardHost: "app", ForwardPort: 80, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	set := DefaultSettings()
+	set.ScanExclude = []string{"api.example.org/v1/token"}
+	saveSettings(t, st, set)
+	InstallScanExclude(ctx, st, tc)
+	now := time.Now()
+	for i := 0; i < 10; i++ {
+		tc.Add(&traffic.Record{T: float64(now.Unix()), H: "*.example.org", U: "/v1/token", S: 401, IP: "198.51.100.40"})
+		tc.Add(&traffic.Record{T: float64(now.Unix()), H: "*.example.org", U: "/admin", S: 404, IP: "198.51.100.41"})
+	}
+	counts := tc.IPCounts(time.Hour, now)
+	if a := counts["198.51.100.40"]; a.Requests != 10 || a.S4xx != 0 {
+		t.Fatalf("excluded responses counted: %+v", a)
+	}
+	if a := counts["198.51.100.41"]; a.S4xx != 10 {
+		t.Fatalf("other responses not counted: %+v", a)
+	}
+	InstallScanExclude(ctx, nil, tc) // no store: a no-op
+	InstallScanExclude(ctx, st, nil)
 }
 
 // Issue #555: an app retrying an expired token on one path is not banned as a scanner,

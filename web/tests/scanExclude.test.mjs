@@ -16,7 +16,7 @@ describe("normalizeScanExclude", () => {
   });
   it("rejects what the server rejects", () => {
     for (const bad of ["", "  ", "/api/auth", "not a domain", "exa_mple.com", "app.example.com/a b", "app.example.com/a?x=1",
-      "app.example.com/a#top", "app.example.com/" + "a".repeat(200), "-bad.example.com"]) {
+      "app.example.com/a#top", "app.example.com/api%2Fauth", "app.example.com/caf%C3%A9", "app.example.com/50%", "app.example.com/" + "a".repeat(200), "-bad.example.com"]) {
       assert.equal(normalizeScanExclude(bad), null, bad);
       assert.equal(isScanExclude(bad), false, bad);
     }

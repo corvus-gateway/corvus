@@ -15,8 +15,9 @@ export function normalizeScanExclude(raw: string): string | null {
   let p = i < 0 ? "" : e.slice(i);
   if (d.length > 253 || !domain.test(d)) return null;
   if (p === "/") p = "";
+  // logged paths are decoded, so a percent-encoded prefix could never match
   // eslint-disable-next-line no-control-regex
-  if (p.length > 200 || /[\x00-\x20\x7f?#]/.test(p)) return null;
+  if (p.length > 200 || /[\x00-\x20\x7f?#%]/.test(p)) return null;
   return d + p;
 }
 

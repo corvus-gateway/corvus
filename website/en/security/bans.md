@@ -41,15 +41,18 @@ expired token gets `401` from one API path, a status widget polls an endpoint th
 until there is news. With **Also ban suspected scanners** on, their IPs can be banned, and
 **Exempt networks** don't help when they are phones on mobile networks.
 
-List those places under **Hosts and paths left out of scanner detection** (shown when **Also ban
-suspected scanners** is on), one per entry:
+List those places under **Hosts and paths left out of scanner detection**, one per entry. The field
+is there even with automatic bans or **Also ban suspected scanners** off, because the list also keeps
+the possible-scanner alert quiet:
 
 - `app.example.com`: nothing on this proxy host counts toward the scanner check.
 - `app.example.com/api/auth/`: only requests whose path starts with `/api/auth/` are left out.
 
-The domain can be any domain of the proxy host. The path is a plain prefix of the request path
+The domain can be any domain of the proxy host, or a subdomain covered by its wildcard domain
+(`api.example.org` on a host with `*.example.org`). The path is a plain prefix of the request path
 without the query string, so `/api/auth` would also cover `/api/authors`; end it with `/` to stop at
-a path segment.
+a path segment. Write the path decoded (`/café/`, not `/caf%C3%A9/`): request paths are compared
+after decoding, so entries with `%` are refused.
 
 Only the scanner count skips these responses (also for the
 [suspected scanner alert](../operations/alerts.md)). Attack-pattern blocking, security rules, rate

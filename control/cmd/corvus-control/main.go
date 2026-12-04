@@ -390,6 +390,9 @@ func run() error {
 
 	tc := traffic.New()
 	tc.MaskIPs = func() bool { n, _ := st.Network(context.Background()); return n.MaskIPs }
+	// Hosts and paths left out of the scanner count, in place before the collector reads
+	// any request (the automatic bans service keeps them up to date afterwards).
+	autoban.InstallScanExclude(ctx, st, tc)
 
 	// Traffic history: statistics/events survive restarts; request logs are archived
 	// per day (compressed) with retention by age and total size. Restored before the

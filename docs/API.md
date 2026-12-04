@@ -470,12 +470,15 @@ access queue, challenge answers) are not counted. corvus-control then records th
 the first gateway-local ban lasts `duration_s`.
 
 `scan_exclude` is for clients that legitimately get many 4xx on one host or path, such as a mobile app
-retrying an expired token. The domain may be any domain of a proxy host (requests are matched by the
-proxy host that served them, under its first domain); the path is a plain prefix of the request path
-without the query string (`/api/auth/` matches `/api/auth/token`, `/api/auth` also matches `/api/authors`).
+retrying an expired token. The domain may be any domain of a proxy host, or a subdomain covered by a
+host's wildcard domain (requests are matched by the proxy host that served them, under its first domain;
+the host is picked as nginx picks a server name); the path is a plain prefix of the decoded request path
+without the query string (`/api/auth/` matches `/api/auth/token`, `/api/auth` also matches `/api/authors`),
+so entries with `%` are rejected.
 Only the scanner count skips these responses: security detections, bad behaviour, rate limits and
 attack blocking still apply. Unlike an allow security rule, nothing else is turned off. Changes apply to
-responses from the next evaluation on (within seconds of saving); 4xx already counted stay in the window.
+responses from the next evaluation on (within seconds of saving) and are in place from startup after a
+restart; 4xx already counted stay in the window.
 
 **Lists** (`/api/ip-lists`) are referenced from security rules as `list:<id>`. Fields: `name`,
 `description`, `kind` (`ip`, default, or `user_agent`; cannot change while rules use the list),

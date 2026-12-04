@@ -99,15 +99,9 @@ export default function Bans() {
                       </div>
                       <SwitchRow label={t("banIncludeScans")} description={t("banIncludeScansDesc")} checked={s.include_scans} onChange={(v) => setS({ ...s, include_scans: v })} />
                       {s.include_scans && (
-                        <>
-                          <div className="sm:w-1/3">
-                            <IdField label={t("banScanThreshold")}>{(id) => <NumberInput id={id} min={20} max={100000} value={s.scan_threshold} onChange={(v) => setS({ ...s, scan_threshold: v })} />}</IdField>
-                          </div>
-                          <Field label={t("banScanExclude")} hint={t("banScanExcludeHint")}>
-                            <TagInput label={t("banScanExclude")} value={s.scan_exclude ?? []} validate={isScanExclude}
-                              onChange={(v) => setS({ ...s, scan_exclude: [...new Set(v.map((x) => normalizeScanExclude(x) ?? x.trim()))] })} placeholder="app.example.com/api/auth/" />
-                          </Field>
-                        </>
+                        <div className="sm:w-1/3">
+                          <IdField label={t("banScanThreshold")}>{(id) => <NumberInput id={id} min={20} max={100000} value={s.scan_threshold} onChange={(v) => setS({ ...s, scan_threshold: v })} />}</IdField>
+                        </div>
                       )}
                       <SwitchRow label={t("banBadBehaviour")} description={t("banBadBehaviourDesc")} checked={!!s.bad_behaviour} onChange={(v) => setS({ ...s, bad_behaviour: v })} />
                       {s.bad_behaviour && (
@@ -126,6 +120,11 @@ export default function Bans() {
                       <Callout tone="warn">{t("banNatWarn")}</Callout>
                     </>
                   )}
+                  {/* also quiets the "possible scanner" alert, so shown with automatic bans or scanner bans off */}
+                  <Field label={t("banScanExclude")} hint={t("banScanExcludeHint")} error={s.enabled ? undefined : fieldErr(saveSettings.error, "autoban")}>
+                    <TagInput label={t("banScanExclude")} value={s.scan_exclude ?? []} validate={isScanExclude}
+                      onChange={(v) => setS({ ...s, scan_exclude: [...new Set(v.map((x) => normalizeScanExclude(x) ?? x.trim()))] })} placeholder="app.example.com/api/auth/" />
+                  </Field>
                   {saveSettings.error != null && !fieldErr(saveSettings.error, "autoban") && <ErrorBox error={saveSettings.error} />}
                   {can && <div className="flex justify-end"><Button type="submit" variant="primary" loading={saveSettings.busy} disabled={!dirty}><Save className="h-4 w-4" />{t("save")}</Button></div>}
                 </>

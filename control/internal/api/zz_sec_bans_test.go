@@ -128,6 +128,7 @@ func TestSecAutoBanSettings(t *testing.T) {
 		{"threshold": 5, "window_s": 120, "duration_s": 600, "exempt": []string{"x"}},
 		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"/api/auth"}},
 		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/a?b"}},
+		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/api%2Fauth"}},
 	} {
 		m := e.must(422, "PUT", "/api/settings/autoban", bad)
 		if zsField(m) != "autoban" {
