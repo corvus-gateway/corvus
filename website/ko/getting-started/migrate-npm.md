@@ -117,6 +117,10 @@ NPM의 `./data`, `./letsencrypt` 볼륨의 호스트 경로를 사용하세요. 
   합니다([스트림](../proxy/streams.md) 참고).
 - **업로드:** 가져온 프록시 호스트는 NPM과 같이 **최대 업로드 크기**가 2000 MB가 됩니다. 고급
   설정에서 `client_max_body_size`를 직접 지정한 호스트는 그 값을 그대로 씁니다.
+- **직접 만든 location:** NPM에서는 호스트 고급 설정에 넣은 location(직접 만든 `location /` 포함)에
+  그 호스트의 접근 목록이 적용되지 않았습니다. Corvus에서는 호스트의 비밀번호 보호, Rate Limit, 접속
+  대기열이 이 location에도 적용됩니다([프록시 호스트](../proxy/proxy-hosts.md)의 고급 nginx 설정
+  참고). 열어 두어야 하는 location에는 `auth_basic off;`를 넣으세요.
 - **액세스 로그:** NPM은 프록시 호스트마다 액세스 로그를 남깁니다. Corvus에서는 **데이터 보관 →
   요청 로그 저장 → 모든 요청**으로 둔 요청 로그가 이에 해당합니다(기본값인 *주요 요청만*은 오류, 차단,
   보안 이벤트만 남깁니다). 통계가 필요하면 nginx combined 형식으로 내보내 GoAccess로 분석하세요

@@ -108,7 +108,7 @@ export const en: Record<keyof typeof ko, string> = {
   bodyInspection: "Request body inspection", bodyInspectionDesc: "Inspects JSON, form and multipart request bodies for known exploit payloads (React2Shell, PHP object injection, prototype pollution …). Uploaded file contents are not inspected; requests matched by an allow rule are skipped.", bodyOff: "Off", bodyLog: "Log only", bodyBlock: "Block", bodyMaxKb: "Inspection size limit (KiB)", bodyMaxKbHint: "Larger bodies are passed through and logged as not inspected.", bodyEventPrefix: "Body inspection",
   secWaitroom: "Access queue", waitroom: "Access queue", noneNoWaiting: "Disabled", waitroomPath: "Protected path",
   waitroomPathHint: "Every request under this path (pages, assets, API) requires an admission ticket.",
-  secAdvanced: "Advanced", advanced: "Advanced nginx config", advancedHint: "Inserted verbatim inside the server block. Defining `location / {}` replaces the default location.",
+  secAdvanced: "Advanced", advanced: "Advanced nginx config", advancedHint: "Inserted verbatim inside the server block. Defining `location / {}` replaces the default location. The host's rate limit, password protection and access queue also apply to the locations defined here.",
   hostEnabledDesc: "When off, the configuration is kept but excluded from the gateway.",
   // rooms
   roomsDesc: "During sudden surges, admit only up to your capacity and queue the rest in order.",

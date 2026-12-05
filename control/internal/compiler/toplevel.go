@@ -20,3 +20,14 @@ func topLevelDirective(cfg, name string) bool {
 		return nil
 	}) == errTopLevel
 }
+
+// hasOwnLocation reports whether an advanced configuration defines a location block (read
+// by the same tokenizer, so one in a comment or a string does not count).
+func hasOwnLocation(cfg string) bool {
+	return validate.AdvancedStatements(cfg, func(t []string, depth int, block bool) error {
+		if depth == 0 && block && t[0] == "location" {
+			return errTopLevel
+		}
+		return nil
+	}) == errTopLevel
+}

@@ -106,7 +106,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   bodyInspection: "リクエストボディ検査", bodyInspectionDesc: "JSON・フォーム・multipart のリクエストボディから既知の攻撃ペイロード（React2Shell、PHP オブジェクトインジェクション、プロトタイプ汚染など）を検査します。アップロードファイルの内容は検査せず、許可ルールに一致したリクエストはスキップされます。", bodyOff: "オフ", bodyLog: "記録のみ", bodyBlock: "ブロック", bodyMaxKb: "検査サイズ上限 (KiB)", bodyMaxKbHint: "上限を超えるボディは通過させ、未検査として記録します。", bodyEventPrefix: "ボディ検査",
   secWaitroom: "アクセスキュー", waitroom: "アクセスキュー", noneNoWaiting: "使用しない", waitroomPath: "保護対象パス",
   waitroomPathHint: "このパス配下のすべてのリクエスト（ページ、アセット、API）に入場チケットが必要になります。",
-  secAdvanced: "詳細設定", advanced: "nginx 詳細設定", advancedHint: "server ブロック内にそのまま挿入されます。`location / {}` を定義するとデフォルトの location が置き換えられます。",
+  secAdvanced: "詳細設定", advanced: "nginx 詳細設定", advancedHint: "server ブロック内にそのまま挿入されます。`location / {}` を定義するとデフォルトの location が置き換えられます。ホストのレート制限、パスワード保護、アクセスキューはここで定義した location にも適用されます。",
   hostEnabledDesc: "オフにすると、設定は保持されたままゲートウェイから除外されます。",
   // rooms
   roomsDesc: "アクセスが急増した際、定員の範囲内でのみ入場させ、残りは順番に待機させます。",

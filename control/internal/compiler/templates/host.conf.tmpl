@@ -22,6 +22,14 @@
         auth_basic_user_file {{.AccessFile}};
 {{- end}}
 {{- end -}}
+{{- define "open" -}}
+{{- if .ServerAuth}}
+        auth_basic off;
+{{- end}}
+{{- if .ServerQueue}}
+        access_by_lua_block { return }
+{{- end}}
+{{- end -}}
 {{- define "proxy" -}}
 {{- if .PageFile -}}
             # Static page (no backend): the same page for every path and method.
@@ -245,6 +253,43 @@ server {
     if ($corvus_https_redirect) { return 301 https://$host$request_uri; }
 {{- end}}
 {{- end}}
+{{- if and .OwnLocations (or .RateLimit .ServerAuth .ServerQueue)}}
+
+    # The advanced configuration defines locations of its own, which have none of the
+    # protections below: they apply at server level as well, to every location that does
+    # not set its own (the gateway's own locations opt out of Basic auth and the access
+    # queue).
+{{- with .RateLimit}}
+    limit_req zone=corvus_rl{{.ID}}{{if gt .Burst 0}} burst={{.Burst}} nodelay{{end}};
+{{- if not ($.OwnServer "limit_req_status")}}
+    limit_req_status {{.StatusCode}};
+{{- end}}
+{{- if and .DryRun (not ($.OwnServer "limit_req_dry_run"))}}
+    limit_req_dry_run on;
+{{- end}}
+{{- if gt .MaxConnections 0}}
+    limit_conn corvus_cl{{.ID}} {{.MaxConnections}};
+{{- if not ($.OwnServer "limit_conn_status")}}
+    limit_conn_status {{.StatusCode}};
+{{- end}}
+{{- if and .DryRun (not ($.OwnServer "limit_conn_dry_run"))}}
+    limit_conn_dry_run on;
+{{- end}}
+{{- end}}
+{{- end}}
+{{- if .ServerAuth}}
+{{- if not (.OwnServer "auth_basic")}}
+    auth_basic $corvus_auth;
+{{- end}}
+{{- if not (.OwnServer "auth_basic_user_file")}}
+    auth_basic_user_file {{.AccessFile}};
+{{- end}}
+{{- end}}
+{{- if .ServerQueue}}
+    set $corvus_room "{{.Room.Name}}";
+    access_by_lua_block { require("corvus.waitroom").access() }
+{{- end}}
+{{- end}}
 {{- if .RateLimit}}
 
     error_page {{.RateLimit.StatusCode}} = @corvus_limited;
@@ -270,6 +315,7 @@ server {
 {{- end}}
 
     location ^~ /.well-known/acme-challenge/ {
+{{- template "open" .}}
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_pass http://corvus_acme;
@@ -278,6 +324,7 @@ server {
     # Security-rule challenge answers (corvus/challenge.lua). Bans and block rules still
     # apply (server rewrite phase); POST only, small bodies, rate-limited per client IP.
     location = /__corvus/challenge/verify {
+{{- template "open" .}}
         client_max_body_size 4k;
         client_body_buffer_size 4k;
         limit_req zone=corvus_ch_client burst=20 nodelay;
@@ -292,6 +339,7 @@ server {
     # challenge still apply (server rewrite phase); sign-in attempts are rate-limited per
     # client here and per client and user by corvus-control.
     location = /__corvus/login {
+{{- template "open" .}}
 {{- if and .CertDir .SSLForced}}
         if ($corvus_https_redirect) { return 301 https://$host$request_uri; }
 {{- end}}
@@ -303,6 +351,7 @@ server {
         content_by_lua_block { require("corvus.rules").login_page({{.ID}}) }
     }
     location = /__corvus/logout {
+{{- template "open" .}}
         client_max_body_size 4k;
         client_body_buffer_size 4k;
         limit_req zone=corvus_ch_client burst=20 nodelay;
@@ -313,6 +362,7 @@ server {
     # Credential check for the login page: corvus-control's sign-in socket. Subrequests
     # only ("internal"); none of the visitor's headers are passed on.
     location = /__corvus/signin-check {
+{{- template "open" .}}
         internal;
         rewrite_by_lua_block { return }
         proxy_http_version 1.1;
@@ -331,6 +381,7 @@ server {
     # reachable by clients; the security rules already ran for this request.
 {{- range .ErrorCodes}}
     location @corvus_e{{.}} {
+{{- template "open" $}}
         rewrite_by_lua_block { return }
         content_by_lua_block { require("corvus.rules").upstream_error({{.}}) }
     }
@@ -351,12 +402,18 @@ server {
     # the site, plus a dedicated per-IP limit for the status API (F2).
     location ^~ /__corvus/wr/ {
 {{- template "guard" .}}
+{{- if .ServerQueue}}
+        access_by_lua_block { return }
+{{- end}}
         limit_req zone=corvus_wr_client burst=1000 nodelay;
         limit_req_status 429;
         content_by_lua_block { require("corvus.waitroom").endpoint() }
     }
     location ^~ /__corvus/wait/ {
 {{- template "guard" .}}
+{{- if .ServerQueue}}
+        access_by_lua_block { return }
+{{- end}}
         root {{.P.HTMLDir}};
         default_type text/html;
         charset utf-8;

@@ -8,6 +8,6 @@ export const locationsStrings: Record<LocationsKey, string> = {
   addLocation: "ロケーションを追加",
   locPath: "パス",
   locForwardPath: "転送パス",
-  locForwardPathHint: "任意。一致したパスをこのパスに置き換えて転送します(例: /api → /v2/)。",
+  locForwardPathHint: "任意。一致したパスをこのパスに置き換えて転送します(例: /api/ → /v2/)。両方を / で終えるか、どちらも / なしにします。",
   locAdvanced: "詳細設定(ディレクティブのみ、管理者のみ)",
 };

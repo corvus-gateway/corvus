@@ -202,6 +202,7 @@ type hostView struct {
 	RoomEndpoints   *store.Waitroom
 	CertDir         string
 	HasRootLocation bool
+	OwnLocations    bool   // the advanced configuration defines locations of its own
 	Upstream        string // forward host address (see upstreamAddr)
 	Host            target // the host's forward host
 	Root            target // what `location /` (and the access queue location) proxies to
@@ -220,6 +221,23 @@ type hostView struct {
 	ServesPage      bool   // the host serves a static page (Root.PageFile), no forward host
 	P               Paths
 }
+
+// ServerAuth and ServerQueue report whether Basic auth and an access queue on "/" apply
+// at server level: the advanced configuration defines locations of its own, which have
+// no guard (its "location /" replaces the generated one, and a regular-expression
+// location such as "location ~ ." takes requests over from it), so the protections the
+// host has must not silently stop there. The gateway's own locations (ACME, challenge,
+// login page, error pages, waiting room) then opt out; the generated and custom
+// locations keep their own guard, which replaces the server-level one.
+func (v hostView) ServerAuth() bool { return v.OwnLocations && v.AccessFile != "" }
+func (v hostView) ServerQueue() bool {
+	return v.OwnLocations && v.Room != nil && v.WaitroomPath == "/"
+}
+
+// OwnServer reports whether the host's advanced configuration sets a directive at server
+// level itself: a server-level protection leaves it to the operator (nginx rejects a
+// second one in the same block).
+func (v hostView) OwnServer(name string) bool { return topLevelDirective(v.AdvancedConfig, name) }
 
 // target is an upstream block and how a location proxies to it: the host's forward
 // host or a custom location.
@@ -365,11 +383,17 @@ func (t target) TimeoutS() int {
 	return 0
 }
 
-// OwnReadTimeout and OwnSendTimeout report whether the location advanced configuration
-// sets the timeout itself: nginx rejects a second one in the same block ("directive is
-// duplicate"), so the generated one is left out.
-func (t target) OwnReadTimeout() bool { return topLevelDirective(t.Advanced, "proxy_read_timeout") }
-func (t target) OwnSendTimeout() bool { return topLevelDirective(t.Advanced, "proxy_send_timeout") }
+// OwnReadTimeout and OwnSendTimeout report whether the location's or the host's advanced
+// configuration sets the timeout itself, so the generated one is left out: in the same
+// block nginx rejects a second one ("directive is duplicate"), and a generated one in the
+// location would silently override the host's server-level value (the operator's value
+// wins, as with proxy_connect_timeout, client_max_body_size and gzip).
+func (t target) OwnReadTimeout() bool {
+	return topLevelDirective(t.Advanced, "proxy_read_timeout") || topLevelDirective(t.HostAdvanced, "proxy_read_timeout")
+}
+func (t target) OwnSendTimeout() bool {
+	return topLevelDirective(t.Advanced, "proxy_send_timeout") || topLevelDirective(t.HostAdvanced, "proxy_send_timeout")
+}
 
 // poolConnectTimeout is the connect timeout towards a backend pool: a backend that does
 // not answer (rather than refusing the connection) delays the request only this long
@@ -693,7 +717,8 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 		if err := validate.ProxyHost(&hc); err != nil {
 			return fmt.Errorf("proxy host %d: %w", h.ID, err)
 		}
-		v := hostView{ProxyHost: hc, P: c.P, HasRootLocation: validate.HasRootLocation(hc.AdvancedConfig)}
+		v := hostView{ProxyHost: hc, P: c.P, HasRootLocation: validate.HasRootLocation(hc.AdvancedConfig),
+			OwnLocations: hasOwnLocation(hc.AdvancedConfig)}
 		// only a server-level access_log replaces the inherited one; one inside a location
 		// (e.g. "location /health { access_log off; }") or in a comment does not
 		v.OwnAccessLog = topLevelDirective(hc.AdvancedConfig, "access_log")

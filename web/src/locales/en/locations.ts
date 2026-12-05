@@ -8,6 +8,6 @@ export const locationsStrings: Record<LocationsKey, string> = {
   addLocation: "Add location",
   locPath: "Path",
   locForwardPath: "Forward path",
-  locForwardPathHint: "Optional. Replaces the matched path when forwarding (e.g. /api → /v2/).",
+  locForwardPathHint: "Optional. Replaces the matched path when forwarding (e.g. /api/ → /v2/). End both with / or neither.",
   locAdvanced: "Advanced config (directives only, administrators)",
 };

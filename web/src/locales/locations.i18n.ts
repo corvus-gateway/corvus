@@ -7,7 +7,7 @@ export const koLocations = {
   addLocation: "위치 추가",
   locPath: "경로",
   locForwardPath: "전달 경로",
-  locForwardPathHint: "선택 사항. 일치한 경로를 이 경로로 바꿔 전달합니다(예: /api → /v2/).",
+  locForwardPathHint: "선택 사항. 일치한 경로를 이 경로로 바꿔 전달합니다(예: /api/ → /v2/). 두 경로 모두 /로 끝내거나 둘 다 / 없이 적으세요.",
   locAdvanced: "고급 설정(지시어만, 관리자 전용)",
 };
 

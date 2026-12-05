@@ -105,7 +105,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   bodyInspection: "Inspection du corps des requêtes", bodyInspectionDesc: "Analyse les corps JSON, formulaire et multipart à la recherche de charges d'exploitation connues (React2Shell, injection d'objets PHP, pollution de prototype…). Le contenu des fichiers envoyés n'est pas analysé ; les requêtes autorisées par une règle sont ignorées.", bodyOff: "Désactivée", bodyLog: "Journaliser uniquement", bodyBlock: "Bloquer", bodyMaxKb: "Taille maximale inspectée (Kio)", bodyMaxKbHint: "Les corps plus volumineux sont transmis et journalisés comme non inspectés.", bodyEventPrefix: "Inspection du corps",
   secWaitroom: "File d'accès", waitroom: "File d'accès", noneNoWaiting: "Désactivée", waitroomPath: "Chemin protégé",
   waitroomPathHint: "Toute requête sous ce chemin (pages, ressources, API) nécessite un ticket d'admission.",
-  secAdvanced: "Avancé", advanced: "Configuration nginx avancée", advancedHint: "Inséré tel quel dans le bloc server. Définir `location / {}` remplace la location par défaut.",
+  secAdvanced: "Avancé", advanced: "Configuration nginx avancée", advancedHint: "Inséré tel quel dans le bloc server. Définir `location / {}` remplace la location par défaut. La limitation de débit, la protection par mot de passe et la file d'accès de l'hôte s'appliquent aussi aux locations définies ici.",
   hostEnabledDesc: "Lorsque désactivé, la configuration est conservée mais exclue de la passerelle.",
   // rooms
   roomsDesc: "Lors de pics soudains, n'admettez que le nombre de visiteurs correspondant à votre capacité et placez les autres en file dans l'ordre d'arrivée.",

@@ -13,9 +13,9 @@ Open a proxy host and expand **Custom locations** in the form, then click **Add 
 
 | Field | Meaning |
 |---|---|
-| **Path** | Path prefix, e.g. `/api`. Requests to `/api` and everything below it use this location |
+| **Path** | Path prefix, e.g. `/api/`. Requests to `/api/` and everything below it use this location, and a request for `/api` is redirected to `/api/`. Without the trailing slash, `/api` is a plain prefix: it also matches `/apiary` and `/api-docs` |
 | **Scheme / Host / IP / Port** | The service that receives these requests |
-| **Forward path** | Optional. Replaces the matched prefix: with path `/api` and forward path `/v2/`, `/api/orders` is sent as `/v2/orders` |
+| **Forward path** | Optional. Replaces the matched prefix exactly as written: with path `/api/` and forward path `/v2/`, `/api/orders` is sent as `/v2/orders`. End both with `/` or neither (`/api` and `/v2`): path `/api` with forward path `/v2/` sends `/v2//orders` |
 | **Advanced config** | Optional nginx directives for this location only (administrators). Operators can't set, change or clear it, nor remove or move a location that has one |
 
 ## Good to know

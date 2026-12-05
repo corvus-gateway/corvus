@@ -8,6 +8,6 @@ export const locationsStrings: Record<LocationsKey, string> = {
   addLocation: "添加位置",
   locPath: "路径",
   locForwardPath: "转发路径",
-  locForwardPathHint: "可选。转发时用此路径替换匹配的路径(例如 /api → /v2/)。",
+  locForwardPathHint: "可选。转发时用此路径替换匹配的路径(例如 /api/ → /v2/)。两者要么都以 / 结尾，要么都不以 / 结尾。",
   locAdvanced: "高级配置(仅指令,限管理员)",
 };

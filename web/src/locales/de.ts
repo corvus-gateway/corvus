@@ -105,7 +105,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   bodyInspection: "Prüfung des Anfrage-Bodys", bodyInspectionDesc: "Prüft JSON-, Formular- und Multipart-Bodys auf bekannte Exploit-Payloads (React2Shell, PHP-Objektinjektion, Prototype Pollution …). Hochgeladene Dateiinhalte werden nicht geprüft; durch eine Erlauben-Regel zugelassene Anfragen werden übersprungen.", bodyOff: "Aus", bodyLog: "Nur protokollieren", bodyBlock: "Blockieren", bodyMaxKb: "Prüfgrenze (KiB)", bodyMaxKbHint: "Größere Bodys werden durchgelassen und als nicht geprüft protokolliert.", bodyEventPrefix: "Body-Prüfung",
   secWaitroom: "Zugriffswarteschlange", waitroom: "Zugriffswarteschlange", noneNoWaiting: "Deaktiviert", waitroomPath: "Geschützter Pfad",
   waitroomPathHint: "Jede Anfrage unterhalb dieses Pfads (Seiten, Assets, API) erfordert ein Einlassticket.",
-  secAdvanced: "Erweitert", advanced: "Erweiterte nginx-Konfiguration", advancedHint: "Wird unverändert in den server-Block eingefügt. Eine Definition von `location / {}` ersetzt die Standard-Location.",
+  secAdvanced: "Erweitert", advanced: "Erweiterte nginx-Konfiguration", advancedHint: "Wird unverändert in den server-Block eingefügt. Eine Definition von `location / {}` ersetzt die Standard-Location. Ratenbegrenzung, Passwortschutz und Zugriffswarteschlange des Hosts gelten auch für die hier definierten Locations.",
   hostEnabledDesc: "Wenn deaktiviert, bleibt die Konfiguration erhalten, wird aber nicht auf dem Gateway verwendet.",
   // rooms
   roomsDesc: "Bei plötzlichen Lastspitzen nur bis zur Kapazität einlassen und alle weiteren Besucher der Reihe nach einreihen.",

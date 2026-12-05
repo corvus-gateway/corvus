@@ -33,7 +33,7 @@ export function LocationsFields({ value, onChange, error, isAdmin, can, tls }: {
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <IdField label={t("locPath")} required error={err(i, "path")}>
-                    {(id) => <Input id={id} className="font-mono" value={l.path} onChange={(e) => setAt(i, { path: e.target.value })} placeholder="/api" invalid={!!err(i, "path")} />}
+                    {(id) => <Input id={id} className="font-mono" value={l.path} onChange={(e) => setAt(i, { path: e.target.value })} placeholder="/api/" invalid={!!err(i, "path")} />}
                   </IdField>
                 </div>
                 <IconButton label={t("remove")} className="mt-6" onClick={() => onChange(value.filter((_, j) => j !== i))}><X className="h-4 w-4" /></IconButton>

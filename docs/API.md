@@ -242,22 +242,32 @@ characters; it is not used by the gateway configuration.
 | `upstream_timeout_s` | `null` | Upstream read and send timeout in seconds (1–86400); `null` = 60 s (1 h for WebSocket hosts) |
 | `gzip` | `true` | Compress text responses (HTML, CSS, JS, JSON, XML, SVG; ≥ 1 KB). Responses the upstream already compressed pass unchanged |
 
-An advanced configuration that sets `client_max_body_size` or `gzip` itself keeps its own value.
+An advanced configuration that sets `client_max_body_size`, `gzip`, `proxy_read_timeout` or
+`proxy_send_timeout` itself keeps its own value (also over `upstream_timeout_s` and the WebSocket
+default).
+
+When `advanced_config` defines locations of its own, the host's rate limit, Basic auth
+(`access_list_id`/`basic_auth`) and an access queue on `/` also apply at server level, so they cover
+every location in `advanced_config` (its own `location /` replaces the generated one, and a
+regular-expression location takes requests over from it). A location there that sets its own
+`auth_basic`, `limit_req` or `limit_conn` (for example `auth_basic off;`) keeps its own, and a
+directive `advanced_config` already sets at server level is not added twice. The certificate
+validation path then also counts towards the rate limit.
 
 `locations` (custom locations, at most 50) route a path prefix to its own upstream:
 
 ```json
 "locations": [
-  {"path": "/api", "forward_scheme": "http", "forward_host": "api", "forward_port": 8080,
+  {"path": "/api/", "forward_scheme": "http", "forward_host": "api", "forward_port": 8080,
    "forward_path": "/v2/", "advanced_config": ""}
 ]
 ```
 
 | Field | Meaning |
 |---|---|
-| `path` | Path prefix (`/` followed by letters, digits, `._~/-`); `/__corvus` and `/.well-known/acme-challenge` are reserved. `/` replaces the host's forward target |
+| `path` | Path prefix (`/` followed by letters, digits, `._~/-`); `/__corvus` and `/.well-known/acme-challenge` are reserved. `/` replaces the host's forward target. A plain prefix: `/api` also matches `/apiary`; `/api/` matches only that folder (a request for `/api` is redirected to `/api/`) |
 | `forward_scheme`, `forward_host`, `forward_port` | Upstream of the location (default scheme `http`) |
-| `forward_path` | Optional; replaces the matched prefix (`/api/x` → `/v2/x` with `/v2/`). Not allowed for `/` |
+| `forward_path` | Optional; replaces the matched prefix exactly as written, so end both with `/` or neither: path `/api/` with `/v2/` sends `/api/x` as `/v2/x` (path `/api` with `/v2/` would send `/v2//x`). Not allowed for `/` |
 | `advanced_config` | Optional nginx directives inside the location (same restrictions as the host's `advanced_config`, no nested `location`); administrators only: operators can neither set, change nor clear it, nor remove or move a location that has one |
 
 A location keeps the host's protections: security rules, bans, exploit and body inspection,

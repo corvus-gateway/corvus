@@ -106,7 +106,7 @@ export const ko = {
   bodyInspection: "요청 본문 검사", bodyInspectionDesc: "JSON·폼·multipart 요청 본문에서 알려진 공격 페이로드(React2Shell, PHP 객체 주입, 프로토타입 오염 등)를 검사합니다. 업로드 파일 내용은 검사하지 않으며, 허용 규칙에 해당하는 요청은 건너뜁니다.", bodyOff: "끄기", bodyLog: "기록만", bodyBlock: "차단", bodyMaxKb: "검사 크기 한도(KiB)", bodyMaxKbHint: "이보다 큰 본문은 통과시키고 \"미검사\"로 기록합니다.", bodyEventPrefix: "본문 검사",
   secWaitroom: "접속 대기열", waitroom: "접속 대기열", noneNoWaiting: "사용 안 함", waitroomPath: "접속 대기열 적용 경로",
   waitroomPathHint: "이 경로 아래 모든 요청(페이지·이미지·API)이 입장권을 요구합니다.",
-  secAdvanced: "고급", advanced: "고급 nginx 설정", advancedHint: "server 블록 안에 그대로 삽입됩니다. `location / {}`를 정의하면 기본 location을 대체합니다.",
+  secAdvanced: "고급", advanced: "고급 nginx 설정", advancedHint: "server 블록 안에 그대로 삽입됩니다. `location / {}`를 정의하면 기본 location을 대체합니다. 호스트의 Rate Limit, 비밀번호 보호, 접속 대기열은 여기서 정의한 location에도 적용됩니다.",
   hostEnabledDesc: "끄면 설정은 보존되지만 게이트웨이에서 제외됩니다.",
   // rooms
   roomsDesc: "순간적으로 트래픽이 몰릴 때 정원만큼만 입장시키고 나머지는 순서대로 대기시킵니다.",

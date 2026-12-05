@@ -117,6 +117,10 @@ Imported items are deployed right away.
   (see [Streams](../proxy/streams.md)).
 - **Uploads:** imported proxy hosts get a 2000 MB **Max upload size**, like NPM, unless their
   advanced configuration sets `client_max_body_size` itself.
+- **Own locations:** in NPM, the locations in a host's advanced configuration (including its own
+  `location /`) did not get its access list. In Corvus the host's password protection, rate limit and
+  access queue also apply to them (see the advanced nginx config in
+  [Proxy hosts](../proxy/proxy-hosts.md)); write `auth_basic off;` in a location that must stay open.
 - **Access logs:** NPM writes an access log for every proxy host. In Corvus this is the request log
   with **Data retention → Request log → All requests** (the default, *Notable requests*, keeps only
   errors, blocks and security events). For statistics, export it in nginx's combined format for

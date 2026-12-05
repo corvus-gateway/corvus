@@ -8,6 +8,6 @@ export const locationsStrings: Record<LocationsKey, string> = {
   addLocation: "Добавить путь",
   locPath: "Путь",
   locForwardPath: "Путь назначения",
-  locForwardPathHint: "Необязательно. Заменяет совпавший путь при перенаправлении (например, /api → /v2/).",
+  locForwardPathHint: "Необязательно. Заменяет совпавший путь при перенаправлении (например, /api/ → /v2/). Завершайте оба пути символом / или ни один.",
   locAdvanced: "Расширенная конфигурация (только директивы, для администраторов)",
 };

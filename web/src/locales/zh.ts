@@ -106,7 +106,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   bodyInspection: "请求体检测", bodyInspectionDesc: "检测 JSON、表单和 multipart 请求体中的已知攻击载荷（React2Shell、PHP 对象注入、原型污染等）。不检测上传文件内容；被允许规则放行的请求将跳过检测。", bodyOff: "关闭", bodyLog: "仅记录", bodyBlock: "拦截", bodyMaxKb: "检测大小上限 (KiB)", bodyMaxKbHint: "超过上限的请求体将直接放行，并记录为未检测。", bodyEventPrefix: "请求体检测",
   secWaitroom: "访问排队", waitroom: "访问排队", noneNoWaiting: "未启用", waitroomPath: "受保护路径",
   waitroomPathHint: "该路径下的所有请求（页面、静态资源、API）都需要入场凭证。",
-  secAdvanced: "高级", advanced: "高级 nginx 配置", advancedHint: "将原样插入 server 块中。定义 `location / {}` 将替换默认 location。",
+  secAdvanced: "高级", advanced: "高级 nginx 配置", advancedHint: "将原样插入 server 块中。定义 `location / {}` 将替换默认 location。主机的速率限制、密码保护和访问排队也适用于此处定义的 location。",
   hostEnabledDesc: "关闭后保留配置，但不会应用到网关。",
   // rooms
   roomsDesc: "流量激增时仅按容量放行，其余访客按顺序排队。",

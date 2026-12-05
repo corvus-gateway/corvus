@@ -8,6 +8,6 @@ export const locationsStrings: Record<LocationsKey, string> = {
   addLocation: "Añadir ubicación",
   locPath: "Ruta",
   locForwardPath: "Ruta de destino",
-  locForwardPathHint: "Opcional. Reemplaza la ruta coincidente al reenviar (p. ej., /api → /v2/).",
+  locForwardPathHint: "Opcional. Reemplaza la ruta coincidente al reenviar (p. ej., /api/ → /v2/). Termine ambas con / o ninguna.",
   locAdvanced: "Configuración avanzada (solo directivas, administradores)",
 };

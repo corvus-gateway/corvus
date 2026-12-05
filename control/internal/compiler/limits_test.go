@@ -39,6 +39,10 @@ func TestRenderHostLimitsAndGzip(t *testing.T) {
 			{Path: "/", ForwardScheme: "http", ForwardHost: "web", ForwardPort: 82, AdvancedConfig: "proxy_send_timeout 5s;\nproxy_read_timeout 7s;"},
 			{Path: "/x", ForwardScheme: "http", ForwardHost: "x", ForwardPort: 83, AdvancedConfig: "# proxy_read_timeout 9s;"},
 		}}, // 7
+		// host advanced configuration with its own timeouts (long-lived WebSockets): the
+		// generated WebSocket default must not override them in any location
+		{Domains: []string{"wshost.example.com"}, Websocket: true, AdvancedConfig: "proxy_read_timeout 86400s;\nproxy_send_timeout 86400s;",
+			Locations: []store.Location{{Path: "/api", ForwardScheme: "http", ForwardHost: "api", ForwardPort: 81}}}, // 8
 	} {
 		h.ForwardHost, h.ForwardPort, h.Enabled = "app", 8080, true
 		if err := st.SaveProxyHost(ctx, h); err != nil {
@@ -84,6 +88,7 @@ func TestRenderHostLimitsAndGzip(t *testing.T) {
 		{"5", []string{"client_max_body_size 20m;", "gzip on;"}, []string{"client_max_body_size 5m", "gzip off"}},
 		{"6", []string{"proxy_read_timeout 7200s;", "proxy_send_timeout 7200s;"}, []string{"3600s"}},
 		{"7", []string{"proxy_read_timeout 600s;", "proxy_send_timeout 5s;", "proxy_read_timeout 7s;", "proxy_read_timeout 9s;"}, nil},
+		{"8", []string{"proxy_read_timeout 86400s;", "proxy_send_timeout 86400s;"}, []string{"3600s"}},
 	}
 	// one timeout of each kind per location: /api keeps its read timeout, "/" both, and a
 	// commented-out directive does not count
