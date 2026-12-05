@@ -241,6 +241,13 @@ local q_a = set_cookies().corvus_q_shop
 eq(q_a ~= nil and q_a:match("^v3%.%x+%.q%.shop%.") ~= nil, true, "queue cookie issued")
 eq(ngx.ctx.corvus_cookies[1]:find("; Secure; SameSite=None", 1, true) ~= nil, true, "https: Secure, SameSite=None")
 
+-- the cookie check sends the browser back to a path on this host only
+for _, target in ipairs({ "//evil.example/x", "/\\evil.example/x" }) do
+  request({ room = "shop", uri = "/evil.example/x", request_uri = target, accept = "text/html" })
+  wr.access()
+  eq(out.status .. " " .. tostring(out.redirect), "302 /", "first visit to " .. target .. ": redirected to /, not off the host")
+end
+
 request({ room = "shop", uri = "/api", method = "POST", scheme = "http" })
 wr.access()
 eq(out.status, 429, "first visit (API call): 429")

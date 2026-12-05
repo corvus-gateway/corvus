@@ -9,6 +9,7 @@
 
 local redis = require("resty.redis")
 local cjson = require("cjson.safe")
+local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
 local ipkey = require("corvus.ipkey")
 
@@ -526,7 +527,9 @@ function _M.access()
     issue_queue(room, new_sid())
     ngx.ctx.corvus_wr = "cookie-check"
     ngx.header["Cache-Control"] = "no-store"
-    if wants_html() then return ngx.redirect(ngx.var.request_uri, 302) end
+    -- back to the same path on this host only: a request target such as "//evil.com"
+    -- would otherwise be sent back as a Location to another site
+    if wants_html() then return ngx.redirect(challenge.safe_return(ngx.var.request_uri), 302) end
     ngx.header["Retry-After"] = "1"
     return send_json(WAIT_STATUS, { status = "retry", room = room.name, retry_after = 1 })
   end
