@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Cable, Cloud, Network as NetworkIcon, RefreshCw, Save } from "lucide-react";
 import { api, type NetworkSettings, type ProxyProtocolSettings } from "../api";
@@ -8,12 +8,14 @@ import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, ComingSoon, Skeleton } from "../components/ui/display";
 import { Field, IdField, Input, NumberInput, Select, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
 import { useResource } from "../hooks/useResource";
+import { keepEdit } from "../lib/formSync";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
 import { fmtDateTime } from "../lib/utils";
 
 const DEFAULT_HEADERS = ["X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "True-Client-IP"];
 const PP_DEFAULT: ProxyProtocolSettings = { enabled: false, http_port: 8080, https_port: 8443, trusted: [] };
+interface NetworkForm { proxies: string[]; header: string; custom: boolean; mask: boolean; allow: string[]; pp: ProxyProtocolSettings }
 
 export default function NetworkPage() {
   const { t, lang } = useI18n();
@@ -30,14 +32,26 @@ export default function NetworkPage() {
   const save = useSubmit();
   const cf = useSubmit();
 
+  // A reload (also after "Refresh list") replaces only the fields without unsaved edits.
+  const synced = useRef<NetworkForm | null>(null);
   useEffect(() => {
     if (!res.data) return;
-    setProxies(res.data.trusted_proxies ?? []);
-    setHeader(res.data.real_ip_header || "X-Forwarded-For");
-    setCustom(!!res.data.real_ip_header && !HEADERS.includes(res.data.real_ip_header));
-    setMask(!!res.data.mask_ips);
-    setAllow(res.data.admin_allow ?? []);
-    setPP(res.data.proxy_protocol ?? PP_DEFAULT);
+    const next: NetworkForm = {
+      proxies: res.data.trusted_proxies ?? [],
+      header: res.data.real_ip_header || "X-Forwarded-For",
+      custom: !!res.data.real_ip_header && !HEADERS.includes(res.data.real_ip_header),
+      mask: !!res.data.mask_ips,
+      allow: res.data.admin_allow ?? [],
+      pp: res.data.proxy_protocol ?? PP_DEFAULT,
+    };
+    const prev = synced.current ?? undefined;
+    setProxies((cur) => keepEdit(cur, prev?.proxies, next.proxies));
+    setHeader((cur) => keepEdit(cur, prev?.header, next.header));
+    setCustom((cur) => keepEdit(cur, prev?.custom, next.custom));
+    setMask((cur) => keepEdit(cur, prev?.mask, next.mask));
+    setAllow((cur) => keepEdit(cur, prev?.allow, next.allow));
+    setPP((cur) => keepEdit(cur, prev?.pp, next.pp));
+    synced.current = next;
   }, [res.data, HEADERS]);
 
   // Links such as /network#proxy-protocol (from the stream form) open at that card.
@@ -62,7 +76,8 @@ export default function NetworkPage() {
   const onSave = async () => {
     if (blocked) return;
     const r = await save.run(() => api.put("/api/settings/network", { trusted_proxies: proxies, real_ip_header: header, admin_allow: allow, ...(res.data && "mask_ips" in res.data ? { mask_ips: mask } : {}), ...(res.data?.proxy_protocol ? { proxy_protocol: pp } : {}) }), { success: t("savedDeployed") });
-    if (r !== undefined) { res.reload(); window.dispatchEvent(new Event("corvus:refresh")); }
+    // what was saved is no unsaved edit: the reload shows it as the server stored it (normalized)
+    if (r !== undefined) { synced.current = { proxies, header, custom, mask, allow, pp }; res.reload(); window.dispatchEvent(new Event("corvus:refresh")); }
   };
   const onRefresh = async () => {
     const r = await cf.run(() => api.post("/api/settings/network/cloudflare/refresh"), { success: t("cfRefreshed"), deployed: true });

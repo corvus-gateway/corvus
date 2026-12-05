@@ -9,7 +9,7 @@ import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, Segmented, Select, Textarea, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, Menu, RowMenu, Sheet } from "../components/ui/overlay";
+import { ConfirmDialog, Menu, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
@@ -46,6 +46,8 @@ export default function IpLists() {
   const [refreshing, setRefreshing] = useState<number | null>(null);
   const { busy, error, setError, run } = useSubmit();
   const ro = !can;
+  // only what the user typed counts: "Refresh now" rewrites the entries of a URL list
+  const dirty = useDirty(editing && !ro ? { ...editing.form, text: editing.form.source === "url" ? "" : editing.form.text } : null);
 
   const [sort, setSort] = useState<IpListSort | null>(null);
   const filtered = useMemo(() => {
@@ -179,8 +181,8 @@ export default function IpLists() {
         </>)}
       </Card>
 
-      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} title={ro ? t("viewIpList") : editing?.id ? t("editIpList") : t("addIpList")} description={feed ? t("listUrlHint") : isUa ? t("listUaItemsDesc") : t("ipListSheetDesc")}
-        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><Button onClick={() => setEditing(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={busy}>{t("saveAndDeploy")}</Button></>}>
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} dirty={dirty} title={ro ? t("viewIpList") : editing?.id ? t("editIpList") : t("addIpList")} description={feed ? t("listUrlHint") : isUa ? t("listUaItemsDesc") : t("ipListSheetDesc")}
+        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><SheetCancel /><Button type="submit" variant="primary" loading={busy}>{t("saveAndDeploy")}</Button></>}>
         {f && (<>
           {ro && <div className="px-6 pt-5"><Callout tone="neutral" icon={Eye}>{t("readOnlyNotice")}</Callout></div>}
           {editing?.preset && <div className="px-6 pt-5"><Callout tone="info" icon={Sparkles}>{t("listPresetNote")}</Callout></div>}

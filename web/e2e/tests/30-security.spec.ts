@@ -53,6 +53,18 @@ test("IP lists", async ({ page, a11y }) => {
   await menu.click();
   await snap(page, "ip-list-row-menu");
   await page.keyboard.press("Escape");
+
+  // Closing a changed form asks first, with Escape and with the Cancel button
+  const added = await openDialog(page, "Add IP list");
+  await added.getByLabel("IP / CIDR").fill("198.51.100.0/24\n192.0.2.0/24");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveAccessibleName(/Discard changes/);
+  await dialog(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(added.getByLabel("IP / CIDR")).toHaveValue("198.51.100.0/24\n192.0.2.0/24");
+  await added.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toHaveAccessibleName(/Discard changes/);
+  await dialog(page).getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("security rules: builder, template, keyboard reorder, events", async ({ page, a11y }) => {
@@ -434,6 +446,27 @@ test("network settings", async ({ page, a11y }) => {
   await page.getByRole("switch", { name: "Accept PROXY protocol" }).click();
 });
 
+test("network settings: refreshing the Cloudflare list keeps unsaved edits", async ({ page }) => {
+  // The refreshed list comes back with a new date, so the page data is loaded again. Answered
+  // here, without a download (the test server may have no internet access).
+  let refreshed = false;
+  await page.route("**/api/settings/network/cloudflare/refresh", async (r) => { refreshed = true; await r.fulfill({ json: { version: 1 } }); });
+  await page.route("**/api/settings/network", async (r) => {
+    if (!refreshed || r.request().method() !== "GET") return r.fallback();
+    const res = await r.fetch();
+    const body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, cloudflare: { ...body.cloudflare, updated_at: new Date().toISOString() } } });
+  });
+  await gotoPage(page, "/network", "Network");
+  await page.getByRole("textbox", { name: "Trusted proxy CIDRs" }).fill("192.0.2.0/24");
+  await page.getByRole("textbox", { name: "Trusted proxy CIDRs" }).press("Enter");
+  const reloaded = page.waitForResponse((r) => r.url().endsWith("/api/settings/network") && r.request().method() === "GET");
+  await page.getByRole("button", { name: "Refresh list" }).click();
+  await reloaded;
+  await expect(page.getByRole("button", { name: "Remove 192.0.2.0/24" }), "the unsaved trusted proxy is still there").toBeVisible();
+  await expect(page.getByRole("button", { name: "Save & deploy" }).first()).toBeEnabled();
+});
+
 test("block and error pages: editor, preview, unknown hosts", async ({ page, a11y }) => {
   await gotoPage(page, "/settings/pages", "Block & error pages");
   const html = page.getByRole("textbox", { name: "HTML" });
@@ -446,12 +479,28 @@ test("block and error pages: editor, preview, unknown hosts", async ({ page, a11
   await snap(page, "custom-pages");
   await page.getByRole("radio", { name: "Error page" }).click();
   await page.getByRole("radio", { name: "Block page" }).click();
+  // an unsaved edit is discarded by the reset, not left in the editor
+  await html.fill("<!doctype html><title>Unsaved edit</title>");
   await page.getByRole("button", { name: "Reset to default" }).click();
   await expect(dialog(page)).toHaveAccessibleName(/Restore the built-in page/);
   await dialog(page).getByRole("button").last().click();
   await expectToast(page, /Built-in page restored/);
+  await expect(page.getByRole("button", { name: "Reset to default" })).toHaveCount(0);
+  await expect(html).not.toHaveValue(/Unsaved edit/);
+  await expect(page.getByRole("button", { name: "Save & deploy" }).first()).toBeDisabled();
 
+  // an unsaved choice for unknown hosts stays while a page is saved (and reset) above it
   await page.getByLabel("Answer with").selectOption({ label: "Redirect to a URL" });
+  await page.getByRole("textbox").last().fill("https://www.example.com/");
+  await html.fill("<!doctype html><html lang=\"en\"><title>Blocked</title><h1>Blocked</h1></html>");
+  await page.getByRole("button", { name: "Save & deploy" }).first().click();
+  await expect(page.getByRole("button", { name: "Reset to default" })).toBeVisible();
+  await page.getByRole("button", { name: "Reset to default" }).click();
+  await dialog(page).getByRole("button").last().click();
+  await expect(page.getByRole("button", { name: "Reset to default" })).toHaveCount(0);
+  await expect(page.getByLabel("Answer with")).toHaveValue("redirect");
+  await expect(page.getByRole("textbox").last()).toHaveValue("https://www.example.com/");
+
   await snap(page, "unknown-hosts-redirect");
   await page.getByRole("textbox").last().fill("not a url");
   await page.getByRole("button", { name: "Save & deploy" }).last().click();
@@ -459,8 +508,7 @@ test("block and error pages: editor, preview, unknown hosts", async ({ page, a11
   await page.getByRole("textbox").last().fill("https://example.com/");
   const saveUnknown = page.getByRole("button", { name: "Save & deploy" }).last();
   // Saved and reloaded: the button is disabled again (nothing to save) and no longer busy. Waiting
-  // for "a toast" is not enough, because the "Built-in page restored" toast may still be on screen,
-  // and a choice made before the reload lands is reset by it.
+  // for "a toast" is not enough, because the "Built-in page restored" toast may still be on screen.
   const settled = () => saveUnknown.evaluate((b) => (b as HTMLButtonElement).disabled && b.getAttribute("aria-busy") !== "true");
   await saveUnknown.click();
   await expect.poll(settled, { message: "the redirect is saved and the card reloaded" }).toBe(true);

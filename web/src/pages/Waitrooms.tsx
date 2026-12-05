@@ -6,7 +6,7 @@ import { ErrorBox, PageHeader, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, Skeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, Segmented, SwitchRow, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, RowMenu, Sheet } from "../components/ui/overlay";
+import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
@@ -27,6 +27,7 @@ export default function Waitrooms() {
   const rooms = useResource<Waitroom[]>("/api/waitrooms", { poll: 4000 });
   const hosts = useResource<ProxyHost[]>("/api/proxy-hosts");
   const [editing, setEditing] = useState<{ id: number | null; form: Form } | null>(null);
+  const dirty = useDirty(editing && !ro ? editing.form : null);
   const [deleting, setDeleting] = useState<Waitroom | null>(null);
   const [releasing, setReleasing] = useState<Waitroom | null>(null);
   const { busy, error, setError, run } = useSubmit();
@@ -119,8 +120,8 @@ export default function Waitrooms() {
         </div>
       )}
 
-      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} title={ro ? t("viewRoom") : editing?.id ? t("editRoom") : t("addRoom")} description={t("roomSheetDesc")}
-        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><Button onClick={() => setEditing(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={busy}>{t("saveAndDeploy")}</Button></>}>
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} dirty={dirty} title={ro ? t("viewRoom") : editing?.id ? t("editRoom") : t("addRoom")} description={t("roomSheetDesc")}
+        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><SheetCancel /><Button type="submit" variant="primary" loading={busy}>{t("saveAndDeploy")}</Button></>}>
         {f && (<>
           {ro && <div className="px-6 pt-5"><Callout tone="neutral" icon={Eye}>{t("readOnlyNotice")}</Callout></div>}
           {error && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}

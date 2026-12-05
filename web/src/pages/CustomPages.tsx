@@ -7,6 +7,7 @@ import { Badge, Callout, Card, CardHeader, ComingSoon, Skeleton } from "../compo
 import { Field, IdField, Input, Segmented, Select, Textarea, fieldErr } from "../components/ui/form";
 import { ConfirmDialog } from "../components/ui/overlay";
 import { useResource } from "../hooks/useResource";
+import { keepEdit } from "../lib/formSync";
 import { useCan } from "../lib/rbac";
 import { previewPage, type PageName } from "../lib/pagePreview";
 import { useI18n, type Key } from "../i18n";
@@ -29,12 +30,20 @@ function UnknownHostsCard({ value, onSaved }: { value: UnknownHosts; onSaved: ()
   const [mode, setMode] = useState<UnknownMode>(value.mode);
   const [url, setUrl] = useState(value.redirect_url ?? "");
   const save = useSubmit();
-  useEffect(() => { setMode(value.mode); setUrl(value.redirect_url ?? ""); }, [value]);
+  // A reload (also after a page above is saved or reset) replaces only the fields without unsaved edits.
+  const synced = useRef(value);
+  useEffect(() => {
+    const prev = synced.current;
+    setMode((cur) => keepEdit(cur, prev.mode, value.mode));
+    setUrl((cur) => keepEdit(cur, prev.redirect_url ?? "", value.redirect_url ?? ""));
+    synced.current = value;
+  }, [value]);
   const dirty = mode !== value.mode || (mode === "redirect" && url.trim() !== (value.redirect_url ?? ""));
 
   const onSave = async () => {
     const r = await save.run(() => api.put("/api/settings/unknown-hosts", { mode, redirect_url: mode === "redirect" ? url.trim() : "" }), { success: t("savedDeployed") });
-    if (r !== undefined) onSaved();
+    // what was saved is no unsaved edit: the reload shows it as the server stored it (normalized)
+    if (r !== undefined) { synced.current = { mode, redirect_url: url }; onSaved(); }
   };
 
   return (
@@ -84,17 +93,21 @@ export default function CustomPages() {
   const [confirm, setConfirm] = useState(false);
   const save = useSubmit();
 
-  // a reload (after saving one page) replaces a page's text only if it has no unsaved edits
+  // a reload (after saving one page) replaces a page's text only if it has no unsaved edits;
+  // a page just reset to the built-in one is replaced in any case (its edits were discarded)
   const synced = useRef<Record<PageName, string> | null>(null);
+  const reset = useRef<PageName | null>(null);
   useEffect(() => {
     if (!res.data) return;
     const next = { block: res.data.pages.block.html, error: res.data.pages.error.html };
-    const prev = synced.current;
+    const prev = synced.current ?? undefined;
+    const force = reset.current;
     setHtml((cur) => ({
-      block: !prev || cur.block === prev.block ? next.block : cur.block,
-      error: !prev || cur.error === prev.error ? next.error : cur.error,
+      block: force === "block" ? next.block : keepEdit(cur.block, prev?.block, next.block),
+      error: force === "error" ? next.error : keepEdit(cur.error, prev?.error, next.error),
     }));
     synced.current = next;
+    reset.current = null;
   }, [res.data]);
 
   const view = res.data?.pages[page];
@@ -110,7 +123,7 @@ export default function CustomPages() {
   };
   const onReset = async () => {
     const r = await save.run(() => api.post(`/api/settings/pages/${page}/reset`), { success: t("pageResetDone") });
-    if (r !== undefined) res.reload();
+    if (r !== undefined) { reset.current = page; res.reload(); }
   };
 
   return (

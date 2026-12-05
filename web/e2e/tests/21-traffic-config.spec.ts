@@ -142,6 +142,14 @@ test("access queues", async ({ page, a11y }) => {
   await snap(page, "waitrooms-list");
   await a11y("waitrooms-list");
 
+  // closing a changed form with the Cancel button asks first
+  await openDialog(page, "Add access queue");
+  await dialog(page).getByLabel("Name").fill("unsaved");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toHaveAccessibleName(/Discard changes/);
+  await dialog(page).getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
   // the occupancy gauge has a text alternative
   await expect(page.getByRole("main").getByRole("img").first()).toHaveAccessibleName(/.+/);
 
@@ -181,6 +189,14 @@ test("rate limits", async ({ page, a11y }) => {
   await saveDialog(page);
   await expect(row(page, "api-default")).toBeVisible();
   await a11y("rate-limits-list");
+
+  // closing a changed form with Escape asks first
+  await openDialog(page, "Add policy");
+  await dialog(page).getByLabel("Name").fill("unsaved");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveAccessibleName(/Discard changes/);
+  await dialog(page).getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await openDialog(page, "Add policy");
   await dialog(page).getByLabel("Name").fill("strict");

@@ -5,7 +5,7 @@ import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, NumberInput, SearchInput, Select, Switch, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, RowMenu, Sheet } from "../components/ui/overlay";
+import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { SortTh } from "../components/hosts";
@@ -33,6 +33,7 @@ export default function RateLimits() {
   const list = useResource<RateLimit[]>("/api/rate-limits", { poll: 20000 });
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<{ id: number | null; form: Form } | null>(null);
+  const dirty = useDirty(editing && !ro ? editing.form : null);
   const [deleting, setDeleting] = useState<RateLimit | null>(null);
   const { busy, error, setError, run } = useSubmit();
   const row = useSubmit({ toastAll: true });
@@ -99,8 +100,8 @@ export default function RateLimits() {
         </>)}
       </Card>
 
-      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} title={ro ? t("viewRateLimit") : editing?.id ? t("editRateLimit") : t("addRateLimit")} description={t("rateLimitSheetDesc")}
-        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><Button onClick={() => setEditing(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={busy}>{t("saveAndDeploy")}</Button></>}>
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} dirty={dirty} title={ro ? t("viewRateLimit") : editing?.id ? t("editRateLimit") : t("addRateLimit")} description={t("rateLimitSheetDesc")}
+        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><SheetCancel /><Button type="submit" variant="primary" loading={busy}>{t("saveAndDeploy")}</Button></>}>
         {f && (<>
           {ro && <div className="px-6 pt-5"><Callout tone="neutral" icon={Eye}>{t("readOnlyNotice")}</Callout></div>}
           {error && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
