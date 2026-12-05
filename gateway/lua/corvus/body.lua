@@ -7,6 +7,7 @@
 --   multipart   → field names, file names and non-file values (file contents are skipped);
 --                 values that look like JSON are decoded as well
 --   other       → raw text (JSON-looking bodies are decoded)
+-- A JSON-looking value the decoder refuses is also added with its escapes resolved.
 -- The normalised text is one item per line, so signatures can anchor on whole keys/values.
 -- Bodies above the host limit are not read (logged as "skip"). Bodies that are read but
 -- cannot be inspected completely are reported with their own ids (see UNINSPECTED):
@@ -113,19 +114,78 @@ local function looks_json(s)
   return b == 123 or b == 91 -- { or [
 end
 
+-- fix_surrogates: s with each lone UTF-16 surrogate escape (\ud800-\udbff not followed by
+-- \udc00-\udfff, or \udc00-\udfff on its own) replaced by \ufffd, or nil when there is
+-- none. JavaScript's JSON.parse accepts lone surrogates; cjson refuses the document.
+local function fix_surrogates(s)
+  local out, pos, last = {}, 1, 1
+  while true do
+    local i = find(s, "\\", pos, true)
+    if not i then break end
+    pos = i + 2
+    if byte(s, i + 1) == 117 and find(s, "^%x%x%x%x", i + 2) then -- \uXXXX
+      local cp = tonumber(sub(s, i + 2, i + 5), 16)
+      pos = i + 6
+      local lone = cp >= 0xDC00 and cp <= 0xDFFF
+      if cp >= 0xD800 and cp <= 0xDBFF then
+        if find(s, "^\\u[dD][c-fC-F]%x%x", pos) then
+          pos = pos + 6
+        else
+          lone = true
+        end
+      end
+      if lone then
+        out[#out + 1] = sub(s, last, i - 1)
+        out[#out + 1] = "\\ufffd"
+        last = i + 6
+      end
+    end
+  end
+  if #out == 0 then return nil end
+  out[#out + 1] = sub(s, last)
+  return concat(out)
+end
+
 -- decode_json: the decoded value, or nil. A document nested deeper than the decoder
 -- accepts marks the body as only partly inspected.
 local function decode_json(acc, s)
   local ok, obj, err = pcall(json.decode, s)
   if not ok then return nil end
-  if obj == nil and type(err) == "string" and find(err, "nested", 1, true) then acc.truncated = true end
+  if obj == nil and type(err) == "string" then
+    if find(err, "nested", 1, true) then
+      acc.truncated = true
+    else
+      local fixed = fix_surrogates(s)
+      if fixed then return decode_json(acc, fixed) end
+    end
+  end
   return obj
 end
+
+local SIMPLE_ESCAPES = { b = "\b", f = "\f", n = "\n", r = "\r", t = "\t" }
+
+local function unescape_one(c, h)
+  if c == "u" and #h == 4 then
+    local cp = tonumber(h, 16)
+    return cp < 128 and string.char(cp) or "?"
+  end
+  return (SIMPLE_ESCAPES[c] or c) .. h
+end
+
+-- loose_unescape: JSON string escapes in s resolved without parsing the document
+-- (\uXXXX below 0x80 as the character, others as "?"), so that signatures still see
+-- escaped text in JSON-looking values the decoder refuses.
+local function loose_unescape(s) return (gsub(s, "\\(.)(%x?%x?%x?%x?)", unescape_one)) end
 
 local function add_value(acc, v, depth)
   add(acc, v)
   if #v > 1 and looks_json(v) then
     local obj = decode_json(acc, v)
+    if obj == nil and find(v, "\\", 1, true) then
+      -- not readable as JSON here, but a more lenient parser in the application may
+      -- read it: keep the escaped text visible to the signatures
+      add(acc, loose_unescape(v))
+    end
     if type(obj) == "table" then
       -- JSON nested in string values deeper than this is not walked ("[]" and "{}" hold
       -- nothing to walk)

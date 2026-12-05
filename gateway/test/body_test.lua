@@ -26,8 +26,14 @@ local function json_decode(s, max_depth)
         local e = s:sub(pos + 1, pos + 1)
         if e == "u" then
           local n = tonumber(s:sub(pos + 2, pos + 5), 16)
-          out[#out + 1] = n < 128 and string.char(n) or "?"
           pos = pos + 6
+          -- as cjson: a surrogate must be a high one followed by a low one
+          if n >= 0xD800 and n <= 0xDFFF then
+            local lo = s:sub(pos, pos + 1) == "\\u" and tonumber(s:sub(pos + 2, pos + 5), 16)
+            if n >= 0xDC00 or not lo or lo < 0xDC00 or lo > 0xDFFF then error("invalid unicode escape code") end
+            pos = pos + 6
+          end
+          out[#out + 1] = n < 128 and string.char(n) or "?"
         else
           out[#out + 1] = ({ n = "\n", r = "\r", t = "\t", b = "\b", f = "\f" })[e] or e
           pos = pos + 2
@@ -361,6 +367,46 @@ eq(body.UNINSPECTED["unparsed-json"], true, "unparsed json counts as not inspect
 eq(inspect("  \n", "application/json"), nil, "blank body with a json type is fine")
 -- other types are not expected to be JSON
 eq(inspect("[section] x", "text/plain"), nil, "text that only looks like json")
+
+-- ---------------------------------------------------------------- lone UTF-16 surrogates
+-- JSON.parse accepts a lone surrogate escape, cjson refuses the document: the escapes it
+-- hides behind must still be read, whatever the content type
+local lone = '{"k":"EV\\u0049L","z":"\\ud800"}'
+eq(inspect(lone, "text/plain"), "marker", "lone surrogate in a text body")
+eq(
+  inspect(mp("XX", { 'Content-Disposition: form-data; name="0"\r\n\r\n' .. lone }), MP .. "XX"),
+  "marker",
+  "lone surrogate in a multipart field"
+)
+eq(inspect("0=" .. lone:gsub("\\", "%%5C"), "application/x-www-form-urlencoded"), "marker", "lone surrogate in a form value")
+eq(inspect(lone, "application/json"), "marker", "lone surrogate in a json body")
+eq(inspect('{"a":"fine","z":"\\udc00"}', "application/json"), nil, "lone low surrogate in clean json")
+eq(inspect('{"a":"fine","z":"\\ud83d\\ude00\\udbff"}', "application/json"), nil, "pair then a lone surrogate")
+text = norm(
+  mp("XX", {
+    'Content-Disposition: form-data; name="0"\r\n\r\n{"then":"$1:_\\u005fproto__:then","s":"resolved\\u005fmodel","z":"\\ud800"}',
+  }),
+  MP .. "XX"
+)
+eq(lines(text)["$1:__proto__:then"], true, "escaped reference decoded")
+eq(lines(text)["resolved_model"], true, "escaped status decoded")
+-- still not readable as JSON: the escapes are resolved in the raw text
+eq(inspect('{"k":"EV\\u0049L",}', "text/plain"), "marker", "escapes in json-looking text")
+eq(
+  inspect(mp("XX", { 'Content-Disposition: form-data; name="0"\r\n\r\n["EV\\u0049L" x' }), MP .. "XX"),
+  "marker",
+  "escapes in a json-looking field"
+)
+text = norm('{"k":"EV\\\\u0049L\\"\\/\\u00e9",}', "text/plain")
+eq(lines(text)['{"k":"EV\\u0049L"/?",}'], true, "escaped backslash and other escapes")
+-- ordinary text is still not "unparsed"
+local _, mt1 = norm("[draft] C:\\temp {x}", "text/plain")
+eq(mt1.unparsed, nil, "json-looking text is not unparsed")
+eq(
+  inspect(mp("XX", { 'Content-Disposition: form-data; name="0"\r\n\r\n{draft} a\\b' }), MP .. "XX"),
+  nil,
+  "json-looking field passes"
+)
 
 -- ---------------------------------------------------------------- signature that cannot be evaluated
 -- (the matcher stub fails for the pattern LIMIT on a non-empty subject, as PCRE does at
