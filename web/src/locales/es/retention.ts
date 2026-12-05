@@ -2,7 +2,7 @@ import type { RetentionKey } from "../retention.i18n";
 
 export const retentionStrings: Record<RetentionKey, string> = {
   navRetention: "Retención de datos",
-  retentionDesc: "Defina durante cuánto tiempo y cuánto se conservan las estadísticas de tráfico, los eventos de seguridad y los registros de solicitudes. Los datos que superan los límites se limpian automáticamente cada hora.",
+  retentionDesc: "Defina durante cuánto tiempo y en qué cantidad se conservan las estadísticas de tráfico, los eventos de seguridad y los registros de solicitudes. Los datos que superan los límites se limpian automáticamente cada hora.",
   retentionHow: "Las estadísticas y los eventos se conservan tras reiniciar. Los registros de solicitudes se escriben en un archivo por día y los días anteriores se comprimen. Si se supera el límite de tamaño, se eliminan primero los archivos más antiguos.",
   logMode: "Registro de solicitudes",
   logModeOff: "Desactivado", logModeNotable: "Solo solicitudes relevantes", logModeAll: "Todas las solicitudes",
