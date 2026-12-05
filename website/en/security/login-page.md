@@ -83,8 +83,10 @@ Use it for parts of the app that browsers don't open:
 
 A prefix matches the start of the path as text: `/api/` matches `/api/v1/items`, while `/api` also
 matches `/apikeys`, so end a folder with `/`. Paths that hide `/`, `\` or `.` behind percent-encoding
-(`%2F`, `%5C`, `%2E`) are not let through. `/` itself and `/__corvus` are not allowed. Bans,
-security rules and the other protection still apply to these paths. An
+(`%2F`, `%5C`, `%2E`) are not let through, and neither are `.` or `..` segments with a `;` parameter
+(`/api/..;/admin`), which Java servers such as Tomcat read as `..`. Other parameters such as
+`;jsessionid=` still pass. `/` itself and `/__corvus` are not allowed. Bans, security rules and the
+other protection still apply to these paths. An
 [allow rule](rules.md#then-action) with **Also skip Basic auth** skips the login page too, for
 example for your home network.
 

@@ -205,7 +205,9 @@ end
 -- ($uri); raw is the request target as sent ($request_uri). The raw path must start with
 -- the same prefix and must not hide separators or dot segments behind percent-encoding
 -- or backslashes: a backend that decodes "%2F" or "\" itself could otherwise be reached
--- outside the excluded prefix ("/api%2F..%2Fadmin").
+-- outside the excluded prefix ("/api%2F..%2Fadmin"). Dot segments carrying a ";" path
+-- parameter are refused too: nginx keeps "..;" as a name, while Java servers strip the
+-- parameter and treat it as "..". Other ";" parameters (";jsessionid=") still pass.
 function _M.excluded(uri, raw, list)
   if type(list) ~= "table" or #list == 0 or type(uri) ~= "string" then return false end
   local hit
@@ -229,6 +231,8 @@ function _M.excluded(uri, raw, list)
     or find(path, "\\", 1, true)
     or find(path, "/../", 1, true)
     or find(path, "/./", 1, true)
+    or find(l, "/%.%.?;")
+    or find(l, "/%.%.?%%3b")
   then
     return false
   end
