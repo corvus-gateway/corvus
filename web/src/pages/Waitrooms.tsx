@@ -75,7 +75,7 @@ export default function Waitrooms() {
               <Card key={w.id} className={cn("flex flex-col p-4 transition-colors hover:border-line-strong animate-rise", !w.enabled && "opacity-90")}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><button type="button" onClick={() => open(w)} className="block min-w-0 truncate text-left font-mono text-sm font-semibold text-fg hover:text-brand">{w.name}</button></div>
+                    <div className="flex items-center gap-2"><h3 className="min-w-0 truncate font-mono text-sm font-semibold"><button type="button" onClick={() => open(w)} className="block min-w-0 truncate text-left text-fg hover:text-brand">{w.name}</button></h3></div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {w.enabled ? <Badge tone="ok" dot>{t("roomActive")}</Badge> : <Badge tone="warn" dot>{t("roomReleasedBadge")}</Badge>}
                       <Badge tone={w.fail_mode === "open" ? "neutral" : "danger"}>{w.fail_mode === "open" ? "fail-open" : "fail-closed"}</Badge>
