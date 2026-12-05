@@ -242,7 +242,14 @@ local function compile_cond(c)
       cc.set[cc.ci and lower(x) or x] = true
     end
   elseif c.op == "matches" or c.op == "not_matches" then
-    cc.re, cc.reopt = v[1], cc.ci and "joi" or "jo"
+    -- Patterns are validated as RE2, which reads them as UTF-8. Patterns whose meaning
+    -- depends on that (non-ASCII text, \p/\P classes, \x and octal escapes) run in checked
+    -- UTF-8 mode ("u", never the unchecked "U"): a subject that is not valid UTF-8 is an
+    -- evaluation error, handled fail-closed in test. Other patterns keep byte mode so
+    -- invalid UTF-8 does not trip them.
+    cc.re = v[1]
+    local utf = cc.re ~= nil and (find(cc.re, "[\128-\255]") or find(cc.re, "\\[pPx0-7]"))
+    cc.reopt = "jo" .. (utf and "u" or "") .. (cc.ci and "i" or "")
     -- ngx.re.find returns nil, nil, err for a pattern PCRE rejects (pcall catches the rest)
     local ok, r1, _, err = pcall(re_find, "", cc.re, cc.reopt)
     if not ok or err then

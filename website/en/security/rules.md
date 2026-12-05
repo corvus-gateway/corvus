@@ -35,7 +35,11 @@ All conditions in a group must match (**and**); any one group may match (**or**)
 | Request body | body *contains* a string (needs body inspection on the host) |
 
 Text conditions support *equals*, *contains*, *starts with*, *ends with* and regular expressions,
-optionally ignoring case.
+optionally ignoring case. Regular expressions use RE2 syntax (no backreferences or lookaround) and
+may contain Unicode, such as `[가-힣]` or `\p{Han}`. A pattern with non-ASCII text, `\p` or `\P`
+classes, or `\x` or octal escapes can't be checked against a value that isn't valid UTF-8, so for
+that request a Block or Challenge rule acts as if the condition held, and an Allow or Log rule as
+if it didn't.
 
 ### Then: action
 

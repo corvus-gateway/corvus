@@ -313,7 +313,10 @@ func checkListRef(id int64, want string, listKind func(int64) string) error {
 }
 
 // RuleRegex accepts patterns that are valid RE2 (no backreferences or lookaround), which
-// PCRE also understands. Backtracking at runtime is additionally capped by
+// PCRE also understands. RE2 reads a pattern as UTF-8, so the gateway runs patterns with
+// non-ASCII text, \p/\P classes, or \x and octal escapes in PCRE's checked UTF-8 mode
+// (a subject that is not valid UTF-8 then counts as an evaluation error); other patterns
+// run byte by byte. Backtracking at runtime is additionally capped by
 // lua_regex_match_limit in the gateway.
 func RuleRegex(p string) error {
 	if len(p) > MaxRegexLen {
