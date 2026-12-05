@@ -313,8 +313,9 @@ func (s *Service) Start(id int64) {
 }
 
 // issueTimeout bounds one order (account, challenges, finalisation): longer than the
-// DNS propagation wait (10 min) plus lego's own timeouts, so only a hung order hits it.
-var issueTimeout = 20 * time.Minute
+// longest DNS propagation wait any provider keeps (Namecheap: 1 hour) plus lego's own
+// timeouts, so only a hung order hits it.
+var issueTimeout = 75 * time.Minute
 
 // State writes are retried: the certificate is already on disk, and a write lost to a
 // short database hiccup would otherwise lead to a second, unnecessary order.

@@ -19,7 +19,7 @@ services:
 
 | 변수 | 설명 |
 |---|---|
-| `CORVUS_ADMIN_HOSTS` | 관리 콘솔 인증서에 추가할 이름/IP. 예: `corvus.example.com,203.0.113.10` |
+| `CORVUS_ADMIN_HOSTS` | 관리 콘솔 인증서에 추가할 이름/IP. 예: `corvus.example.com,203.0.113.10`. 나중에 추가하면 다음 시작 때 자체 서명 인증서를 새 키로 다시 만듭니다. `/data/certs/default`에 직접 넣은 인증서는 그대로 둡니다 |
 | `CORVUS_ADMIN_LISTEN` | 관리 콘솔과 API의 주소와 포트(기본값 `:9443`). 변경하면 `docker-compose.yml`의 `ports:` 매핑도 바꾸세요. 스트림은 이 포트를 사용할 수 없습니다 |
 | `CORVUS_ADMIN_CERT` | 컨테이너 안의 관리 TLS 인증서 PEM 경로(기본값 `/data/certs/default/fullchain.pem`). `CORVUS_ADMIN_TLS`가 켜져 있을 때만 사용하며 시작할 때 읽습니다 |
 | `CORVUS_ADMIN_KEY` | 컨테이너 안의 관리 TLS 개인 키 PEM 경로(기본값 `/data/certs/default/privkey.pem`). `CORVUS_ADMIN_TLS`가 켜져 있을 때만 사용하며 시작할 때 읽습니다 |

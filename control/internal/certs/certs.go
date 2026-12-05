@@ -2,6 +2,7 @@
 package certs
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -25,10 +26,15 @@ type Info struct {
 	NotAfter time.Time
 }
 
-// EnsureSelfSigned creates dir/fullchain.pem + dir/privkey.pem if they do not exist.
+// EnsureSelfSigned creates dir/fullchain.pem + dir/privkey.pem if they do not exist. A
+// self-signed pair Corvus generated earlier is replaced when it does not cover every one
+// of hosts (names added to CORVUS_ADMIN_HOSTS later); any other certificate in dir is kept.
 func EnsureSelfSigned(dir, commonName string, hosts []string) error {
-	if _, err := os.Stat(filepath.Join(dir, "fullchain.pem")); err == nil {
-		return nil
+	if data, err := os.ReadFile(filepath.Join(dir, "fullchain.pem")); err == nil {
+		leaf := ownSelfSigned(data, commonName)
+		if leaf == nil || coversHosts(leaf, hosts) {
+			return nil
+		}
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -62,6 +68,41 @@ func EnsureSelfSigned(dir, commonName string, hosts []string) error {
 	return Write(dir,
 		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kb}))
+}
+
+// ownSelfSigned returns the certificate in certPEM if it is one EnsureSelfSigned created.
+func ownSelfSigned(certPEM []byte, commonName string) *x509.Certificate {
+	blk, _ := pem.Decode(certPEM)
+	if blk == nil || blk.Type != "CERTIFICATE" {
+		return nil
+	}
+	c, err := x509.ParseCertificate(blk.Bytes)
+	if err != nil || c.Subject.CommonName != commonName || len(c.Subject.Organization) != 1 ||
+		c.Subject.Organization[0] != "Corvus" || !bytes.Equal(c.RawIssuer, c.RawSubject) ||
+		c.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) != nil {
+		return nil
+	}
+	return c
+}
+
+// coversHosts reports whether every host is one of the certificate's names or IPs.
+func coversHosts(c *x509.Certificate, hosts []string) bool {
+	for _, h := range hosts {
+		found := false
+		if ip := net.ParseIP(h); ip != nil {
+			for _, cip := range c.IPAddresses {
+				found = found || cip.Equal(ip)
+			}
+		} else {
+			for _, n := range c.DNSNames {
+				found = found || strings.EqualFold(n, h)
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
 // Parse validates an uploaded PEM certificate chain and private key.

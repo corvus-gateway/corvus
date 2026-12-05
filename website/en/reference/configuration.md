@@ -20,7 +20,7 @@ services:
 
 | Variable | Description |
 |---|---|
-| `CORVUS_ADMIN_HOSTS` | Extra names/IPs for the admin console certificate, e.g. `corvus.example.com,203.0.113.10` |
+| `CORVUS_ADMIN_HOSTS` | Extra names/IPs for the admin console certificate, e.g. `corvus.example.com,203.0.113.10`. When you add one later, the self-signed certificate is created again (with a new key) at the next start; a certificate you placed in `/data/certs/default` yourself is kept |
 | `CORVUS_ADMIN_LISTEN` | Address and port for the admin console and API (default `:9443`). If changed, update the `ports:` mapping in `docker-compose.yml`; streams cannot use this port |
 | `CORVUS_ADMIN_CERT` | PEM path inside the container for the admin TLS certificate (default `/data/certs/default/fullchain.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_ADMIN_KEY` | PEM path inside the container for the admin TLS private key (default `/data/certs/default/privkey.pem`). Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |

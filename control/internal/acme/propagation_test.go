@@ -33,6 +33,11 @@ func TestDNSPropagationTimeout(t *testing.T) {
 		if timeout != want || interval <= 0 || interval > time.Minute {
 			t.Errorf("%s: timeout %v interval %v, want timeout %v", p.ID, timeout, interval, want)
 		}
+		// an order still waiting for the record is not cut off by issueTimeout: the
+		// account, challenge and finalisation steps need time around the wait
+		if issueTimeout < timeout+10*time.Minute {
+			t.Errorf("%s: issueTimeout %v is too short for a propagation wait of %v", p.ID, issueTimeout, timeout)
+		}
 	}
 	d := 30 * time.Minute
 	if atLeast(&d); d != 30*time.Minute {

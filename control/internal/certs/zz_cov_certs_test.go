@@ -53,12 +53,38 @@ func TestCovEnsureSelfSigned(t *testing.T) {
 	if c.Subject.CommonName != "corvus.local" || c.Subject.Organization[0] != "Corvus" || len(c.IPAddresses) != 2 {
 		t.Fatalf("subject/IPs: %v %v", c.Subject, c.IPAddresses)
 	}
-	// an existing pair is kept
-	if err := EnsureSelfSigned(dir, "other", []string{"other"}); err != nil {
+	// an existing pair that covers the hosts is kept (also when a host was removed)
+	if err := EnsureSelfSigned(dir, "corvus.local", []string{"CORVUS.local", "::1"}); err != nil {
 		t.Fatal(err)
 	}
 	if cp2, _ := os.ReadFile(filepath.Join(dir, "fullchain.pem")); !bytes.Equal(cp, cp2) {
 		t.Fatal("existing certificate must not be replaced")
+	}
+	// a host added later (CORVUS_ADMIN_HOSTS) replaces it with one that covers all hosts
+	if err := EnsureSelfSigned(dir, "corvus.local", []string{"corvus.local", "192.0.2.10", "::1", "corvus.example.com", "203.0.113.10"}); err != nil {
+		t.Fatal(err)
+	}
+	cp3, _ := os.ReadFile(filepath.Join(dir, "fullchain.pem"))
+	kp3, _ := os.ReadFile(filepath.Join(dir, "privkey.pem"))
+	info, err = Parse(cp3, kp3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(info.Domains, ",") != "corvus.local,corvus.example.com,192.0.2.10,::1,203.0.113.10" {
+		t.Fatalf("domains after adding hosts = %v", info.Domains)
+	}
+	// a certificate Corvus did not generate is never replaced
+	own := filepath.Join(t.TempDir(), "own")
+	ucp, ukp := makePair(t, &x509.Certificate{Subject: pkix.Name{CommonName: "corvus.local"}, DNSNames: []string{"corvus.local"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)})
+	if err := Write(own, ucp, ukp); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureSelfSigned(own, "corvus.local", []string{"corvus.local", "corvus.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(own, "fullchain.pem")); !bytes.Equal(got, ucp) {
+		t.Fatal("a user-provided certificate must not be replaced")
 	}
 	// a directory that cannot be created
 	f := filepath.Join(t.TempDir(), "file")
