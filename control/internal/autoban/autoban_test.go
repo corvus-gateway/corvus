@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -195,5 +196,67 @@ func TestValidateDurations(t *testing.T) {
 		if err := Validate(&s); err == nil {
 			t.Fatalf("accepted invalid settings: %+v", s)
 		}
+	}
+}
+
+// The per-IP counts behind the checks keep one hour: longer windows are refused, and a
+// longer window stored earlier is read as one hour.
+func TestWindowAtMostOneHour(t *testing.T) {
+	s := DefaultSettings()
+	s.WindowS = 3600
+	if err := Validate(&s); err != nil {
+		t.Fatalf("one hour: %v", err)
+	}
+	s.WindowS = 3601
+	if err := Validate(&s); err == nil {
+		t.Fatal("window over an hour accepted")
+	}
+	_, _, st := setup(t)
+	ctx := context.Background()
+	stored := DefaultSettings()
+	stored.WindowS = 86400
+	raw, _ := json.Marshal(stored)
+	_ = st.SetMeta(ctx, "autoban", string(raw))
+	if got := Load(ctx, st).WindowS; got != 3600 {
+		t.Fatalf("stored 24 h window loaded as %d s", got)
+	}
+}
+
+// A scanner whose ban ended is banned again for the 4xx responses it gets after the
+// ban, not only for security detections (which a path scanner has none of).
+func TestScannerRebannedAfterBanEnds(t *testing.T) {
+	s, tc, st := setup(t)
+	ctx := context.Background()
+	set := DefaultSettings()
+	set.IncludeScans = true
+	set.ScanThreshold = 20
+	set.WindowS = 3600
+	saveSettings(t, st, set)
+	scan := func(at time.Time) {
+		for i := 0; i < 30; i++ {
+			tc.Add(&traffic.Record{T: float64(at.Unix() - int64(i)), H: "h", U: "/wp-login.php", S: 404, IP: "203.0.113.60"})
+		}
+	}
+	now := time.Now().Truncate(time.Minute).Add(30 * time.Second)
+	scan(now)
+	if got := s.Evaluate(ctx, now); len(got) != 1 {
+		t.Fatalf("first scanner ban: %v", got)
+	}
+	// an operator lifts the ban: the 4xx responses from before do not ban it again
+	lifted := now.Add(90 * time.Second).UTC().Truncate(time.Second)
+	if err := st.UpsertBan(ctx, &store.IPBan{IP: "203.0.113.60", Source: "auto", Offenses: 1, ExpiresAt: &lifted}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Evaluate(ctx, lifted.Add(time.Second)); len(got) != 0 {
+		t.Fatalf("re-banned for scanning before the unban: %v", got)
+	}
+	// it goes straight back to scanning: banned again, for longer
+	later := lifted.Add(time.Minute)
+	scan(later)
+	if got := s.Evaluate(ctx, later); len(got) != 1 {
+		t.Fatalf("scanner not banned again after its ban ended: %v", got)
+	}
+	if b, _ := st.BanByIP(ctx, "203.0.113.60"); b.Offenses != 2 || !strings.HasPrefix(b.Reason, "possible scanner") {
+		t.Fatalf("second ban: %+v", b)
 	}
 }

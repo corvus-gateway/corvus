@@ -24,7 +24,7 @@ import (
 type Settings struct {
 	Enabled        bool     `json:"enabled"`
 	Threshold      int      `json:"threshold"`       // detections from one IP within the window
-	WindowS        int      `json:"window_s"`        // detection window
+	WindowS        int      `json:"window_s"`        // detection window (at most maxWindowS)
 	DurationS      int      `json:"duration_s"`      // first ban; doubles for repeat offenders up to MaxDurationS
 	MaxDurationS   int      `json:"max_duration_s"`  // longest automatic ban (up to 30 days)
 	PermanentAfter int      `json:"permanent_after"` // ban permanently from this offense on; 0 = never
@@ -54,6 +54,10 @@ func DefaultSettings() Settings {
 		BadBehaviour: false, BadBehaviourCodes: append([]int(nil), DefaultBadBehaviourCodes...), BadBehaviourThreshold: 10, BadBehaviourWindowS: 60}
 }
 
+// maxWindowS is the longest detection window: the per-IP counts behind the checks
+// (traffic.Collector EventsByIP and IPCounts) keep one hour.
+const maxWindowS = 3600
+
 // maxDuration is the upper limit for any automatic ban; offense history is kept as long
 // so repeat offenders are recognised.
 const maxDuration = 30 * 24 * time.Hour
@@ -74,6 +78,9 @@ func Load(ctx context.Context, s *store.Store) Settings {
 	if set.ScanExclude == nil {
 		set.ScanExclude = []string{}
 	}
+	if set.WindowS > maxWindowS {
+		set.WindowS = maxWindowS // stored when longer windows were accepted
+	}
 	return set
 }
 
@@ -82,8 +89,8 @@ func Validate(s *Settings) error {
 	if s.Threshold < 3 || s.Threshold > 100000 {
 		return fmt.Errorf("threshold must be 3-100000")
 	}
-	if s.WindowS < 60 || s.WindowS > 86400 {
-		return fmt.Errorf("window must be 60-86400 seconds")
+	if s.WindowS < 60 || s.WindowS > maxWindowS {
+		return fmt.Errorf("window must be 60-3600 seconds")
 	}
 	if s.DurationS < 60 || s.DurationS > int(maxDuration.Seconds()) {
 		return fmt.Errorf("ban duration must be 60 seconds to 30 days")
@@ -254,6 +261,7 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 	type cand struct {
 		ip, reason string
 		n          int64
+		scan       bool // from the scanner check (4xx responses), not detections
 	}
 	var cands []cand
 	window := time.Duration(set.WindowS) * time.Second
@@ -264,13 +272,13 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 				kinds = append(kinds, k)
 			}
 			sort.Strings(kinds)
-			cands = append(cands, cand{ip, fmt.Sprintf("%d security detections in %s (%s)", a.Count, window, strings.Join(kinds, ", ")), a.Count})
+			cands = append(cands, cand{ip, fmt.Sprintf("%d security detections in %s (%s)", a.Count, window, strings.Join(kinds, ", ")), a.Count, false})
 		}
 	}
 	if set.IncludeScans {
 		for ip, a := range countsByKey(s.Traffic, window, now) {
 			if a.S4xx >= int64(set.ScanThreshold) && a.S4xx*2 >= a.Requests {
-				cands = append(cands, cand{ip, fmt.Sprintf("possible scanner: %d of %d responses were 4xx in %s", a.S4xx, a.Requests, window), a.S4xx})
+				cands = append(cands, cand{ip, fmt.Sprintf("possible scanner: %d of %d responses were 4xx in %s", a.S4xx, a.Requests, window), a.S4xx, true})
 			}
 		}
 	}
@@ -283,11 +291,15 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 		if old, err := s.Store.BanByIP(ctx, c.ip); err == nil {
 			offenses = old.Offenses + 1
 			// A ban that ended within the window (expired or lifted by an operator):
-			// only detections after it ended count, so an unbanned IP is not re-banned
-			// for what it did before.
+			// only what the IP did after it ended counts (detections, or 4xx responses
+			// for a scanner), so an unbanned IP is not re-banned for what it did before.
 			if old.ExpiresAt != nil && old.ExpiresAt.After(now.Add(-window)) {
-				a := eventsByKey(s.Traffic, *old.ExpiresAt, Kinds...)[c.ip]
-				if a == nil || a.Count < int64(set.Threshold) {
+				if c.scan {
+					a := countsByKey(s.Traffic, now.Sub(*old.ExpiresAt), now)[c.ip]
+					if a.S4xx < int64(set.ScanThreshold) || a.S4xx*2 < a.Requests {
+						continue
+					}
+				} else if a := eventsByKey(s.Traffic, *old.ExpiresAt, Kinds...)[c.ip]; a == nil || a.Count < int64(set.Threshold) {
 					continue
 				}
 			}

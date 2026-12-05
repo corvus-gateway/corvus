@@ -107,6 +107,7 @@ func (c *Collector) RestoreEvents(evs []Event) int64 {
 		e.seq = c.evSeq
 		c.events = append(c.events, e)
 		c.countSource(int64(e.TS), e.Kind, e.Host, e.IP, e.Count)
+		c.countHostEvent(int64(e.TS), e.Kind, e.Host, e.Count)
 	}
 	return c.evSeq
 }

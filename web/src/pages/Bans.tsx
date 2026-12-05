@@ -90,7 +90,7 @@ export default function Bans() {
                     <>
                       <div className="grid gap-4 sm:grid-cols-3">
                         <IdField label={t("banThreshold")}>{(id) => <NumberInput id={id} min={3} max={100000} value={s.threshold} onChange={(v) => setS({ ...s, threshold: v })} />}</IdField>
-                        <IdField label={t("banWindow")}>{(id) => <NumberInput id={id} min={1} max={1440} value={minutes(s.window_s)} onChange={(v) => setS({ ...s, window_s: v * 60 })} />}</IdField>
+                        <IdField label={t("banWindow")}>{(id) => <NumberInput id={id} min={1} max={60} value={minutes(s.window_s)} onChange={(v) => setS({ ...s, window_s: v * 60 })} />}</IdField>
                         <IdField label={t("banDuration")}>{(id) => <NumberInput id={id} min={1} max={1440} value={minutes(s.duration_s)} onChange={(v) => setS({ ...s, duration_s: v * 60 })} />}</IdField>
                       </div>
                       <div className="grid gap-4 sm:grid-cols-3">

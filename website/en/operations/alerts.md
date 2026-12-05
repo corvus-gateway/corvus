@@ -96,7 +96,9 @@ threshold.
 | Under attack | [Under attack mode](../security/challenge.md) turned on or off automatically | `warning` · on each switch |
 
 All rules are on by default. Thresholds and windows can be changed per rule: a window must be
-between 60 seconds and 24 hours (86400 s), and values can't be negative.
+between 60 seconds and 24 hours (86400 s), and values can't be negative. **Repeated attack source**
+and **Possible scanner** count per IP, and per-IP counts are kept for one hour, so their window is
+at most 60 minutes. A longer window saved by an earlier version is read as 60 minutes.
 
 **Global settings**: how often to repeat while a problem persists (default 15 min, from 1 min to
 24 h), whether to send a message when it clears (on by default), the alert language (`en` or

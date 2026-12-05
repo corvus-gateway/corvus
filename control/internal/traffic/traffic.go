@@ -60,7 +60,21 @@ const (
 	// client IPs tracked in all slots together: a client that changes its address with
 	// every request (an IPv6 /64 has plenty) could otherwise fill every slot of the hour
 	srcTotalCap = 200000
+	// per-host event counts (EventCounts): 10-second slots for the last hour (srcStep,
+	// srcSlots) and 5-minute slots for the last day, at most hostEvCap host and kind
+	// pairs per slot
+	hostEvStep  = 300
+	hostEvSlots = 288
+	hostEvCap   = 4000
 )
+
+// hostEvSlot holds the event counts per host and kind of one time slot.
+type hostEvSlot struct {
+	start int64
+	n     map[hostKind]int64
+}
+
+type hostKind struct{ host, kind string }
 
 type srcSlot struct {
 	start int64
@@ -250,6 +264,12 @@ type Collector struct {
 	srcN    int // client IPs in all slots together (at most srcTotalCap)
 	started time.Time
 	dropped int64
+
+	// event counts per host and kind, for the host alerts (EventCounts): like src, they
+	// keep every event during a wide attack, which the display ring cannot
+	hostFine   [srcSlots]hostEvSlot
+	hostCoarse [hostEvSlots]hostEvSlot
+	hostEvLast int64 // newest event time counted in hostFine and hostCoarse
 
 	// uniq caches unique-IP counts per host and window (see Summary): counting means
 	// merging up to an hour of per-minute IP sets, too costly for every 4 s dashboard poll.
@@ -496,7 +516,9 @@ func (c *Collector) Add(r *Record) {
 		ps.errors++
 	}
 	ps.lat.add(r, false)
-	if len(m.ips) < ipCap {
+	// each set is capped on its own: a minute full of new addresses must not stop the
+	// counts of the clients already tracked (scanner detection, IPCounts)
+	if _, ok := m.ips[r.IP]; ok || len(m.ips) < ipCap {
 		m.ips[r.IP] = struct{}{}
 		hm := m.hips[r.H]
 		if hm == nil {
@@ -504,18 +526,18 @@ func (c *Collector) Add(r *Record) {
 			m.hips[r.H] = hm
 		}
 		hm[r.IP] = struct{}{}
-		st := m.ipst[r.IP]
-		if st == nil && len(m.ipst) < ipCap {
-			st = &ipStat{}
-			m.ipst[r.IP] = st
+	}
+	st := m.ipst[r.IP]
+	if st == nil && len(m.ipst) < ipCap {
+		st = &ipStat{}
+		m.ipst[r.IP] = st
+	}
+	if st != nil {
+		st.n++
+		if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
+			st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
 		}
-		if st != nil {
-			st.n++
-			if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
-				st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
-			}
-			st.host = r.H
-		}
+		st.host = r.H
 	}
 
 	// recent log ring
@@ -548,6 +570,7 @@ func (c *Collector) Add(r *Record) {
 			c.evIndex[ek] = len(c.events) - 1
 		}
 		c.countSource(ts, kind, r.H, r.IP, 1)
+		c.countHostEvent(ts, kind, r.H, 1)
 	}
 }
 
@@ -942,7 +965,9 @@ func (c *Collector) HostNames() []string {
 	return out
 }
 
-// EventCounts sums event counts per host for the given kinds since t.
+// EventCounts sums event counts per host for the given kinds since t (at most a day).
+// Windows the 10-second slots of the last hour cover are counted from them, longer ones
+// from the 5-minute slots; the slot that holds since counts whole.
 func (c *Collector) EventCounts(since time.Time, kinds ...string) map[string]int64 {
 	want := map[string]bool{}
 	for _, k := range kinds {
@@ -951,13 +976,52 @@ func (c *Collector) EventCounts(since time.Time, kinds ...string) map[string]int
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := map[string]int64{}
-	ts := float64(since.UnixMilli()) / 1000
-	for _, e := range c.events {
-		if want[e.Kind] && e.TS >= ts {
-			out[e.Host] += e.Count
+	from := since.Unix()
+	ring, step := c.hostFine[:], int64(srcStep)
+	if from < c.hostEvLast-c.hostEvLast%srcStep-(srcSlots-1)*srcStep {
+		ring, step = c.hostCoarse[:], hostEvStep
+	}
+	for i := range ring {
+		b := &ring[i]
+		if b.n == nil || b.start+step <= from {
+			continue
+		}
+		for k, n := range b.n {
+			if want[k.kind] {
+				out[k.host] += n
+			}
 		}
 	}
 	return out
+}
+
+// countHostEvent adds n events of kind on host at unix time ts to the per-host slots
+// (caller holds c.mu).
+func (c *Collector) countHostEvent(ts int64, kind, host string, n int64) {
+	if n <= 0 || ts <= 0 {
+		return
+	}
+	addHostEvent(c.hostFine[:], srcStep, ts, kind, host, n)
+	addHostEvent(c.hostCoarse[:], hostEvStep, ts, kind, host, n)
+	if ts > c.hostEvLast {
+		c.hostEvLast = ts
+	}
+}
+
+func addHostEvent(ring []hostEvSlot, step, ts int64, kind, host string, n int64) {
+	start := ts - ts%step
+	b := &ring[(start/step)%int64(len(ring))]
+	if b.start != start || b.n == nil {
+		if b.start > start && b.n != nil {
+			return // a newer slot already uses this place (restored event older than the ring)
+		}
+		b.start, b.n = start, map[hostKind]int64{}
+	}
+	k := hostKind{host, kind}
+	if _, ok := b.n[k]; !ok && len(b.n) >= hostEvCap {
+		return
+	}
+	b.n[k] += n
 }
 
 // SetScanSkip sets which responses are left out of the per-IP 4xx count used to spot

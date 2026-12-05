@@ -491,7 +491,7 @@ stored in memory (up to 1000 entries, cleared on restart; returns `[]` when the 
 | Field | Default | Description |
 |---|---|---|
 | `enabled` | `true` | Automatic bans (security detections, scanners and bad behaviour) |
-| `threshold`, `window_s` | `20`, `600` | Security detections from one IP within the window (3–100000, 60–86400 s) |
+| `threshold`, `window_s` | `20`, `600` | Security detections from one IP within the window (3–100000, 60–3600 s; per-IP counts cover the last hour, and a longer stored window is read as 3600) |
 | `duration_s`, `max_duration_s` | `900`, `604800` | First ban; doubles for each repeat offense up to the longest ban (at most 30 days) |
 | `permanent_after` | `0` | Ban permanently from this offense on (2–100, `0` = never) |
 | `include_scans`, `scan_threshold` | `false`, `200` | Also ban IPs with many 4xx responses (at least half of their requests) within the window |
@@ -659,11 +659,12 @@ the read-only catalog, each entry `{"id", "default", "params", "unit"}` where `p
 tunable fields (`null` when a rule has none) and `unit` is left out when empty. `settings` is
 `cooldown_s` (60–86400), `send_resolved`, `language` (`ko` or `en`), `public_url` (http(s) URL or
 empty) and `rules`, a map of rule id → `enabled`, `severity` (`info`, `warning` or `critical`),
-`threshold` (0–1e9), `window_s` (`0`, or 60–86400) and `min_requests` (0–1e9). `PUT` replaces the
-whole object: it must carry `cooldown_s` and `language`, every rule you send must carry
-`severity`, a rule left out goes back to its default, an omitted `enabled` disables it, and an
-omitted `send_resolved` or `public_url` turns it off or clears it. An unknown rule id returns
-`422`.
+`threshold` (0–1e9), `window_s` (`0`, or 60–86400; at most 3600 for `attack_source` and
+`scan_suspect`, which count per client IP over the last hour, and a longer stored window is read
+as 3600) and `min_requests` (0–1e9). `PUT` replaces the whole object: it must carry `cooldown_s`
+and `language`, every rule you send must carry `severity`, a rule left out goes back to its
+default, an omitted `enabled` disables it, and an omitted `send_resolved` or `public_url` turns it
+off or clears it. An unknown rule id returns `422`.
 
 Each currently firing alert from `/api/alerts/active`:
 

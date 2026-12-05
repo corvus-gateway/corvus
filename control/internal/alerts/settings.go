@@ -13,6 +13,13 @@ import (
 	"corvus/control/internal/store"
 )
 
+// perIPMaxWindowS is the longest window of the rules that count per client IP
+// (attack_source, scan_suspect): the per-IP counts behind them keep one hour.
+const perIPMaxWindowS = 3600
+
+// perIPRule reports whether rule id counts per client IP.
+func perIPRule(id string) bool { return id == "attack_source" || id == "scan_suspect" }
+
 // Severity levels, ordered.
 var severities = map[string]int{"info": 0, "warning": 1, "critical": 2}
 
@@ -92,6 +99,9 @@ func Load(ctx context.Context, st *store.Store) Settings {
 	}
 	for id, r := range saved.Rules {
 		if _, ok := s.Rules[id]; ok {
+			if perIPRule(id) && r.WindowS > perIPMaxWindowS {
+				r.WindowS = perIPMaxWindowS // stored when longer windows were accepted
+			}
 			s.Rules[id] = r
 		}
 	}
@@ -126,6 +136,9 @@ func (s *Settings) Validate() error {
 		}
 		if r.WindowS > 0 && r.WindowS < 60 {
 			return fmt.Errorf("rule %s: window must be at least 60 seconds", id)
+		}
+		if perIPRule(id) && r.WindowS > perIPMaxWindowS {
+			return fmt.Errorf("rule %s: window must be at most 3600 seconds", id)
 		}
 	}
 	for id, r := range def.Rules { // keep rules that were omitted
