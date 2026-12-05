@@ -457,8 +457,14 @@ test("block and error pages: editor, preview, unknown hosts", async ({ page, a11
   await page.getByRole("button", { name: "Save & deploy" }).last().click();
   await expect(page.getByRole("alert").or(page.locator('[aria-invalid="true"]')).first()).toBeVisible();
   await page.getByRole("textbox").last().fill("https://example.com/");
-  await page.getByRole("button", { name: "Save & deploy" }).last().click();
-  await expectToast(page, /./);
+  const saveUnknown = page.getByRole("button", { name: "Save & deploy" }).last();
+  // Saved and reloaded: the button is disabled again (nothing to save) and no longer busy. Waiting
+  // for "a toast" is not enough, because the "Built-in page restored" toast may still be on screen,
+  // and a choice made before the reload lands is reset by it.
+  const settled = () => saveUnknown.evaluate((b) => (b as HTMLButtonElement).disabled && b.getAttribute("aria-busy") !== "true");
+  await saveUnknown.click();
+  await expect.poll(settled, { message: "the redirect is saved and the card reloaded" }).toBe(true);
   await page.getByLabel("Answer with").selectOption({ label: "Close the connection" });
-  await page.getByRole("button", { name: "Save & deploy" }).last().click();
+  await saveUnknown.click();
+  await expect.poll(settled, { message: "closing the connection is saved" }).toBe(true);
 });
