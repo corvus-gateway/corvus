@@ -1,3 +1,4 @@
+import { a11yStrings } from "./de/a11y";
 import { consoleStrings } from "./de/console";
 import { templatesStrings } from "./de/templates";
 import { retentionStrings } from "./de/retention";
@@ -25,6 +26,7 @@ import { consoleHostStrings } from "./de/consolehost";
 import { challengeStrings } from "./de/challenge";
 import { underAttackStrings } from "./de/underattack";
 import { signinStrings } from "./de/signin";
+import { backendTlsStrings } from "./de/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -33,7 +35,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   // common
   save: "Speichern", cancel: "Abbrechen", delete: "Löschen", edit: "Bearbeiten", close: "Schließen", back: "Zurück", next: "Weiter", remove: "Entfernen",
   enabled: "Aktiviert", disabled: "Deaktiviert", on: "Ein", off: "Aus", actions: "Aktionen", status: "Status", name: "Name", message: "Nachricht",
-  search: "Suchen", clear: "Zurücksetzen", copy: "Kopieren", copied: "In die Zwischenablage kopiert", copyAll: "Alle kopieren", download: "Herunterladen",
+  search: "Suchen", clear: "Zurücksetzen", copy: "Kopieren", copied: "In die Zwischenablage kopiert", copyFailed: "Konnte nicht in die Zwischenablage kopieren", copyAll: "Alle kopieren", download: "Herunterladen",
   upload: "Hochladen", select: "Auswählen", selectAll: "Alle auswählen", selectNone: "Auswahl aufheben", details: "Details", when: "Zeit", who: "Akteur",
   action: "Aktion", target: "Ziel", host: "Host", request: "Anfrage", size: "Größe", rows: "Zeilen", category: "Kategorie",
   allCategories: "Alle Kategorien", nItems: "{n} Einträge", lastN: "Letzte {n}", unavailable: "Nicht verfügbar", range: "Zeitraum", ranges: "Bereiche",
@@ -131,8 +133,8 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "Alle Besucher passieren ohne Wartezeit. Eine plötzliche Lastspitze kann Ihren Upstream stark belasten.", deleteRoomTitle: "Zugriffswarteschlange löschen",
   // rate limits
   rateLimitsDesc: "Anfragen pro Sekunde und gleichzeitige Verbindungen pro IP begrenzen, um Ihren Upstream vor Missbrauch zu schützen.",
-  addRateLimit: "Richtlinie hinzufügen", editRateLimit: "Richtlinie bearbeiten", rateLimitSheetDesc: "Schwellenwerte, Antwortstatus und ausgenommene Bereiche festlegen.",
-  noRateLimits: "Keine Ratenbegrenzungsrichtlinien", noRateLimitsDesc: "Erstellen Sie eine Richtlinie und verknüpfen Sie sie mit einem Proxy-Host. Beginnen Sie im Beobachtungsmodus, um die Auswirkungen zuerst zu sehen.",
+  addRateLimit: "Richtlinie hinzufügen", editRateLimit: "Richtlinie bearbeiten", viewRateLimit: "Richtlinie ansehen", rateLimitSheetDesc: "Schwellenwerte, Antwortstatus und ausgenommene Bereiche festlegen.",
+  noRateLimits: "Keine Ratenbegrenzungsrichtlinien", searchRateLimits: "Richtliniennamen suchen", noRateLimitsDesc: "Erstellen Sie eine Richtlinie und verknüpfen Sie sie mit einem Proxy-Host. Beginnen Sie im Beobachtungsmodus, um die Auswirkungen zuerst zu sehen.",
   rpsLimit: "Anfragen / s", burst: "Burst", maxConn: "Verbindungen", mode: "Modus", dryRunBadge: "Beobachten", enforcing: "Erzwingen · {code}", exemptN: "{n} ausgenommene Bereiche",
   deleteRateLimitTitle: "Richtlinie löschen", inUseWarn: "Wird von {n} Host(s) verwendet. Beim Löschen wird sie ggf. von diesen Hosts getrennt oder das Löschen wird abgelehnt.",
   secThreshold: "Schwellenwerte", secThresholdDesc: "Grenzwerte, die eine einzelne IP nicht überschreiten darf.", rpsHint: "Durchschnittlich erlaubte Rate pro IP", burstHint: "Zusätzlich erlaubte Anfragen bei kurzen Spitzen",
@@ -152,7 +154,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   addUser: "Benutzer hinzufügen", basicAuthWarn: "Mit „Alle Regeln“ und ohne zugelassene IPs erhält niemand Zugriff.",
   // certificates
   certsDesc: "TLS-Zertifikate hochladen oder mit Let's Encrypt (ACME) ausstellen und automatisch erneuern.", uploadCert: "Zertifikat hochladen", issueAcme: "Mit ACME ausstellen",
-  noCerts: "Keine Zertifikate", noCertsDesc: "Laden Sie eines hoch oder beziehen Sie ein kostenloses Zertifikat von Let's Encrypt.", expires: "Läuft ab", autoRenew: "Automatisch erneuern",
+  noCerts: "Keine Zertifikate", searchCerts: "Name oder Domain suchen", noCertsDesc: "Laden Sie eines hoch oder beziehen Sie ein kostenloses Zertifikat von Let's Encrypt.", expires: "Läuft ab", autoRenew: "Automatisch erneuern",
   selfSigned: "Selbstsigniert", custom: "Hochgeladen", certValid: "Gültig", certPending: "Wird ausgestellt", certError: "Fehler", expiringSoon: "Läuft bald ab",
   renewNow: "Jetzt erneuern", renewStarted: "Erneuerung gestartet", certDeleted: "Zertifikat gelöscht", certUploaded: "Zertifikat hochgeladen",
   deleteCertTitle: "Zertifikat löschen", deleteCertDesc: "Verwendete Zertifikate können nicht gelöscht werden.", uploadCertDesc: "Fügen Sie ein PEM-Zertifikat (mit Kette) und den zugehörigen privaten Schlüssel ein.",
@@ -234,7 +236,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   sendResolved: "Behebungsmeldungen senden", sendResolvedDesc: "Eine Nachricht senden, wenn ein Problem behoben ist.", alertLang: "Sprache der Warnungen", publicUrl: "Konsolen-URL", publicUrlHint: "Wird für Links in Nachrichten verwendet, z. B. https://corvus.example.com:9443",
   unitMin: "min", unitCount: "", unitPeopleShort: "", unitDays: "Tage", unitTimes: "×", severity: "Schweregrad", windowMin: "Zeitfenster", minRequests: "Min. Anfragen", minRps: "Min. RPS", threshold: "Schwellenwert",
   noParams: "Keine weiteren Einstellungen", rulesUnavailable: "Regelliste konnte nicht geladen werden",
-  history: "Warnungsverlauf", noHistory: "Kein Warnungsverlauf", noHistoryDesc: "Ereignisse, die einer Erkennungsregel entsprechen, werden hier erfasst.",
+  history: "Warnungsverlauf", historySearch: "Titel, Host, IP oder Regel suchen", noHistory: "Kein Warnungsverlauf", noHistoryDesc: "Ereignisse, die einer Erkennungsregel entsprechen, werden hier erfasst.",
   stFiring: "Ausgelöst", stResolved: "Behoben", stTest: "Test", activeNow: "Derzeit ausgelöst", activeNowN: "{n} aktive Warnungen", alViewLogs: "Anfragen anzeigen", alBanIp: "24 h sperren", alBanned: "{ip} für 24 Stunden gesperrt", alBanConfirm: "{ip} für 24 Stunden sperren?", alBanConfirmDesc: "Alle Anfragen von dieser Adresse werden auf allen Hosts blockiert, auch für Personen hinter derselben gemeinsamen Adresse (Büro, Mobilfunk). Die Sperre lässt sich unter IP-Sperren aufheben.", alViewTraffic: "Traffic anzeigen", alOpen: "Öffnen", noActive: "Keine Warnungen ausgelöst", since: "seit {t}",
   delivery: "Zustellung", noDelivery: "Keine Empfänger", showMessage: "Nachricht anzeigen",
   rule_error_rate: "5xx-Fehlerrate", ruled_error_rate: "Warnt, wenn der 5xx-Anteil eines Hosts den Schwellenwert überschreitet.",
@@ -348,7 +350,9 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...backendTlsStrings,
   ...consoleStrings,
+  ...a11yStrings,
 };
 
 export const deRuleLabels: RuleLabels = {
