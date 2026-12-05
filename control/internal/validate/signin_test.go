@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -79,5 +80,15 @@ func TestPINAndSigninUserValidation(t *testing.T) {
 	}
 	if SigninGroup(&store.SigninGroup{Name: " Family 2 "}) != nil || SigninGroup(&store.SigninGroup{Name: ""}) == nil {
 		t.Fatal("group names")
+	}
+
+	// repeated IDs are dropped: each would be a second row for the same membership
+	u = &store.SigninUser{Username: "bob", PasswordHash: "h", GroupIDs: []int64{2, 1, 2, 1}}
+	if err := SigninUser(u, ""); err != nil || fmt.Sprint(u.GroupIDs) != "[1 2]" {
+		t.Fatalf("group ids: %v %v", err, u.GroupIDs)
+	}
+	g := &store.SigninGroup{Name: "Family", UserIDs: []int64{5, 5, 3}}
+	if err := SigninGroup(g); err != nil || fmt.Sprint(g.UserIDs) != "[3 5]" {
+		t.Fatalf("user ids: %v %v", err, g.UserIDs)
 	}
 }

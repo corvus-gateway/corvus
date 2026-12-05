@@ -2,6 +2,7 @@ package validate
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"corvus/control/internal/store"
@@ -118,9 +119,7 @@ func SigninUser(u *store.SigninUser, password string) error {
 		errs.add("password", "too_long", "a password must be at most %d bytes", MaxSecretBytes)
 	}
 	notes(&errs, &u.Note)
-	if u.GroupIDs == nil {
-		u.GroupIDs = []int64{}
-	}
+	u.GroupIDs = uniqueIDs(u.GroupIDs)
 	return errs.OrNil()
 }
 
@@ -131,8 +130,18 @@ func SigninGroup(g *store.SigninGroup) error {
 	if !groupNameRe.MatchString(g.Name) {
 		errs.add("name", "invalid", "a group name is 1-64 letters, digits, spaces and ._-")
 	}
-	if g.UserIDs == nil {
-		g.UserIDs = []int64{}
-	}
+	g.UserIDs = uniqueIDs(g.UserIDs)
 	return errs.OrNil()
+}
+
+// uniqueIDs sorts ids and drops repeats: a repeated ID would collide with the primary
+// key of signin_group_members. Never nil.
+func uniqueIDs(ids []int64) []int64 {
+	out := slices.Clone(ids)
+	slices.Sort(out)
+	out = slices.Compact(out)
+	if out == nil {
+		out = []int64{}
+	}
+	return out
 }

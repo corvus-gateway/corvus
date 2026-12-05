@@ -111,3 +111,54 @@ func TestSigninUsersStore(t *testing.T) {
 		t.Fatalf("delete twice: %v", err)
 	}
 }
+
+// A save that fails partway (here a repeated membership hitting the primary key) leaves
+// the user or group exactly as it was: no row created, no password, session version or
+// membership changed.
+func TestSigninSaveIsAtomic(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+
+	g1, g2 := &SigninGroup{Name: "One"}, &SigninGroup{Name: "Two"}
+	for _, g := range []*SigninGroup{g1, g2} {
+		if err := s.SaveSigninGroup(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u := &SigninUser{Username: "anna", PasswordHash: "h1", Enabled: true, GroupIDs: []int64{g1.ID, g2.ID}}
+	if err := s.SaveSigninUser(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+
+	upd, _ := s.SigninUserByID(ctx, u.ID)
+	upd.PasswordHash, upd.SessionVersion, upd.GroupIDs = "h2", 2, []int64{g1.ID, g1.ID, g2.ID}
+	if err := s.SaveSigninUser(ctx, upd); err == nil {
+		t.Fatal("saved repeated memberships")
+	}
+	got, err := s.SigninUserByID(ctx, u.ID)
+	if err != nil || got.PasswordHash != "h1" || got.SessionVersion != 1 || len(got.GroupIDs) != 2 {
+		t.Fatalf("failed update was partly written: %+v %v", got, err)
+	}
+
+	if err := s.SaveSigninUser(ctx, &SigninUser{Username: "carl", PasswordHash: "h", Enabled: true, GroupIDs: []int64{g1.ID, g1.ID}}); err == nil {
+		t.Fatal("created a user with repeated memberships")
+	}
+	if _, err := s.SigninUserByName(ctx, "carl"); err != ErrNotFound {
+		t.Fatalf("failed create left the user: %v", err)
+	}
+
+	if err := s.SaveSigninGroup(ctx, &SigninGroup{Name: "Other", UserIDs: []int64{u.ID, u.ID}}); err == nil {
+		t.Fatal("created a group with repeated members")
+	}
+	groups, err := s.ListSigninGroups(ctx)
+	if err != nil || len(groups) != 2 {
+		t.Fatalf("failed create left the group: %+v %v", groups, err)
+	}
+	g1.UserIDs = []int64{u.ID, u.ID}
+	if err := s.SaveSigninGroup(ctx, g1); err == nil {
+		t.Fatal("saved a group with repeated members")
+	}
+	if got, _ := s.SigninUserByID(ctx, u.ID); len(got.GroupIDs) != 2 {
+		t.Fatalf("failed group update dropped memberships: %+v", got)
+	}
+}

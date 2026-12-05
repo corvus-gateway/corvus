@@ -102,6 +102,32 @@ func TestSigninUsersAndGroupsAPI(t *testing.T) {
 	}
 }
 
+// Repeated group or user IDs are saved once instead of failing partway as a "name
+// already exists" error with the user or group already written.
+func TestSigninRepeatedIDsAPI(t *testing.T) {
+	e := newFullEnv(t)
+	ctx := context.Background()
+	g1 := id(e.must(201, "POST", "/api/signin-groups", map[string]any{"name": "One"}))
+	g2 := id(e.must(201, "POST", "/api/signin-groups", map[string]any{"name": "Two"}))
+	want := fmt.Sprintf("[%d %d]", g1, g2)
+
+	u := e.must(201, "POST", "/api/signin-users", map[string]any{"username": "bob", "password": "long enough", "group_ids": []int64{g2, g1, g2}})
+	uid := id(u)
+	if fmt.Sprint(u["group_ids"]) != want {
+		t.Fatalf("created user: %v", u)
+	}
+	u = e.must(200, "PUT", fmt.Sprintf("/api/signin-users/%d", uid), map[string]any{"username": "bob", "password": "new password!", "group_ids": []int64{g1, g1, g2}})
+	stored, err := e.s.Store.SigninUserByID(ctx, uid)
+	if err != nil || fmt.Sprint(u["group_ids"]) != want || fmt.Sprint(stored.GroupIDs) != want || !auth.CheckPassword(stored.PasswordHash, "new password!") {
+		t.Fatalf("updated user: %v %+v %v", u, stored, err)
+	}
+
+	g := e.must(201, "POST", "/api/signin-groups", map[string]any{"name": "Other", "user_ids": []int64{uid, uid}})
+	if fmt.Sprint(g["user_ids"]) != fmt.Sprintf("[%d]", uid) {
+		t.Fatalf("created group: %v", g)
+	}
+}
+
 // A proxy host's login page: the PIN is write-only, omitted login is unchanged, groups
 // must exist, Basic auth and the login page exclude each other, a group in use cannot be
 // deleted.

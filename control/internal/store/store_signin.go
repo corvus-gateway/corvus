@@ -196,46 +196,48 @@ func (s *Store) SigninUserByName(ctx context.Context, name string) (*SigninUser,
 	return s.signinUserWhere(ctx, "username = ?", strings.ToLower(name))
 }
 
-// SaveSigninUser creates or updates a user and replaces its group memberships. The
-// password hash, TOTP secret and session version are written as given.
+// SaveSigninUser creates or updates a user and replaces its group memberships in one
+// transaction. The password hash, TOTP secret and session version are written as given.
 func (s *Store) SaveSigninUser(ctx context.Context, u *SigninUser) error {
-	t := now()
-	u.Username = strings.ToLower(u.Username)
-	if u.SessionVersion == 0 {
-		u.SessionVersion = 1
-	}
-	if u.ID == 0 {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO signin_users(username, password_hash, totp_required, totp_secret, session_version, enabled, note, last_login_at, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?)`, u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, u.LastLoginAt, t, t)
-		if err != nil {
+	return s.WithTx(ctx, func(tx *Store) error {
+		t := now()
+		u.Username = strings.ToLower(u.Username)
+		if u.SessionVersion == 0 {
+			u.SessionVersion = 1
+		}
+		if u.ID == 0 {
+			res, err := tx.q.ExecContext(ctx, `INSERT INTO signin_users(username, password_hash, totp_required, totp_secret, session_version, enabled, note, last_login_at, created_at, updated_at)
+				VALUES (?,?,?,?,?,?,?,?,?,?)`, u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, u.LastLoginAt, t, t)
+			if err != nil {
+				return err
+			}
+			u.ID, _ = res.LastInsertId()
+			u.CreatedAt = t
+		} else {
+			res, err := tx.q.ExecContext(ctx, `UPDATE signin_users SET username=?, password_hash=?, totp_required=?, totp_secret=?, session_version=?, enabled=?, note=?, updated_at=? WHERE id=?`,
+				u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, t, u.ID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return ErrNotFound
+			}
+		}
+		u.UpdatedAt = t
+		u.TOTPEnrolled = u.TOTPSecret != ""
+		if _, err := tx.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, u.ID); err != nil {
 			return err
 		}
-		u.ID, _ = res.LastInsertId()
-		u.CreatedAt = t
-	} else {
-		res, err := s.q.ExecContext(ctx, `UPDATE signin_users SET username=?, password_hash=?, totp_required=?, totp_secret=?, session_version=?, enabled=?, note=?, updated_at=? WHERE id=?`,
-			u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, t, u.ID)
-		if err != nil {
-			return err
+		if u.GroupIDs == nil {
+			u.GroupIDs = []int64{}
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
+		for _, g := range u.GroupIDs {
+			if _, err := tx.q.ExecContext(ctx, `INSERT INTO signin_group_members(group_id, user_id) VALUES (?,?)`, g, u.ID); err != nil {
+				return err
+			}
 		}
-	}
-	u.UpdatedAt = t
-	u.TOTPEnrolled = u.TOTPSecret != ""
-	if _, err := s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, u.ID); err != nil {
-		return err
-	}
-	if u.GroupIDs == nil {
-		u.GroupIDs = []int64{}
-	}
-	for _, g := range u.GroupIDs {
-		if _, err := s.q.ExecContext(ctx, `INSERT INTO signin_group_members(group_id, user_id) VALUES (?,?)`, g, u.ID); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // ClaimSigninTOTPStep records step as the user's last accepted TOTP time step; false if
@@ -256,15 +258,17 @@ func (s *Store) TouchSigninUser(ctx context.Context, id int64) error {
 }
 
 func (s *Store) DeleteSigninUser(ctx context.Context, id int64) error {
-	res, err := s.q.ExecContext(ctx, `DELETE FROM signin_users WHERE id = ?`, id)
-	if err != nil {
+	return s.WithTx(ctx, func(tx *Store) error {
+		res, err := tx.q.ExecContext(ctx, `DELETE FROM signin_users WHERE id = ?`, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		_, err = tx.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, id)
 		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	_, err = s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, id)
-	return err
+	})
 }
 
 // ------------------------------------------------------------------ groups
@@ -338,38 +342,40 @@ func (s *Store) SigninGroupByID(ctx context.Context, id int64) (*SigninGroup, er
 	return nil, ErrNotFound
 }
 
-// SaveSigninGroup creates or renames a group and replaces its members.
+// SaveSigninGroup creates or renames a group and replaces its members in one transaction.
 func (s *Store) SaveSigninGroup(ctx context.Context, g *SigninGroup) error {
-	t := now()
-	if g.ID == 0 {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO signin_groups(name, created_at, updated_at) VALUES (?,?,?)`, g.Name, t, t)
-		if err != nil {
+	return s.WithTx(ctx, func(tx *Store) error {
+		t := now()
+		if g.ID == 0 {
+			res, err := tx.q.ExecContext(ctx, `INSERT INTO signin_groups(name, created_at, updated_at) VALUES (?,?,?)`, g.Name, t, t)
+			if err != nil {
+				return err
+			}
+			g.ID, _ = res.LastInsertId()
+			g.CreatedAt = t
+		} else {
+			res, err := tx.q.ExecContext(ctx, `UPDATE signin_groups SET name=?, updated_at=? WHERE id=?`, g.Name, t, g.ID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return ErrNotFound
+			}
+		}
+		g.UpdatedAt = t
+		if _, err := tx.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE group_id = ?`, g.ID); err != nil {
 			return err
 		}
-		g.ID, _ = res.LastInsertId()
-		g.CreatedAt = t
-	} else {
-		res, err := s.q.ExecContext(ctx, `UPDATE signin_groups SET name=?, updated_at=? WHERE id=?`, g.Name, t, g.ID)
-		if err != nil {
-			return err
+		if g.UserIDs == nil {
+			g.UserIDs = []int64{}
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
+		for _, u := range g.UserIDs {
+			if _, err := tx.q.ExecContext(ctx, `INSERT INTO signin_group_members(group_id, user_id) VALUES (?,?)`, g.ID, u); err != nil {
+				return err
+			}
 		}
-	}
-	g.UpdatedAt = t
-	if _, err := s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE group_id = ?`, g.ID); err != nil {
-		return err
-	}
-	if g.UserIDs == nil {
-		g.UserIDs = []int64{}
-	}
-	for _, u := range g.UserIDs {
-		if _, err := s.q.ExecContext(ctx, `INSERT INTO signin_group_members(group_id, user_id) VALUES (?,?)`, g.ID, u); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // DeleteSigninGroup deletes a group that no proxy host uses.
@@ -381,13 +387,15 @@ func (s *Store) DeleteSigninGroup(ctx context.Context, id int64) error {
 	if n := used[id]; n > 0 {
 		return fmt.Errorf("the group is allowed on %d proxy host(s)", n)
 	}
-	res, err := s.q.ExecContext(ctx, `DELETE FROM signin_groups WHERE id = ?`, id)
-	if err != nil {
+	return s.WithTx(ctx, func(tx *Store) error {
+		res, err := tx.q.ExecContext(ctx, `DELETE FROM signin_groups WHERE id = ?`, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		_, err = tx.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE group_id = ?`, id)
 		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	_, err = s.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE group_id = ?`, id)
-	return err
+	})
 }

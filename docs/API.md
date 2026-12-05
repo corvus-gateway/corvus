@@ -437,7 +437,8 @@ while a proxy host uses the list.
 (write-only, at least 8 characters; required for new users, omitted or `""` keeps it), `totp_required`
 (two-step verification, enrolled by the user at the first sign-in), `enabled`, `note`, `group_ids`;
 read-only `totp_enrolled`, `last_login_at`. A new password, disabling the user or no longer requiring
-two-step verification signs the user out. Group fields: `name`, `user_ids`.
+two-step verification signs the user out. Group fields: `name`, `user_ids`. Repeated IDs in
+`group_ids` and `user_ids` are saved once; responses list them in ascending order.
 
 **Security rule fields**: `name`, `description`, `enabled`, `action` (`block`, `allow`, `log`,
 `challenge`), `status_code` (block only: `401`, `403`, `404`, `410`, `429`, `444`), `skip_basic_auth`
