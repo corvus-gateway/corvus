@@ -30,6 +30,11 @@ describe("channelForm", () => {
     assert.deepEqual(got.channel, "");
   });
 
+  it("gives empty events for a saved channel with no events", () => {
+    const got = channelForm({ id: 2, name: "s", kind: "slack", enabled: true, min_severity: "warning", events: undefined });
+    assert.deepEqual(got.events, []);
+  });
+
   it("does not copy a secret, only has_secret", () => {
     const got = channelForm({ id: 1, name: "w", kind: "webhook", enabled: true, min_severity: "info", events: [], has_secret: false });
     assert.equal(got.secret, "");
@@ -64,10 +69,26 @@ describe("channelBody", () => {
     assert.equal(b.chat_id, "cid");
   });
 
+  it("leaves an empty chat_id out when editing Telegram", () => {
+    const b = channelBody(form("telegram", { bot_token: "tok", chat_id: "" }), 4);
+    assert.ok(!("chat_id" in b));
+    assert.equal(b.bot_token, "tok");
+  });
+
   it("always sends username and channel for Mattermost", () => {
     const b = channelBody(form("mattermost", { username: "bot", channel: "alerts" }), null);
     assert.equal(b.username, "bot");
     assert.equal(b.channel, "alerts");
+  });
+
+  it("sends empty username and channel for Mattermost, also on an edit", () => {
+    for (const id of [null, 6]) {
+      const b = channelBody(form("mattermost", { username: "", channel: "" }), id);
+      assert.ok("username" in b);
+      assert.equal(b.username, "");
+      assert.ok("channel" in b);
+      assert.equal(b.channel, "");
+    }
   });
 
   it("sends clear_secret: true and no secret for a webhook with clear_secret", () => {
