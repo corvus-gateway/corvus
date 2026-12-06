@@ -107,7 +107,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
         </>}
       </div>
 
-      <Sheet open={!!wizard} onOpenChange={(o) => { if (!o) setWizard(null); }} title={wizard?.codes ? t("mfaRecoveryTitle") : t("mfaSetupTitle")} description={wizard?.codes ? t("mfaRecoveryDesc") : t("mfaSetupDesc")}
+      <Sheet open={!!wizard} onOpenChange={(o) => { if (!o) setWizard(null); }} dismissible={!wizard?.codes} title={wizard?.codes ? t("mfaRecoveryTitle") : t("mfaSetupTitle")} description={wizard?.codes ? t("mfaRecoveryDesc") : t("mfaSetupDesc")}
         footer={wizard?.codes ? <Button variant="primary" onClick={() => setWizard(null)}><Check className="h-4 w-4" />{t("mfaSavedCodes")}</Button> : <Button onClick={() => setWizard(null)}>{t("cancel")}</Button>}>
         {wizard && !wizard.codes && (
           <div className="space-y-6 px-6 py-5">

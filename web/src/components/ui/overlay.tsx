@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { AlertTriangle, MoreHorizontal, X, type LucideIcon } from "lucide-react";
+import { dialogDismissProps } from "../../lib/dialogDismiss";
 import { cn } from "../../lib/utils";
 import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/rbac";
@@ -50,28 +51,13 @@ export function SheetCancel({ children }: { children?: ReactNode }) {
   return <Dialog.Close asChild><Button>{children ?? t("cancel")}</Button></Dialog.Close>;
 }
 
-/** Escape pressed in an open combobox closes its list, not the dialog around it. */
-function keepOpenForPopup(e: KeyboardEvent) {
-  if (e.target instanceof Element && e.target.closest('[role="combobox"][aria-expanded="true"]')) e.preventDefault();
-}
-
-/** Escape that no layer took. Radix listens for Escape on the top layer only, and a sheet under
- *  a confirmation that has just closed becomes the top layer one render later: Escape pressed in
- *  that moment would do nothing. Here it closes the dialog that has focus, as it would a moment later. */
-function escapeNotTaken(close: () => void) {
-  return (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Escape" || e.defaultPrevented) return;
-    e.preventDefault();
-    close();
-  };
-}
-
 /** Right-hand slide-over. With `onSubmit` the body + footer are wrapped in a <form>.
  *  `dirty`: closing (Esc, outside click, ×, SheetCancel) asks before discarding changes.
+ *  `dismissible`: when false, Escape, outside clicks and the header × do not close the sheet.
  *  `error`: when it changes to a failure, the first invalid field is scrolled to and focused. */
-export function Sheet({ open, onOpenChange, title, description, children, footer, onSubmit, width = "max-w-[34rem]", dirty = false, error }: {
+export function Sheet({ open, onOpenChange, title, description, children, footer, onSubmit, width = "max-w-[34rem]", dirty = false, dismissible = true, error }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode;
-  children: ReactNode; footer?: ReactNode; onSubmit?: () => void; width?: string; dirty?: boolean; error?: unknown;
+  children: ReactNode; footer?: ReactNode; onSubmit?: () => void; width?: string; dirty?: boolean; dismissible?: boolean; error?: unknown;
 }) {
   const { t } = useI18n();
   const [confirm, setConfirm] = useState(false);
@@ -93,6 +79,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
     if (!o && dirty) { setConfirm(true); return; }
     onOpenChange(o);
   };
+  const dismiss = dialogDismissProps(dismissible, () => { if (!confirm) change(false); }); // with the confirmation open the key came from there
   const inner = (
     <>
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
@@ -103,15 +90,14 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
-        <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup}
-          onKeyDown={escapeNotTaken(() => { if (!confirm) change(false); })} // with the confirmation open the key came from there
+        <Dialog.Content onCloseAutoFocus={returnFocus} {...dismiss}
           className={cn("fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-sheet focus:outline-none data-[state=open]:animate-slide-in-right data-[state=closed]:animate-slide-out-right", width)}>
           <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
               <Dialog.Title className="truncate text-base font-semibold tracking-tight text-fg">{title}</Dialog.Title>
               <Dialog.Description className={cn("mt-0.5 text-xs text-fg-subtle", !description && "sr-only")}>{description ?? String(title)}</Dialog.Description>
             </div>
-            <Dialog.Close asChild><IconButton label={t("close")}><X className="h-4 w-4" /></IconButton></Dialog.Close>
+            {dismissible && <Dialog.Close asChild><IconButton label={t("close")}><X className="h-4 w-4" /></IconButton></Dialog.Close>}
           </div>
           {onSubmit ? (
             <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inner}</form>
@@ -124,16 +110,18 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
   );
 }
 
-/** Centered modal for confirmations and short flows. */
-export function Modal({ open, onOpenChange, title, description, children, footer, width = "max-w-md" }: {
-  open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: string;
+/** Centered modal for confirmations and short flows.
+ *  `dismissible`: when false, Escape and outside clicks do not close the modal. */
+export function Modal({ open, onOpenChange, title, description, children, footer, width = "max-w-md", dismissible = true }: {
+  open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: string; dismissible?: boolean;
 }) {
   const returnFocus = useReturnFocus(open);
+  const dismiss = dialogDismissProps(dismissible, () => onOpenChange(false));
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
-        <Dialog.Content onCloseAutoFocus={returnFocus} onEscapeKeyDown={keepOpenForPopup} onKeyDown={escapeNotTaken(() => onOpenChange(false))} className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-line bg-surface shadow-pop focus:outline-none data-[state=open]:animate-pop-in", width)}>
+        <Dialog.Content onCloseAutoFocus={returnFocus} {...dismiss} className={cn("fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-line bg-surface shadow-pop focus:outline-none data-[state=open]:animate-pop-in", width)}>
           <div className="px-5 pt-5">
             <Dialog.Title className="text-base font-semibold tracking-tight text-fg">{title}</Dialog.Title>
             <Dialog.Description className={cn("mt-1.5 text-sm text-fg-muted", !description && "sr-only")}>{description ?? String(title)}</Dialog.Description>

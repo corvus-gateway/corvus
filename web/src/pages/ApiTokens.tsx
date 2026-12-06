@@ -152,7 +152,7 @@ export default function ApiTokens() {
         </>)}
       </Sheet>
 
-      <Modal open={!!created} onOpenChange={(o) => !o && setCreated(null)} title={t("tokRevealTitle")} description={t("tokRevealDesc")} width="max-w-xl"
+      <Modal open={!!created} onOpenChange={(o) => !o && setCreated(null)} dismissible={false} title={t("tokRevealTitle")} description={t("tokRevealDesc")} width="max-w-xl"
         footer={<Button variant="primary" onClick={() => setCreated(null)}>{t("tokSavedIt")}</Button>}>
         {created && (<div className="space-y-3">
           <Callout tone="warn" icon={ShieldAlert} title={t("tokRevealWarnTitle")}>{t("tokRevealWarn")}</Callout>
