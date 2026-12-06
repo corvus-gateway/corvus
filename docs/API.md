@@ -446,8 +446,8 @@ access list has `id`, `name`, `users` (usernames only), read-only `hosts`, `crea
 while a proxy host uses the list.
 
 **Sign-in user fields** (`/api/signin-users`): `username` (1-64 of `a-z 0-9 . _ @ -`, stored
-lower-case), `password` (write-only, at least 8 characters; required for new users, omitted or `""`
-keeps it), `totp_required` (two-step verification, enrolled by the user at the first sign-in),
+lower-case), `password` (write-only, at least 8 bytes; required for new users, omitted or `""` keeps
+it), `totp_required` (two-step verification, enrolled by the user at the first sign-in),
 `enabled`, `note`, `group_ids`; read-only `totp_enrolled`, `last_login_at` (null before first
 sign-in), `created_at`, `updated_at`. A new password, disabling the user or no longer requiring
 two-step verification signs the user out. Repeated IDs in `group_ids` are saved once; responses list
@@ -458,8 +458,10 @@ them in ascending order.
 - `POST /api/signin-users` → `201` with the created user.
 - `PUT /api/signin-users/{id}` → `200` with the updated user; unknown id → `404 not_found`.
 - `DELETE /api/signin-users/{id}` → `200` `{ "deleted": <id> }`; unknown id → `404 not_found`.
-- `POST /api/signin-users/{id}/end-sessions` → `200` with the user (session version bumped); unknown id → `404 not_found`.
-- `POST /api/signin-users/{id}/reset-mfa` → `200` with the user (TOTP secret cleared, session version bumped); unknown id → `404 not_found`.
+- `POST /api/signin-users/{id}/end-sessions` → `200` with the user (signs the user out everywhere);
+  unknown id → `404 not_found`.
+- `POST /api/signin-users/{id}/reset-mfa` → `200` with the user (removes two-step verification and
+  signs the user out everywhere); unknown id → `404 not_found`.
 
 **PUT semantics:** replaces everything except the password. Omitted `enabled` defaults to `true`;
 omitted `totp_required` defaults to `false`; omitted `note` defaults to `""`; omitted `group_ids`
@@ -469,14 +471,14 @@ hash.
 **422 validation codes (users):**
 | Field | Code | Meaning |
 |---|---|---|
-| `username` | `invalid` | 1-64 of `a-z 0-9 . _ @ -`, must start with a letter or digit (after trim + lowercase) |
+| `username` | `invalid` | 1-64 of `a-z 0-9 . _ @ -`, starting with a letter or digit |
 | `username` | `duplicate` | A user with this name already exists |
 | `password` | `required` | Required when creating a user that has no password yet |
-| `password` | `weak` | Fewer than 8 characters |
+| `password` | `weak` | Fewer than 8 bytes |
 | `password` | `too_long` | More than 72 bytes (bcrypt limit) |
-| `group_ids[]` | `not_found` | Referenced group does not exist |
+| `group_ids` | `not_found` | Referenced group does not exist |
 | `notes` | `too_long` | More than 1000 characters |
-| `notes` | `invalid` | Contains control characters other than newline or tab |
+| `notes` | `invalid` | Not valid UTF-8, or contains control characters other than newline or tab |
 
 **Sign-in group fields** (`/api/signin-groups`): `name` (1-64 letters, digits, spaces, `._-`,
 starting with a letter or digit, any language, stored trimmed), `user_ids`; read-only `hosts`
@@ -486,17 +488,17 @@ in `user_ids` are saved once; responses list them in ascending order.
 **Responses & status codes (groups):**
 - `GET /api/signin-groups` → `200` bare array of groups.
 - `POST /api/signin-groups` → `201` with the created group (`hosts` is `0`).
-- `PUT /api/signin-groups/{id}` → `200` with the updated group; unknown id → `404 not_found`.
-- `DELETE /api/signin-groups/{id}` → `200` `{ "deleted": <id> }`; unknown id → `404 not_found`; group in use by proxy host(s) → `409 conflict` ("the group is allowed on N proxy host(s)").
-
-**PUT semantics:** replaces the whole group. Omitted `user_ids` defaults to `[]` (empties the group).
+- `PUT /api/signin-groups/{id}` → `200` with the updated group; unknown id → `404 not_found`. It
+  replaces the whole group; omitted `user_ids` defaults to `[]` (empties the group).
+- `DELETE /api/signin-groups/{id}` → `200` `{ "deleted": <id> }`; unknown id → `404 not_found`;
+  group in use by proxy host(s) → `409 conflict` ("the group is allowed on N proxy host(s)").
 
 **422 validation codes (groups):**
 | Field | Code | Meaning |
 |---|---|---|
-| `name` | `invalid` | 1-64 letters, digits, spaces and `._-`, must start with a letter or digit (after trim) |
+| `name` | `invalid` | 1-64 letters, digits, spaces and `._-`, starting with a letter or digit |
 | `name` | `duplicate` | A group with this name already exists |
-| `user_ids[]` | `not_found` | Referenced user does not exist |
+| `user_ids` | `not_found` | Referenced user does not exist |
 
 **Security rule fields**: `name`, `description`, `enabled`, `action` (`block`, `allow`, `log`,
 `challenge`), `status_code` (block only: `401`, `403`, `404`, `410`, `429`, `444`), `skip_basic_auth`
