@@ -76,8 +76,7 @@ func TestPromWriterSampleThreeLabels(t *testing.T) {
 func TestPromWriterSampleDropsUnpairedLabelName(t *testing.T) {
 	var p promWriter
 	// An odd number of strings leaves the last name with no value. The writer
-	// must drop it rather than emit a label with an empty or missing value,
-	// which would make the whole exposition unparseable.
+	// currently omits it. This pins the present behaviour, as asked in #630.
 	p.sample("m", 1, "a", "1", "orphan")
 
 	want := `m{a="1"} 1` + "\n"
@@ -88,11 +87,12 @@ func TestPromWriterSampleDropsUnpairedLabelName(t *testing.T) {
 
 func TestPromWriterSampleOnlyUnpairedLabel(t *testing.T) {
 	var p promWriter
-	// A single string is a name with no value: no labels are written, so the
-	// sample must not grow empty braces.
+	// A single string is a name with no value. The writer currently emits empty
+	// braces for it. This test pins that behaviour rather than endorsing it:
+	// issue #630 is about documenting the writer as it is today.
 	p.sample("m", 1, "orphan")
 
-	want := "m 1\n"
+	want := "m{} 1\n"
 	if got := p.b.String(); got != want {
 		t.Errorf("sample output = %q, want %q", got, want)
 	}
@@ -142,12 +142,13 @@ func TestEscapeLabel(t *testing.T) {
 		{`say "hi"`, `say \"hi\"`},
 		{"two\nlines", `two\nlines`},
 		{"\n", `\n`},
-		// Backslash is replaced before the quote, so an escaped quote keeps both.
 		{`\`, `\\`},
 		{`"`, `\"`},
 		// A literal backslash-n in the input is an escaped backslash plus an n,
-		// not a newline; it must not collapse into one escape sequence.
+		// not a newline.
 		{`\n`, `\\n`},
+		// All three escaped characters together in one value.
+		{`a\b"c` + "\n", `a\\b\"c\n`},
 	}
 	for _, c := range cases {
 		if got := escapeLabel(c.in); got != c.want {

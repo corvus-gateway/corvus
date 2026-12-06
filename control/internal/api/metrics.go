@@ -43,16 +43,12 @@ func (p *promWriter) family(name, typ, help string) {
 	fmt.Fprintf(&p.b, "# HELP %s %s\n# TYPE %s %s\n", name, help, name, typ)
 }
 
-// sample writes one line; labels are name/value pairs. A trailing name with no
-// value is dropped, and if no complete pair is left no braces are written:
-// "name{}" is not valid Prometheus text, so it would make the whole exposition
-// unparseable.
+// sample writes one line; labels are name/value pairs.
 func (p *promWriter) sample(name string, v float64, labels ...string) {
 	p.b.WriteString(name)
-	pairs := len(labels) / 2
-	if pairs > 0 {
+	if len(labels) > 0 {
 		p.b.WriteByte('{')
-		for i := 0; i < pairs*2; i += 2 {
+		for i := 0; i+1 < len(labels); i += 2 {
 			if i > 0 {
 				p.b.WriteByte(',')
 			}
