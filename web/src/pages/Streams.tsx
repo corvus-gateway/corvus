@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, Cable, Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, Cable, Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, type Certificate, type NetworkSettings, type Stream } from "../api";
 import { ppTrustedError } from "../components/ErrorHint";
 import { NoteLine, NotesSection, notesMatch } from "../components/NotesField";
@@ -9,7 +9,7 @@ import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, Mono, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, Segmented, Select, SearchInput, Switch, SwitchRow, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
+import { ConfirmDialog, RowMenu, Sheet, SheetCancel, Tip, tipTrigger, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
@@ -117,7 +117,10 @@ export default function Streams() {
                         <Mono className="inline-flex items-center gap-1.5 text-fg-muted"><ArrowRight className="h-3 w-3 text-fg-subtle" aria-hidden />{s.forward_host}:{s.forward_port}</Mono>
                       </Td>
                       <Td className="hidden sm:table-cell">
-                        {c ? <Badge tone={c.status === "pending" ? "info" : "ok"} icon={Lock}>{c.name}</Badge> : <span className="text-xs text-fg-subtle">{t("sslNone")}</span>}
+                        {c ? c.status === "error" ? (() => {
+                          const why = c.last_error || t("certError");
+                          return <Tip label={why}><span tabIndex={0} aria-label={`${c.name} · ${t("certError")}: ${why}`} className={tipTrigger}><Badge tone="danger" icon={AlertCircle}>{c.name}</Badge></span></Tip>;
+                        })() : <Badge tone={c.status === "pending" ? "info" : "ok"} icon={Lock}>{c.name}</Badge> : <span className="text-xs text-fg-subtle">{t("sslNone")}</span>}
                       </Td>
                       <Td>
                         <div className="flex items-center gap-2">
