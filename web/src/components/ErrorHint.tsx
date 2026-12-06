@@ -11,10 +11,18 @@ export { hintLink } from "../lib/hints";
 /** The hint code of an API failure, if any. */
 export const hintOf = (e: unknown) => (e instanceof ApiError ? e.hint : undefined);
 
-/** Plain hint sentence (for toasts); "" when the code is unknown. */
-export function useHintText() {
-  const { t } = useI18n();
-  return (code?: string) => (code && HINTS[code] ? t(HINTS[code].key) : "");
+/** The hint sentence, duration and "How to fix" action for a toast of a hint code; empty when the code is unknown. */
+export function useHintToast() {
+  const { t, lang } = useI18n();
+  return useCallback((code?: string) => {
+    const hint = code && HINTS[code] ? t(HINTS[code].key) : "";
+    const link = hintLink(code, lang);
+    return {
+      hint,
+      duration: hint ? 10_000 : undefined,
+      action: link ? { label: t("hintHowToFix"), onClick: () => window.open(link, "_blank", "noopener,noreferrer") } : undefined,
+    };
+  }, [t, lang]);
 }
 
 // Server messages the console knows (conflicts that refuse a change): shown translated.
@@ -53,18 +61,17 @@ export function ppTrustedError(t: TFn, error: unknown, field = "proxy_protocol.t
 
 /** Shows a failure as a toast: translated message, the hint sentence and a "How to fix" link. */
 export function useErrorToast() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
+  const hintToast = useHintToast();
   return useCallback((e: unknown, o: { title?: string; description?: string } = {}) => {
-    const code = hintOf(e);
-    const hint = code && HINTS[code] ? t(HINTS[code].key) : "";
-    const link = hintLink(code, lang);
+    const { hint, action } = hintToast(hintOf(e));
     const detail = o.description ?? (o.title ? errorText(t, e) : "");
     toast.error(o.title ?? errorText(t, e), {
       description: [detail, hint].filter(Boolean).join("\n") || undefined,
       duration: hint || detail ? 10_000 : undefined,
-      action: link ? { label: t("hintHowToFix"), onClick: () => window.open(link, "_blank", "noopener,noreferrer") } : undefined,
+      action,
     });
-  }, [t, lang]);
+  }, [t, hintToast]);
 }
 
 /** One actionable line for an error hint code plus a "How to fix" link; nothing for unknown codes. */
