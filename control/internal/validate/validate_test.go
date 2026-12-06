@@ -1,8 +1,10 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"corvus/control/internal/store"
@@ -61,6 +63,61 @@ func TestHostDomains(t *testing.T) {
 				t.Errorf("codes = %q, want %q", codes, tc.codes)
 			}
 		})
+	}
+}
+
+func TestSchemePortPathHints(t *testing.T) {
+	cert := int64(1)
+	for _, tc := range []struct {
+		value, field, code, hint string
+	}{
+		{"http://10.0.0.5", "forward_host", "invalid", "without http:// or https://"},
+		{"app:8080", "forward_host", "invalid", "without a port"},
+		{"app/x", "forward_host", "invalid", "without a path"},
+		{"::1", "forward_host", "ipv6_unsupported", ""},
+	} {
+		var errs Errors
+		forwardHost(&errs, "forward_host", tc.value)
+		checkHint(t, "forward host "+tc.value, errs, "forward_host", tc.code, tc.hint)
+
+		st := store.Stream{IncomingPort: 5432, TCP: true, ForwardHost: tc.value, ForwardPort: 5432, CertificateID: &cert}
+		checkHint(t, "stream "+tc.value, streamErrs(t, &st), "forward_host", tc.code, tc.hint)
+	}
+	for _, tc := range []struct {
+		value, code, hint string
+	}{
+		{"https://example.com", "invalid_domain", "without http:// or https://"},
+		{"example.com:8443", "invalid_domain", "without a port"},
+		{"example.com/x", "invalid_domain", "without a path"},
+		{"exa mple.com", "invalid_domain", ""},
+	} {
+		var errs Errors
+		hostDomains(&errs, []string{tc.value})
+		checkHint(t, "domain "+tc.value, errs, "domains", tc.code, tc.hint)
+	}
+}
+
+func streamErrs(t *testing.T, st *store.Stream) Errors {
+	t.Helper()
+	var errs Errors
+	if err := Stream(st); err != nil && !errors.As(err, &errs) {
+		t.Fatalf("unexpected error type: %v", err)
+	}
+	return errs
+}
+
+func checkHint(t *testing.T, name string, errs Errors, field, code, hint string) {
+	t.Helper()
+	if len(errs) != 1 || errs[0].Field != field || errs[0].Code != code {
+		t.Errorf("%s: errors %+v, want one %s %s", name, errs, field, code)
+		return
+	}
+	if msg := errs[0].Message; hint == "" {
+		if strings.Contains(msg, "without") {
+			t.Errorf("%s: generic message expected, got %q", name, msg)
+		}
+	} else if !strings.Contains(msg, hint) {
+		t.Errorf("%s: message %q does not contain %q", name, msg, hint)
 	}
 }
 
