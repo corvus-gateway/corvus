@@ -38,7 +38,7 @@ function CodeBlock({ text }: { text: string }) {
   return (
     <div className="relative">
       <pre className="overflow-x-auto rounded border border-line bg-surface-2 p-3 pr-12 font-mono text-xs leading-relaxed">{text}</pre>
-      <Button className="absolute right-2 top-2" onClick={async () => { if (await copyText(text)) toast.success(t("copied")); }} aria-label={t("tokCopy")}><Copy className="h-3.5 w-3.5" /></Button>
+      <Button className="absolute right-2 top-2" onClick={async () => { if (await copyText(text)) toast.success(t("copied")); else toast.error(t("copyFailed")); }} aria-label={t("tokCopy")}><Copy className="h-3.5 w-3.5" /></Button>
     </div>
   );
 }
@@ -158,7 +158,7 @@ export default function ApiTokens() {
           <Callout tone="warn" icon={ShieldAlert} title={t("tokRevealWarnTitle")}>{t("tokRevealWarn")}</Callout>
           <div className="flex gap-2">
             <Input readOnly aria-label={created.name} className="font-mono text-xs" value={created.token} onFocus={(e) => e.currentTarget.select()} />
-            <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
+            <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); else toast.error(t("copyFailed")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
           </div>
           <div className="text-xs font-medium text-fg-muted">{t("tokPromTitle")}</div>
           <CodeBlock text={scrapeConfig(created.token, window.location.host)} />
