@@ -26,7 +26,8 @@ Bearer requests don't need it.
 ## Requests and responses
 
 - Request and response bodies are JSON (`Content-Type: application/json`), at most 1 MiB
-  (IP-list bodies: 4 MiB, so a typed list can hold 50,000 entries).
+  (request bodies of `POST /api/ip-lists` and `PUT /api/ip-lists/{id}`: 4 MiB, so a typed list
+  can hold 50,000 entries).
   Unknown fields are rejected.
 - Errors share one shape:
 
@@ -565,8 +566,9 @@ file on disk), `data_missing` (only in `GET /api/ip-lists`: true when that file 
 
 `POST` returns `201` and `PUT` returns `200`, both with `{ "ip_list", "version" }`. Read-only fields sent
 back unchanged (`id`, `rules`, `fetched_at`, `checked_at`, `fetch_error`, `fetch_warning`,
-`fetch_error_hint`, `created_at`, `updated_at`) are accepted and ignored, so a client can send back what
-`GET` returned. On `PUT`, an empty or omitted `kind` keeps the stored kind; changing the kind while rules
+`fetch_error_hint`, `created_at`, `updated_at`) are accepted and ignored. The read-only `item_count`,
+`range_count`, `data_hash` and `data_missing` are not accepted: sending them returns `400` `bad_request`
+(unknown field), so remove them before sending an object from `GET` back. On `PUT`, an empty or omitted `kind` keeps the stored kind; changing the kind while rules
 use the list returns `422`, field `kind`, code `in_use`. A duplicate name returns `422`, field `name`,
 code `duplicate`. `DELETE` returns `200` with `{ "version" }`, or `409 conflict` with a message such as
 "list is used by 2 security rule(s)" while rules still use the list.
