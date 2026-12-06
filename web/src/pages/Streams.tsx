@@ -15,11 +15,11 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { toggleSort } from "../lib/sort";
 import { sortStreams, type StreamSort } from "../lib/streamSort";
+import { protoFields, protoLabel, protoOf, type Proto } from "../lib/streams";
 import { useI18n } from "../i18n";
 import { fmtDateTime, relTime } from "../lib/utils";
 
 type Form = Omit<Stream, "id" | "created_at" | "updated_at">;
-type Proto = "tcp" | "udp" | "both";
 
 const blank: Form = { incoming_port: NaN, tcp_forwarding: true, udp_forwarding: false, forward_host: "", forward_port: NaN, certificate_id: null, enabled: true, notes: "", proxy_protocol_in: false, proxy_protocol_out: false };
 
@@ -27,9 +27,6 @@ function toForm(s: Stream): Form {
   const { id: _i, created_at: _c, updated_at: _u, ...rest } = s;
   return { ...blank, ...rest };
 }
-
-const protoOf = (s: Pick<Stream, "tcp_forwarding" | "udp_forwarding">): Proto => (s.tcp_forwarding && s.udp_forwarding ? "both" : s.udp_forwarding ? "udp" : "tcp");
-const protoLabel = (s: Pick<Stream, "tcp_forwarding" | "udp_forwarding">) => [s.tcp_forwarding && "TCP", s.udp_forwarding && "UDP"].filter(Boolean).join(" + ");
 
 export default function Streams() {
   const { t, lang } = useI18n();
@@ -59,7 +56,7 @@ export default function Streams() {
   const open = (s?: Stream) => { setError(null); setEditing({ id: s?.id ?? null, form: s ? toForm(s) : { ...blank } }); };
   const f = editing?.form;
   const set = (patch: Partial<Form>) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e));
-  const setProto = (p: Proto) => set({ tcp_forwarding: p !== "udp", udp_forwarding: p !== "tcp", ...(p === "udp" ? { certificate_id: null, proxy_protocol_in: false, proxy_protocol_out: false } : {}) });
+  const setProto = (p: Proto) => set(protoFields(p));
   const incomplete = !f || !Number.isFinite(f.incoming_port) || !Number.isFinite(f.forward_port) || !f.forward_host.trim();
   const pending = !!f?.certificate_id && cert(f.certificate_id)?.status === "pending";
   // Accepting the PROXY protocol needs the trusted sources on the Network page.
