@@ -85,7 +85,7 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 | 검사(CI 작업) | 명령 |
 |---|---|
 | Go(`go`) | `gofmt -l control tools`(아무것도 출력되지 않아야 함), `go vet ./...`, `go test -race ./...` |
-| Go 커버리지 | `go test -race -coverpkg=./control/... -coverprofile=cover.out ./...` 후 `go tool cover -func=cover.out`. 컨트롤 플레인은 80% 이상을 유지해야 합니다 |
+| Go 커버리지 | `go test -race -coverpkg=./... -coverprofile=cover.out ./...` 후 `go tool cover -func=cover.out`. 모든 Go 코드(컨트롤 플레인과 tools/)의 합계는 80% 이상을 유지해야 합니다 |
 | 콘솔(`web`) | `npm --prefix web run lint`(ESLint: 린트 규칙과 서식. `npm --prefix web run format`으로 서식 정리), `npm --prefix web test`(단위 테스트) 후 `npm --prefix web run build`. TypeScript strict 모드라 타입 오류가 있으면 실패합니다 |
 | Lua(`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`. 모든 모듈은 컴파일되어야 합니다: `luajit -bl gateway/lua/corvus/<파일>.lua > /dev/null`. 스타일: `luacheck gateway`, `stylua --check gateway`(`stylua gateway`로 정리) |
 | 통합(`integration`) | 아래 참고 |
