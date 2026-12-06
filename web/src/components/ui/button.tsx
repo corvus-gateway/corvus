@@ -2,8 +2,8 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-ghost";
-type Size = "sm" | "md" | "lg" | "icon";
+export type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-ghost";
+export type Size = "sm" | "md" | "lg" | "icon";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand-solid text-on-brand border border-transparent hover:brightness-90 dark:hover:brightness-110",
@@ -23,16 +23,20 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant; size?: Size; loading?: boolean;
 }
 
+const BASE_CLASSES = "inline-flex shrink-0 select-none items-center whitespace-nowrap font-medium transition-colors duration-100 disabled:opacity-50";
+
+/** The classes of a button look, for use on a plain link. Button uses the same set. */
+export function buttonClass(variant: Variant = "secondary", size: Size = "md", className?: string) {
+  return cn(BASE_CLASSES, variants[variant], sizes[size], className);
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = "secondary", size = "md", loading, disabled, className, children, type = "button", ...rest }, ref,
 ) {
   return (
     <button
       ref={ref} type={type} disabled={disabled || loading} aria-busy={loading || undefined}
-      className={cn(
-        "inline-flex shrink-0 select-none items-center whitespace-nowrap font-medium transition-colors duration-100 disabled:opacity-50",
-        variants[variant], sizes[size], className,
-      )}
+      className={buttonClass(variant, size, className)}
       {...rest}
     >
       {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}

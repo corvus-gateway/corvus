@@ -85,7 +85,7 @@ control plane (`CORVUS_API`, default `https://localhost:9443`).
 | Check (CI job) | Command |
 |---|---|
 | Go (`go`) | `gofmt -l control tools` (must print nothing), `go vet ./...`, `go test -race ./...` |
-| Go coverage | `go test -race -coverpkg=./control/... -coverprofile=cover.out ./...` then `go tool cover -func=cover.out`: the control plane must stay at 80% or more |
+| Go coverage | `go test -race -coverpkg=./... -coverprofile=cover.out ./...` then `go tool cover -func=cover.out`: the total for all Go code (control plane and tools/) must stay at 80% or more |
 | Console (`web`) | `npm --prefix web run lint` (ESLint: lint rules and formatting; `npm --prefix web run format` fixes formatting), `npm --prefix web test` (unit tests), then `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
 | Lua (`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null`. Style: `luacheck gateway` and `stylua --check gateway` (`stylua gateway` reformats) |
 | Integration (`integration`) | see below |
@@ -180,7 +180,8 @@ All console strings are in `web/src/locales/`:
 |---|---|
 | `ko.ts`, `*.i18n.ts`, `security.ts`, `users.ts`, `alerts.ts` | Korean source strings; they define the keys |
 | `en.ts`, `en/*.ts`, `security.en.ts`, `users.en.ts`, `alerts.en.ts` | English (must have every key; the type check enforces it) |
-| `<lang>.ts` and `<lang>/*.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English |
+| `<lang>.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English |
+| `<lang>/*.ts` | The other languages' per-feature modules; a file that exists must have every key of its module (the type check enforces it), while a module with no language file falls back to English |
 
 Each feature has its own module: for example `notes.i18n.ts` holds the Korean strings for notes,
 `en/notes.ts` the English ones and `de/notes.ts` the German ones. The larger shared dictionary is

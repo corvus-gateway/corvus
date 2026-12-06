@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
-import { chartSummary } from "../lib/chart";
+import { chartSummary, curveSegments, smoothPath } from "../lib/chart";
 import { cn, fmtClock, toMs } from "../lib/utils";
 
 /** Measures an element's width (ResizeObserver). */
@@ -18,22 +18,6 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-/** The curve segments through pts, without the leading move to pts[0]. */
-const curves = (pts: [number, number][]): string => {
-  const segs: string[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-    const cx = (x0 + x1) / 2;
-    segs.push(`C${cx},${y0} ${cx},${y1} ${x1},${y1}`);
-  }
-  return segs.join(" ");
-};
-
-const smooth = (pts: [number, number][]): string => {
-  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : "";
-  return `M${pts[0][0]},${pts[0][1]} ${curves(pts)}`;
-};
-
 /** Tiny trend line with soft area fill. Colour comes from `color` (CSS colour, e.g. rgb(var(--chart-1))). */
 export function Sparkline({ values, color = "rgb(var(--chart-1))", height = 32, className }: {
   values: number[]; color?: string; height?: number; className?: string;
@@ -45,7 +29,7 @@ export function Sparkline({ values, color = "rgb(var(--chart-1))", height = 32, 
     const max = Math.max(...values, 1e-9), min = Math.min(...values, 0);
     const span = max - min || 1;
     const pts = values.map((v, i): [number, number] => [(i / (values.length - 1)) * w, height - 2 - ((v - min) / span) * (height - 6)]);
-    const line = smooth(pts);
+    const line = smoothPath(pts);
     return { line, area: `${line} L${w},${height} L0,${height} Z` };
   }, [values, w, height]);
   return (
@@ -104,13 +88,13 @@ export function TimeChart({ points, series, label, mode = "stacked", height = 22
         points.forEach((p, i) => { base[i] += p.v[s.key] ?? 0; });
         const top = points.map((_, i): [number, number] => [x(i), y(base[i])]);
         const bot = lo.map((v, i): [number, number] => [x(i), y(v)]).reverse();
-        const line = smooth(top);
-        const area = `${line} L${bot[0][0]},${bot[0][1]} ${curves(bot)} Z`;
+        const line = smoothPath(top);
+        const area = `${line} L${bot[0][0]},${bot[0][1]} ${curveSegments(bot)} Z`;
         return { s, line, area };
       });
     } else {
       layers = series.map((s) => {
-        const line = smooth(points.map((p, i): [number, number] => [x(i), y(p.v[s.key] ?? 0)]));
+        const line = smoothPath(points.map((p, i): [number, number] => [x(i), y(p.v[s.key] ?? 0)]));
         return { s, line, area: "" };
       });
     }
