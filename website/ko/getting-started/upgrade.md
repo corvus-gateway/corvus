@@ -30,6 +30,19 @@ docker compose up -d
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
 
+## 이전 버전으로 되돌리기 { #go-back-to-the-previous-version }
+
+데이터베이스 마이그레이션은 앞으로만 진행됩니다. 새 버전이 시작될 때 적용한 데이터베이스 변경은 되돌리지 않으므로, 이미 새 버전이 변경한 데이터베이스에 이전 이미지를 그대로 연결하면 안 됩니다. 업그레이드 전에 내려받은 백업을 사용해 되돌리세요:
+
+1. Corvus를 중지합니다: `docker compose down`
+2. 현재 `./data` 디렉터리를 삭제하지 말고 옆으로 옮깁니다: `mv data data-after-upgrade`
+3. [백업과 복원](../operations/backup.md)의 *직접 복원* 절차에 따라 업그레이드 전 백업을 새 `./data` 디렉터리에 풉니다.
+4. `image:`를 이전 버전 태그로 바꿉니다([버전 고정](#버전-고정) 참고).
+5. Corvus를 다시 시작합니다: `docker compose up -d`
+
+- **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
+- **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
+
 ## 1.0.3 참고 사항
 
 - 기존 호스트에도 **Gzip**이 켜집니다. 필요하면 호스트별로 *고급*에서 끌 수 있습니다.
