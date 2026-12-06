@@ -11,10 +11,18 @@ export { hintLink } from "../lib/hints";
 /** The hint code of an API failure, if any. */
 export const hintOf = (e: unknown) => (e instanceof ApiError ? e.hint : undefined);
 
-/** Plain hint sentence (for toasts); "" when the code is unknown. */
-export function useHintText() {
-  const { t } = useI18n();
-  return (code?: string) => (code && HINTS[code] ? t(HINTS[code].key) : "");
+/** Toast options (hint sentence, duration, and "How to fix" action) for an error hint code. */
+export function useHintToast() {
+  const { t, lang } = useI18n();
+  return useCallback((code?: string) => {
+    const hint = code && HINTS[code] ? t(HINTS[code].key) : "";
+    const link = hintLink(code, lang);
+    return {
+      description: hint || undefined,
+      duration: hint ? 10_000 : undefined,
+      action: link ? { label: t("hintHowToFix"), onClick: () => window.open(link, "_blank", "noopener,noreferrer") } : undefined,
+    };
+  }, [t, lang]);
 }
 
 // Server messages the console knows (conflicts that refuse a change): shown translated.
