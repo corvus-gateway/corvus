@@ -1,6 +1,8 @@
 package validate
 
 import (
+	"fmt"
+	"reflect"
 	"testing"
 
 	"corvus/control/internal/store"
@@ -18,6 +20,47 @@ func TestDomain(t *testing.T) {
 		if Domain(d) {
 			t.Errorf("expected invalid: %q", d)
 		}
+	}
+}
+
+func TestHostDomains(t *testing.T) {
+	names := func(n int) []string {
+		var out []string
+		for i := 0; i < n; i++ {
+			out = append(out, fmt.Sprintf("site%d.example.com", i))
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name  string
+		in    []string
+		want  []string
+		codes []string
+	}{
+		{"trims, lower-cases, drops blanks and duplicates", []string{" A.example.com ", "a.example.com", "", " ", "B.example.com"}, []string{"a.example.com", "b.example.com"}, nil},
+		{"invalid name stays in the list", []string{"exa mple.com", "ok.example.com"}, []string{"exa mple.com", "ok.example.com"}, []string{"invalid_domain"}},
+		{"no name left is required", []string{"", " "}, nil, []string{"required"}},
+		{"fifty names are allowed", names(50), names(50), nil},
+		{"fifty-one names are too many", names(51), names(51), []string{"too_many"}},
+		{"the limit counts names after duplicates are removed", append(names(50), names(50)...), names(50), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var errs Errors
+			got := hostDomains(&errs, tc.in)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("domains = %q, want %q", got, tc.want)
+			}
+			var codes []string
+			for _, e := range errs {
+				if e.Field != "domains" {
+					t.Errorf("error on field %q, want domains", e.Field)
+				}
+				codes = append(codes, e.Code)
+			}
+			if !reflect.DeepEqual(codes, tc.codes) {
+				t.Errorf("codes = %q, want %q", codes, tc.codes)
+			}
+		})
 	}
 }
 
