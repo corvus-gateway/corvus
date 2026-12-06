@@ -6,6 +6,8 @@ import { Button } from "./ui/button";
 import { Callout } from "./ui/display";
 import { Field, FormSection, IdField, NumberInput, Segmented, Select, fieldErr } from "./ui/form";
 
+// "Under attack" mode of a proxy host: mode select, challenge settings and auto thresholds.
+
 const TTLS = [300, 1800, 3600, 21600, 86400, 259200, 604800] as const;
 const ttlKeys: Record<number, Key> = { 300: "chTtl5m", 1800: "chTtl30m", 3600: "chTtl1h", 21600: "chTtl6h", 86400: "chTtl24h", 259200: "chTtl3d", 604800: "chTtl7d" };
 const ttlLabel = (t: TFn, s: number) => (ttlKeys[s] ? t(ttlKeys[s]) : t("chTtlSeconds", { n: s }));
