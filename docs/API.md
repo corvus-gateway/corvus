@@ -41,6 +41,7 @@ Bearer requests don't need it.
   | 404 | `not_found` | Unknown resource or endpoint |
   | 409 | `conflict` | Conflicts with existing data (e.g. a domain already in use) |
   | 429 | `rate_limited` | Too many attempts (sign-in, MFA) |
+  | 502 | `update_failed`, `geoip_failed` | Managed-rules check or GeoIP refresh failed (`hint` and `status` in the body) |
   | 422 | `validation` | Invalid fields (see `fields`) |
   | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB; managed-rules upload: 9 MB) |
   | 422 | `invalid_backup` | Uploaded backup failed its checks (`message` says why) |
@@ -498,6 +499,37 @@ parameters (`limit` defaults to `100`, and values outside `1–1000` fall back t
 of recent matches newest first with fields `{ "t", "rule_id", "rule", "action", "host", "ip", "country",
 "method", "path", "ua", "status" }`; `ip` is masked when **Mask IPs in logs** is enabled, and matches are
 stored in memory (up to 1000 entries, cleared on restart; returns `[]` when the traffic collector is disabled).
+
+**Managed rules and GeoIP**: `GET /api/managed-rules` returns the bundle status: `serial`, `version`,
+`source` (`builtin` or `installed`), `signatures` and `templates` (counts), `installed_at` and `checked_at`
+(left out when not set), `error` and `error_hint` (left out when empty), and `settings`
+(`{ "url", "auto_update" }`). It returns `404 not_found` when no rule bundle service is loaded.
+
+`PUT /api/settings/managed-rules` takes `{ "url", "auto_update" }`. `url` is trimmed; a non-empty `url`
+must start with `https://`, be at most 500 characters and contain no spaces or line breaks, or the request
+returns `422` with field `url`, code `invalid`. When no URL is stored, the `CORVUS_RULES_URL` environment
+variable is used. With `auto_update` on, the bundle is checked once a day. The response is `200` with the
+status object above.
+
+`POST /api/managed-rules/check` takes no body. It downloads `<url>` and `<url>.sig` and installs the
+bundle if its serial is newer. Success — and also "not newer than the active bundle" — returns `200` with
+the status object. A failure returns `502` with `{ "error": "update_failed", "message", "hint", "status" }`.
+Failures include no URL configured, a URL that is not https, a download error and a bad signature. `hint`
+is a short code such as `net.dns`, or empty when the error is not recognised. `status` is the status
+object.
+
+`POST /api/managed-rules/upload` takes `{ "bundle", "signature" }`: the text of bundle.json and of
+bundle.json.sig (base64). Success returns `200` with the status object. A rejected bundle returns `422`
+with field `bundle`, code `rejected`, and the reason in the message. A bundle is rejected for a bad
+signature, a bundle that cannot be read, or a serial that is not newer than the active one.
+
+`GET /api/security-rules/geoip` returns `available`, `source` (for example "DB-IP Lite 2026-12"),
+`updated_at` (`null` when there is no database), `ranges`, `error` (empty when fine), `attribution`,
+`disabled` (true when `CORVUS_GEOIP=off`) and `error_hint` (left out when empty).
+`POST /api/security-rules/geoip/refresh` (admin) takes no body and returns `200` with the same status
+object. A failed download returns `502` with `{ "error": "geoip_failed", "message", "hint", "status" }`,
+and so does a refresh while updates are turned off with `CORVUS_GEOIP=off`. When the country database
+service is missing, it returns `409 conflict`.
 
 **Automatic ban settings** (`/api/settings/autoban`):
 
