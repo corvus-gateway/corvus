@@ -17,6 +17,7 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { alertTitle } from "../lib/alerts";
 import { filterAlertHistory } from "../lib/alertHistory";
+import { channelBody, channelForm, type ChForm } from "../lib/alertChannels";
 import { useI18n, type Key, type TFn } from "../i18n";
 import { cn, fmtDateTime, relTime, toMs } from "../lib/utils";
 
@@ -116,12 +117,6 @@ function ActiveStrip({ items }: { items: AlertActive[] | null }) {
 
 /* ---------------------------------------------------------------- channels */
 
-interface ChForm {
-  name: string; kind: AlertKind; enabled: boolean; min_severity: AlertSeverity; events: string[];
-  url: string; username: string; channel: string; bot_token: string; chat_id: string; secret: string; has_secret: boolean; clear_secret: boolean;
-}
-const chBlank: ChForm = { name: "", kind: "slack", enabled: true, min_severity: "warning", events: [], url: "", username: "", channel: "", bot_token: "", chat_id: "", secret: "", has_secret: false, clear_secret: false };
-
 function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>> }) {
   const { t } = useI18n();
   const hintText = useHintText();
@@ -134,18 +129,10 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
   const { busy, error, setError, run } = useSubmit();
   const row = useSubmit();
 
-  const open = (c?: AlertChannel) => { setError(null); setEditing({ id: c?.id ?? null, form: c ? { ...chBlank, name: c.name, kind: c.kind, enabled: c.enabled, min_severity: c.min_severity, events: c.events ?? [], username: c.username ?? "", channel: c.channel ?? "", has_secret: !!c.has_secret } : { ...chBlank } }); };
-  const body = (f: ChForm, editingId: number | null) => {
-    const b: Pick<ChForm, "name" | "kind" | "enabled" | "min_severity" | "events"> & Partial<Pick<ChForm, "bot_token" | "chat_id" | "url" | "secret" | "username" | "channel" | "clear_secret">> =
-      { name: f.name, kind: f.kind, enabled: f.enabled, min_severity: f.min_severity, events: f.events };
-    const put = (k: "bot_token" | "chat_id" | "url" | "secret", v: string) => { if (v !== "" || !editingId) b[k] = v; };
-    if (f.kind === "telegram") { put("bot_token", f.bot_token); put("chat_id", f.chat_id); }
-    else { put("url", f.url); if (f.kind === "mattermost") { b.username = f.username; b.channel = f.channel; } if (f.kind === "webhook") { if (f.clear_secret) b.clear_secret = true; else put("secret", f.secret); } }
-    return b;
-  };
+  const open = (c?: AlertChannel) => { setError(null); setEditing({ id: c?.id ?? null, form: channelForm(c) }); };
   const save = async () => {
     if (!editing) return;
-    const r = await run(() => (editing.id ? api.put<{ channel: AlertChannel }>(`/api/alerts/channels/${editing.id}`, body(editing.form, editing.id)) : api.post<{ channel: AlertChannel }>("/api/alerts/channels", body(editing.form, null))), { deployed: false, success: undefined });
+    const r = await run(() => (editing.id ? api.put<{ channel: AlertChannel }>(`/api/alerts/channels/${editing.id}`, channelBody(editing.form, editing.id)) : api.post<{ channel: AlertChannel }>("/api/alerts/channels", channelBody(editing.form, null))), { deployed: false, success: undefined });
     if (r === undefined) return;
     res.reload(); setEditing(null);
     if (!editing.id) { setCreated(r.channel); return; }
