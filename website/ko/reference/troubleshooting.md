@@ -193,6 +193,8 @@ IP 주소, `localhost`, `nas.lan` 같은 내부 이름은 안 됩니다. 공개 
 | `is not allowed`, `non-public address` | Corvus는 루프백, 링크 로컬, (목록 피드는) 사설 주소로 접속하지 않습니다. |
 | `HTTP 401`, `HTTP 403` | 인증 정보가 거부되었습니다. 토큰, 웹훅 URL, 비밀번호를 확인하세요. |
 | `HTTP 404`, `404 Not Found` | URL이 틀렸습니다. SSO는 `/.well-known/openid-configuration`을 뺀 발급자 URL을 입력하세요. |
+| `HTTP 429`, `429 Too Many Requests` | 대상 서버가 요청 횟수를 제한하고 있습니다. 잠시 후 다시 시도하고, 목록 피드라면 갱신 주기를 늘리세요. |
+| `HTTP 500`–`HTTP 599` | 대상 서버 쪽 문제이며 대개 일시적입니다. 잠시 후 다시 시도하세요. |
 | `Error 1045` | NPM 가져오기: MySQL 사용자 이름이나 비밀번호가 틀렸습니다. |
 | `Error 1049` | NPM 가져오기: MySQL 데이터베이스가 없습니다(NPM 기본값은 `npm`). |
 | `did not match the issuer URL` | SSO: 발급자 URL이 공급자의 `issuer`와 다릅니다(대개 끝의 슬래시). 그대로 복사하세요. |

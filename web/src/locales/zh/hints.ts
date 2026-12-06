@@ -26,4 +26,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL 拒绝了用户名或密码。请填写 Nginx Proxy Manager 配置中的数据库账户信息。",
   hintNetMysqlDb: "该 MySQL 数据库不存在。请检查数据库名称（Nginx Proxy Manager 默认为 npm）。",
   hintNetOidcIssuer: "颁发者 URL 与提供方返回的 issuer 不完全一致。请从发现文档中原样复制 issuer 值，包括末尾的斜杠。",
+  hintNetTooManyRequests: "目标服务器正在限制请求频率（HTTP 429）。请稍后重试，若是列表订阅源，请延长刷新间隔。",
+  hintNetServerError: "目标服务器端出现问题（HTTP 5xx）。通常是暂时的，请稍后重试。",
 };

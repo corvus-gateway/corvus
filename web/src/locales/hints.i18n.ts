@@ -27,6 +27,8 @@ export const koHints = {
   hintNetMysqlAuth: "MySQL이 사용자 이름 또는 비밀번호를 거부했습니다. Nginx Proxy Manager 설정에 있는 DB 계정 정보를 입력하세요.",
   hintNetMysqlDb: "해당 MySQL 데이터베이스가 없습니다. 데이터베이스 이름을 확인하세요(Nginx Proxy Manager 기본값은 npm).",
   hintNetOidcIssuer: "입력한 발급자 URL이 공급자가 알려 준 issuer와 정확히 일치하지 않습니다. 디스커버리 문서의 issuer 값을 끝의 슬래시까지 그대로 복사하세요.",
+  hintNetTooManyRequests: "대상 서버가 요청 횟수를 제한하고 있습니다(HTTP 429). 잠시 후 다시 시도하거나, 목록 피드라면 갱신 주기를 늘리세요.",
+  hintNetServerError: "대상 서버에 문제가 있습니다(HTTP 5xx). 대개 일시적인 문제이니 잠시 후 다시 시도하세요.",
 } as const;
 
 export type HintKey = keyof typeof koHints;

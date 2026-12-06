@@ -26,4 +26,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL がユーザー名またはパスワードを拒否しました。Nginx Proxy Manager の設定にあるデータベースの認証情報を入力してください。",
   hintNetMysqlDb: "指定した MySQL データベースが存在しません。データベース名を確認してください（Nginx Proxy Manager の既定値は npm）。",
   hintNetOidcIssuer: "発行者 URL がプロバイダーの返す issuer と完全には一致しません。ディスカバリードキュメントの issuer の値を、末尾のスラッシュも含めてそのままコピーしてください。",
+  hintNetTooManyRequests: "宛先がリクエスト数を制限しています（HTTP 429）。しばらく待ってから再試行するか、リストフィードの場合は更新間隔を長くしてください。",
+  hintNetServerError: "宛先側で問題が発生しています（HTTP 5xx）。通常は一時的なものなので、しばらくしてから再試行してください。",
 };
