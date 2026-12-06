@@ -7,7 +7,7 @@ import {
 } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { ErrorHint, useErrorToast, useHintText } from "../components/ErrorHint";
-import { Button } from "../components/ui/button";
+import { Button, buttonClass } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, ComingSoon, EmptyState, Skeleton, TableSkeleton, type Tone } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Segmented, Select, Switch, SwitchRow, fieldErr, radioKeys } from "../components/ui/form";
 import { ConfirmDialog, RowMenu, Sheet, SheetCancel, Tip, tipTrigger, useDirty } from "../components/ui/overlay";
@@ -96,11 +96,11 @@ function ActiveStrip({ items }: { items: AlertActive[] | null }) {
               <time className="text-fg-subtle" dateTime={new Date(toMs(a.since)).toISOString()} title={fmtDateTime(toMs(a.since), lang)}>{t("since", { t: relTime(new Date(toMs(a.since)).toISOString(), lang) })}</time>
               <span className="ml-auto flex flex-wrap gap-1.5">
                 {IP_RULES.has(a.rule) && <>
-                  <Link to={`/traffic?tab=logs&range=1h&q=${encodeURIComponent(a.key)}`}><Button size="sm" variant="ghost"><Search className="h-3.5 w-3.5" />{t("alViewLogs")}</Button></Link>
+                  <Link to={`/traffic?tab=logs&range=1h&q=${encodeURIComponent(a.key)}`} className={buttonClass("ghost", "sm")}><Search className="h-3.5 w-3.5" aria-hidden />{t("alViewLogs")}</Link>
                   {can && <Button size="sm" variant="danger" loading={ban.busy} onClick={() => setBanning(a)}><Ban className="h-3.5 w-3.5" />{t("alBanIp")}</Button>}
                 </>}
-                {HOST_RULES.has(a.rule) && <Link to={`/traffic?host=${encodeURIComponent(a.key)}`}><Button size="sm" variant="ghost"><Activity className="h-3.5 w-3.5" />{t("alViewTraffic")}</Button></Link>}
-                {PAGE_FOR[a.rule] && <Link to={PAGE_FOR[a.rule]}><Button size="sm" variant="ghost">{t("alOpen")}</Button></Link>}
+                {HOST_RULES.has(a.rule) && <Link to={`/traffic?host=${encodeURIComponent(a.key)}`} className={buttonClass("ghost", "sm")}><Activity className="h-3.5 w-3.5" aria-hidden />{t("alViewTraffic")}</Link>}
+                {PAGE_FOR[a.rule] && <Link to={PAGE_FOR[a.rule]} className={buttonClass("ghost", "sm")}>{t("alOpen")}</Link>}
               </span>
             </div>
             {a.text && <p className="mt-1.5 text-fg-muted">{a.text}</p>}
