@@ -5,7 +5,7 @@ import { api } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
-import { Badge, Callout, Card, CardHeader, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
+import { Badge, Callout, Card, CardHeader, CodeBlock, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, Select, fieldErr } from "../components/ui/form";
 import { ConfirmDialog, Modal, RowMenu, Sheet } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
@@ -32,16 +32,6 @@ const EXPIRY = [
 
 interface Form { name: string; role: Role; expires_days: number }
 const blank: Form = { name: "", role: "viewer", expires_days: 90 };
-
-function CodeBlock({ text }: { text: string }) {
-  const { t } = useI18n();
-  return (
-    <div className="relative">
-      <pre className="overflow-x-auto rounded border border-line bg-surface-2 p-3 pr-12 font-mono text-xs leading-relaxed">{text}</pre>
-      <Button className="absolute right-2 top-2" onClick={async () => { if (await copyText(text)) toast.success(t("copied")); }} aria-label={t("tokCopy")}><Copy className="h-3.5 w-3.5" /></Button>
-    </div>
-  );
-}
 
 export default function ApiTokens() {
   const { t, lang } = useI18n();
@@ -121,7 +111,7 @@ export default function ApiTokens() {
       <Card className="mt-4">
         <CardHeader icon={Activity} title={t("tokPromTitle")} description={t("tokPromDesc")} />
         <div className="space-y-3 px-5 pb-5">
-          <CodeBlock text={scrapeConfig("<token>", window.location.host)} />
+          <CodeBlock code={scrapeConfig("<token>", window.location.host)} />
           <p className="text-xs text-fg-subtle">{t("tokPromTls")}</p>
         </div>
       </Card>
@@ -161,7 +151,7 @@ export default function ApiTokens() {
             <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
           </div>
           <div className="text-xs font-medium text-fg-muted">{t("tokPromTitle")}</div>
-          <CodeBlock text={scrapeConfig(created.token, window.location.host)} />
+          <CodeBlock code={scrapeConfig(created.token, window.location.host)} />
         </div>)}
       </Modal>
 
