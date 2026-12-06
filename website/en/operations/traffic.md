@@ -51,7 +51,7 @@ retention**).
 | **Keep events (days)** | Security events and security-rule events stored in SQLite. Each table is also capped at 1,000,000 rows regardless of age. | 30 | 1 to 400 |
 
 Cleanup runs automatically every hour (and immediately after saving changes on **Data retention**).
-Only **Administrator** accounts can change these settings; the form is read-only for other roles.
+The **Data retention** page is shown to **Administrator** accounts only.
 
 !!! tip "Privacy"
     **Network → Mask IPs in logs** hides the last part of client IPs in logs and exports.
@@ -87,6 +87,9 @@ For visitor numbers, top pages and traffic sources from the request log:
     - **Traffic monitor → Request logs → Combined**: the most recent requests (up to 1000) with the
       current filters.
     - **Data retention → Request log files → Combined**: a whole day, converted while it downloads.
+      That page is for **Administrator** accounts only; with an operator token, list the days with
+      `GET /api/traffic/archives` and download one with
+      `GET /api/traffic/archives/{name}?format=combined` (see [HTTP API](../reference/api.md)).
 3. Analyse it with a log analyser such as [GoAccess](https://goaccess.io/):
 
     ```bash
