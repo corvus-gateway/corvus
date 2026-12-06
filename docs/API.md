@@ -44,7 +44,8 @@ Bearer requests don't need it.
   | 422 | `validation` | Invalid fields (see `fields`) |
   | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB; managed-rules upload: 9 MB) |
   | 422 | `invalid_backup` | Uploaded backup failed its checks (`message` says why) |
-  | 422 | `config_rejected` | The gateway rejected the generated configuration; nothing was changed (`output` contains the message) |
+  | 422 | `config_rejected` | The gateway rejected the generated configuration; nothing was changed (`output` contains the message; `version_id` and `hint` are included when available) |
+  | 422 | `reload_rejected` | The configuration passed `openresty -t`, but the gateway kept serving the previous one after the reload (e.g. a port already in use). The attempt is recorded as a failed version; `message` says why, and `hint` and `version_id` are included when available |
 
 - Every configuration change is validated, written as a new configuration version, tested with
   `openresty -t` and applied atomically; on failure the previous version stays live.
