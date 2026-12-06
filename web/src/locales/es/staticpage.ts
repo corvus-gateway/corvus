@@ -4,7 +4,7 @@ export const staticPageStrings: Record<StaticPageKey, string> = {
   spContent: "Contenido",
   spForward: "Reenviar a un servicio",
   spPage: "Mostrar una página",
-  spPageDesc: "La pasarela responde ella misma con una página, sin backend. Las reglas de seguridad, la autenticación Basic, los límites de tasa, HTTPS, el registro de accesos y las estadísticas siguen aplicándose; las ubicaciones personalizadas siguen reenviando a sus backends.",
+  spPageDesc: "El propio gateway responde con una página, sin necesidad de backend. Las reglas de seguridad, la autenticación Basic, los límites de tasa, HTTPS, el registro de accesos y las estadísticas siguen aplicándose; las ubicaciones personalizadas siguen reenviando a sus backends.",
   spTemplate: "Plantilla",
   spTplParked: "Dominio aparcado",
   spTplComingSoon: "Próximamente",

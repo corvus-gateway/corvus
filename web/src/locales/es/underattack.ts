@@ -8,7 +8,7 @@ export const underAttackStrings: Record<UnderAttackKey, string> = {
   uaOn: "Siempre activo",
   uaAuto: "Automático",
   uaOffDesc: "Sin desafío para todo el host.",
-  uaOnDesc: "Cada solicitud sin cookie de paso recibe el desafío. Actívalo mientras estés bajo ataque.",
+  uaOnDesc: "Cada solicitud sin cookie de pase recibe el desafío. Actívelo mientras su sitio esté bajo ataque.",
   uaAutoDesc: "Se activa cuando las solicitudes por segundo o la proporción de solicitudes bloqueadas superan un umbral, y se desactiva cuando el tráfico se ha mantenido por debajo durante el periodo de activación. Envía una alerta al activarse y desactivarse.",
   uaRps: "Solicitudes por segundo",
   uaRpsHint: "Se activa cuando la tasa media en la ventana supera este valor.",

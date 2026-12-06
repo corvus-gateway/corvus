@@ -6,6 +6,6 @@ export const crashStrings: Record<CrashKey, string> = {
   crashUpdated: "La consola se actualizó a una nueva versión. Recargue la página para continuar.",
   crashReload: "Recargar",
   serverDownTitle: "No se puede conectar con el servidor",
-  serverDownDesc: "Es posible que Corvus se esté reiniciando o que se haya perdido la conexión de red. Esta página continúa sola en cuanto vuelva.",
+  serverDownDesc: "Es posible que Corvus se esté reiniciando o que se haya perdido la conexión de red. Esta página se recuperará sola en cuanto vuelva la conexión.",
   serverDownRetry: "Reintentar ahora",
 };
