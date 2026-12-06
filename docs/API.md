@@ -87,6 +87,25 @@ Role: **public** = no authentication · **viewer** = any signed-in user or token
 | GET | `/api/overview` | viewer | Dashboard summary |
 | GET | `/api/audit` | viewer | Audit log (entries are kept for 365 days, at most the newest 500,000; targets over 256 bytes are cut and details over 32 KB are replaced by a `{"truncated": true, …}` preview; `limit` defaults to `100`, and any value outside `1`–`500` also gives `100`) |
 
+**First setup** (`POST /api/setup`, public): creates the first administrator using the setup token shown in the corvus container logs on first start.
+
+| Body field | Meaning |
+|---|---|
+| `token` | Setup token (required; consumed on success, invalidated on failure so it can be reused) |
+| `email` | Administrator email, trimmed; must contain `@` and be at most 254 bytes |
+| `name` | Display name; omitted or empty becomes the part of the email before `@` |
+| `password` | Must pass the password strength check |
+
+Responses: `201` with the new administrator object (`role: "admin"`) and a session cookie set; `400 bad_request` for malformed JSON or unknown fields; `422 validation` with `fields` for an invalid email or weak password; `403 invalid_token` for a bad setup token (counted against the client address); `429 rate_limited` with a `Retry-After` header when too many attempts come from one address; `409 already_setup` when an administrator already exists; `500 internal` on a database error (nothing is created and the token is not consumed).
+
+**Sign-in** (`POST /api/auth/login`, public): `{ "email", "password" }`. An email over 254 bytes or a password over 1024 bytes is `400 bad_request`.
+
+Responses: `200` with the user object and a session cookie (plus a remember-device cookie); when the user has MFA enabled, `200` with `{ "mfa_required": true, "mfa_token": "…" }` instead and no session yet — complete it with `/api/auth/login/mfa`. Errors: `401 invalid_credentials` for invalid email or password (a disabled account is refused the same way), `429 rate_limited` with a `Retry-After` header when too many failed logins come from one address or the account is temporarily locked, `503 busy` with `Retry-After: 5` when too many sign-ins are in progress, `500 internal` on a database error.
+
+**Second factor** (`POST /api/auth/login/mfa`, public): `{ "mfa_token", "code" }`. `mfa_token` is the single-use challenge token returned by `/api/auth/login`; `code` is a 6-digit TOTP code or a one-time recovery code.
+
+Responses: `200` with the user object and a session cookie (plus a remember-device cookie). Errors: `400 bad_request` for malformed JSON or a token/code over 128 bytes; `401 mfa_expired` when the sign-in attempt expired or the challenge was already used (sign in again); `401 invalid_code` for an invalid verification code (a used TOTP step or recovery code cannot be replayed); `429 rate_limited` with a `Retry-After` header when too many attempts come from one address.
+
 ### Proxy hosts, redirection hosts, streams, certificates, deployments
 
 | Method | Path | Role | Description |
