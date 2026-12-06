@@ -25,7 +25,7 @@ Bearer requests don't need it.
 
 ## Requests and responses
 
-- Request and response bodies are JSON (`Content-Type: application/json`), at most 1 MiB.
+- Request and response bodies are JSON (`Content-Type: application/json`), at most 1 MiB (4 MiB for `/api/ip-lists` create/update, which can hold 50,000 entries).
   Unknown fields are rejected.
 - Errors share one shape:
 
@@ -396,11 +396,11 @@ directory returns `409` (`invalid_version_dir`).
 | GET | `/api/managed-rules` | viewer | Active managed rule bundle |
 | PUT | `/api/settings/managed-rules` | admin | Managed-rule update settings |
 | POST | `/api/managed-rules/check`, `/upload` | admin | Check for / upload a signed bundle; upload body limited to 9 MB (larger uploads return `413 too_large`) |
-| GET / POST | `/api/ip-lists` | viewer / operator | IP and User-Agent lists |
-| PUT / DELETE | `/api/ip-lists/{id}` | operator | Update / delete |
-| POST | `/api/ip-lists/{id}/refresh` | operator | Fetch a URL-fed list now; returns `{ "ip_list" }` (a failed fetch is reported in `fetch_error`) |
-| GET | `/api/ip-lists/{id}/entries` | viewer | Preview of a list (`limit`, at most 1000): entries of a typed list, merged ranges of a large feed |
-| GET | `/api/ip-lists/{id}/check` | viewer | Whether `ip` is in the list (works for feeds with millions of entries) |
+| GET / POST | `/api/ip-lists` | viewer / operator | IP and User-Agent lists; see **Lists** paragraph |
+| PUT / DELETE | `/api/ip-lists/{id}` | operator | Update / delete; see **Lists** paragraph |
+| POST | `/api/ip-lists/{id}/refresh` | operator | Fetch a URL-fed list now; see **Lists** paragraph |
+| GET | `/api/ip-lists/{id}/entries` | viewer | Preview of a list (`limit`, at most 1000); see **Lists** paragraph |
+| GET | `/api/ip-lists/{id}/check` | viewer | Whether `ip` is in the list; see **Lists** paragraph |
 | GET / POST | `/api/bans` | viewer / operator | IP bans |
 | DELETE | `/api/bans/{id}` | operator | Remove a ban |
 | POST | `/api/bans/{id}/permanent` | operator | Make a ban permanent |
@@ -534,8 +534,11 @@ restart; 4xx already counted stay in the window.
 
 **Lists** (`/api/ip-lists`) are referenced from security rules as `list:<id>`. Fields: `name`,
 `description`, `kind` (`ip`, default, or `user_agent`; cannot change while rules use the list),
-`items`, `source_url`, `refresh_s`; read-only: `rules` (number of rules using it), `fetched_at`
-(last successful fetch), `checked_at` (last attempt), `fetch_error`, `fetch_warning`.
+`items`, `source_url`, `refresh_s`; read-only: `id`, `created_at`, `updated_at`, `item_count`,
+`range_count` and `data_hash` (URL-fed IP lists only), `data_missing` (only in `GET /api/ip-lists`,
+true when the on-disk data file is missing or damaged), `fetch_error_hint` (omitted when empty),
+`rules` (number of rules using it), `fetched_at` (last successful fetch), `checked_at` (last attempt),
+`fetch_error`, `fetch_warning`.
 
 - `ip` lists hold IPv4/IPv6 addresses and CIDRs (at most 50,000) and are used with
   `{"field": "ip.src", "operator": "in" | "not_in", "value": ["list:<id>", …]}`.
@@ -558,6 +561,25 @@ restart; 4xx already counted stay in the window.
   (`fetch_warning`), entries beyond the limit are dropped. A failed fetch, or a body without any
   valid entry, keeps the previous entries and sets `fetch_error`. The configuration is redeployed
   only when the set of entries changes. Saving a list with a new URL fetches it in the background.
+
+- `GET /api/ip-lists` returns a bare array of list objects.
+- `POST /api/ip-lists` → `201`, `PUT /api/ip-lists/{id}` → `200`; both return `{ "ip_list", "version" }`.
+- Read-only fields echoed back in requests are accepted and ignored.
+- `PUT` with an empty or omitted `kind` keeps the stored kind; changing `kind` while the list is in use
+  by security rules → `422` with field `kind` and code `in_use`.
+- Duplicate `name` → `422` with field `name` and code `duplicate`.
+- `DELETE /api/ip-lists/{id}` → `200` with `{ "version" }`; or `409 conflict` with message
+  "list is used by N security rule(s)" when the list is referenced.
+- `POST /api/ip-lists/{id}/refresh` → `409 conflict` "this list has no source URL" when the list has
+  no `source_url`; `503 unavailable` "list feeds are not available" when the feeds service is not running.
+- `GET /api/ip-lists/{id}/entries?limit=` → `{ "entries", "total", "ranges", "truncated" }` plus
+  `missing: true` when the feed data file is missing or damaged; `limit` defaults to `100`, capped at
+  `1000`; non-numeric or `< 1` → `400 bad_request`; URL-fed IP lists return merged ranges
+  (an address, a CIDR, or `first-last`).
+- `GET /api/ip-lists/{id}/check?ip=` → `{ "ip", "match" }` plus `range` when matched and
+  `missing: true` when the data file is missing; IPv4-mapped IPv6 addresses are normalized to IPv4;
+  invalid or zoned (e.g. `%eth0`) addresses → `400 bad_request`; a `user_agent` list
+  → `409 conflict` "not an IP address list".
 
 The **block page** is shown when a security rule, a ban or attack-pattern blocking refuses a
 request; the **error page** when a proxy host's upstream cannot be reached or times out (nginx's
