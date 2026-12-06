@@ -1,3 +1,4 @@
+import { a11yStrings } from "./es/a11y";
 import { consoleStrings } from "./es/console";
 import { templatesStrings } from "./es/templates";
 import { retentionStrings } from "./es/retention";
@@ -25,6 +26,7 @@ import { consoleHostStrings } from "./es/consolehost";
 import { challengeStrings } from "./es/challenge";
 import { underAttackStrings } from "./es/underattack";
 import { signinStrings } from "./es/signin";
+import { backendTlsStrings } from "./es/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -33,7 +35,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   // common
   save: "Guardar", cancel: "Cancelar", delete: "Eliminar", edit: "Editar", close: "Cerrar", back: "Atrás", next: "Siguiente", remove: "Quitar",
   enabled: "Habilitado", disabled: "Deshabilitado", on: "Activado", off: "Desactivado", actions: "Acciones", status: "Estado", name: "Nombre", message: "Mensaje",
-  search: "Buscar", clear: "Borrar", copy: "Copiar", copied: "Copiado al portapapeles", copyAll: "Copiar todo", download: "Descargar",
+  search: "Buscar", clear: "Borrar", copy: "Copiar", copied: "Copiado al portapapeles", copyFailed: "No se pudo copiar al portapapeles", copyAll: "Copiar todo", download: "Descargar",
   upload: "Subir", select: "Seleccionar", selectAll: "Seleccionar todo", selectNone: "Borrar selección", details: "Detalles", when: "Hora", who: "Actor",
   action: "Acción", target: "Destino", host: "Host", request: "Solicitud", size: "Tamaño", rows: "Filas", category: "Categoría",
   allCategories: "Todas las categorías", nItems: "{n} elementos", lastN: "Últimos {n}", unavailable: "No disponible", range: "Periodo", ranges: "rangos",
@@ -131,8 +133,8 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "Todos los visitantes pasarán directamente sin esperar. Un pico repentino puede sobrecargar su upstream.", deleteRoomTitle: "Eliminar cola de acceso",
   // rate limits
   rateLimitsDesc: "Limite las solicitudes por segundo y las conexiones simultáneas por IP para proteger su upstream de abusos.",
-  addRateLimit: "Añadir política", editRateLimit: "Editar política", rateLimitSheetDesc: "Defina los umbrales, el estado de respuesta y los rangos exentos.",
-  noRateLimits: "No hay políticas de límite de tasa", noRateLimitsDesc: "Cree una política y asóciela a un host proxy. Empiece en modo observación para ver primero el impacto.",
+  addRateLimit: "Añadir política", editRateLimit: "Editar política", viewRateLimit: "Ver política", rateLimitSheetDesc: "Defina los umbrales, el estado de respuesta y los rangos exentos.",
+  noRateLimits: "No hay políticas de límite de tasa", searchRateLimits: "Buscar nombre de política", noRateLimitsDesc: "Cree una política y asóciela a un host proxy. Empiece en modo observación para ver primero el impacto.",
   rpsLimit: "Solicitudes / s", burst: "Ráfaga", maxConn: "Conexiones", mode: "Modo", dryRunBadge: "Observación", enforcing: "Aplicar · {code}", exemptN: "{n} rangos exentos",
   deleteRateLimitTitle: "Eliminar política", inUseWarn: "La usan {n} host(s). Al eliminarla, puede desvincularse de esos hosts o rechazarse la operación.",
   secThreshold: "Umbrales", secThresholdDesc: "Límites que una sola IP no puede superar.", rpsHint: "Tasa media permitida por IP", burstHint: "Solicitudes adicionales permitidas en un pico breve",
@@ -152,7 +154,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   addUser: "Añadir usuario", basicAuthWarn: "Con «Todas las reglas» y sin IP permitidas, nadie podrá acceder.",
   // certificates
   certsDesc: "Suba certificados TLS o emítalos y renuévelos automáticamente con Let's Encrypt (ACME).", uploadCert: "Subir certificado", issueAcme: "Emitir con ACME",
-  noCerts: "No hay certificados", noCertsDesc: "Suba uno u obtenga un certificado gratuito de Let's Encrypt.", expires: "Vence", autoRenew: "Renovación automática",
+  noCerts: "No hay certificados", searchCerts: "Buscar nombre o dominio", noCertsDesc: "Suba uno u obtenga un certificado gratuito de Let's Encrypt.", expires: "Vence", autoRenew: "Renovación automática",
   selfSigned: "Autofirmado", custom: "Subido", certValid: "Válido", certPending: "Emitiendo", certError: "Error", expiringSoon: "Vence pronto",
   renewNow: "Renovar ahora", renewStarted: "Renovación iniciada", certDeleted: "Certificado eliminado", certUploaded: "Certificado subido",
   deleteCertTitle: "Eliminar certificado", deleteCertDesc: "No se pueden eliminar certificados en uso.", uploadCertDesc: "Pegue un certificado PEM (con la cadena) y su clave privada.",
@@ -234,7 +236,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   sendResolved: "Enviar avisos de resolución", sendResolvedDesc: "Envía un mensaje cuando se resuelve un problema.", alertLang: "Idioma de las alertas", publicUrl: "URL de la consola", publicUrlHint: "Se usa para los enlaces de los mensajes, p. ej., https://corvus.example.com:9443",
   unitMin: "min", unitCount: "", unitPeopleShort: "", unitDays: "días", unitTimes: "×", severity: "Gravedad", windowMin: "Ventana", minRequests: "Mín. solicitudes", minRps: "Mín. RPS", threshold: "Umbral",
   noParams: "Sin ajustes adicionales", rulesUnavailable: "No se pudo cargar la lista de reglas",
-  history: "Historial de alertas", noHistory: "No hay historial de alertas", noHistoryDesc: "Aquí se registran los eventos que coinciden con una regla de detección.",
+  history: "Historial de alertas", historySearch: "Buscar título, host, IP o regla", noHistory: "No hay historial de alertas", noHistoryDesc: "Aquí se registran los eventos que coinciden con una regla de detección.",
   stFiring: "Activa", stResolved: "Resuelta", stTest: "Prueba", activeNow: "Activas ahora", activeNowN: "{n} alertas activas", alViewLogs: "Ver solicitudes", alBanIp: "Bloquear 24 h", alBanned: "{ip} bloqueada durante 24 horas", alBanConfirm: "¿Bloquear {ip} durante 24 horas?", alBanConfirmDesc: "Se bloquean todas las solicitudes de esta dirección en todos los hosts, también las de quienes comparten la misma dirección (oficina, red móvil). Puede levantar el bloqueo en Bloqueos de IP.", alViewTraffic: "Ver tráfico", alOpen: "Abrir", noActive: "No hay alertas activas", since: "desde {t}",
   delivery: "Entrega", noDelivery: "Sin destinatarios", showMessage: "Mostrar mensaje",
   rule_error_rate: "Tasa de errores 5xx", ruled_error_rate: "Alerta cuando la proporción de 5xx de un host supera el umbral.",
@@ -348,7 +350,9 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...backendTlsStrings,
   ...consoleStrings,
+  ...a11yStrings,
 };
 
 export const esRuleLabels: RuleLabels = {
