@@ -76,8 +76,8 @@ go build -o bin/corvus-control ./control/cmd/corvus-control
 CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   # console only, no OpenResty
 ```
 
-The console is then on port 9443 (plain HTTP with `CORVUS_ADMIN_TLS=0`). For quick UI work, run
-`npm --prefix web run dev`: Vite serves the console with hot reload and proxies `/api` to the
+The console is then on port 9443 (plain HTTP with `CORVUS_ADMIN_TLS=0`). On a first run with an empty data directory, the console asks for a setup token, which `corvus-control` prints in its log as `setup_token=...`. For quick UI work, run
+`CORVUS_API=http://localhost:9443 npm --prefix web run dev`: Vite serves the console on http://localhost:5173 with hot reload and proxies `/api` to the
 control plane (`CORVUS_API`, default `https://localhost:9443`).
 
 ### Tests

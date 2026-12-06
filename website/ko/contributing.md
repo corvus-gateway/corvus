@@ -76,8 +76,8 @@ go build -o bin/corvus-control ./control/cmd/corvus-control
 CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   # 콘솔만, OpenResty 없이
 ```
 
-콘솔은 9443 포트에서 열립니다(`CORVUS_ADMIN_TLS=0`이면 HTTP). 화면 작업을 빠르게 하려면
-`npm --prefix web run dev`를 쓰세요. Vite가 핫 리로드로 콘솔을 띄우고 `/api` 요청은 컨트롤
+콘솔은 9443 포트에서 열립니다(`CORVUS_ADMIN_TLS=0`이면 HTTP). 빈 데이터 디렉터리로 처음 실행하면 콘솔이 설정 토큰을 요구하며, `corvus-control` 로그에 `setup_token=...`으로 출력됩니다. 화면 작업을 빠르게 하려면
+`CORVUS_API=http://localhost:9443 npm --prefix web run dev`를 쓰세요. Vite가 http://localhost:5173 에서 핫 리로드로 콘솔을 띄우고 `/api` 요청은 컨트롤
 플레인(`CORVUS_API`, 기본값 `https://localhost:9443`)으로 넘깁니다.
 
 ### 테스트

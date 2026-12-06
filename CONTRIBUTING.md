@@ -151,6 +151,7 @@ go test ./control/...                                   # unit tests
 for f in gateway/test/*_test.lua; do luajit "$f"; done # Lua unit tests (pure helpers)
 go build -o bin/corvus-control ./control/cmd/corvus-control
 CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   # console only
+CORVUS_API=http://localhost:9443 npm --prefix web run dev                       # Vite dev server on http://localhost:5173
 web/e2e/run.sh                                          # console in a browser: end-to-end, accessibility, coverage (web/e2e/README.md)
 ```
 

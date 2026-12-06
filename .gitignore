@@ -9,6 +9,7 @@ secrets/
 
 # Build output
 /bin/
+/tmp/
 /dist/
 *.exe
 node_modules/
