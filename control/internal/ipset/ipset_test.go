@@ -260,6 +260,46 @@ func TestRoundTripAndCorruption(t *testing.T) {
 	}
 }
 
+func TestParseHeaderRejectsHugeCounts(t *testing.T) {
+	sum := sha256.Sum256(nil)
+	good := header(0, 0, sum[:])
+
+	// happy path
+	if h, err := ParseHeader(good); err != nil || h.N4 != 0 || h.N6 != 0 {
+		t.Fatalf("parse: %+v %v", h, err)
+	}
+	// the limit is > 2^40, so exactly 2^40 still parses
+	at := append([]byte(nil), good...)
+	binary.LittleEndian.PutUint64(at[16:], 1<<40)
+	if h, err := ParseHeader(at); err != nil || h.N4 != 1<<40 {
+		t.Fatalf("at limit: %+v %v", h, err)
+	}
+	// counts above the limit must be rejected before Size() can wrap
+	for _, c := range []struct {
+		name string
+		set  func(b []byte)
+	}{
+		{"n4", func(b []byte) { binary.LittleEndian.PutUint64(b[16:], 1<<41) }},
+		{"n6", func(b []byte) { binary.LittleEndian.PutUint64(b[24:], 1<<41) }},
+		{"both", func(b []byte) {
+			binary.LittleEndian.PutUint64(b[16:], 1<<40)
+			binary.LittleEndian.PutUint64(b[24:], 1<<40+1)
+		}},
+		{"wrap", func(b []byte) { binary.LittleEndian.PutUint64(b[16:], 1<<61) }},
+	} {
+		b := append([]byte(nil), good...)
+		c.set(b)
+		if _, err := ParseHeader(b); !errors.Is(err, ErrSize) {
+			t.Errorf("%s: err = %v, want ErrSize", c.name, err)
+		}
+		// Read must reject it too: a bare 64-byte file with a wrapped count
+		// would otherwise pass the size check in Dir.Open.
+		if _, _, err := Read(bytes.NewReader(b)); !errors.Is(err, ErrSize) {
+			t.Errorf("%s read: err = %v, want ErrSize", c.name, err)
+		}
+	}
+}
+
 func TestDir(t *testing.T) {
 	d := &Dir{Path: filepath.Join(t.TempDir(), "lists")}
 	s := mustSet(t, "192.0.2.0/24", "198.51.100.1", "2001:db8::/32")
