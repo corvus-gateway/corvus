@@ -29,9 +29,17 @@ Let's Encrypt가 80 포트로 도메인을 확인합니다. 도메인의 DNS가 
 Corvus가 DNS 업체에 TXT 레코드를 만듭니다. **와일드카드 인증서**(`*.example.com`)나 인터넷에서
 접속할 수 없는 서버에 사용하세요.
 
-지원하는 업체: Cloudflare, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap.
-DNS 업체에서 DNS 레코드를 수정할 수 있는 API 토큰을 만들어 입력 화면에 붙여 넣으세요
-(Cloudflare는 *Zone → DNS → Edit* 권한). 토큰은 암호화해 저장하며 다시 보여 주지 않습니다.
+인증 정보 입력란은 `key = value` 형식을 받으며(`#` 또는 `;`로 시작하는 줄은 무시), certbot 및 Nginx Proxy Manager와 같은 키 이름을 사용하므로 NPM에서 복사한 값을 그대로 쓸 수 있습니다. 저장하기 전에 템플릿의 예시 값은 반드시 실제 값으로 바꾸세요(`replace the example value of … with your … credentials`). 인증 정보는 암호화해 저장하며 다시 보여 주지 않습니다.
+
+| 업체 | 키 | 참고 |
+|---|---|---|
+| **Cloudflare** | `dns_cloudflare_api_token`, 또는 `dns_cloudflare_email` + `dns_cloudflare_api_key` (Global API Key) | 토큰에 해당 영역의 **Zone → DNS → Edit** 및 **Zone → Read** 권한 필요 |
+| **DigitalOcean** | `dns_digitalocean_token` | 읽기/쓰기 토큰 |
+| **DuckDNS** | `dns_duckdns_token` | |
+| **Gandi** | `dns_gandi_token` (개인 액세스 토큰), 또는 구형 `dns_gandi_api_key` | PAT에 *Domain · Manage technical configurations* 권한 필요 |
+| **GoDaddy** | `dns_godaddy_key` + `dns_godaddy_secret` | OTE(테스트) 키가 아닌 운영 키 |
+| **Hetzner** | `dns_hetzner_cloud_token` (Hetzner Cloud, 읽기/쓰기), 또는 구형 DNS Console `dns_hetzner_api_token` | |
+| **Namecheap** | `dns_namecheap_username` + `dns_namecheap_api_key` | 서버의 공인 IP를 Namecheap 화이트리스트에 등록해야 함 |
 
 레코드를 만든 뒤 Corvus는 도메인의 권한 네임서버가 그 레코드를 돌려줄 때까지 기다렸다가 Let's Encrypt에
 확인을 요청합니다. 최대 10분까지 기다리며, 반영이 더 오래 걸릴 수 있는 Gandi와 Namecheap은 각각 최대

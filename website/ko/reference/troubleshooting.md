@@ -96,7 +96,7 @@ Corvus가 전달 대상에 접속하지 못합니다. 프록시 호스트 목록
 
 `401`, `403`, `unauthorized`, `zone could not be found`가 포함된 `error presenting token: …`.
 API 토큰이 틀렸거나 만료됐거나 권한이 없습니다. Cloudflare라면 해당 영역에 **Zone → DNS → Edit**
-(와 **Zone → Read**) 권한이 있는 API 토큰을 쓰세요. **인증서 → DNS 인증 정보**에서 바꿀 수 있습니다.
+및 **Zone → Read** 권한이 있는 API 토큰을 쓰세요. **인증서 → DNS 인증 정보**에서 바꿀 수 있습니다(업체별 키는 [DNS-01](../proxy/certificates.md#dns-01) 참고).
 
 ### 네임서버를 찾지 못했습니다 { #dns01-lookup }
 
