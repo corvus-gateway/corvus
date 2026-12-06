@@ -126,7 +126,7 @@ export default function Streams() {
                         </div>
                       </Td>
                       <Td className="text-right">
-                        <RowMenu items={[
+                        <RowMenu label={t("actionsFor", { name: `${s.incoming_port} ${protoLabel(s)}` })} items={[
                           { label: t("edit"), icon: Pencil, onSelect: () => open(s) },
                           ...(can ? [{ label: t("delete"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => setDeleting(s) }] : []),
                         ]} />
