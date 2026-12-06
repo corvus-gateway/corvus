@@ -154,7 +154,16 @@ func forwardHost(errs *Errors, field, host string) string {
 			errs.add(field, "ipv6_unsupported", "IPv6 upstreams are not supported yet")
 		}
 	} else if !upstreamRe.MatchString(host) {
-		errs.add(field, "invalid", "invalid upstream host %q", host)
+		switch {
+		case strings.Contains(host, "://"):
+			errs.add(field, "invalid", "enter the host without http:// or https:// (choose the scheme separately)")
+		case strings.Contains(host, ":"):
+			errs.add(field, "invalid", "enter the host without a :port (enter the port in its own field)")
+		case strings.Contains(host, "/"):
+			errs.add(field, "invalid", "enter only the host name or IPv4 address without a /path")
+		default:
+			errs.add(field, "invalid", "invalid upstream host %q", host)
+		}
 	}
 	return host
 }
@@ -170,7 +179,16 @@ func hostDomains(errs *Errors, in []string) []string {
 		}
 		seen[d] = true
 		if !Domain(d) {
-			errs.add("domains", "invalid_domain", "invalid domain name %q", d)
+			switch {
+			case strings.Contains(d, "://"):
+				errs.add("domains", "invalid_domain", "enter the domain without http:// or https://")
+			case strings.Contains(d, ":"):
+				errs.add("domains", "invalid_domain", "enter the domain without a :port")
+			case strings.Contains(d, "/"):
+				errs.add("domains", "invalid_domain", "enter only the domain name without a /path")
+			default:
+				errs.add("domains", "invalid_domain", "invalid domain name %q", d)
+			}
 		}
 		domains = append(domains, d)
 	}
