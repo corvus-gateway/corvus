@@ -37,10 +37,16 @@ Bearer requests don't need it.
   |---|---|---|
   | 400 | `bad_request` | Malformed JSON or parameters |
   | 401 | `unauthorized` | Missing or invalid session/token |
+  | 401 | `invalid_credentials` | Wrong email or password, or a disabled user |
+  | 401 | `invalid_code` | Wrong MFA code |
+  | 401 | `mfa_expired` | Unknown, expired or exhausted `mfa_token`; sign in again |
   | 403 | `forbidden`, `csrf`, `session_required` | Role too low, missing `X-Corvus-Request`, or a token used on a session-only endpoint |
+  | 403 | `invalid_token` | Wrong setup token |
   | 404 | `not_found` | Unknown resource or endpoint |
   | 409 | `conflict` | Conflicts with existing data (e.g. a domain already in use) |
+  | 409 | `already_setup` | An administrator already exists |
   | 429 | `rate_limited` | Too many attempts (sign-in, MFA) |
+  | 503 | `busy` | Too many sign-ins being checked at once |
   | 422 | `validation` | Invalid fields (see `fields`) |
   | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB; managed-rules upload: 9 MB) |
   | 422 | `invalid_backup` | Uploaded backup failed its checks (`message` says why) |
@@ -86,6 +92,32 @@ Role: **public** = no authentication · **viewer** = any signed-in user or token
 | POST | `/api/auth/mfa/setup`, `/enable`, `/disable` | viewer (session) | Manage TOTP for the current user (`/disable` takes `{ "password", "code" }`; failures count against the sign-in limits) |
 | GET | `/api/overview` | viewer | Dashboard summary |
 | GET | `/api/audit` | viewer | Audit log (entries are kept for 365 days, at most the newest 500,000; targets over 256 bytes are cut and details over 32 KB are replaced by a `{"truncated": true, …}` preview; `limit` defaults to `100`, and any value outside `1`–`500` also gives `100`) |
+
+**Setup and sign-in**: `POST /api/setup` takes `{ "token", "email", "name", "password" }`. `token` is the
+setup token from the container logs (surrounding spaces are ignored). An address that has failed too often
+gets `429` `rate_limited` with `Retry-After` before anything else is checked. If any user exists, it
+returns `409` `already_setup`; a wrong token returns `403` `invalid_token` and counts against the
+per-address limit. `email` is trimmed and stored in lower case, must contain `@` and be at most 254 bytes,
+otherwise `422` `validation` with field `email`, code `invalid`. An empty `name` becomes the part of the
+email before `@`. `password` needs at least 10 characters and at most 72 bytes, otherwise `422` with field
+`password`, code `weak`; after a `422` the same token can be used again. Success returns `201` with the
+user object and sets the session cookie (`corvus_session`, HttpOnly, SameSite=Strict, valid for 12 hours).
+
+`POST /api/auth/login`: a wrong email or password, or a disabled user, returns `401`
+`invalid_credentials`; when too many sign-ins are being checked at once it returns `503` `busy` with
+`Retry-After: 5`. Without two-step sign-in, success returns `200` with the user object and sets the
+session cookie; with two-step sign-in it returns `200` with `{ "mfa_required": true, "mfa_token" }` and no
+cookie.
+
+`POST /api/auth/login/mfa` takes `{ "mfa_token", "code" }`. `code` is a 6-digit authenticator code or one
+of the recovery codes (a recovery code works only once). The `mfa_token` is valid for 5 minutes and 5
+attempts; an unknown or expired token, too many attempts, or a user who was disabled in the meantime
+returns `401` `mfa_expired` (sign in again). A wrong code returns `401` `invalid_code`; a token or code
+over 128 bytes returns `400` `bad_request`. Success returns `200` with the user object and sets the session
+cookie.
+
+The user object has `id`, `email`, `name`, `role`, `created_at`, `last_login_at` (left out before the first
+sign-in), `mfa_enabled` and `disabled`.
 
 ### Proxy hosts, redirection hosts, streams, certificates, deployments
 
