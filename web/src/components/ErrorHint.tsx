@@ -27,6 +27,13 @@ const FIXED: Record<string, Key> = {
   "you cannot delete your own account": "errDeleteSelf",
   "you cannot change your own role or disable your own account": "errSelfRole",
   "change your own password on the account page": "errOwnPassword",
+  "invalid email or password": "errInvalidCredentials",
+  "too many failed logins, try again later": "errTooManyLogins",
+  "this account is temporarily locked after repeated failures": "errAccountLocked",
+  "current password is incorrect": "errCurrentPassword",
+  "too many failed attempts, try again later": "errTooManyAttempts",
+  "invalid verification code": "errInvalidOtp",
+  "the sign-in attempt expired, sign in again": "errSigninExpired",
 };
 
 /** The message of a failure in the console language when the server's text is a known one. */
