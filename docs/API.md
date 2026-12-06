@@ -37,17 +37,19 @@ Bearer requests don't need it.
   |---|---|---|
   | 400 | `bad_request` | Malformed JSON or parameters |
   | 401 | `unauthorized` | Missing or invalid session/token |
-  | 401 | `invalid_credentials` | Wrong email or password, or a disabled user |
-  | 401 | `invalid_code` | Wrong MFA code |
+  | 401 | `invalid_credentials` | Sign-in: wrong email or password, or a disabled user |
+  | 401 | `invalid_code` | Sign-in: wrong MFA code |
   | 401 | `mfa_expired` | Unknown, expired or exhausted `mfa_token`; sign in again |
   | 403 | `forbidden`, `csrf`, `session_required` | Role too low, missing `X-Corvus-Request`, or a token used on a session-only endpoint |
   | 403 | `invalid_token` | Wrong setup token |
+| 403 | `invalid_credentials` | Wrong current password on `POST /api/auth/password`, or a wrong password or code on `POST /api/auth/mfa/disable` |
   | 404 | `not_found` | Unknown resource or endpoint |
   | 409 | `conflict` | Conflicts with existing data (e.g. a domain already in use) |
   | 409 | `already_setup` | An administrator already exists |
   | 429 | `rate_limited` | Too many attempts (sign-in, MFA) |
   | 503 | `busy` | Too many sign-ins being checked at once |
   | 422 | `validation` | Invalid fields (see `fields`) |
+| 422 | `invalid_code` | Wrong code on `POST /api/auth/mfa/enable` |
   | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB; managed-rules upload: 9 MB) |
   | 422 | `invalid_backup` | Uploaded backup failed its checks (`message` says why) |
   | 422 | `config_rejected` | The gateway rejected the generated configuration; nothing was changed (`output` contains the message) |
