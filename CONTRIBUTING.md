@@ -40,9 +40,12 @@ A few things we look for before merging — we can help with any of them:
 - **Style:** contributions follow the style guide of their language, and CI enforces it
   (see [Coding style](#coding-style) for the guides and the commands).
 - **Text in the console:** define new keys in the Korean source dictionaries in `web/src/locales/`
-  (`ko.ts` or a `*.i18n.ts` module; an English text there is fine) and add the English text to`
-  `en.ts` / `en/*.ts` (the type check requires it). Other languages are welcome but optional; they fall
-  back to English. See [Translating](https://corvusgateway.org/docs/contributing/#translating).
+  (`ko.ts` or a `*.i18n.ts` module; an English text there is fine) and add the English text to
+  `en.ts` / `en/*.ts` (the type check requires it). When the `*.i18n.ts` module already has files in
+  the language folders (`de/`, `es/`, `fr/`, `ja/`, `ru/`, `zh/`), the key must also be added to each
+  of those files (English text is fine as a placeholder if you cannot translate it). Keys in `ko.ts`
+  are optional for the other languages; they fall back to English.
+  See [Translating](https://corvusgateway.org/docs/contributing/#translating).
 - **License and sign-off:** by contributing you agree that your contribution is licensed under the
   [Apache License 2.0](LICENSE), and you sign off each commit to state that you have the right to
   contribute it — see [Developer Certificate of Origin](#developer-certificate-of-origin) below.

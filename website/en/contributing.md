@@ -180,7 +180,8 @@ All console strings are in `web/src/locales/`:
 |---|---|
 | `ko.ts`, `*.i18n.ts`, `security.ts`, `users.ts`, `alerts.ts` | Korean source strings; they define the keys |
 | `en.ts`, `en/*.ts`, `security.en.ts`, `users.en.ts`, `alerts.en.ts` | English (must have every key; the type check enforces it) |
-| `<lang>.ts` and `<lang>/*.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English |
+| `<lang>.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English |
+| `<lang>/*.ts` | The other languages' per-feature modules; a file that exists must have every key of its module (the type check enforces it), while a module with no language file falls back to English |
 
 Each feature has its own module: for example `notes.i18n.ts` holds the Korean strings for notes,
 `en/notes.ts` the English ones and `de/notes.ts` the German ones. The larger shared dictionary is
