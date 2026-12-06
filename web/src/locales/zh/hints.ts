@@ -23,6 +23,8 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetBlocked: "出于安全考虑，Corvus 不会连接此地址（回环、链路本地或私有地址）。请使用可从外部访问的地址。",
   hintNetAuth: "目标服务器拒绝了凭据（HTTP 401/403）。请检查令牌、Webhook URL 或密码。",
   hintNetNotFound: "该地址返回 404 Not Found。请检查 URL（SSO 应填写不含 /.well-known/… 的颁发者 URL）。",
+  hintNetRateLimited: "The destination is rate limiting requests (HTTP 429). Wait and try again, or use a longer refresh interval for a list feed.",
+  hintNetServerError: "The destination returned a server error (HTTP 5xx). This is usually temporary, so try again later.",
   hintNetMysqlAuth: "MySQL 拒绝了用户名或密码。请填写 Nginx Proxy Manager 配置中的数据库账户信息。",
   hintNetMysqlDb: "该 MySQL 数据库不存在。请检查数据库名称（Nginx Proxy Manager 默认为 npm）。",
   hintNetOidcIssuer: "颁发者 URL 与提供方返回的 issuer 不完全一致。请从发现文档中原样复制 issuer 值，包括末尾的斜杠。",

@@ -199,6 +199,8 @@ discovery and the NPM import connect from the Corvus server. Their errors carry 
 | `is not allowed`, `non-public address` | Corvus does not connect to loopback, link-local or (for list feeds) private addresses. |
 | `HTTP 401`, `HTTP 403` | Credentials refused: check the token, webhook URL or password. |
 | `HTTP 404`, `404 Not Found` | Wrong URL. For SSO, enter the issuer without `/.well-known/openid-configuration`. |
+| `HTTP 429` | Rate limited by the destination. Wait and try again, or use a longer refresh interval for a list feed. |
+| `HTTP 500`–`599` | Destination server error, usually temporary. Try again later. |
 | `Error 1045` | NPM import: MySQL user name or password is wrong. |
 | `Error 1049` | NPM import: the MySQL database does not exist (NPM's default is `npm`). |
 | `did not match the issuer URL` | SSO: the issuer differs from the provider's `issuer`, often by a trailing slash. Copy it exactly. |

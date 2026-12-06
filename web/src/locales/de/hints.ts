@@ -23,6 +23,8 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetBlocked: "Aus Sicherheitsgründen verbindet sich Corvus nicht mit dieser Adresse (Loopback, Link-Local oder privat). Verwenden Sie eine von außen erreichbare Adresse.",
   hintNetAuth: "Das Ziel hat die Zugangsdaten abgelehnt (HTTP 401/403). Prüfen Sie Token, Webhook-URL oder Passwort.",
   hintNetNotFound: "Die Adresse lieferte 404 Not Found. Prüfen Sie die URL (bei SSO die Issuer-URL ohne /.well-known/…).",
+  hintNetRateLimited: "The destination is rate limiting requests (HTTP 429). Wait and try again, or use a longer refresh interval for a list feed.",
+  hintNetServerError: "The destination returned a server error (HTTP 5xx). This is usually temporary, so try again later.",
   hintNetMysqlAuth: "MySQL hat Benutzername oder Passwort abgelehnt. Verwenden Sie die Datenbank-Zugangsdaten aus der Konfiguration von Nginx Proxy Manager.",
   hintNetMysqlDb: "Diese MySQL-Datenbank existiert nicht. Prüfen Sie den Datenbanknamen (Standard bei Nginx Proxy Manager: npm).",
   hintNetOidcIssuer: "Die Issuer-URL stimmt nicht exakt mit dem vom Anbieter gemeldeten Issuer überein. Kopieren Sie den issuer-Wert aus dem Discovery-Dokument unverändert, einschließlich eines abschließenden Schrägstrichs.",

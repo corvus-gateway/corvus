@@ -24,6 +24,8 @@ export const koHints = {
   hintNetBlocked: "Corvus는 보안을 위해 이 주소(루프백·링크 로컬·사설망)로 연결하지 않습니다. 외부에서 접근 가능한 주소를 사용하세요.",
   hintNetAuth: "대상 서버가 인증 정보를 거부했습니다(HTTP 401/403). 토큰, 웹훅 URL, 비밀번호를 확인하세요.",
   hintNetNotFound: "주소가 404 Not Found를 반환했습니다. URL을 확인하세요(SSO는 /.well-known/… 을 뺀 발급자 URL).",
+  hintNetRateLimited: "대상 서버가 요청 속도를 제한하고 있습니다(HTTP 429). 잠시 기다렸다가 다시 시도하거나, 목록 피드의 갱신 주기를 늘리세요.",
+  hintNetServerError: "대상 서버에서 오류가 발생했습니다(HTTP 5xx). 대개 일시적인 문제이므로 잠시 후 다시 시도하세요.",
   hintNetMysqlAuth: "MySQL이 사용자 이름 또는 비밀번호를 거부했습니다. Nginx Proxy Manager 설정에 있는 DB 계정 정보를 입력하세요.",
   hintNetMysqlDb: "해당 MySQL 데이터베이스가 없습니다. 데이터베이스 이름을 확인하세요(Nginx Proxy Manager 기본값은 npm).",
   hintNetOidcIssuer: "입력한 발급자 URL이 공급자가 알려 준 issuer와 정확히 일치하지 않습니다. 디스커버리 문서의 issuer 값을 끝의 슬래시까지 그대로 복사하세요.",

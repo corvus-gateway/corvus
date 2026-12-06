@@ -23,6 +23,8 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetBlocked: "В целях безопасности Corvus не подключается к этому адресу (loopback, link-local или частная сеть). Используйте адрес, доступный извне.",
   hintNetAuth: "Сервер назначения отклонил учётные данные (HTTP 401/403). Проверьте токен, URL веб-хука или пароль.",
   hintNetNotFound: "По этому адресу получен ответ 404 Not Found. Проверьте URL (для SSO — URL издателя без /.well-known/…).",
+  hintNetRateLimited: "The destination is rate limiting requests (HTTP 429). Wait and try again, or use a longer refresh interval for a list feed.",
+  hintNetServerError: "The destination returned a server error (HTTP 5xx). This is usually temporary, so try again later.",
   hintNetMysqlAuth: "MySQL отклонил имя пользователя или пароль. Укажите учётные данные базы данных из конфигурации Nginx Proxy Manager.",
   hintNetMysqlDb: "Такой базы данных MySQL нет. Проверьте имя базы данных (по умолчанию в Nginx Proxy Manager — npm).",
   hintNetOidcIssuer: "URL издателя не совпадает в точности с issuer, который сообщает провайдер. Скопируйте значение issuer из документа обнаружения как есть, включая завершающую косую черту.",

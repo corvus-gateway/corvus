@@ -23,6 +23,8 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetBlocked: "セキュリティのため、Corvus はこのアドレス（ループバック、リンクローカル、プライベート）には接続しません。外部から到達できるアドレスを使用してください。",
   hintNetAuth: "接続先が認証情報を拒否しました（HTTP 401/403）。トークン、Webhook URL、パスワードを確認してください。",
   hintNetNotFound: "アドレスが 404 Not Found を返しました。URL を確認してください（SSO の場合は /.well-known/… を除いた発行者 URL）。",
+  hintNetRateLimited: "The destination is rate limiting requests (HTTP 429). Wait and try again, or use a longer refresh interval for a list feed.",
+  hintNetServerError: "The destination returned a server error (HTTP 5xx). This is usually temporary, so try again later.",
   hintNetMysqlAuth: "MySQL がユーザー名またはパスワードを拒否しました。Nginx Proxy Manager の設定にあるデータベースの認証情報を入力してください。",
   hintNetMysqlDb: "指定した MySQL データベースが存在しません。データベース名を確認してください（Nginx Proxy Manager の既定値は npm）。",
   hintNetOidcIssuer: "発行者 URL がプロバイダーの返す issuer と完全には一致しません。ディスカバリードキュメントの issuer の値を、末尾のスラッシュも含めてそのままコピーしてください。",

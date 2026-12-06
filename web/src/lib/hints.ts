@@ -24,6 +24,8 @@ export const HINTS: Record<string, { key: Key; anchor: string }> = {
   "net.blocked": { key: "hintNetBlocked", anchor: "outbound-errors" },
   "net.auth": { key: "hintNetAuth", anchor: "outbound-errors" },
   "net.not_found": { key: "hintNetNotFound", anchor: "outbound-errors" },
+  "net.rate_limited": { key: "hintNetRateLimited", anchor: "outbound-errors" },
+  "net.server_error": { key: "hintNetServerError", anchor: "outbound-errors" },
   "net.mysql_auth": { key: "hintNetMysqlAuth", anchor: "outbound-errors" },
   "net.mysql_db": { key: "hintNetMysqlDb", anchor: "outbound-errors" },
   "net.oidc_issuer": { key: "hintNetOidcIssuer", anchor: "outbound-errors" },

@@ -34,6 +34,8 @@ const (
 	NetBlocked          = "net.blocked"
 	NetAuth             = "net.auth"
 	NetNotFound         = "net.not_found"
+	NetRateLimited      = "net.rate_limited"
+	NetServerError      = "net.server_error"
 	NetMySQLAuth        = "net.mysql_auth"
 	NetMySQLDB          = "net.mysql_db"
 	NetOIDCIssuer       = "net.oidc_issuer"
@@ -50,7 +52,9 @@ var (
 	// nginx -t: "[emerg] unknown directive "foo" in /data/.../hosts/3.conf:25"
 	advancedConf = regexp.MustCompile(`\[emerg\].*(unknown directive|not allowed here|invalid number of arguments|unexpected|is duplicate).*/(hosts|streams)/(redirect-)?\d+\.conf`)
 	httpAuth     = regexp.MustCompile(`\bhttp 40[13]\b|\b401 unauthorized\b|\b403 forbidden\b`)
-	httpNotFound = regexp.MustCompile(`\bhttp 404\b|\b404 not found\b`)
+	httpNotFound    = regexp.MustCompile(`\bhttp 404\b|\b404 not found\b`)
+	httpRateLimited = regexp.MustCompile(`\bhttp 429\b`)
+	httpServerError = regexp.MustCompile(`\bhttp 5\d\d\b`)
 )
 
 func has(s string, subs ...string) bool {
@@ -156,6 +160,10 @@ func Net(msg string) string {
 		return NetAuth
 	case httpNotFound.MatchString(m):
 		return NetNotFound
+	case httpRateLimited.MatchString(m):
+		return NetRateLimited
+	case httpServerError.MatchString(m):
+		return NetServerError
 	}
 	return ""
 }
