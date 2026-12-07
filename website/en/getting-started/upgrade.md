@@ -37,7 +37,7 @@ Database migrations only go forward: when a new version starts, it applies datab
 
 1. Stop Corvus: `docker compose down`
 2. Move the current `./data` directory aside (do not delete it): `mv data data-after-upgrade`
-3. Extract the pre-upgrade backup into a new `./data` directory using the *Restore by hand* steps on [Backup & restore](../operations/backup.md).
+3. Extract the pre-upgrade backup into a new `./data` directory using the *Restore by hand* steps on [Backup & restore](../operations/backup.md#restore-by-hand).
 4. Set `image:` to the previous version tag (see [Pin a version](#pin-a-version)).
 5. Start Corvus again: `docker compose up -d`
 

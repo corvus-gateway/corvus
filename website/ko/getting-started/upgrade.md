@@ -19,7 +19,7 @@ docker compose up -d
     먼저 백업을 내려받으세요: *데이터 보관 → 백업 및 복원 → 백업 다운로드*
     ([백업과 복원](../operations/backup.md) 참고).
 
-## 버전 고정
+## 버전 고정 { #pin-a-version }
 
 `latest`는 항상 최신 릴리스를 가리킵니다. 업그레이드 시점을 직접 정하려면 버전 태그를
 사용하세요.
@@ -36,8 +36,8 @@ docker compose up -d
 
 1. Corvus를 중지합니다: `docker compose down`
 2. 현재 `./data` 디렉터리를 삭제하지 말고 옆으로 옮깁니다: `mv data data-after-upgrade`
-3. [백업과 복원](../operations/backup.md)의 *직접 복원* 절차에 따라 업그레이드 전 백업을 새 `./data` 디렉터리에 풉니다.
-4. `image:`를 이전 버전 태그로 바꿉니다([버전 고정](#버전-고정) 참고).
+3. [백업과 복원](../operations/backup.md#restore-by-hand)의 *직접 복원* 절차에 따라 업그레이드 전 백업을 새 `./data` 디렉터리에 풉니다.
+4. `image:`를 이전 버전 태그로 바꿉니다([버전 고정](#pin-a-version) 참고).
 5. Corvus를 다시 시작합니다: `docker compose up -d`
 
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
