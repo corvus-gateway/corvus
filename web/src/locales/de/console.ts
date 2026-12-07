@@ -22,7 +22,7 @@ export const consoleStrings: Record<ConsoleKey, string> = {
   errSignInExpired: "Der Anmeldeversuch ist abgelaufen. Melden Sie sich erneut an.",
   errCodeMismatch: "Der Code stimmt nicht überein. Prüfen Sie die Uhrzeit auf Ihrem Authentifizierungsgerät und versuchen Sie es erneut.",
   errBadPasswordOrCode: "Das Passwort oder der Bestätigungscode ist falsch. Prüfen Sie beides und versuchen Sie es erneut.",
-  errInvalidSetupToken: "Das Einrichtungs-Token ist ungültig. Das aktuelle Token finden Sie in den corvus-Containerlogs (docker compose logs corvus). Versuchen Sie es dann erneut.",
+  errInvalidSetupToken: "Das Einrichtungstoken ist ungültig. Das aktuelle Token finden Sie in den corvus-Containerlogs (docker compose logs corvus). Versuchen Sie es dann erneut.",
   errAdminExists: "Es existiert bereits ein Administrator. Laden Sie die Seite neu und melden Sie sich an.",
   orderSaving: "Reihenfolge wird gespeichert…",
   ppCardTitle: "PROXY protocol",

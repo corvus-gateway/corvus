@@ -22,7 +22,7 @@ export const consoleStrings: Record<ConsoleKey, string> = {
   errSignInExpired: "La tentative de connexion a expiré. Connectez-vous à nouveau.",
   errCodeMismatch: "Le code ne correspond pas. Vérifiez l'heure de votre appareil d'authentification et réessayez.",
   errBadPasswordOrCode: "Le mot de passe ou le code de vérification est incorrect. Vérifiez les deux et réessayez.",
-  errInvalidSetupToken: "Le jeton d'installation n'est pas valide. Retrouvez le jeton actuel dans les journaux du conteneur corvus (docker compose logs corvus), puis réessayez.",
+  errInvalidSetupToken: "Le jeton de configuration n'est pas valide. Retrouvez le jeton actuel dans les journaux du conteneur corvus (docker compose logs corvus), puis réessayez.",
   errAdminExists: "Un administrateur existe déjà. Rechargez la page et connectez-vous.",
   orderSaving: "Enregistrement de l'ordre…",
   ppCardTitle: "PROXY protocol",

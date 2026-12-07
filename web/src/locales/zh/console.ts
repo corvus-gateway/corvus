@@ -22,7 +22,7 @@ export const consoleStrings: Record<ConsoleKey, string> = {
   errSignInExpired: "登录尝试已过期。请重新登录。",
   errCodeMismatch: "验证码不匹配。请检查验证器设备的时间后重试。",
   errBadPasswordOrCode: "密码或验证码不正确。请检查两者后重试。",
-  errInvalidSetupToken: "安装令牌无效。请在 corvus 容器日志中查看当前令牌 (docker compose logs corvus) 后重试。",
+  errInvalidSetupToken: "设置令牌无效。请在 corvus 容器日志中查看当前令牌 (docker compose logs corvus) 后重试。",
   errAdminExists: "管理员已存在。请重新加载页面并登录。",
   orderSaving: "正在保存顺序…",
   ppCardTitle: "PROXY protocol",
