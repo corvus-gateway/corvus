@@ -12,6 +12,7 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { roleKey, useCan, type Role } from "../lib/rbac";
+import { assignableRoles, roleTone } from "../lib/roleCaps";
 import { scrapeConfig } from "../lib/scrapeConfig";
 import { toggleSort } from "../lib/sort";
 import { sortTokens, type TokenSort } from "../lib/tokenSort";
@@ -23,9 +24,6 @@ export interface ApiToken {
 }
 type Created = ApiToken & { token: string };
 
-const ROLES: Role[] = ["admin", "operator", "viewer"];
-const RANK: Record<Role, number> = { viewer: 1, operator: 2, admin: 3 };
-const roleTone = { admin: "brand", operator: "info", viewer: "neutral" } as const;
 const EXPIRY = [
   { days: 0, key: "tokExpNever" }, { days: 30, key: "tokExp30" }, { days: 90, key: "tokExp90" }, { days: 365, key: "tokExp365" },
 ] as const;
@@ -127,7 +125,7 @@ export default function ApiTokens() {
             <IdField label={t("role")} hint={t("tokRoleHint")} error={fieldErr(error, "role")}>
               {(id) => (
                 <Select id={id} value={form.role} onChange={(e) => set({ role: e.target.value as Role })}>
-                  {ROLES.filter((r) => RANK[r] <= (RANK[myRole] ?? 0)).map((r) => <option key={r} value={r}>{t(roleKey[r])}</option>)}
+                  {assignableRoles(myRole).map((r) => <option key={r} value={r}>{t(roleKey[r])}</option>)}
                 </Select>
               )}
             </IdField>

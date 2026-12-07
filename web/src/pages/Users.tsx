@@ -18,10 +18,9 @@ import { roleKey, useCan, type Role } from "../lib/rbac";
 import { toggleSort } from "../lib/sort";
 import { sortUsers, type UserSort } from "../lib/userSort";
 import { copyText, fmtDateTime, genPassword, relTime } from "../lib/utils";
+import { ROLES, roleTone } from "../lib/roleCaps";
 
-const ROLES: Role[] = ["admin", "operator", "viewer"];
 const roleDesc = { admin: "roleAdminDesc", operator: "roleOperatorDesc", viewer: "roleViewerDesc" } as const;
-const roleTone = { admin: "brand", operator: "info", viewer: "neutral" } as const;
 
 interface Form { email: string; name: string; role: Role; password: string }
 const blank: Form = { email: "", name: "", role: "operator", password: "" };
