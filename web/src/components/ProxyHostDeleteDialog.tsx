@@ -6,16 +6,17 @@ import { ConfirmDialog } from "./ui/overlay";
 const HOST_PREVIEW_LIMIT = 5;
 
 // Mount only while the dialog is open so each deletion checks fresh references.
-export function ProxyHostDeleteDialog({ record, reference, title, onClose, onConfirm }: {
-  record: { id: number; name: string }; reference: "rate_limit_id" | "waitroom_id"; title: string;
+export function ProxyHostDeleteDialog({ record, reference, uses, title, defaultDescription, confirmLabel, onClose, onConfirm }: {
+  record: { id: number; name: string }; reference?: "rate_limit_id" | "waitroom_id";
+  uses?: (host: ProxyHost) => boolean; title: string; defaultDescription?: string; confirmLabel?: string;
   onClose: () => void; onConfirm: () => Promise<void>;
 }) {
   const { t } = useI18n();
   const hosts = useResource<ProxyHost[]>("/api/proxy-hosts");
   const data = hosts.error ? null : hosts.data;
   const checked = Array.isArray(data);
-  const attached = checked ? data.filter((host) => host[reference] === record.id) : [];
-  let description = t("confirmDelete");
+  const attached = checked ? data.filter((host) => (uses ? uses(host) : reference !== undefined && host[reference] === record.id)) : [];
+  let description = defaultDescription ?? t("confirmDelete");
   if (hosts.loading) description = t("deleteHostsChecking");
   else if (!checked) description = t("deleteHostsUnavailable");
   else if (attached.length) {
@@ -26,7 +27,7 @@ export function ProxyHostDeleteDialog({ record, reference, title, onClose, onCon
 
   return (
     <ConfirmDialog open onOpenChange={(open) => !open && onClose()} title={title}
-      description={<span aria-live="polite" className="break-words">{description}</span>} confirmLabel={t("delete")}
+      description={<span aria-live="polite" className="break-words">{description}</span>} confirmLabel={confirmLabel ?? t("delete")}
       confirmDisabled={!checked || attached.length > 0} onConfirm={onConfirm}>
       <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{record.name}</div>
     </ConfirmDialog>

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, type SigninGroup, type SigninUser } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { SortTh } from "../components/hosts";
+import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
 import { Badge, Card, CardHeader, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, SwitchRow, fieldErr } from "../components/ui/form";
@@ -151,7 +152,7 @@ export default function SigninUsers() {
                     <Td className="hidden text-fg-muted sm:table-cell">{g.hosts === 0 ? "–" : g.hosts === 1 ? t("siHostOne") : t("siHostsN", { n: g.hosts })}</Td>
                     <Td className="text-right"><RowMenu label={t("actionsFor", { name: g.name })} items={[
                       { label: t("edit"), icon: Pencil, onSelect: () => openGroup(g) },
-                      { label: t("siDeleteGroup"), icon: Trash2, danger: true, separatorBefore: true, disabled: g.hosts > 0, onSelect: () => setDeletingGroup(g) },
+                      { label: t("siDeleteGroup"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => setDeletingGroup(g) },
                     ]} /></Td>
                   </Tr>
                 ))}
@@ -224,10 +225,9 @@ export default function SigninUsers() {
         onConfirm={async () => { if (deleting) await action(`/api/signin-users/${deleting.id}`, t("siUserDeleted"), true); }}>
         {deleting && <div className="rounded border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{deleting.username}</div>}
       </ConfirmDialog>
-      <ConfirmDialog open={!!deletingGroup} onOpenChange={(o) => !o && setDeletingGroup(null)} title={t("siDeleteGroup")} description={t("siDeleteGroupDesc")} confirmLabel={t("siDeleteGroup")}
-        onConfirm={async () => { if (deletingGroup) await action(`/api/signin-groups/${deletingGroup.id}`, t("siGroupDeleted"), true); }}>
-        {deletingGroup && <div className="rounded border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{deletingGroup.name}</div>}
-      </ConfirmDialog>
+      {deletingGroup && <ProxyHostDeleteDialog record={deletingGroup} uses={(host) => host.login?.group_ids.includes(deletingGroup.id) ?? false}
+        title={t("siDeleteGroup")} defaultDescription={t("siDeleteGroupDesc")} confirmLabel={t("siDeleteGroup")} onClose={() => setDeletingGroup(null)}
+        onConfirm={async () => { if (deletingGroup) await action(`/api/signin-groups/${deletingGroup.id}`, t("siGroupDeleted"), true); }} />}
     </>
   );
 }
