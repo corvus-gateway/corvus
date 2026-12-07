@@ -113,6 +113,10 @@ deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:
 `deploy/dev/ci-itest.sh` does what CI does: it prepares fixtures, starts the test stack in
 `deploy/dev/` (a Pebble ACME test CA and a demo backend), creates an admin and a first proxy host,
 and runs `deploy/dev/itest.sh` against it. `KEEP_STACK=1` leaves the stack running afterwards.
+The admin credentials of a kept stack are saved in `deploy/dev/itest-admin.txt` (mode 600):
+sign in to the console with the email and password in that file, re-run the checks with
+`CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`, and
+stop the stack with `docker compose -p itestci down -v`.
 `upgrade-test.sh` upgrades from the latest release on the same data volume. It needs Docker
 (compose v2), curl, python3 and openssl.
 

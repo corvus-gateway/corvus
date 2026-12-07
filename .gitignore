@@ -42,4 +42,5 @@ control/internal/webui/dist/*
 /site/
 /deploy/dev/import/
 /deploy/dev/fixtures/
+/deploy/dev/itest-admin.txt
 .venv/

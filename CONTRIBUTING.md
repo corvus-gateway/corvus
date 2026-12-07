@@ -166,6 +166,9 @@ CORVUS_IMAGE=corvus/gateway:ci deploy/dev/ci-itest.sh
 deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:ci
 ```
 
+`KEEP_STACK=1` leaves the stack running afterwards and saves the throwaway admin credentials
+in `deploy/dev/itest-admin.txt` (mode 600), so the kept console can still be signed in to.
+
 The image build takes toolchain options as build arguments and adds them to the project's own
 flags: `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` for the C code (nginx, LuaJIT, OpenSSL, PCRE2, zlib),
 `GOFLAGS`, `GO_GCFLAGS`, `GO_LDFLAGS` for `corvus-control`. A build that keeps all debugging
