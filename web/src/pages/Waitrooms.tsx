@@ -80,7 +80,7 @@ export default function Waitrooms() {
                     <div className="flex items-center gap-2"><h3 className="min-w-0 truncate font-mono text-sm font-semibold"><button type="button" onClick={() => open(w)} className="block min-w-0 truncate text-left text-fg hover:text-brand">{w.name}</button></h3></div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {w.enabled ? <Badge tone="ok" dot>{t("roomActive")}</Badge> : <Badge tone="warn" dot>{t("roomReleasedBadge")}</Badge>}
-                      <Badge tone={w.fail_mode === "open" ? "neutral" : "danger"}>{w.fail_mode === "open" ? "fail-open" : "fail-closed"}</Badge>
+                      <Badge tone={w.fail_mode === "open" ? "neutral" : "danger"}>{w.fail_mode === "open" ? t("failOpenBadge") : t("failClosedBadge")}</Badge>
                     </div>
                   </div>
                   <RowMenu label={t("actionsFor", { name: w.name })} items={[

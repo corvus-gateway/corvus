@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "SSO sign-ins skip the console's own two-factor step (TOTP). Enforce multi-factor authentication at the identity provider.",
   ssoLocalNote: "Password sign-in stays available. Automatically created users have no password and can only sign in via SSO.",
   ssoSaved: "SSO settings saved",
+  ssoEpAuthorization: "Authorization endpoint",
+  ssoEpToken: "Token endpoint",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "UserInfo endpoint",
 };

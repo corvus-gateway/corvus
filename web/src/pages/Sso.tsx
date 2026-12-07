@@ -94,9 +94,10 @@ export default function SsoPage() {
                 {testErr && <ErrorHint code={hintOf(test.error)} className="-mt-2" />}
                 {disc && (
                   <dl className="divide-y divide-line rounded-lg border border-line text-xs">
-                    {([["authorization", disc.authorization_endpoint], ["token", disc.token_endpoint], ["jwks", disc.jwks_uri], ["userinfo", disc.userinfo_endpoint]] as const)
-                      .filter(([, v]) => !!v).map(([k, v]) => (
-                      <div key={k} className="flex gap-3 px-3 py-2"><dt className="w-24 shrink-0 text-fg-muted">{k}</dt><dd className="min-w-0 break-all font-mono text-fg">{v}</dd></div>
+                    {([["authorization", "ssoEpAuthorization"], ["token", "ssoEpToken"], ["jwks", "ssoEpJwks"], ["userinfo", "ssoEpUserinfo"]] as const)
+                      .map(([k, key]) => [k, key, disc[k === "authorization" ? "authorization_endpoint" : k === "token" ? "token_endpoint" : k === "jwks" ? "jwks_uri" : "userinfo_endpoint"]] as const)
+                      .filter(([, , v]) => !!v).map(([k, key, v]) => (
+                      <div key={k} className="flex gap-3 px-3 py-2"><dt className="w-24 shrink-0 text-fg-muted">{t(key)}</dt><dd className="min-w-0 break-all font-mono text-fg">{v}</dd></div>
                     ))}
                   </dl>
                 )}

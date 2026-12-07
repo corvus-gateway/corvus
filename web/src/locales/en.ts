@@ -126,7 +126,7 @@ export const en: Record<keyof typeof ko, string> = {
   refresh: "Ticket refresh interval", refreshHint: "At most {n}s (half of the inactivity expiry)", refreshTooHigh: "Must be at most half of the inactivity expiry.",
   grantTTL: "Turn validity", grantTTLHint: "A visitor whose turn has come must enter within this time.",
   queueTTL: "Queue abandonment", queueTTLHint: "Remove visitors who have not checked in for this long.",
-  secFailure: "Failure handling", failMode: "When the cache DB is down", failOpenShort: "Let everyone in", failClosedShort: "Block access",
+  secFailure: "Failure handling", failMode: "When the cache DB is down", failOpenShort: "Let everyone in", failClosedShort: "Block access", failOpenBadge: "Fail-open", failClosedBadge: "Fail-closed",
   failOpenDesc: "fail-open: if the cache DB is unreachable, skip the access queue and let all requests through. Favors availability.",
   failClosedDesc: "fail-closed: if the cache DB is unreachable, block new visitors. Favors protecting capacity but can lock users out during an outage.",
   secAbuse: "Abuse protection", secAbuseDesc: "Stops bots from flooding the queue or sharing admission tokens.",
@@ -169,7 +169,7 @@ export const en: Record<keyof typeof ko, string> = {
   http01Desc: "Answers validation requests on port 80. The domain must already point to this server.",
   dns01Title: "DNS-01", dns01Desc: "Creates a TXT record with your DNS provider (Cloudflare, DigitalOcean, Hetzner, …). Best for wildcard certificates and private servers.",
   wildcardNeedsDns: "Wildcard domains can only be issued with DNS-01.", cfApiToken: "Cloudflare API token", cfApiTokenHint: "Needs Zone:DNS:Edit. Used for renewals and never displayed again.",
-  acmeStaging: "Use the staging environment", acmeStagingDesc: "For testing without hitting rate limits. Issued certificates are not trusted by browsers.",
+  acmeStaging: "Use the staging environment", acmeStagingDesc: "For testing without hitting rate limits. Issued certificates are not trusted by browsers.", acmeEnvStaging: "Staging", acmeEnvProduction: "Production",
   acmeReviewDesc: "Issuance will start with the details below.", acmeAsyncNote: "Issuance runs in the background. It may take a few minutes for 'Issuing' to turn into 'Valid' in the list.",
   http01Precheck: "Before issuing: the domain's DNS must point to this server and port 80 must be reachable from the internet.", issueNow: "Start issuing", acmeStarted: "Certificate issuance started",
   // network
