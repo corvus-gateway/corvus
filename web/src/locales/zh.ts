@@ -1,3 +1,4 @@
+import { a11yStrings } from "./zh/a11y";
 import { consoleStrings } from "./zh/console";
 import { templatesStrings } from "./zh/templates";
 import { retentionStrings } from "./zh/retention";
@@ -25,6 +26,7 @@ import { consoleHostStrings } from "./zh/consolehost";
 import { challengeStrings } from "./zh/challenge";
 import { underAttackStrings } from "./zh/underattack";
 import { signinStrings } from "./zh/signin";
+import { backendTlsStrings } from "./zh/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -349,7 +351,9 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...backendTlsStrings,
   ...consoleStrings,
+  ...a11yStrings,
 };
 
 export const zhRuleLabels: RuleLabels = {
