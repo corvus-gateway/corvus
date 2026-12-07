@@ -31,6 +31,8 @@ COVERAGE_MIN=80 ./run.sh                      # fail below 80% statements
 `corvus-control` with it, runs the specs and prints the coverage table. Afterwards run
 `npm --prefix web run build` again before building a binary for real use.
 
+The `overrides` block in `package.json` pins test-exclude's `glob` and `minimatch` to the fixed majors; drop it once test-exclude itself depends on fixed versions.
+
 Results:
 
 - `coverage/index.html` — line-by-line coverage report; `coverage/coverage-summary.json`.

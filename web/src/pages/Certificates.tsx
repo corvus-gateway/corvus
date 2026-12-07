@@ -230,7 +230,7 @@ export default function Certificates() {
                 <div className="flex justify-between gap-4 px-4 py-2.5"><dt className="text-fg-subtle">{t("domains")}</dt><dd className="flex flex-wrap justify-end gap-1">{wf.domains.map((d) => <span key={d} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs">{d}</span>)}</dd></div>
                 <div className="flex justify-between gap-4 px-4 py-2.5"><dt className="text-fg-subtle">{t("acmeEmail")}</dt><dd>{wf.email}</dd></div>
                 <div className="flex justify-between gap-4 px-4 py-2.5"><dt className="text-fg-subtle">{t("acmeStepChallenge")}</dt><dd>{wf.challenge === "http-01" ? "HTTP-01" : `DNS-01 · ${wf.dnsc.credential ? creds.data?.find((c) => c.id === wf.dnsc.credential)?.name ?? "" : providers.find((p) => p.id === wf.dnsc.provider)?.name ?? wf.dnsc.provider}`}</dd></div>
-                <div className="flex justify-between gap-4 px-4 py-2.5"><dt className="text-fg-subtle">{t("acmeStaging")}</dt><dd>{wf.staging ? <Badge tone="warn">staging</Badge> : <Badge tone="ok">production</Badge>}</dd></div>
+                <div className="flex justify-between gap-4 px-4 py-2.5"><dt className="text-fg-subtle">{t("acmeStaging")}</dt><dd>{wf.staging ? <Badge tone="warn">{t("acmeEnvStaging")}</Badge> : <Badge tone="ok">{t("acmeEnvProduction")}</Badge>}</dd></div>
               </dl>
               <Callout tone="info" icon={FileKey}>{t("acmeAsyncNote")}</Callout>
               {wf.challenge === "http-01" && <Callout tone="neutral" icon={CheckCircle2}>{t("http01Precheck")}</Callout>}

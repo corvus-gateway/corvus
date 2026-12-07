@@ -74,7 +74,7 @@ scripts the things a tester would do by hand:
 | Check | How | Where |
 |---|---|---|
 | Keyboard-only completion of a task | setup, adding and editing a proxy host, row menus, deleting — without the mouse | `00-setup`, `20-proxy-hosts` |
-| Focus moves into a dialog, stays inside (25 × Tab), Escape closes, focus returns to the opener | `checkDialogKeyboard` | sheets, modals, drawer |
+| Focus moves into a dialog, stays inside (25 × Tab), Escape closes, focus returns to the opener. The new API token window and the recovery-codes step of two-step setup cannot be closed with Escape or an outside click; only their "I've saved it" / "I've saved them" button closes them | `checkDialogKeyboard` | sheets, modals, drawer |
 | Skip link is the first stop and moves focus to the content | Tab, Enter, Tab | `60-shell` |
 | Tab order follows the visual order; every stop shows a focus indicator (outline or ring) | computed style of each focused element | `60-shell`, `70-gateway-pages` |
 | Menus: arrow keys, Enter, Escape, focus returns | `rowAction`, user menu | all lists |
@@ -130,9 +130,9 @@ counted twice here.
 | Finding | WCAG | Fix |
 |---|---|---|
 | After closing any sheet, modal or the mobile drawer, focus dropped to `<body>`: a keyboard user started again from the top of the page | 2.4.3 Focus Order | `useReturnFocus` in `web/src/components/ui/overlay.tsx`: focus returns to the control that opened it (for a row menu item: the menu button), or to the main region if that control is gone |
-| Escape in an open combobox (IP lists, hosts, groups) inside a form also asked to discard the whole form | 2.1.1 Keyboard | Escape closes only the list (`keepOpenForPopup` in `web/src/components/ui/overlay.tsx`) |
+| Escape in an open combobox (IP lists, hosts, groups) inside a form also asked to discard the whole form | 2.1.1 Keyboard | Escape closes only the list (`keepOpenForPopup` in `web/src/lib/dialogDismiss.ts`) |
 | A menu puts focus back on its button a moment after it closes, even when the user has already moved on: opening the next row's menu right away moved focus back to the previous row's button, and the new menu closed again | 2.4.3 Focus Order, 2.1.1 Keyboard | focus goes back to the menu button only when it was lost with the menu (`returnFocusIfLost` in `web/src/components/ui/overlay.tsx`); the same for sheets and modals (`useReturnFocus`) |
-| Escape pressed in a form right after "Keep editing" did nothing: the form takes Escape again only once it is the top layer, a render later | 2.1.1 Keyboard | Escape that no layer took closes the dialog that has focus (`escapeNotTaken` in `web/src/components/ui/overlay.tsx`) |
+| Escape pressed in a form right after "Keep editing" did nothing: the form takes Escape again only once it is the top layer, a render later | 2.1.1 Keyboard | Escape that no layer took closes the dialog that has focus (`escapeNotTaken` in `web/src/lib/dialogDismiss.ts`) |
 | Two-step verification set-up: after a wrong code the boxes kept it, the box that had focus was disabled during the check so focus was lost, and typing a digit a box already held did not move on to the next box | 2.1.1 Keyboard, 3.3.1 Error Identification | a rejected code is cleared and focus returns to the first box; typing the same digit moves on (`CodeInput` in `web/src/pages/Auth.tsx`) |
 | Copy (domain, IP, token, redirect URI): where the browser refused the Clipboard API, or on a console served over plain HTTP, the fallback selected a hidden field to copy from. That took focus away from wherever the user was when the refusal came back, closing a menu they had just opened from the keyboard; on plain HTTP it closed the row menu without returning focus to its button | 2.4.3 Focus Order, 2.1.1 Keyboard | the fallback writes through the copy event and selects nothing, so focus stays where it is (`copyText` in `web/src/lib/clipboard.ts`) |
 | The status filter of the request log was named "Status when limited" (a label of another form) | 2.4.6 Headings and Labels | named "Status" |

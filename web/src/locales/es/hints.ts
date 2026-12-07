@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "La configuración avanzada de un host contiene una directiva que nginx no acepta. Corrija la configuración avanzada del host indicado en la salida.",
   hintNetDns: "No se pudo resolver el nombre de host. Compruebe que la dirección no tenga errores y revise la configuración DNS del servidor de Corvus.",
   hintNetRefused: "El destino rechazó la conexión. Compruebe el host y el puerto, y que el servicio esté en ejecución.",
+  hintNetUnreachable: "No hay ruta desde el servidor hasta esta dirección. Revise el acceso saliente a Internet y las rutas del servidor, así como el cortafuegos; si la dirección es IPv6, revise también la conectividad IPv6.",
   hintNetTimeout: "El destino no respondió a tiempo. Revise el acceso saliente del servidor de Corvus (cortafuegos, proxy) y el estado del destino.",
   hintNetTls: "No se pudo verificar el certificado TLS del destino. Revise la dirección y use un certificado de una CA pública.",
   hintNetBlocked: "Por seguridad, Corvus no se conecta a esta dirección (loopback, enlace local o red privada). Use una dirección accesible desde fuera.",
@@ -26,4 +27,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL rechazó el usuario o la contraseña. Use las credenciales de la base de datos que figuran en la configuración de Nginx Proxy Manager.",
   hintNetMysqlDb: "Esa base de datos MySQL no existe. Revise el nombre de la base de datos (en Nginx Proxy Manager es npm por defecto).",
   hintNetOidcIssuer: "La URL del emisor no coincide exactamente con el issuer que informa el proveedor. Copie tal cual el valor issuer del documento de descubrimiento, incluida la barra final.",
+  hintNetTooManyRequests: "El destino está limitando las solicitudes (HTTP 429). Espere y vuelva a intentarlo, o use un intervalo de actualización más largo para una fuente de lista.",
+  hintNetServerError: "El destino tiene un problema de su lado (HTTP 5xx). Suele ser temporal, así que vuelva a intentarlo más tarde.",
 };

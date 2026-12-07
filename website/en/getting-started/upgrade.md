@@ -31,6 +31,19 @@ instead:
 
 Release notes: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
 
+## Go back to the previous version
+
+Database migrations only go forward: when a new version starts, it applies database changes that are never undone. Pointing an older image at a database that a newer version has already changed is not supported, so use the backup you downloaded before the upgrade:
+
+1. Stop Corvus: `docker compose down`
+2. Move the current `./data` directory aside (do not delete it): `mv data data-after-upgrade`
+3. Extract the pre-upgrade backup into a new `./data` directory using the *Restore by hand* steps on [Backup & restore](../operations/backup.md#restore-by-hand).
+4. Set `image:` to the previous version tag (see [Pin a version](#pin-a-version)).
+5. Start Corvus again: `docker compose up -d`
+
+- **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
+- **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
+
 ## Notes for 1.0.3
 
 - **Gzip** is now on for existing hosts. Turn it off per host under *Advanced* if needed.

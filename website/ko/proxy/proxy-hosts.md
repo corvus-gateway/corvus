@@ -221,6 +221,25 @@ Corvus 콘솔 자체로 전달하는 호스트(`https`, 포트 9443)는 따로 �
 !!! warning
     신뢰 프록시를 잘못 설정하면 클라이언트가 IP를 속여 Rate Limit과 차단을 피할 수 있습니다.
 
+#### 서비스가 받는 헤더 { #what-your-service-receives }
+
+Corvus는 요청을 서비스로 넘기기 전에 다음 요청 헤더를 설정하거나 비웁니다:
+
+| 헤더 | 동작 | 설명 |
+| --- | --- | --- |
+| `Host` | 설정 | 방문자가 요청한 도메인입니다. |
+| `X-Real-IP` | 설정 | 검증된 방문자 IP 주소입니다. |
+| `X-Forwarded-For` | **덮어씀** | 검증된 단일 방문자 IP 주소로 바꿉니다. 방문자가 보낸 값 뒤에 이어 붙이지 않습니다. |
+| `X-Forwarded-Proto` | 설정 | 방문자가 연결한 방식(`http` 또는 `https`)입니다. |
+| `X-Forwarded-Host` | 설정 | 방문자가 요청한 도메인입니다. |
+| `X-Corvus-User` | 설정 또는 제거 | [로그인 페이지](../security/login-page.md#pass-the-user-name-to-the-app)에서 로그인한 사용자 이름만 전달하며, 그 외의 값은 제거합니다. |
+| `Upgrade` / `Connection` | 조건부 | **WebSocket 지원**이 켜진 호스트에서만 전달하며, 그 외에는 `Connection`을 비웁니다. |
+| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **제거** | 빈 값으로 보내 방문자가 보낸 값이 서비스에 닿지 않게 합니다(Corvus 콘솔로 전달하는 호스트는 제외). |
+
+서비스 입장에서는 요청이 Corvus 컨테이너 주소(같은 Docker 네트워크) 또는 게이트웨이 서버
+주소(다른 서버의 서비스)에서 들어옵니다. 이 주소를 앱의 신뢰 프록시 설정에 추가하세요
+([동작 방식](../getting-started/how-it-works.md#services-on-other-servers) 참고).
+
 #### TCP 터널이나 로드 밸런서 뒤에 있을 때 (PROXY protocol) { #behind-a-tcp-tunnel-or-load-balancer-proxy-protocol }
 
 TCP 터널이나 로드 밸런서(FRP, HAProxy, 클라우드 로드 밸런서)는 연결 내용을 읽지 않고 그대로 넘기므로,

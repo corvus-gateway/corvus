@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "Los inicios de sesión con SSO omiten la verificación en dos pasos propia de la consola (TOTP). Exija la autenticación multifactor en el proveedor de identidad.",
   ssoLocalNote: "El inicio de sesión con contraseña sigue disponible. Los usuarios creados automáticamente no tienen contraseña y solo pueden entrar con SSO.",
   ssoSaved: "Configuración de SSO guardada",
+  ssoEpAuthorization: "Authorization endpoint",
+  ssoEpToken: "Token endpoint",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "UserInfo endpoint",
 };

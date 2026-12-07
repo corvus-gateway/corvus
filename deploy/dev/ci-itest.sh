@@ -5,7 +5,9 @@
 #   docker build -f deploy/Dockerfile -t corvus/gateway:ci .
 #   CORVUS_IMAGE=corvus/gateway:ci deploy/dev/ci-itest.sh
 # Requires docker (compose v2), curl, python3 and openssl. COMPOSE_PROJECT names the stack
-# (default itestci); KEEP_STACK=1 leaves it running afterwards. Exit status is itest.sh's.
+# (default itestci); KEEP_STACK=1 leaves it running afterwards and keeps the
+# throwaway admin credentials in deploy/dev/itest-admin.txt (mode 600), so the
+# kept console can still be signed in to. Exit status is itest.sh's.
 set -uo pipefail
 cd "$(dirname "$0")"
 export CORVUS_IMAGE=${CORVUS_IMAGE:-corvus/gateway:dev}
@@ -15,7 +17,23 @@ A=https://$CORVUS_HOST:9443
 T=$(mktemp -d)
 dc() { docker compose -p "$P" "$@"; }
 logs() { docker logs "$(dc ps -q corvus)" 2>&1 | grep -v setup_token | tail -${1:-60}; }
-finish() { [ -z "${KEEP_STACK:-}" ] && dc down -v --remove-orphans >/dev/null 2>&1; rm -rf "$T"; }
+# Where the throwaway admin credentials are kept when KEEP_STACK=1, so the
+# kept console can still be signed in to (repo-relative: deploy/dev/itest-admin.txt).
+ADMIN_KEEP=itest-admin.txt
+finish() {
+  if [ -n "${KEEP_STACK:-}" ]; then
+    if [ -s "$T/admin" ] && cp "$T/admin" "$ADMIN_KEEP" && chmod 600 "$ADMIN_KEEP"; then
+      echo "kept stack: console $A"
+      echo "  admin credentials: deploy/dev/itest-admin.txt"
+      echo "  run the checks again: CORVUS_HOST=$CORVUS_HOST CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh"
+      echo "  (run by hand, itest.sh skips the feed, backend TLS and pool failover checks)"
+      echo "  stop the stack: docker compose -p $P down -v"
+    fi
+  else
+    dc down -v --remove-orphans >/dev/null 2>&1
+  fi
+  rm -rf "$T"
+}
 die() { echo "ci-itest: $*"; logs; exit 1; }
 trap finish EXIT
 

@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "SSO-Anmeldungen überspringen die konsoleneigene Zwei-Faktor-Prüfung (TOTP). Erzwingen Sie die Mehr-Faktor-Authentifizierung beim Identitätsanbieter.",
   ssoLocalNote: "Die Anmeldung mit Passwort bleibt verfügbar. Automatisch angelegte Benutzer haben kein Passwort und können sich nur per SSO anmelden.",
   ssoSaved: "SSO-Einstellungen gespeichert",
+  ssoEpAuthorization: "Authorization endpoint",
+  ssoEpToken: "Token endpoint",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "UserInfo endpoint",
 };

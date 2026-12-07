@@ -11,6 +11,34 @@ func rule(conds ...store.Condition) *store.SecurityRule {
 	return &store.SecurityRule{Name: "관리자 보호", Action: "block", Expression: store.Expression{Groups: [][]store.Condition{conds}}}
 }
 
+func TestRuleRegexUnsupportedFeatures(t *testing.T) {
+	const lookaround = "lookahead and lookbehind ((?=, (?!, (?<=, (?<!) are not supported: regular expressions use RE2 syntax"
+	const backref = "backreferences (\\1 to \\9) are not supported: regular expressions use RE2 syntax"
+	cases := []struct {
+		pattern string
+		want    string // "" means accepted
+	}{
+		{`foo(?=bar)`, lookaround},
+		{`foo(?!bar)`, lookaround},
+		{`(?<=/api)/admin`, lookaround},
+		{`(?<!/api)/admin`, lookaround},
+		{`(a)\1`, backref},
+		{`(?<a-b>x)`, "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"},
+		{`\(?=x`, ""},
+		{`(?<name>a)`, ""},
+	}
+	for _, c := range cases {
+		err := RuleRegex(c.pattern)
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != c.want {
+			t.Errorf("RuleRegex(%q): got %q, want %q", c.pattern, got, c.want)
+		}
+	}
+}
+
 func TestSecurityRuleValidation(t *testing.T) {
 	ok := []store.Condition{
 		{Field: "ip.src", Operator: "in", Value: []string{"10.0.0.0/8", "192.168.1.1", "list:1"}},

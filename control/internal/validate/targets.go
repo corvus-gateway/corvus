@@ -25,7 +25,7 @@ func extraTargets(errs *Errors, h *store.ProxyHost) {
 	for i := range h.ExtraTargets {
 		t := &h.ExtraTargets[i]
 		prefix := fmt.Sprintf("extra_targets[%d].", i)
-		t.ForwardHost = forwardHost(errs, prefix+"forward_host", t.ForwardHost)
+		t.ForwardHost = forwardHost(errs, prefix+"forward_host", t.ForwardHost, true)
 		if t.ForwardPort < 1 || t.ForwardPort > 65535 {
 			errs.add(prefix+"forward_port", "invalid", "port must be 1-65535")
 		}

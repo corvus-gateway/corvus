@@ -19,6 +19,7 @@ export const HINTS: Record<string, { key: Key; anchor: string }> = {
   "deploy.advanced_config": { key: "hintDeployAdvanced", anchor: "deploy-advanced-config" },
   "net.dns": { key: "hintNetDns", anchor: "outbound-errors" },
   "net.refused": { key: "hintNetRefused", anchor: "outbound-errors" },
+  "net.unreachable": { key: "hintNetUnreachable", anchor: "outbound-errors" },
   "net.timeout": { key: "hintNetTimeout", anchor: "outbound-errors" },
   "net.tls": { key: "hintNetTls", anchor: "outbound-errors" },
   "net.blocked": { key: "hintNetBlocked", anchor: "outbound-errors" },
@@ -27,6 +28,8 @@ export const HINTS: Record<string, { key: Key; anchor: string }> = {
   "net.mysql_auth": { key: "hintNetMysqlAuth", anchor: "outbound-errors" },
   "net.mysql_db": { key: "hintNetMysqlDb", anchor: "outbound-errors" },
   "net.oidc_issuer": { key: "hintNetOidcIssuer", anchor: "outbound-errors" },
+  "net.too_many_requests": { key: "hintNetTooManyRequests", anchor: "outbound-errors" },
+  "net.server_error": { key: "hintNetServerError", anchor: "outbound-errors" },
 };
 
 /** Troubleshooting guide URL for a hint code (null when the code is unknown). */

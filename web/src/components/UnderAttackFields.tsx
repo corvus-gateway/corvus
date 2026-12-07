@@ -1,16 +1,13 @@
 import { Siren } from "lucide-react";
 import type { UnderAttackConfig, UnderAttackMode, UnderAttackStatus } from "../api";
-import { useI18n, type Key, type TFn } from "../i18n";
+import { useI18n } from "../i18n";
+import { CH_DIFFICULTY, CH_TTLS, ttlLabel } from "../lib/challenge";
 import { fmtDateTime } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Callout } from "./ui/display";
 import { Field, FormSection, IdField, NumberInput, Segmented, Select, fieldErr } from "./ui/form";
 
 // "Under attack" mode of a proxy host: mode select, challenge settings and auto thresholds.
-
-const TTLS = [300, 1800, 3600, 21600, 86400, 259200, 604800] as const;
-const ttlKeys: Record<number, Key> = { 300: "chTtl5m", 1800: "chTtl30m", 3600: "chTtl1h", 21600: "chTtl6h", 86400: "chTtl24h", 259200: "chTtl3d", 604800: "chTtl7d" };
-const ttlLabel = (t: TFn, s: number) => (ttlKeys[s] ? t(ttlKeys[s]) : t("chTtlSeconds", { n: s }));
 
 /** Active automatic activation: when it ends and why, with "deactivate now". */
 export function UnderAttackActive({ st, onDeactivate, busy, can }: { st: UnderAttackStatus; onDeactivate: () => void; busy?: boolean; can: boolean }) {
@@ -50,8 +47,8 @@ export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeacti
             <IdField label={t("chDifficulty")} hint={t("chDifficultyHint")} error={err("difficulty")}>
               {(id) => (
                 <Select id={id} value={cfg.difficulty} onChange={(e) => set({ difficulty: Number(e.target.value) })}>
-                  {Array.from({ length: 13 }, (_, i) => 12 + i).map((b) => (
-                    <option key={b} value={b}>{b}{b === 16 ? ` (${t("chDefault")})` : b === 12 ? ` (${t("chLight")})` : b === 24 ? ` (${t("chHeavy")})` : ""}</option>
+                  {Array.from({ length: CH_DIFFICULTY.max - CH_DIFFICULTY.min + 1 }, (_, i) => CH_DIFFICULTY.min + i).map((b) => (
+                    <option key={b} value={b}>{b}{b === CH_DIFFICULTY.def ? ` (${t("chDefault")})` : b === CH_DIFFICULTY.min ? ` (${t("chLight")})` : b === CH_DIFFICULTY.max ? ` (${t("chHeavy")})` : ""}</option>
                   ))}
                 </Select>
               )}
@@ -60,8 +57,8 @@ export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeacti
           <IdField label={t("chTtl")} hint={t("chTtlHint")} error={err("ttl_s")}>
             {(id) => (
               <Select id={id} value={cfg.ttl_s} onChange={(e) => set({ ttl_s: Number(e.target.value) })}>
-                {(TTLS as readonly number[]).includes(cfg.ttl_s) ? null : <option value={cfg.ttl_s}>{ttlLabel(t, cfg.ttl_s)}</option>}
-                {TTLS.map((s) => <option key={s} value={s}>{ttlLabel(t, s)}</option>)}
+                {(CH_TTLS as readonly number[]).includes(cfg.ttl_s) ? null : <option value={cfg.ttl_s}>{ttlLabel(t, cfg.ttl_s)}</option>}
+                {CH_TTLS.map((s) => <option key={s} value={s}>{ttlLabel(t, s)}</option>)}
               </Select>
             )}
           </IdField>

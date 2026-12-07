@@ -134,7 +134,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   addRateLimit: "Ajouter une politique", editRateLimit: "Modifier la politique", rateLimitSheetDesc: "Définissez les seuils, le code de réponse et les plages exemptées.",
   noRateLimits: "Aucune politique de limitation de débit", noRateLimitsDesc: "Créez une politique et associez-la à un hôte proxy. Commencez en mode observation pour en mesurer l'impact.",
   rpsLimit: "Requêtes / s", burst: "Rafale", maxConn: "Connexions", mode: "Mode", dryRunBadge: "Observation", enforcing: "Application · {code}", exemptN: "{n} plages exemptées",
-  deleteRateLimitTitle: "Supprimer la politique", inUseWarn: "Utilisée par {n} hôte(s). La suppression peut la dissocier de ces hôtes ou être refusée.",
+  deleteRateLimitTitle: "Supprimer la politique",
   secThreshold: "Seuils", secThresholdDesc: "Limites qu'une même IP ne peut pas dépasser.", rpsHint: "Débit moyen autorisé par IP", burstHint: "Requêtes supplémentaires autorisées lors d'un pic bref",
   maxConnPerIp: "Connexions simultanées par IP", maxConnHint: "0 désactive la limite.", statusCode: "Code en cas de limitation", statusCodeHint: "Généralement 429",
   secMode: "Comportement", dryRun: "Mode observation (journaliser sans bloquer)", dryRunDesc: "Rien n'est bloqué ; les blocages potentiels sont enregistrés dans la supervision du trafic.",

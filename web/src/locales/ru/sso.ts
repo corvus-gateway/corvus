@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "При входе через SSO собственная двухфакторная проверка консоли (TOTP) не выполняется. Включите многофакторную аутентификацию у поставщика удостоверений.",
   ssoLocalNote: "Вход по паролю остаётся доступным. У автоматически созданных пользователей нет пароля, они могут входить только через SSO.",
   ssoSaved: "Настройки SSO сохранены",
+  ssoEpAuthorization: "Authorization endpoint",
+  ssoEpToken: "Token endpoint",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "UserInfo endpoint",
 };

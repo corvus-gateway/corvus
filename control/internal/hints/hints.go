@@ -29,6 +29,7 @@ const (
 	DeployAdvanced      = "deploy.advanced_config"
 	NetDNS              = "net.dns"
 	NetRefused          = "net.refused"
+	NetUnreachable      = "net.unreachable"
 	NetTimeout          = "net.timeout"
 	NetTLS              = "net.tls"
 	NetBlocked          = "net.blocked"
@@ -37,6 +38,8 @@ const (
 	NetMySQLAuth        = "net.mysql_auth"
 	NetMySQLDB          = "net.mysql_db"
 	NetOIDCIssuer       = "net.oidc_issuer"
+	NetTooManyRequests  = "net.too_many_requests"
+	NetServerError      = "net.server_error"
 	acmeProblem         = "urn:ietf:params:acme:error:"
 	propagationTimedOut = "propagation: time limit exceeded"
 )
@@ -48,9 +51,11 @@ var (
 	apiStatusAuth = regexp.MustCompile(`status code:? ?40[13]\b`)
 	apiAuthWords  = regexp.MustCompile(`unauthori[sz]ed|authenticat|forbidden|access denied|invalid.*(token|key)`)
 	// nginx -t: "[emerg] unknown directive "foo" in /data/.../hosts/3.conf:25"
-	advancedConf = regexp.MustCompile(`\[emerg\].*(unknown directive|not allowed here|invalid number of arguments|unexpected|is duplicate).*/(hosts|streams)/(redirect-)?\d+\.conf`)
-	httpAuth     = regexp.MustCompile(`\bhttp 40[13]\b|\b401 unauthorized\b|\b403 forbidden\b`)
-	httpNotFound = regexp.MustCompile(`\bhttp 404\b|\b404 not found\b`)
+	advancedConf        = regexp.MustCompile(`\[emerg\].*(unknown directive|not allowed here|invalid number of arguments|unexpected|is duplicate).*/(hosts|streams)/(redirect-)?\d+\.conf`)
+	httpAuth            = regexp.MustCompile(`\bhttp 40[13]\b|\b401 unauthorized\b|\b403 forbidden\b`)
+	httpNotFound        = regexp.MustCompile(`\bhttp 404\b|\b404 not found\b`)
+	httpTooManyRequests = regexp.MustCompile(`\bhttp 429\b|\b429 too many requests\b`)
+	httpServerError     = regexp.MustCompile(`\bhttp 5\d\d\b`)
 )
 
 func has(s string, subs ...string) bool {
@@ -148,6 +153,8 @@ func Net(msg string) string {
 		return NetDNS
 	case has(m, "connection refused"):
 		return NetRefused
+	case has(m, "network is unreachable", "no route to host"):
+		return NetUnreachable
 	case has(m, "x509:"):
 		return NetTLS
 	case has(m, "i/o timeout", "client.timeout exceeded", "context deadline exceeded"):
@@ -156,6 +163,10 @@ func Net(msg string) string {
 		return NetAuth
 	case httpNotFound.MatchString(m):
 		return NetNotFound
+	case httpTooManyRequests.MatchString(m):
+		return NetTooManyRequests
+	case httpServerError.MatchString(m):
+		return NetServerError
 	}
 	return ""
 }

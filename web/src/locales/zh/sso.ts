@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "SSO 登录不经过控制台自身的双重验证（TOTP）。请在身份提供商处强制多因素认证。",
   ssoLocalNote: "密码登录仍可使用。自动创建的用户没有密码，只能通过 SSO 登录。",
   ssoSaved: "SSO 设置已保存",
+  ssoEpAuthorization: "授权端点",
+  ssoEpToken: "令牌端点",
+  ssoEpJwks: "JWKS 地址",
+  ssoEpUserinfo: "用户信息端点",
 };

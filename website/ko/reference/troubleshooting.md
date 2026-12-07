@@ -96,7 +96,7 @@ Corvus가 전달 대상에 접속하지 못합니다. 프록시 호스트 목록
 
 `401`, `403`, `unauthorized`, `zone could not be found`가 포함된 `error presenting token: …`.
 API 토큰이 틀렸거나 만료됐거나 권한이 없습니다. Cloudflare라면 해당 영역에 **Zone → DNS → Edit**
-(와 **Zone → Read**) 권한이 있는 API 토큰을 쓰세요. **인증서 → DNS 인증 정보**에서 바꿀 수 있습니다.
+및 **Zone → Read** 권한이 있는 API 토큰을 쓰세요. **인증서 → DNS 인증 정보**에서 바꿀 수 있습니다(업체별 키는 [DNS-01](../proxy/certificates.md#dns-01) 참고).
 
 ### 네임서버를 찾지 못했습니다 { #dns01-lookup }
 
@@ -188,11 +188,14 @@ IP 주소, `localhost`, `nas.lan` 같은 내부 이름은 안 됩니다. 공개 
 | --- | --- |
 | `no such host`, `server misbehaving` | 이름을 조회할 수 없습니다. URL과 서버의 DNS를 확인하세요. |
 | `connection refused` | 그 주소에서 수신하는 서비스가 없습니다. 호스트, 포트, 서비스 실행 여부를 확인하세요. |
+| `network is unreachable`, `no route to host` | 서버에서 목적지까지 가는 경로가 없습니다. 외부 인터넷 접속과 라우팅, 방화벽을 확인하고, IPv6 주소라면 IPv6 연결을 확인하세요. |
 | `i/o timeout`, `deadline exceeded` | 응답이 없습니다. 외부 방화벽이나 프록시를 확인하세요. |
 | `x509:` | 인증서를 신뢰할 수 없습니다. URL을 확인하고 공인 인증 기관의 인증서를 쓰세요. |
 | `is not allowed`, `non-public address` | Corvus는 루프백, 링크 로컬, (목록 피드는) 사설 주소로 접속하지 않습니다. |
 | `HTTP 401`, `HTTP 403` | 인증 정보가 거부되었습니다. 토큰, 웹훅 URL, 비밀번호를 확인하세요. |
 | `HTTP 404`, `404 Not Found` | URL이 틀렸습니다. SSO는 `/.well-known/openid-configuration`을 뺀 발급자 URL을 입력하세요. |
+| `HTTP 429`, `429 Too Many Requests` | 대상 서버가 요청 횟수를 제한하고 있습니다. 잠시 후 다시 시도하고, 목록 피드라면 갱신 주기를 늘리세요. |
+| `HTTP 500`–`HTTP 599` | 대상 서버 쪽 문제이며 대개 일시적입니다. 잠시 후 다시 시도하세요. |
 | `Error 1045` | NPM 가져오기: MySQL 사용자 이름이나 비밀번호가 틀렸습니다. |
 | `Error 1049` | NPM 가져오기: MySQL 데이터베이스가 없습니다(NPM 기본값은 `npm`). |
 | `did not match the issuer URL` | SSO: 발급자 URL이 공급자의 `issuer`와 다릅니다(대개 끝의 슬래시). 그대로 복사하세요. |
@@ -220,11 +223,29 @@ IP를 검색하면, 어떤 규칙이나 차단에 막혔는지 행에 표시됩�
 
 ## 로그는 어디에 있나요?
 
-```bash
-docker compose logs -f corvus
-```
+Corvus는 여러 종류의 로그를 남깁니다:
 
-콘솔의 **배포 이력** 페이지에서 거부된 설정의 출력을 볼 수 있습니다.
+- **컨테이너 로그** — `level=… msg=…` 형태의 제어 평면 메시지와 nginx 오류:
+
+  ```bash
+  docker compose logs corvus
+  ```
+
+  `--since 1h`나 `--tail 200`을 붙이면 범위를 좁힐 수 있습니다. 찾아볼 만한 줄:
+  `setup_token`(최초 실행 시 관리자 설정 토큰), `GATEWAY DOWN`(게이트웨이 시작 실패),
+  `RESTORED FROM BACKUP`(백업에서 복원됨), `bind()`(포트가 이미 사용 중 —
+  [포트가 이미 사용 중](#deploy-port-in-use) 참고). 기본 compose 파일은 최대 10 MB
+  파일 3개까지만 유지합니다. 이 로그의 nginx 오류에는 전체 요청 줄이 들어갈 수 있으니
+  [트래픽 관제](../operations/traffic.md#request-logs)의 경고를 참고하세요.
+- **요청 로그** — 콘솔의 **트래픽 관제 → 요청 로그**에서 볼 수 있습니다. 디스크에는
+  `./data/history/logs/access-YYYY-MM-DD.jsonl`로 남으며, UTC 기준 하루에 한 파일씩,
+  지난 날짜는 `.jsonl.gz`로 압축됩니다. 하루치 전체는 **데이터 보관 → 요청 로그 파일**에서
+  내려받을 수 있습니다. 로그 모드와 보관 설정은 [트래픽 관제](../operations/traffic.md)를
+  참고하세요.
+- **보안 이벤트** — **트래픽 관제 → 이벤트**와 **보안 규칙 → 규칙 이벤트**에서 볼 수 있습니다.
+- **감사 로그** — 누가 무엇을 바꿨는지 **감사 로그** 페이지에서 볼 수 있으며 365일간
+  보관됩니다. [사용자](../operations/users.md#audit-log)를 참고하세요.
+- **배포 이력** — 콘솔의 **배포 이력** 페이지에서 거부된 설정의 nginx 출력을 볼 수 있습니다.
 
 그래도 해결되지 않나요? Corvus 버전과 관련 로그 줄을 담아
 [이슈를 등록하세요](https://github.com/corvus-gateway/corvus/issues)(공유하고 싶지 않은 도메인과 IP는

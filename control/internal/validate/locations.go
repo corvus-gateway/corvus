@@ -59,7 +59,7 @@ func location(errs *Errors, l *store.Location, prefix string) {
 	if l.ForwardScheme != "http" && l.ForwardScheme != "https" {
 		errs.add(f("forward_scheme"), "invalid", "scheme must be http or https")
 	}
-	l.ForwardHost = forwardHost(errs, f("forward_host"), l.ForwardHost)
+	l.ForwardHost = forwardHost(errs, f("forward_host"), l.ForwardHost, true)
 	if l.ForwardPort < 1 || l.ForwardPort > 65535 {
 		errs.add(f("forward_port"), "invalid", "port must be 1-65535")
 	}

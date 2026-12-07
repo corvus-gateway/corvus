@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "SSO サインインではコンソール独自の 2 段階認証（TOTP）を行いません。多要素認証は ID プロバイダー側で適用してください。",
   ssoLocalNote: "パスワードによるサインインも引き続き使用できます。自動作成されたユーザーにはパスワードがなく、SSO でのみサインインできます。",
   ssoSaved: "SSO 設定を保存しました",
+  ssoEpAuthorization: "Authorization endpoint",
+  ssoEpToken: "Token endpoint",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "UserInfo endpoint",
 };

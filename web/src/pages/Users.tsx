@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Copy, KeyRound, Link2Off, Lock, Pencil, Plus, ShieldOff, Trash2, UserCheck, UserX, Users as UsersIcon, Wand2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -18,10 +18,9 @@ import { roleKey, useCan, type Role } from "../lib/rbac";
 import { toggleSort } from "../lib/sort";
 import { sortUsers, type UserSort } from "../lib/userSort";
 import { copyText, fmtDateTime, genPassword, relTime } from "../lib/utils";
+import { ROLES, roleTone } from "../lib/roleCaps";
 
-const ROLES: Role[] = ["admin", "operator", "viewer"];
 const roleDesc = { admin: "roleAdminDesc", operator: "roleOperatorDesc", viewer: "roleViewerDesc" } as const;
-const roleTone = { admin: "brand", operator: "info", viewer: "neutral" } as const;
 
 interface Form { email: string; name: string; role: Role; password: string }
 const blank: Form = { email: "", name: "", role: "operator", password: "" };
@@ -43,6 +42,7 @@ export default function Users() {
   const { busy, error, setError, run } = useSubmit();
   const row = useSubmit();
   const pwSub = useSubmit();
+  const resetPwRef = useRef(false);
 
   const [sort, setSort] = useState<UserSort | null>(null);
   const rows = useMemo(() => {
@@ -72,9 +72,12 @@ export default function Users() {
     if (r !== undefined) done();
   };
   const resetPw = async () => {
-    if (!pw) return;
-    const r = await pwSub.run(() => api.put(`/api/users/${pw.user.id}`, { name: pw.user.name, role: pw.user.role, disabled: !!pw.user.disabled, password: pw.value }), { deployed: false, success: t("passwordResetDone") });
-    if (r !== undefined) { setPw(null); done(); }
+    if (!pw || pw.value.length < 10 || pwSub.busy || resetPwRef.current) return;
+    resetPwRef.current = true;
+    try {
+      const r = await pwSub.run(() => api.put(`/api/users/${pw.user.id}`, { name: pw.user.name, role: pw.user.role, disabled: !!pw.user.disabled, password: pw.value }), { deployed: false, success: t("passwordResetDone") });
+      if (r !== undefined) { setPw(null); done(); }
+    } finally { resetPwRef.current = false; }
   };
   const resetMfa = async () => {
     if (!mfaFor) return;
@@ -164,8 +167,8 @@ export default function Users() {
         </>)}
       </Sheet>
 
-      <Modal open={!!pw} onOpenChange={(o) => !o && setPw(null)} title={t("resetPassword")} description={t("resetPasswordDesc")}
-        footer={<><Button onClick={() => setPw(null)}>{t("cancel")}</Button><Button variant="primary" loading={pwSub.busy} disabled={!pw || pw.value.length < 10} onClick={resetPw}>{t("resetPassword")}</Button></>}>
+      <Modal open={!!pw} onOpenChange={(o) => !o && setPw(null)} onSubmit={resetPw} title={t("resetPassword")} description={t("resetPasswordDesc")}
+        footer={<><Button onClick={() => setPw(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={pwSub.busy} disabled={!pw || pw.value.length < 10}>{t("resetPassword")}</Button></>}>
         {pw && (<div className="space-y-3">
           <div className="rounded border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{pw.user.name || pw.user.email} <span className="text-fg-subtle">· {pw.user.email}</span></div>
           <ErrorBox error={pwSub.error && !fieldErr(pwSub.error, "password") ? pwSub.error : null} />
@@ -196,7 +199,7 @@ function PasswordField({ value, onChange, error, hint }: { value: string; onChan
         <div className="flex gap-2">
           <Input id={id} type="text" autoComplete="new-password" spellCheck={false} className="font-mono" value={value} onChange={(e) => onChange(e.target.value)} invalid={!!error} />
           <Button className="shrink-0" onClick={() => onChange(genPassword())}><Wand2 className="h-3.5 w-3.5" />{t("generatePassword")}</Button>
-          <Button className="shrink-0" disabled={!value} onClick={async () => { if (await copyText(value)) toast.success(t("copied")); }} aria-label={t("copyPassword")}><Copy className="h-3.5 w-3.5" /></Button>
+          <Button className="shrink-0" disabled={!value} onClick={async () => { if (await copyText(value)) toast.success(t("copied")); else toast.error(t("copyFailed")); }} aria-label={t("copyPassword")}><Copy className="h-3.5 w-3.5" /></Button>
         </div>
       )}
     </IdField>

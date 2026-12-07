@@ -1,8 +1,8 @@
 import { useApp } from "./app";
-import { roleCaps } from "./roleCaps";
+import { roleCaps, type Role } from "./roleCaps";
 import type { Key } from "../i18n";
 
-export type Role = "admin" | "operator" | "viewer";
+export type { Role } from "./roleCaps";
 
 export const roleKey: Record<string, Key> = { admin: "roleAdmin", operator: "roleOperator", viewer: "roleViewer" };
 

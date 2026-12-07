@@ -112,7 +112,7 @@ func ProxyHost(h *store.ProxyHost) error {
 		// a host that serves a page needs no forward target
 		h.ForwardHost, h.ForwardPort, h.ExtraTargets = "", 0, []store.Target{}
 	} else {
-		h.ForwardHost = forwardHost(&errs, "forward_host", h.ForwardHost)
+		h.ForwardHost = forwardHost(&errs, "forward_host", h.ForwardHost, true)
 		if h.ForwardPort < 1 || h.ForwardPort > 65535 {
 			errs.add("forward_port", "invalid", "port must be 1-65535")
 		}
@@ -146,15 +146,41 @@ func ProxyHost(h *store.ProxyHost) error {
 	return errs.OrNil()
 }
 
-// forwardHost normalizes and checks an upstream host name or IPv4 address.
-func forwardHost(errs *Errors, field, host string) string {
+// schemePortPathHint says what is wrong with a host or domain typed with a scheme, a port
+// or a path, or "" when it has none of them. schemeField and portField say whether the form
+// has its own scheme or port field to point to.
+func schemePortPathHint(s, what string, schemeField, portField bool) string {
+	switch {
+	case strings.Contains(s, "://"):
+		if schemeField {
+			return "enter only the " + what + ", without http:// or https:// (choose the scheme separately)"
+		}
+		return "enter only the " + what + ", without http:// or https://"
+	case strings.Contains(s, "/"):
+		return "enter only the " + what + ", without a path"
+	case strings.Contains(s, ":"):
+		if portField {
+			return "enter only the " + what + ", without a port (set the port separately)"
+		}
+		return "enter only the " + what + ", without a port"
+	}
+	return ""
+}
+
+// forwardHost normalizes and checks an upstream host name or IPv4 address. schemeField
+// says whether the form has a scheme field next to it (proxy hosts do, streams do not).
+func forwardHost(errs *Errors, field, host string, schemeField bool) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if ip := net.ParseIP(host); ip != nil {
 		if ip.To4() == nil {
 			errs.add(field, "ipv6_unsupported", "IPv6 upstreams are not supported yet")
 		}
 	} else if !upstreamRe.MatchString(host) {
-		errs.add(field, "invalid", "invalid upstream host %q", host)
+		if hint := schemePortPathHint(host, "host name or IPv4 address", schemeField, true); hint != "" {
+			errs.add(field, "invalid", "invalid upstream host %q: %s", host, hint)
+		} else {
+			errs.add(field, "invalid", "invalid upstream host %q", host)
+		}
 	}
 	return host
 }
@@ -170,7 +196,11 @@ func hostDomains(errs *Errors, in []string) []string {
 		}
 		seen[d] = true
 		if !Domain(d) {
-			errs.add("domains", "invalid_domain", "invalid domain name %q", d)
+			if hint := schemePortPathHint(d, "domain name", false, false); hint != "" {
+				errs.add("domains", "invalid_domain", "invalid domain name %q: %s", d, hint)
+			} else {
+				errs.add("domains", "invalid_domain", "invalid domain name %q", d)
+			}
 		}
 		domains = append(domains, d)
 	}

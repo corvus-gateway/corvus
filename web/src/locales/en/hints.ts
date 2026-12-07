@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "A host's advanced configuration contains a directive nginx does not accept. Fix the advanced configuration of the host named in the output.",
   hintNetDns: "The host name could not be resolved. Check the address for typos and the Corvus server's DNS settings.",
   hintNetRefused: "The destination refused the connection. Check the host and port, and that the service is running.",
+  hintNetUnreachable: "There is no route from the server to this address. Check the server's outbound internet access and routes and its firewall, and for an IPv6 address check IPv6 connectivity.",
   hintNetTimeout: "The destination did not answer in time. Check the Corvus server's outbound access (firewall, proxy) and the destination.",
   hintNetTls: "The destination's TLS certificate could not be verified. Check the address and use a certificate from a public CA.",
   hintNetBlocked: "For security, Corvus does not connect to this address (loopback, link-local or private). Use an address reachable from outside.",
@@ -26,4 +27,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL rejected the user name or password. Use the database credentials from Nginx Proxy Manager's configuration.",
   hintNetMysqlDb: "The MySQL database does not exist. Check the database name (Nginx Proxy Manager's default is npm).",
   hintNetOidcIssuer: "The issuer URL does not exactly match the issuer the provider reports. Copy the issuer value from the discovery document, including any trailing slash.",
+  hintNetTooManyRequests: "The destination is rate limiting requests (HTTP 429). Wait and try again, or use a longer refresh interval for a list feed.",
+  hintNetServerError: "The destination has a problem on its side (HTTP 5xx). This is usually temporary, so try again later.",
 };

@@ -57,15 +57,19 @@ Fill in:
 
 1. **Domains**: type a domain and press ++enter++. Add as many as you need.
 2. **Forward target**: scheme (`http` in most cases), **Host / IP** and **Port** of your service.
-3. Turn on **WebSocket support** if your app uses WebSockets or server-sent events.
+3. Click **Check connection** under the host and port: it tries the target the way the gateway
+   will reach it, so a wrong container name or port shows up before you save instead of as a 502
+   afterwards. See [Check connection](../proxy/proxy-hosts.md#check-connection).
+4. **WebSocket support** is already on for new hosts and can stay on: the gateway forwards the
+   upgrade only when a client asks for one.
 
 ![Proxy host form](../img/proxy-host-form.png){ .shot .panel }
 
 ## 2. Turn on HTTPS
 
 In the **TLS** section choose **Certificate → Request a new certificate (Let's Encrypt)**, enter
-your e-mail and agree to the terms. Turn on **Force HTTPS** so visitors are always redirected to
-HTTPS.
+your **Notification email** and tick **I agree to the Let's Encrypt Terms of Service**. Turn on
+**Force HTTPS** so visitors are always redirected to HTTPS.
 
 ![TLS section](../img/proxy-host-tls.png){ .shot .panel }
 

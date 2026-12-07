@@ -65,7 +65,8 @@ More detail, including how a configuration change is applied step by step, is in
 
 ## Local development
 
-Requirements: Go (version from `go.mod`), Node.js 22+, and Docker for the full image. The commands
+Requirements: Go (version from `go.mod`), Node.js 22.18 or later (the console tests import `.ts` modules directly), and Docker for the full image.
+`web/.nvmrc` names the Node version, so running `nvm use` (or `fnm use`) in `web/` picks it. The commands
 below are the ones CI runs, so if they pass locally, the checks will most likely pass too.
 
 ### Console and control plane
@@ -76,8 +77,8 @@ go build -o bin/corvus-control ./control/cmd/corvus-control
 CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   # console only, no OpenResty
 ```
 
-The console is then on port 9443 (plain HTTP with `CORVUS_ADMIN_TLS=0`). For quick UI work, run
-`npm --prefix web run dev`: Vite serves the console with hot reload and proxies `/api` to the
+The console is then on port 9443 (plain HTTP with `CORVUS_ADMIN_TLS=0`). On a first run with an empty data directory, the console asks for a setup token, which `corvus-control` prints in its log as `setup_token=...`. For quick UI work, run
+`CORVUS_API=http://localhost:9443 npm --prefix web run dev`: Vite serves the console on http://localhost:5173 with hot reload and proxies `/api` to the
 control plane (`CORVUS_API`, default `https://localhost:9443`).
 
 ### Tests
@@ -112,6 +113,10 @@ deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:
 `deploy/dev/ci-itest.sh` does what CI does: it prepares fixtures, starts the test stack in
 `deploy/dev/` (a Pebble ACME test CA and a demo backend), creates an admin and a first proxy host,
 and runs `deploy/dev/itest.sh` against it. `KEEP_STACK=1` leaves the stack running afterwards.
+The admin credentials of a kept stack are saved in `deploy/dev/itest-admin.txt` (mode 600):
+sign in to the console with the email and password in that file, re-run the checks with
+`CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`, and
+stop the stack with `docker compose -p itestci down -v`.
 `upgrade-test.sh` upgrades from the latest release on the same data volume. It needs Docker
 (compose v2), curl, python3 and openssl.
 

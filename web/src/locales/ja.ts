@@ -135,7 +135,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   addRateLimit: "ポリシーを追加", editRateLimit: "ポリシーを編集", rateLimitSheetDesc: "しきい値、応答ステータス、除外レンジを設定します。",
   noRateLimits: "レート制限ポリシーがありません", noRateLimitsDesc: "ポリシーを作成してプロキシホストに紐付けます。まずは監視モードで影響を確認してください。",
   rpsLimit: "リクエスト / 秒", burst: "バースト", maxConn: "接続数", mode: "モード", dryRunBadge: "監視", enforcing: "適用 · {code}", exemptN: "除外レンジ {n} 件",
-  deleteRateLimitTitle: "ポリシーを削除", inUseWarn: "{n} 件のホストで使用中です。削除するとそれらのホストから外れるか、削除が拒否される場合があります。",
+  deleteRateLimitTitle: "ポリシーを削除",
   secThreshold: "しきい値", secThresholdDesc: "1 つの IP が超えられない上限です。", rpsHint: "IP ごとに許可される平均レート", burstHint: "短時間のスパイク時に追加で許可するリクエスト数",
   maxConnPerIp: "IP ごとの同時接続数", maxConnHint: "0 で制限を無効にします。", statusCode: "制限時のステータス", statusCodeHint: "通常は 429",
   secMode: "動作", dryRun: "監視モード（記録のみ、ブロックしない）", dryRunDesc: "何もブロックせず、ブロック対象となるリクエストをトラフィック監視に記録します。",

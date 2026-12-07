@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "某个主机的高级配置中含有 nginx 不接受的指令。请修改输出中所示主机的高级配置。",
   hintNetDns: "无法解析主机名。请检查地址是否有拼写错误，以及 Corvus 服务器的 DNS 设置。",
   hintNetRefused: "目标服务器拒绝了连接。请检查主机和端口是否正确，以及服务是否正在运行。",
+  hintNetUnreachable: "服务器到该地址没有路由。请检查服务器的出站网络与路由、防火墙；若是 IPv6 地址，还需检查 IPv6 连接。",
   hintNetTimeout: "目标服务器未在时限内响应。请检查 Corvus 服务器的出站访问（防火墙、代理）以及目标服务器的状态。",
   hintNetTls: "无法验证目标服务器的 TLS 证书。请检查地址，并使用公共 CA 签发的证书。",
   hintNetBlocked: "出于安全考虑，Corvus 不会连接此地址（回环、链路本地或私有地址）。请使用可从外部访问的地址。",
@@ -26,4 +27,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL 拒绝了用户名或密码。请填写 Nginx Proxy Manager 配置中的数据库账户信息。",
   hintNetMysqlDb: "该 MySQL 数据库不存在。请检查数据库名称（Nginx Proxy Manager 默认为 npm）。",
   hintNetOidcIssuer: "颁发者 URL 与提供方返回的 issuer 不完全一致。请从发现文档中原样复制 issuer 值，包括末尾的斜杠。",
+  hintNetTooManyRequests: "目标服务器正在限制请求频率（HTTP 429）。请稍后重试，若是列表订阅源，请延长刷新间隔。",
+  hintNetServerError: "目标服务器端出现问题（HTTP 5xx）。通常是暂时的，请稍后重试。",
 };

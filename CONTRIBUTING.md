@@ -143,7 +143,7 @@ See also [GOVERNANCE.md](GOVERNANCE.md), [ROADMAP.md](ROADMAP.md),
 
 ## Development setup
 
-Requirements: Go (version from `go.mod`), Node.js 22+, Docker.
+Requirements: Go (version from `go.mod`), Node.js 22.18 or later (the console tests import `.ts` modules directly), Docker. `web/.nvmrc` names the Node version, so running `nvm use` (or `fnm use`) in `web/` picks it.
 
 ```bash
 npm --prefix web ci && npm --prefix web run build      # admin UI → embedded into the Go binary
@@ -151,6 +151,7 @@ go test ./control/...                                   # unit tests
 for f in gateway/test/*_test.lua; do luajit "$f"; done # Lua unit tests (pure helpers)
 go build -o bin/corvus-control ./control/cmd/corvus-control
 CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   # console only
+CORVUS_API=http://localhost:9443 npm --prefix web run dev                      # Vite dev server on http://localhost:5173
 web/e2e/run.sh                                          # console in a browser: end-to-end, accessibility, coverage (web/e2e/README.md)
 ```
 
@@ -164,6 +165,9 @@ docker build -f deploy/Dockerfile -t corvus/gateway:ci .
 CORVUS_IMAGE=corvus/gateway:ci deploy/dev/ci-itest.sh
 deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:ci
 ```
+
+`KEEP_STACK=1` leaves the stack running afterwards and saves the throwaway admin credentials
+in `deploy/dev/itest-admin.txt` (mode 600), so the kept console can still be signed in to.
 
 The image build takes toolchain options as build arguments and adds them to the project's own
 flags: `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` for the C code (nginx, LuaJIT, OpenSSL, PCRE2, zlib),

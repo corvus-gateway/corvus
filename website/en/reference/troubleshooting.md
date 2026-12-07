@@ -25,7 +25,7 @@ docker compose exec corvus corvus-control reset-admin
 It prints a new random password for the only active administrator, ends their sessions and deletes
 the API tokens they created. Add `--disable-mfa` if you also lost your authenticator app and recovery
 codes, and `--email you@example.com` if there are several administrators. Sign in, change the
-password on the **Account** page and set up two-step verification again. The reset is recorded in
+password on the **Account security** page and set up two-step verification again. The reset is recorded in
 the audit log. It works while Corvus is running, with SQLite and PostgreSQL.
 
 ## 502 Bad Gateway
@@ -58,7 +58,7 @@ The service took longer than the **Upstream timeout** (60 s by default). Raise i
 
 ## 413 Request Entity Too Large
 
-The upload is larger than **Max upload size** (100 MB by default). Raise it under *Advanced*
+The upload is larger than **Maximum upload size** (100 MB by default). Raise it under *Advanced*
 (`0` = unlimited). With the [hardened install](hardened.md) also mind the `/tmp` size.
 
 ## Let's Encrypt fails { #lets-encrypt-fails }
@@ -97,8 +97,8 @@ domain's NS records point to the provider of the DNS credential (not a previous 
 
 `error presenting token: …` with `401`, `403`, `unauthorized` or `zone could not be found`. The API
 token is wrong, expired or lacks permission. For Cloudflare, use an API token with
-**Zone → DNS → Edit** (and **Zone → Read**) for this zone. Update it under
-**Certificates → DNS credentials**.
+**Zone → DNS → Edit** and **Zone → Read** for this zone. Update it under
+**Certificates → DNS credentials** (see [DNS-01](../proxy/certificates.md#dns-01) for each provider's keys).
 
 ### Nameservers not found { #dns01-lookup }
 
@@ -194,11 +194,14 @@ discovery and the NPM import connect from the Corvus server. Their errors carry 
 | --- | --- |
 | `no such host`, `server misbehaving` | The name does not resolve: check the URL and the server's DNS. |
 | `connection refused` | Nothing listens there: check host, port and that the service runs. |
+| `network is unreachable`, `no route to host` | No route from the server to the destination: check its outbound internet access, routes and firewall; for an IPv6 address, check IPv6 connectivity. |
 | `i/o timeout`, `deadline exceeded` | No answer: check the outbound firewall or proxy. |
 | `x509:` | Certificate not trusted: check the URL; use a certificate from a public CA. |
 | `is not allowed`, `non-public address` | Corvus does not connect to loopback, link-local or (for list feeds) private addresses. |
 | `HTTP 401`, `HTTP 403` | Credentials refused: check the token, webhook URL or password. |
 | `HTTP 404`, `404 Not Found` | Wrong URL. For SSO, enter the issuer without `/.well-known/openid-configuration`. |
+| `HTTP 429`, `429 Too Many Requests` | The destination is rate limiting Corvus. Wait and try again; for a list feed, use a longer refresh interval. |
+| `HTTP 500`–`HTTP 599` | The problem is on the destination's side and is usually temporary. Try again later. |
 | `Error 1045` | NPM import: MySQL user name or password is wrong. |
 | `Error 1049` | NPM import: the MySQL database does not exist (NPM's default is `npm`). |
 | `did not match the issuer URL` | SSO: the issuer differs from the provider's `issuer`, often by a trailing slash. Copy it exactly. |
@@ -226,11 +229,31 @@ Harmless: the backend answered before it read the whole upload. The request itse
 
 ## Where are the logs?
 
-```bash
-docker compose logs -f corvus
-```
+Corvus keeps several kinds of logs:
 
-The console's **Deployments** page shows the output of a rejected configuration.
+- **Container log** — control-plane messages in `level=… msg=…` form and nginx errors:
+
+  ```bash
+  docker compose logs corvus
+  ```
+
+  Add `--since 1h` or `--tail 200` to narrow it down. Lines worth searching for:
+  `setup_token` (the first-run admin setup token), `GATEWAY DOWN` (the gateway
+  failed to start), `RESTORED FROM BACKUP` (a backup was restored) and `bind()`
+  (a port is already in use — see [Port already in use](#deploy-port-in-use)).
+  The shipped compose file keeps at most 3 files of 10 MB each. Note that nginx
+  errors in this log can contain the full request line — see the warning in
+  [Traffic monitor](../operations/traffic.md#request-logs).
+- **Request log** — in the console under **Traffic monitor → Request logs**. On disk
+  it is `./data/history/logs/access-YYYY-MM-DD.jsonl`, one file per UTC day, with
+  earlier days compressed as `.jsonl.gz`. Whole days can be downloaded under
+  **Data retention → Request log files**. See [Traffic monitor](../operations/traffic.md)
+  for the log modes and retention settings.
+- **Security events** — **Traffic monitor → Events** and **Security rules → Rule events**.
+- **Audit log** — who changed what, on the **Audit log** page, kept 365 days. See
+  [Users](../operations/users.md#audit-log).
+- **Deployments** — the console's **Deployments** page shows nginx's output for a
+  rejected configuration.
 
 Still stuck? [Open an issue](https://github.com/corvus-gateway/corvus/issues) with the Corvus
 version and the relevant log lines (remove domains and IPs you don't want to share).

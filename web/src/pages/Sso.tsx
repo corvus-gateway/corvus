@@ -64,7 +64,7 @@ export default function SsoPage() {
     const r = await test.run(() => api.post<{ ok: boolean; discovery: Discovery }>("/api/settings/sso/test", { issuer: f.issuer.trim() }), { deployed: false, success: t("ssoDiscoveryOk"), silentError: true });
     if (r) setDisc(r.discovery);
   };
-  const copyRedirect = async () => { if (res.data && await copyText(res.data.redirect_uri)) toast.success(t("copied")); };
+  const copyRedirect = async () => { if (!res.data) return; if (await copyText(res.data.redirect_uri)) toast.success(t("copied")); else toast.error(t("copyFailed")); };
   const err = (k: string) => fieldErr(save.error, k);
   const testErr = fieldErr(test.error, "issuer");
 
@@ -94,9 +94,10 @@ export default function SsoPage() {
                 {testErr && <ErrorHint code={hintOf(test.error)} className="-mt-2" />}
                 {disc && (
                   <dl className="divide-y divide-line rounded-lg border border-line text-xs">
-                    {([["authorization", disc.authorization_endpoint], ["token", disc.token_endpoint], ["jwks", disc.jwks_uri], ["userinfo", disc.userinfo_endpoint]] as const)
-                      .filter(([, v]) => !!v).map(([k, v]) => (
-                      <div key={k} className="flex gap-3 px-3 py-2"><dt className="w-24 shrink-0 text-fg-muted">{k}</dt><dd className="min-w-0 break-all font-mono text-fg">{v}</dd></div>
+                    {([["authorization", "ssoEpAuthorization", disc.authorization_endpoint], ["token", "ssoEpToken", disc.token_endpoint],
+                      ["jwks", "ssoEpJwks", disc.jwks_uri], ["userinfo", "ssoEpUserinfo", disc.userinfo_endpoint]] as const)
+                      .filter(([, , v]) => !!v).map(([k, key, v]) => (
+                      <div key={k} className="flex gap-3 px-3 py-2"><dt className="w-40 shrink-0 text-fg-muted">{t(key)}</dt><dd className="min-w-0 break-all font-mono text-fg">{v}</dd></div>
                     ))}
                   </dl>
                 )}

@@ -3,6 +3,7 @@ import { Eye, Globe, Pencil, Plus, Power, PowerOff, Trash2, Users } from "lucide
 import { api, type ProxyHost, type Waitroom } from "../api";
 import { RadialGauge } from "../components/charts";
 import { ErrorBox, PageHeader, useSubmit } from "../components/common";
+import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, Skeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, Segmented, SwitchRow, fieldErr } from "../components/ui/form";
@@ -79,10 +80,10 @@ export default function Waitrooms() {
                     <div className="flex items-center gap-2"><h3 className="min-w-0 truncate font-mono text-sm font-semibold"><button type="button" onClick={() => open(w)} className="block min-w-0 truncate text-left text-fg hover:text-brand">{w.name}</button></h3></div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {w.enabled ? <Badge tone="ok" dot>{t("roomActive")}</Badge> : <Badge tone="warn" dot>{t("roomReleasedBadge")}</Badge>}
-                      <Badge tone={w.fail_mode === "open" ? "neutral" : "danger"}>{w.fail_mode === "open" ? "fail-open" : "fail-closed"}</Badge>
+                      <Badge tone={w.fail_mode === "open" ? "neutral" : "danger"}>{w.fail_mode === "open" ? t("failOpenBadge") : t("failClosedBadge")}</Badge>
                     </div>
                   </div>
-                  <RowMenu items={[
+                  <RowMenu label={t("actionsFor", { name: w.name })} items={[
                     { label: t("edit"), icon: Pencil, onSelect: () => open(w) },
                     { label: t("previewWaitPage"), icon: Eye, onSelect: () => preview(w) },
                     { label: t("turnOn"), icon: Power, hidden: w.enabled, onSelect: () => setEnabled(w, true) },
@@ -172,9 +173,7 @@ export default function Waitrooms() {
         confirmLabel={t("emergencyOff")} onConfirm={async () => { if (releasing) await setEnabled(releasing, false); }}>
         {releasing && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs">{releasing.name}</div>}
       </ConfirmDialog>
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("deleteRoomTitle")} description={t("confirmDelete")} confirmLabel={t("delete")} onConfirm={remove}>
-        {deleting && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs">{deleting.name}</div>}
-      </ConfirmDialog>
+      {deleting && <ProxyHostDeleteDialog record={deleting} reference="waitroom_id" title={t("deleteRoomTitle")} onClose={() => setDeleting(null)} onConfirm={remove} />}
     </>
   );
 }

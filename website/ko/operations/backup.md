@@ -47,7 +47,7 @@ PostgreSQL(`CORVUS_DB_URL`)을 쓰면 압축 파일에 데이터베이스가 들
 통과하지 못하면 현재 상태를 유지하고, 파일은 `./data/restore-failed-<time>/`으로 옮깁니다
 (`docker compose logs` 참고).
 
-## 직접 복원
+## 직접 복원 { #restore-by-hand }
 
 압축 파일의 구조는 데이터 디렉터리의 구조와 같습니다. 새 서버에서 처음 시작하기 전에 다음을
 실행합니다.

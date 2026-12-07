@@ -65,7 +65,8 @@ Corvus는 컨테이너 하나에서 세 부분이 함께 동작합니다.
 
 ## 로컬 개발
 
-필요한 것: Go(`go.mod`에 적힌 버전), Node.js 22 이상, 전체 이미지를 빌드하려면 Docker. 아래
+필요한 것: Go(`go.mod`에 적힌 버전), Node.js 22.18 이상(콘솔 테스트가 `.ts` 모듈을 직접 불러오기 때문), 전체 이미지를 빌드하려면 Docker.
+`web/.nvmrc`에 버전이 적혀 있어 `web/`에서 `nvm use`(또는 `fnm use`)를 실행하면 맞는 버전이 선택됩니다. 아래
 명령은 CI가 실행하는 것과 같으므로, 로컬에서 통과하면 CI도 대부분 통과합니다.
 
 ### 콘솔과 컨트롤 플레인
@@ -76,8 +77,8 @@ go build -o bin/corvus-control ./control/cmd/corvus-control
 CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   # 콘솔만, OpenResty 없이
 ```
 
-콘솔은 9443 포트에서 열립니다(`CORVUS_ADMIN_TLS=0`이면 HTTP). 화면 작업을 빠르게 하려면
-`npm --prefix web run dev`를 쓰세요. Vite가 핫 리로드로 콘솔을 띄우고 `/api` 요청은 컨트롤
+콘솔은 9443 포트에서 열립니다(`CORVUS_ADMIN_TLS=0`이면 HTTP). 콘솔이 요구하는 설정 토큰은 `corvus-control` 로그에 `setup_token=...`으로 출력됩니다. 화면 작업을 빠르게 하려면
+`CORVUS_API=http://localhost:9443 npm --prefix web run dev`를 쓰세요. Vite가 http://localhost:5173 에서 핫 리로드로 콘솔을 띄우고 `/api` 요청은 컨트롤
 플레인(`CORVUS_API`, 기본값 `https://localhost:9443`)으로 넘깁니다.
 
 ### 테스트
@@ -112,6 +113,10 @@ deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:
 `deploy/dev/ci-itest.sh`는 CI와 똑같이 동작합니다. 테스트 데이터를 준비하고, `deploy/dev/`의
 테스트 스택(Pebble ACME 테스트 CA, 데모 백엔드)을 띄우고, 관리자와 첫 프록시 호스트를 만든 뒤
 `deploy/dev/itest.sh`를 실행합니다. `KEEP_STACK=1`을 주면 끝난 뒤에도 스택을 남겨 둡니다.
+남겨진 스택의 관리자 계정 정보는 `deploy/dev/itest-admin.txt`(모드 600)에 저장됩니다. 해당 파일의
+이메일과 비밀번호로 콘솔에 로그인할 수 있고,
+`CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`로
+검사를 다시 실행하고, `docker compose -p itestci down -v`로 스택을 중지할 수 있습니다.
 `upgrade-test.sh`는 같은 데이터 볼륨에서 최신 릴리스로부터 업그레이드해 봅니다. Docker(compose
 v2), curl, python3, openssl이 필요합니다.
 

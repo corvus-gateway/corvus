@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { BellRing, Activity, AlertTriangle, ArrowRight, Clock, Gauge, Globe, History, Hourglass, ShieldAlert, ShieldCheck, Siren, Users, Zap, type LucideIcon } from "lucide-react";
 import type { AlertActive, AuditEntry, Certificate, Timeseries, UnderAttackStatus } from "../api";
 import { ChartLegend, RadialGauge, Sparkline, TimeChart, type ChartPoint, type Series } from "../components/charts";
-import { PageHeader } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError } from "../components/common";
 import { Badge, Card, CardHeader, EmptyState, Skeleton, StatusDot, type Tone } from "../components/ui/display";
 import { Segmented } from "../components/ui/form";
 import { useResource } from "../hooks/useResource";
@@ -123,7 +123,10 @@ export default function Dashboard() {
           <CardHeader icon={Activity} title={t("liveTraffic")} description={t("liveTrafficDesc")}
             actions={<Segmented className="!w-auto" label={t("range")} value={range} onChange={setRange} options={RANGES.map((r) => ({ value: r, label: r }))} />} />
           <div className="px-4 pb-4">
-            {ts.loading ? <Skeleton className="h-[220px]" /> : ts.missing || (!hasSeries && !ts.data) ? (
+            <RefreshError res={ts} className="mb-3" />
+            {ts.loading ? <Skeleton className="h-[220px]" /> : ts.error && !ts.data && !ts.missing ? (
+              <ErrorBox error={ts.error} />
+            ) : ts.missing || (!hasSeries && !ts.data) ? (
               <EmptyState icon={Activity} className="py-12" title={ts.missing ? t("comingSoon") : t("noTrafficYet")} description={ts.missing ? t("comingSoonDesc") : t("noTrafficYetDesc")} />
             ) : (<>
               <TimeChart label={t("liveTraffic")} points={chartPoints} series={series} height={220} format={(n) => fmtCompact(n)} empty={t("noTrafficYet")} />
@@ -177,7 +180,10 @@ export default function Dashboard() {
         <Card>
           <CardHeader icon={History} title={t("recentActivity")} actions={<Link to="/audit" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}</Link>} />
           <div className="px-4 pb-3">
-            {audit.loading ? <div className="space-y-3 py-2"><Skeleton /><Skeleton /><Skeleton /></div> : audit.missing || !audit.data?.length ? (
+            <RefreshError res={audit} className="mb-3" />
+            {audit.loading ? <div className="space-y-3 py-2"><Skeleton /><Skeleton /><Skeleton /></div> : audit.error && !audit.data && !audit.missing ? (
+              <ErrorBox error={audit.error} />
+            ) : audit.missing || !audit.data?.length ? (
               <EmptyState icon={History} className="py-8" title={t("noActivity")} />
             ) : (
               <ol className="relative space-y-3.5 py-1 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-line">
@@ -201,7 +207,10 @@ export default function Dashboard() {
         <Card>
           <CardHeader icon={ShieldCheck} title={t("expiringCerts")} actions={<Link to="/certificates" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}</Link>} />
           <div className="px-4 pb-4">
-            {certs.loading ? <Skeleton className="h-16" /> : !expiring.length ? (
+            <RefreshError res={certs} className="mb-3" />
+            {certs.loading ? <Skeleton className="h-16" /> : certs.error && !certs.data && !certs.missing ? (
+              <ErrorBox error={certs.error} />
+            ) : !expiring.length ? (
               <EmptyState icon={ShieldCheck} className="py-8" title={t("noExpiring")} description={t("noExpiringDesc")} />
             ) : (
               <ul className="space-y-2">

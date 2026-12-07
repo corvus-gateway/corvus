@@ -115,7 +115,7 @@ Imported items are deployed right away.
   without automatic renewal; the preview warns about them.
 - **Streams:** on a bridge network, publish each stream port in `docker-compose.yml`
   (see [Streams](../proxy/streams.md)).
-- **Uploads:** imported proxy hosts get a 2000 MB **Max upload size**, like NPM, unless their
+- **Uploads:** imported proxy hosts get a 2000 MB **Maximum upload size**, like NPM, unless their
   advanced configuration sets `client_max_body_size` itself.
 - **Own locations:** in NPM, the locations in a host's advanced configuration (including its own
   `location /`) did not get its access list. In Corvus the host's password protection, rate limit and

@@ -173,9 +173,10 @@ gateway with the same name lookup and reports which of the problems above it hit
 **On the service servers:**
 
 - Requests arrive from the **gateway server's address**. The visitor's address is in
-  `X-Forwarded-For` and `X-Real-IP`. Add the gateway server's address to the app's trusted proxies
-  (for example `trusted_proxies` in Nextcloud, `set_real_ip_from` in nginx) so it logs and limits
-  the real visitor.
+  `X-Forwarded-For` and `X-Real-IP` (see
+  [What your service receives](../proxy/proxy-hosts.md#what-your-service-receives)). Add the
+  gateway server's address to the app's trusted proxies (for example `trusted_proxies` in
+  Nextcloud, `set_real_ip_from` in nginx) so it logs and limits the real visitor.
 - Let only the gateway server connect to the service ports (firewall). Otherwise anyone in the
   network can bypass Corvus and its protections.
 

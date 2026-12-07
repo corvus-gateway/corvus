@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "Die erweiterte Konfiguration eines Hosts enthält eine Direktive, die nginx nicht akzeptiert. Korrigieren Sie die erweiterte Konfiguration des in der Ausgabe genannten Hosts.",
   hintNetDns: "Der Hostname konnte nicht aufgelöst werden. Prüfen Sie die Adresse auf Tippfehler und die DNS-Einstellungen des Corvus-Servers.",
   hintNetRefused: "Das Ziel hat die Verbindung abgelehnt. Prüfen Sie Host und Port und ob der Dienst läuft.",
+  hintNetUnreachable: "Vom Server führt keine Route zu dieser Adresse. Prüfen Sie den ausgehenden Internetzugang und die Routen des Servers sowie die Firewall; bei einer IPv6-Adresse auch die IPv6-Konnektivität.",
   hintNetTimeout: "Das Ziel hat nicht rechtzeitig geantwortet. Prüfen Sie den ausgehenden Zugriff des Corvus-Servers (Firewall, Proxy) und das Ziel.",
   hintNetTls: "Das TLS-Zertifikat des Ziels konnte nicht überprüft werden. Prüfen Sie die Adresse und verwenden Sie ein Zertifikat einer öffentlichen CA.",
   hintNetBlocked: "Aus Sicherheitsgründen verbindet sich Corvus nicht mit dieser Adresse (Loopback, Link-Local oder privat). Verwenden Sie eine von außen erreichbare Adresse.",
@@ -26,4 +27,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL hat Benutzername oder Passwort abgelehnt. Verwenden Sie die Datenbank-Zugangsdaten aus der Konfiguration von Nginx Proxy Manager.",
   hintNetMysqlDb: "Diese MySQL-Datenbank existiert nicht. Prüfen Sie den Datenbanknamen (Standard bei Nginx Proxy Manager: npm).",
   hintNetOidcIssuer: "Die Issuer-URL stimmt nicht exakt mit dem vom Anbieter gemeldeten Issuer überein. Kopieren Sie den issuer-Wert aus dem Discovery-Dokument unverändert, einschließlich eines abschließenden Schrägstrichs.",
+  hintNetTooManyRequests: "Das Ziel begrenzt die Anzahl der Anfragen (HTTP 429). Warten Sie und versuchen Sie es erneut, oder verwenden Sie bei einem Listen-Feed ein längeres Aktualisierungsintervall.",
+  hintNetServerError: "Das Ziel hat ein Problem auf seiner Seite (HTTP 5xx). Das ist meist vorübergehend; versuchen Sie es später erneut.",
 };

@@ -5,13 +5,14 @@ import { api } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
-import { Badge, Callout, Card, CardHeader, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
+import { Badge, Callout, Card, CardHeader, CodeBlock, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, Select, fieldErr } from "../components/ui/form";
 import { ConfirmDialog, Modal, RowMenu, Sheet } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { roleKey, useCan, type Role } from "../lib/rbac";
+import { assignableRoles, roleTone } from "../lib/roleCaps";
 import { scrapeConfig } from "../lib/scrapeConfig";
 import { toggleSort } from "../lib/sort";
 import { sortTokens, type TokenSort } from "../lib/tokenSort";
@@ -23,25 +24,12 @@ export interface ApiToken {
 }
 type Created = ApiToken & { token: string };
 
-const ROLES: Role[] = ["admin", "operator", "viewer"];
-const RANK: Record<Role, number> = { viewer: 1, operator: 2, admin: 3 };
-const roleTone = { admin: "brand", operator: "info", viewer: "neutral" } as const;
 const EXPIRY = [
   { days: 0, key: "tokExpNever" }, { days: 30, key: "tokExp30" }, { days: 90, key: "tokExp90" }, { days: 365, key: "tokExp365" },
 ] as const;
 
 interface Form { name: string; role: Role; expires_days: number }
 const blank: Form = { name: "", role: "viewer", expires_days: 90 };
-
-function CodeBlock({ text }: { text: string }) {
-  const { t } = useI18n();
-  return (
-    <div className="relative">
-      <pre className="overflow-x-auto rounded border border-line bg-surface-2 p-3 pr-12 font-mono text-xs leading-relaxed">{text}</pre>
-      <Button className="absolute right-2 top-2" onClick={async () => { if (await copyText(text)) toast.success(t("copied")); }} aria-label={t("tokCopy")}><Copy className="h-3.5 w-3.5" /></Button>
-    </div>
-  );
-}
 
 export default function ApiTokens() {
   const { t, lang } = useI18n();
@@ -121,7 +109,7 @@ export default function ApiTokens() {
       <Card className="mt-4">
         <CardHeader icon={Activity} title={t("tokPromTitle")} description={t("tokPromDesc")} />
         <div className="space-y-3 px-5 pb-5">
-          <CodeBlock text={scrapeConfig("<token>", window.location.host)} />
+          <CodeBlock code={scrapeConfig("<token>", window.location.host)} />
           <p className="text-xs text-fg-subtle">{t("tokPromTls")}</p>
         </div>
       </Card>
@@ -137,7 +125,7 @@ export default function ApiTokens() {
             <IdField label={t("role")} hint={t("tokRoleHint")} error={fieldErr(error, "role")}>
               {(id) => (
                 <Select id={id} value={form.role} onChange={(e) => set({ role: e.target.value as Role })}>
-                  {ROLES.filter((r) => RANK[r] <= (RANK[myRole] ?? 0)).map((r) => <option key={r} value={r}>{t(roleKey[r])}</option>)}
+                  {assignableRoles(myRole).map((r) => <option key={r} value={r}>{t(roleKey[r])}</option>)}
                 </Select>
               )}
             </IdField>
@@ -152,16 +140,16 @@ export default function ApiTokens() {
         </>)}
       </Sheet>
 
-      <Modal open={!!created} onOpenChange={(o) => !o && setCreated(null)} title={t("tokRevealTitle")} description={t("tokRevealDesc")} width="max-w-xl"
+      <Modal open={!!created} onOpenChange={(o) => !o && setCreated(null)} dismissible={false} title={t("tokRevealTitle")} description={t("tokRevealDesc")} width="max-w-xl"
         footer={<Button variant="primary" onClick={() => setCreated(null)}>{t("tokSavedIt")}</Button>}>
         {created && (<div className="space-y-3">
           <Callout tone="warn" icon={ShieldAlert} title={t("tokRevealWarnTitle")}>{t("tokRevealWarn")}</Callout>
           <div className="flex gap-2">
             <Input readOnly aria-label={created.name} className="font-mono text-xs" value={created.token} onFocus={(e) => e.currentTarget.select()} />
-            <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
+            <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); else toast.error(t("copyFailed")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
           </div>
           <div className="text-xs font-medium text-fg-muted">{t("tokPromTitle")}</div>
-          <CodeBlock text={scrapeConfig(created.token, window.location.host)} />
+          <CodeBlock code={scrapeConfig(created.token, window.location.host)} />
         </div>)}
       </Modal>
 

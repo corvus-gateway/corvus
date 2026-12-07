@@ -228,6 +228,26 @@ Where the real visitor IP comes from. It is used by rules, bans, rate limits and
 !!! warning
     A wrong trusted-proxy setting lets clients fake their IP and get around rate limits and bans.
 
+#### What your service receives { #what-your-service-receives }
+
+Corvus sets or clears these request headers before forwarding to your service:
+
+| Header | Behavior | Notes |
+| --- | --- | --- |
+| `Host` | Set | The domain the visitor asked for. |
+| `X-Real-IP` | Set | The verified visitor IP address. |
+| `X-Forwarded-For` | **Replaced** | Set to the single verified visitor IP address; Corvus does not append to any value the visitor sent. |
+| `X-Forwarded-Proto` | Set | `http` or `https`, as the visitor connected. |
+| `X-Forwarded-Host` | Set | The domain the visitor asked for. |
+| `X-Corvus-User` | Set or cleared | Carries only the signed-in user of the [login page](../security/login-page.md#pass-the-user-name-to-the-app); any other value is removed. |
+| `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket support** enabled; otherwise `Connection` is cleared. |
+| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent (except hosts that forward to the Corvus console). |
+
+Your service sees the connection coming from the Corvus container's address (on a shared Docker
+network) or the gateway server's address (for services on other servers). Add that address to
+your app's trusted proxies setting (see
+[How it works](../getting-started/how-it-works.md#services-on-other-servers)).
+
 #### Behind a TCP tunnel or load balancer (PROXY protocol)
 
 A TCP tunnel or load balancer (FRP, HAProxy, a cloud load balancer) passes the connection through
@@ -356,7 +376,7 @@ Attach an [access queue](../access-queue.md) and choose the **Protected path** (
 
 | Option | Default | Meaning |
 |---|---|---|
-| **Max upload size** | 100 MB | Largest request body. `0` = unlimited. Larger uploads get `413` |
+| **Maximum upload size** | 100 MB | Largest request body. `0` = unlimited. Larger uploads get `413` |
 | **Upstream timeout** | 60 s (1 h with WebSocket) | How long Corvus waits for your service to answer. Empty: 60 s, or 1 h for WebSocket hosts; a value you set applies as is. A `proxy_read_timeout` or `proxy_send_timeout` in the advanced nginx config replaces it |
 | **Gzip compression** | On | Compresses text responses (HTML, CSS, JS, JSON …). Responses that are already compressed pass unchanged |
 | **Advanced nginx config** | empty | Nginx directives inserted into the host's `server` block (administrators only). Directives that run code or make the gateway write files it names are refused (`*_by_lua*`, `include`, `proxy_store`, `*_temp_path`, …); `access_log` and `error_log` may write to `off`, `stderr`, `syslog:` or a `*.log` file. A `location / { … }` here replaces the default location. The host's rate limit, password protection and access queue on `/` also apply to every location you define here (write `auth_basic off;` in a location that must stay open) |

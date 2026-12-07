@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "ホストの詳細設定に nginx が受け付けないディレクティブがあります。出力に表示されたホストの詳細設定を修正してください。",
   hintNetDns: "ホスト名を解決できませんでした。アドレスに誤りがないか、Corvus サーバーの DNS 設定を確認してください。",
   hintNetRefused: "接続先が接続を拒否しました。ホストとポートが正しいか、サービスが起動しているか確認してください。",
+  hintNetUnreachable: "サーバーからこのアドレスへの経路がありません。サーバーの外部接続とルーティング、ファイアウォールを確認し、IPv6 アドレスの場合は IPv6 の接続性も確認してください。",
   hintNetTimeout: "接続先が時間内に応答しませんでした。Corvus サーバーの外部接続（ファイアウォール、プロキシ）と接続先の状態を確認してください。",
   hintNetTls: "接続先の TLS 証明書を検証できませんでした。アドレスを確認し、公的な認証局が発行した証明書を使用してください。",
   hintNetBlocked: "セキュリティのため、Corvus はこのアドレス（ループバック、リンクローカル、プライベート）には接続しません。外部から到達できるアドレスを使用してください。",
@@ -26,4 +27,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL がユーザー名またはパスワードを拒否しました。Nginx Proxy Manager の設定にあるデータベースの認証情報を入力してください。",
   hintNetMysqlDb: "指定した MySQL データベースが存在しません。データベース名を確認してください（Nginx Proxy Manager の既定値は npm）。",
   hintNetOidcIssuer: "発行者 URL がプロバイダーの返す issuer と完全には一致しません。ディスカバリードキュメントの issuer の値を、末尾のスラッシュも含めてそのままコピーしてください。",
+  hintNetTooManyRequests: "宛先がリクエスト数を制限しています（HTTP 429）。しばらく待ってから再試行するか、リストフィードの場合は更新間隔を長くしてください。",
+  hintNetServerError: "宛先側で問題が発生しています（HTTP 5xx）。通常は一時的なものなので、しばらくしてから再試行してください。",
 };

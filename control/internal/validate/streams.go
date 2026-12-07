@@ -1,9 +1,6 @@
 package validate
 
 import (
-	"net"
-	"strings"
-
 	"corvus/control/internal/store"
 )
 
@@ -18,14 +15,7 @@ func Stream(st *store.Stream) error {
 	if !st.TCP && !st.UDP {
 		errs.add("tcp_forwarding", "required", "choose TCP, UDP or both")
 	}
-	st.ForwardHost = strings.ToLower(strings.TrimSpace(st.ForwardHost))
-	if ip := net.ParseIP(st.ForwardHost); ip != nil {
-		if ip.To4() == nil {
-			errs.add("forward_host", "ipv6_unsupported", "IPv6 upstreams are not supported yet")
-		}
-	} else if !upstreamRe.MatchString(st.ForwardHost) {
-		errs.add("forward_host", "invalid", "invalid forward host %q", st.ForwardHost)
-	}
+	st.ForwardHost = forwardHost(&errs, "forward_host", st.ForwardHost, false)
 	if st.ForwardPort < 1 || st.ForwardPort > 65535 {
 		errs.add("forward_port", "invalid", "port must be 1-65535")
 	}

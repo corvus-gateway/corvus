@@ -70,4 +70,8 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoMfaNote: "Les connexions SSO ignorent la double authentification propre à la console (TOTP). Imposez l'authentification multifacteur chez le fournisseur d'identité.",
   ssoLocalNote: "La connexion par mot de passe reste disponible. Les utilisateurs créés automatiquement n'ont pas de mot de passe et ne peuvent se connecter que par SSO.",
   ssoSaved: "Paramètres SSO enregistrés",
+  ssoEpAuthorization: "Authorization endpoint",
+  ssoEpToken: "Token endpoint",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "UserInfo endpoint",
 };

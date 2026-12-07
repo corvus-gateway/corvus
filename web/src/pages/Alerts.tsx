@@ -6,7 +6,7 @@ import {
   api, type AlertActive, type AlertChannel, type AlertHistoryItem, type AlertKind, type AlertRuleCfg, type AlertRuleInfo, type AlertSettings, type AlertSeverity,
 } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
-import { ErrorHint, useErrorToast, useHintText } from "../components/ErrorHint";
+import { ErrorHint, useErrorToast, useHintToast } from "../components/ErrorHint";
 import { Button, buttonClass } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, ComingSoon, EmptyState, Skeleton, TableSkeleton, type Tone } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Segmented, Select, Switch, SwitchRow, fieldErr, radioKeys } from "../components/ui/form";
@@ -119,7 +119,7 @@ function ActiveStrip({ items }: { items: AlertActive[] | null }) {
 
 function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>> }) {
   const { t } = useI18n();
-  const hintText = useHintText();
+  const hintToast = useHintToast();
   const toastError = useErrorToast();
   const { can } = useCan();
   const [editing, setEditing] = useState<{ id: number | null; form: ChForm } | null>(null);
@@ -142,7 +142,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
     try {
       const r = await api.post<{ ok: boolean; status_code?: number; error?: string; hint?: string }>(`/api/alerts/channels/${c.id}/test`);
       if (r.ok) toast.success(`${t("testOk")} · ${c.name}`);
-      else toast.error(`${t("testFail")}: ${r.error || r.status_code || ""}`, { description: hintText(r.hint) || undefined, duration: r.hint ? 10_000 : undefined });
+      else { const h = hintToast(r.hint); toast.error(`${t("testFail")}: ${r.error || r.status_code || ""}`, { description: h.hint || undefined, duration: h.duration, action: h.action }); }
     } catch (e) { toastError(e, { title: t("testFail") }); }
   };
   const toggle = async (c: AlertChannel, enabled: boolean) => {

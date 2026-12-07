@@ -72,6 +72,10 @@ export const koSso = {
   ssoMfaNote: "SSO 로그인은 콘솔의 2단계 인증(TOTP)을 거치지 않습니다. 다단계 인증은 ID 공급자에서 적용하세요.",
   ssoLocalNote: "비밀번호 로그인은 계속 사용할 수 있습니다. 자동 생성된 사용자는 비밀번호가 없어 SSO로만 로그인합니다.",
   ssoSaved: "SSO 설정을 저장했습니다",
+  ssoEpAuthorization: "인가 엔드포인트",
+  ssoEpToken: "토큰 엔드포인트",
+  ssoEpJwks: "JWKS URI",
+  ssoEpUserinfo: "사용자 정보 엔드포인트",
 } as const;
 
 export type SsoKey = keyof typeof koSso;

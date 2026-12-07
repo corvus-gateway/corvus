@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "La configuration avancée d'un hôte contient une directive refusée par nginx. Corrigez la configuration avancée de l'hôte indiqué dans la sortie.",
   hintNetDns: "Le nom d'hôte n'a pas pu être résolu. Vérifiez l'adresse et les paramètres DNS du serveur Corvus.",
   hintNetRefused: "La destination a refusé la connexion. Vérifiez l'hôte et le port, et que le service est bien démarré.",
+  hintNetUnreachable: "Aucune route ne relie le serveur à cette adresse. Vérifiez l'accès sortant à Internet et les routes du serveur ainsi que le pare-feu ; pour une adresse IPv6, vérifiez aussi la connectivité IPv6.",
   hintNetTimeout: "La destination n'a pas répondu à temps. Vérifiez l'accès sortant du serveur Corvus (pare-feu, proxy) et l'état de la destination.",
   hintNetTls: "Le certificat TLS de la destination n'a pas pu être vérifié. Vérifiez l'adresse et utilisez un certificat émis par une autorité publique.",
   hintNetBlocked: "Par sécurité, Corvus ne se connecte pas à cette adresse (bouclage, lien local ou privée). Utilisez une adresse joignable depuis l'extérieur.",
@@ -26,4 +27,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL a refusé le nom d'utilisateur ou le mot de passe. Utilisez les identifiants de base de données de la configuration de Nginx Proxy Manager.",
   hintNetMysqlDb: "Cette base de données MySQL n'existe pas. Vérifiez son nom (npm par défaut dans Nginx Proxy Manager).",
   hintNetOidcIssuer: "L'URL de l'émetteur ne correspond pas exactement à l'issuer annoncé par le fournisseur. Copiez la valeur issuer du document de découverte telle quelle, barre oblique finale comprise.",
+  hintNetTooManyRequests: "La destination limite le nombre de requêtes (HTTP 429). Patientez puis réessayez, ou utilisez un intervalle d'actualisation plus long pour un flux de liste.",
+  hintNetServerError: "La destination rencontre un problème de son côté (HTTP 5xx). C'est généralement temporaire : réessayez plus tard.",
 };

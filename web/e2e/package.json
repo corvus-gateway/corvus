@@ -16,5 +16,8 @@
     "istanbul-lib-report": "3.0.1",
     "istanbul-reports": "3.2.0",
     "vite-plugin-istanbul": "9.0.1"
+  },
+  "overrides": {
+    "test-exclude": { "glob": "^14.0.8", "minimatch": "^11.0.8" }
   }
 }
