@@ -6,8 +6,8 @@ import { Badge, Card, CodeBlock, EmptyState, TableSkeleton } from "../components
 import { SearchInput, Select } from "../components/ui/form";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
-import { useI18n } from "../i18n";
-import { actionLabel, actionMeta } from "../lib/audit";
+import { localeTag, useI18n } from "../i18n";
+import { actionLabel, actionMeta, areaLabel } from "../lib/audit";
 import { cn, fmtDateTime, relTime } from "../lib/utils";
 
 const LIMITS = [100, 250, 500, 1000];
@@ -20,7 +20,12 @@ export default function Audit() {
   const [open, setOpen] = useState<number | null>(null);
   const res = useResource<AuditEntry[]>(`/api/audit?limit=${limit}`, { poll: 20000 });
 
-  const cats = useMemo(() => [...new Set((res.data ?? []).map((a) => a.action.split(".")[0]))].sort(), [res.data]);
+  const cats = useMemo(
+    () => [...new Set((res.data ?? []).map((a) => a.action.split(".")[0]))]
+      .map((c) => [c, areaLabel(c, lang)] as const)
+      .sort((a, b) => a[1].localeCompare(b[1], localeTag(lang))),
+    [res.data, lang],
+  );
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (res.data ?? []).filter((a) => (!cat || a.action.startsWith(cat + ".")) &&
@@ -33,7 +38,7 @@ export default function Audit() {
       <Card>
         <Toolbar>
           <SearchInput className="w-full sm:w-72" value={q} onChange={setQ} placeholder={t("searchAudit")} />
-          <div className="w-40"><Select aria-label={t("category")} value={cat} onChange={(e) => setCat(e.target.value)} className="!h-8"><option value="">{t("allCategories")}</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</Select></div>
+          <div className="w-40"><Select aria-label={t("category")} value={cat} onChange={(e) => setCat(e.target.value)} className="!h-8"><option value="">{t("allCategories")}</option>{cats.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></div>
           <div className="w-32"><Select aria-label={t("rows")} value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="!h-8">{LIMITS.map((l) => <option key={l} value={l}>{t("lastN", { n: l })}</option>)}</Select></div>
           <span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span>
         </Toolbar>

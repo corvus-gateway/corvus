@@ -21,6 +21,13 @@ export function actionLabel(action: string, lang: Lang): string {
   return `${areas[area] ?? areaLabels.en![area] ?? area} ${verbs[verb] ?? verbLabels.en![verb] ?? verb.replace(/_/g, " ")}`;
 }
 
+/** The readable name of an audit area (the part before the dot), in the console language. */
+export function areaLabel(area: string, lang: Lang): string {
+  const localeLabels = localeOf(lang)?.audit;
+  const areas = localeLabels?.area ?? areaLabels[lang] ?? areaLabels.en!;
+  return areas[area] ?? areaLabels.en![area] ?? area;
+}
+
 export function actionMeta(action: string): { icon: LucideIcon; tone: Tone } {
   const [area, verb] = splitAction(action);
   const tone: Tone = /delete|failed|disable/.test(verb) ? "danger" : /rollback/.test(verb) ? "warn" : /create|upload|issue|acme/.test(verb) ? "ok" : /apply/.test(verb) ? "brand" : "neutral";
