@@ -222,11 +222,29 @@ IP를 검색하면, 어떤 규칙이나 차단에 막혔는지 행에 표시됩�
 
 ## 로그는 어디에 있나요?
 
-```bash
-docker compose logs -f corvus
-```
+Corvus는 여러 종류의 로그를 남깁니다:
 
-콘솔의 **배포 이력** 페이지에서 거부된 설정의 출력을 볼 수 있습니다.
+- **컨테이너 로그** — `level=… msg=…` 형태의 제어 평면 메시지와 nginx 오류:
+
+  ```bash
+  docker compose logs corvus
+  ```
+
+  `--since 1h`나 `--tail 200`을 붙이면 범위를 좁힐 수 있습니다. 찾아볼 만한 줄:
+  `setup_token`(최초 실행 시 관리자 설정 토큰), `GATEWAY DOWN`(게이트웨이 시작 실패),
+  `RESTORED FROM BACKUP`(백업에서 복원됨), `bind()`(포트가 이미 사용 중 —
+  [포트가 이미 사용 중](#deploy-port-in-use) 참고). 기본 compose 파일은 최대 10 MB
+  파일 3개까지만 유지합니다. 이 로그의 nginx 오류에는 전체 요청 줄이 들어갈 수 있으니
+  [트래픽 관제](../operations/traffic.md#request-logs)의 경고를 참고하세요.
+- **요청 로그** — 콘솔의 **트래픽 관제 → 요청 로그**에서 볼 수 있습니다. 디스크에는
+  `./data/history/logs/access-YYYY-MM-DD.jsonl`로 남으며, UTC 기준 하루에 한 파일씩,
+  지난 날짜는 `.jsonl.gz`로 압축됩니다. 하루치 전체는 **데이터 보관 → 요청 로그 파일**에서
+  내려받을 수 있습니다. 로그 모드와 보관 설정은 [트래픽 관제](../operations/traffic.md)를
+  참고하세요.
+- **보안 이벤트** — **트래픽 관제 → 이벤트**와 **보안 규칙 → 규칙 이벤트**에서 볼 수 있습니다.
+- **감사 로그** — 누가 무엇을 바꿨는지 **감사 로그** 페이지에서 볼 수 있으며 365일간
+  보관됩니다. [사용자](../operations/users.md#audit-log)를 참고하세요.
+- **배포 이력** — 콘솔의 **배포 이력** 페이지에서 거부된 설정의 nginx 출력을 볼 수 있습니다.
 
 그래도 해결되지 않나요? Corvus 버전과 관련 로그 줄을 담아
 [이슈를 등록하세요](https://github.com/corvus-gateway/corvus/issues)(공유하고 싶지 않은 도메인과 IP는

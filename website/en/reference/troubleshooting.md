@@ -228,11 +228,31 @@ Harmless: the backend answered before it read the whole upload. The request itse
 
 ## Where are the logs?
 
-```bash
-docker compose logs -f corvus
-```
+Corvus keeps several kinds of logs:
 
-The console's **Deployments** page shows the output of a rejected configuration.
+- **Container log** — control-plane messages in `level=… msg=…` form and nginx errors:
+
+  ```bash
+  docker compose logs corvus
+  ```
+
+  Add `--since 1h` or `--tail 200` to narrow it down. Lines worth searching for:
+  `setup_token` (the first-run admin setup token), `GATEWAY DOWN` (the gateway
+  failed to start), `RESTORED FROM BACKUP` (a backup was restored) and `bind()`
+  (a port is already in use — see [Port already in use](#deploy-port-in-use)).
+  The shipped compose file keeps at most 3 files of 10 MB each. Note that nginx
+  errors in this log can contain the full request line — see the warning in
+  [Traffic monitor](../operations/traffic.md#request-logs).
+- **Request log** — in the console under **Traffic monitor → Request logs**. On disk
+  it is `./data/history/logs/access-YYYY-MM-DD.jsonl`, one file per UTC day, with
+  earlier days compressed as `.jsonl.gz`. Whole days can be downloaded under
+  **Data retention → Request log files**. See [Traffic monitor](../operations/traffic.md)
+  for the log modes and retention settings.
+- **Security events** — **Traffic monitor → Events** and **Security rules → Rule events**.
+- **Audit log** — who changed what, on the **Audit log** page, kept 365 days. See
+  [Users](../operations/users.md#audit-log).
+- **Deployments** — the console's **Deployments** page shows nginx's output for a
+  rejected configuration.
 
 Still stuck? [Open an issue](https://github.com/corvus-gateway/corvus/issues) with the Corvus
 version and the relevant log lines (remove domains and IPs you don't want to share).
