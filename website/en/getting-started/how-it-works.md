@@ -177,6 +177,7 @@ gateway with the same name lookup and reports which of the problems above it hit
   [What your service receives](../proxy/proxy-hosts.md#what-your-service-receives)). Add the
   gateway server's address to the app's trusted proxies (for example `trusted_proxies` in
   Nextcloud, `set_real_ip_from` in nginx) so it logs and limits the real visitor.
+  For a worked example, see [Home Assistant behind Corvus](../guides/home-assistant.md).
 - Let only the gateway server connect to the service ports (firewall). Otherwise anyone in the
   network can bypass Corvus and its protections.
 

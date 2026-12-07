@@ -123,6 +123,7 @@ nav:
       - Blocking bots and scanners: guides/block-bots.md
       - Traffic floods and DDoS: guides/ddos.md
       - A WAF for Nginx Proxy Manager: guides/waf-for-npm.md
+      - Home Assistant behind Corvus: guides/home-assistant.md
   - Compare:
       - Overview: compare/index.md
       - vs Nginx Proxy Manager: getting-started/compare-npm.md

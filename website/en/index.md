@@ -57,7 +57,8 @@ server you already run.
 
 - **Guides:** [Securing self-hosted services exposed to the internet](guides/secure-self-hosted.md) ·
   [Blocking bots and scanners](guides/block-bots.md) · [Traffic floods and DDoS](guides/ddos.md) ·
-  [A WAF for Nginx Proxy Manager](guides/waf-for-npm.md)
+  [A WAF for Nginx Proxy Manager](guides/waf-for-npm.md) ·
+  [Home Assistant behind Corvus](guides/home-assistant.md)
 - **Compare:** [Corvus and other reverse proxies and WAFs](compare/index.md): Nginx Proxy Manager,
   NPMplus, Caddy, Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, and when Corvus is the
   wrong choice

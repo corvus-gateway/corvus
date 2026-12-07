@@ -174,6 +174,7 @@ networks:
   있습니다([서비스가 받는 헤더](../proxy/proxy-hosts.md#what-your-service-receives) 참고). 앱의
   신뢰 프록시 설정(예: Nextcloud의 `trusted_proxies`, nginx의 `set_real_ip_from`)에 게이트웨이
   서버 주소를 넣어야 실제 방문자 주소로 기록하고 제한합니다.
+  실전 예시는 [Corvus 뒤의 Home Assistant](../guides/home-assistant.md)를 참고하세요.
 - 서비스 포트에는 게이트웨이 서버만 접속하도록 방화벽을 설정하세요. 그렇지 않으면 사내망의 누구든
   Corvus와 그 보호 기능을 건너뛰고 서비스에 바로 접속할 수 있습니다.
 

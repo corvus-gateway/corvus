@@ -39,6 +39,7 @@ nav:
       - 봇과 스캐너 차단: guides/block-bots.md
       - 트래픽 폭주와 DDoS: guides/ddos.md
       - Nginx Proxy Manager용 WAF: guides/waf-for-npm.md
+      - Corvus 뒤의 Home Assistant: guides/home-assistant.md
   - 비교:
       - 개요: compare/index.md
       - Nginx Proxy Manager와 비교: getting-started/compare-npm.md
