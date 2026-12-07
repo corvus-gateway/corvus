@@ -21,6 +21,9 @@ keywords: [셀프 호스팅 보안, 홈랩 보안, 리버스 프록시 보안, �
 - **공인 IP가 없나요**(CGNAT, 모바일 회선)? 리버스 프록시에서 끝나는 터널(Cloudflare Tunnel,
   Pangolin, 또는 WireGuard를 쓰는 작은 VPS)을 사용하세요.
 
+Cloudflare Tunnel 설정 전체는
+[Cloudflare Tunnel 뒤의 Corvus](cloudflare-tunnel.md)를 참고하세요.
+
 ## 2. 모든 서비스 앞에 리버스 프록시 하나, 그리고 HTTPS
 
 리버스 프록시가 80/443에서 요청을 받아 도메인마다 알맞은 앱으로 전달하므로, 앱은 인터넷에 직접

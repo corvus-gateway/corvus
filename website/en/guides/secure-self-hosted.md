@@ -20,6 +20,9 @@ The safest service is one the internet can't reach.
 - **No public IP** (CGNAT, mobile connection)? Use a tunnel (Cloudflare Tunnel, Pangolin, or a small
   VPS with WireGuard) that ends at your reverse proxy.
 
+See [Corvus behind a Cloudflare Tunnel](cloudflare-tunnel.md) for the full
+Cloudflare Tunnel setup.
+
 ## 2. One reverse proxy in front of everything, with HTTPS
 
 A reverse proxy answers on 80/443 and forwards each domain to the right app, so your apps never face

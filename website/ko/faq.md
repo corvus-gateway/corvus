@@ -123,7 +123,7 @@ Docker와 Compose 플러그인이 설치된 Linux 서버(amd64 또는 arm64), �
 네. Corvus는 Cloudflare와 그 밖의 신뢰하는 프록시에서 실제 클라이언트 IP를 받아 오고, 앞에 TCP
 터널이나 로드 밸런서가 있을 때는 PROXY protocol에서 받아 옵니다. 서버에 공인 IP가 없다면
 터널(예: Cloudflare Tunnel, Pangolin, WireGuard를 쓰는 VPS)을 운영하고 그 끝을 Corvus로 향하게
-하세요.
+하세요. 전체 설정 방법은 [Cloudflare Tunnel 뒤의 Corvus](guides/cloudflare-tunnel.md)를 참고하세요.
 
 ### Corvus는 와일드카드 인증서를 지원하나요?
 
