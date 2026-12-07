@@ -15,8 +15,9 @@ Authorization: Bearer cvs_…
 - A token has a role (`viewer`, `operator` or `admin`) and never more than its creator's current
   role. Disabling or deleting the creator invalidates the token.
 - Tokens cannot call session-only endpoints: sign-in, password and MFA (`/api/auth/*`, except
-  `GET /api/auth/me`), user management (`/api/users`), token management (`/api/tokens`) and backup/restore
-  (`/api/backup`).
+  `GET /api/auth/me`), user management (`/api/users`), token management (`/api/tokens`), backup/restore
+  (`/api/backup`), NPM import (`/api/import/*`), and changes to sign-in and console access settings
+  (PUT `/api/settings/sso`, PUT `/api/settings/network`).
 - Only a hash of the token is stored; the value is shown once when it is created.
 
 **Browser sessions** (used by the console): `POST /api/auth/login` sets a session cookie.
@@ -850,7 +851,7 @@ one such as `traffic_spike`, `redis_down`, `login_failed`), so a client can buil
 | POST | `/api/users/{id}/reset-sso` | admin (session) | Remove a user's SSO links (`sso_linked` in the user list) |
 | GET / POST | `/api/tokens` | session | API tokens (`{ "name", "role", "expires_days" }`) |
 | DELETE | `/api/tokens/{id}` | session | Revoke a token |
-| POST | `/api/import/npm/preview`, `/apply` | admin | Import from Nginx Proxy Manager (`/apply` takes `proxy_host_ids`, `redirection_host_ids`, `stream_ids`, `certificate_ids`, `access_list_ids`; omitted = all) |
+| POST | `/api/import/npm/preview`, `/apply` | admin (session) | Import from Nginx Proxy Manager (`/apply` takes `proxy_host_ids`, `redirection_host_ids`, `stream_ids`, `certificate_ids`, `access_list_ids`; omitted = all) |
 
 **User fields** (`POST /api/users`, `PUT /api/users/{id}`): `email` (required on `POST`, trimmed and
 lower-cased; an invalid one returns `422` with code `invalid`, a duplicate `422` with code
