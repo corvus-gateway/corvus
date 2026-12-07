@@ -15,6 +15,11 @@ const SERVER_MESSAGES = [
   "too many failed attempts, try again later",
   "invalid verification code",
   "the sign-in attempt expired, sign in again",
+  "the code does not match; check the device time and try again",
+  "password or verification code is incorrect",
+  "too many attempts, try again later",
+  "invalid setup token (see the corvus container logs)",
+  "an administrator already exists",
 ];
 
 const fixedBlock = /const FIXED: Record<string, Key> = \{([\s\S]*?)\n\};/.exec(read("../src/components/ErrorHint.tsx"))[1];

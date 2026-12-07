@@ -42,6 +42,11 @@ const FIXED: Record<string, Key> = {
   "too many failed attempts, try again later": "errTooManyAttempts",
   "invalid verification code": "errBadCode",
   "the sign-in attempt expired, sign in again": "errSignInExpired",
+  "the code does not match; check the device time and try again": "errCodeMismatch",
+  "password or verification code is incorrect": "errBadPasswordOrCode",
+  "too many attempts, try again later": "errTooManyAttempts",
+  "invalid setup token (see the corvus container logs)": "errInvalidSetupToken",
+  "an administrator already exists": "errAdminExists",
 };
 
 /** The message of a failure in the console language when the server's text is a known one. */
