@@ -82,15 +82,25 @@ last use or expiry; tokens never used or without an expiry stay last.
 ### Open the console at its own domain { #open-the-console-at-its-own-domain }
 
 1. Point a DNS record such as `corvus.example.com` at the server.
-2. Add a proxy host for it: scheme `https`, Host / IP `corvus` (the compose service name), port `9443`. Certificate verification can stay on, because the gateway trusts the console's own certificate.
+2. Add a proxy host for it: scheme `https`, Host / IP `corvus` (the compose service name), port
+   `9443`. Certificate verification can stay on, because the gateway trusts the console's own
+   certificate.
 3. In the TLS section, request a Let's Encrypt certificate and turn on **Force HTTPS**.
-4. Limit who can reach it before making the domain public: **Admin console allowed networks** on the *Network* page still works through the proxy host, because the console sees each visitor's own address for login limits, allowed networks, sessions, and the audit log. You can also use a security rule or IP list on this host. (Behind another reverse proxy, list its address in `CORVUS_ADMIN_TRUSTED_PROXIES`.)
-5. Optionally stop publishing `9443` to the outside (for example `'127.0.0.1:9443:9443'`) and keep an SSH tunnel as a fallback.
+4. Limit who can reach it before making the domain public: **Admin console allowed networks** on the
+   *Network* page still works through the proxy host, because the console sees each visitor's own
+   address for login limits, allowed networks, sessions, and the audit log. You can also use a
+   security rule or IP list on this host. (Behind another reverse proxy, list its address in
+   `CORVUS_ADMIN_TRUSTED_PROXIES`.)
+5. Optionally stop publishing `9443` to the outside (for example `'127.0.0.1:9443:9443'`) and keep
+   an SSH tunnel as a fallback.
 
 !!! warning
-    Use `corvus`, not `127.0.0.1`. Inside the container, `127.0.0.1` is mapped to the Docker host, so that target only works while port `9443` is published on the host's addresses. (With host networking, `127.0.0.1` is correct.)
+    Use `corvus`, not `127.0.0.1`. Inside the container, `127.0.0.1` is mapped to the Docker host,
+    so that target only works while port `9443` is published on the host's addresses. (With host
+    networking, `127.0.0.1` is correct.)
 
-The proxy hosts list marks this host **Console**, and disabling or deleting it asks for confirmation (see [Status](../proxy/proxy-hosts.md#status)).
+The proxy hosts list marks this host **Console**, and disabling or deleting it asks for confirmation
+(see [Status](../proxy/proxy-hosts.md#status)).
 
 ## Audit log
 
