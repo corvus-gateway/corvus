@@ -176,7 +176,7 @@ export default function SigninUsers() {
                   <Input id={id} type="text" autoComplete="new-password" spellCheck={false} className="font-mono" value={f.password} placeholder={editing?.id ? t("keepPassword") : ""}
                     onChange={(e) => setU({ password: e.target.value })} invalid={!!fieldErr(userSub.error, "password")} />
                   <Button className="shrink-0" onClick={() => setU({ password: genPassword(16) })}><Wand2 className="h-3.5 w-3.5" />{t("generatePassword")}</Button>
-                  <Button className="shrink-0" disabled={!f.password} onClick={async () => { if (await copyText(f.password)) toast.success(t("copied")); }} aria-label={t("copyPassword")}><Copy className="h-3.5 w-3.5" /></Button>
+                  <Button className="shrink-0" disabled={!f.password} onClick={async () => { if (await copyText(f.password)) toast.success(t("copied")); else toast.error(t("copyFailed")); }} aria-label={t("copyPassword")}><Copy className="h-3.5 w-3.5" /></Button>
                 </div>
               )}
             </IdField>

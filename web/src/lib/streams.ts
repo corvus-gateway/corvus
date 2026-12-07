@@ -1,7 +1,26 @@
-// TCP/UDP forwarding of a stream: the protocol choice of the edit sheet.
-import type { Stream } from "../api";
+// TCP/UDP forwarding of a stream: the protocol choice of the edit sheet and TLS badge state.
+import type { Certificate, Stream } from "../api";
 
 export type Proto = "tcp" | "udp" | "both";
+
+export type StreamCertBadge =
+  | { tone: "ok" | "info"; text: string }
+  | { tone: "danger"; text: string; tip: string; ariaLabel: string };
+
+/** Badge state for a stream's TLS certificate: error shows a danger badge with the reason
+ *  in a tooltip, while pending and valid keep their existing info/ok badges. */
+export function streamCertBadge(
+  cert: Pick<Certificate, "name" | "status" | "last_error"> | undefined,
+  errorLabel: string,
+): StreamCertBadge | null {
+  if (!cert) return null;
+  if (cert.status === "error") {
+    const why = cert.last_error || errorLabel;
+    const text = `${cert.name} · ${errorLabel}`;
+    return { tone: "danger", text, tip: why, ariaLabel: `${text}: ${why}` };
+  }
+  return { tone: cert.status === "pending" ? "info" : "ok", text: cert.name };
+}
 
 export const protoOf = (s: Pick<Stream, "tcp_forwarding" | "udp_forwarding">): Proto =>
   (s.tcp_forwarding && s.udp_forwarding ? "both" : s.udp_forwarding ? "udp" : "tcp");
