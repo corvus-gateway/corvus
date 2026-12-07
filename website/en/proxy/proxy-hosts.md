@@ -240,10 +240,13 @@ Corvus sets or clears these request headers before forwarding to your service:
 | `X-Forwarded-Proto` | Set | `http` or `https`, as the visitor connected. |
 | `X-Forwarded-Host` | Set | The domain the visitor asked for. |
 | `X-Corvus-User` | Set or cleared | Carries only the signed-in user of the [login page](../security/login-page.md#pass-the-user-name-to-the-app); any other value is removed. |
-| `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket** enabled; otherwise `Connection` is cleared. |
-| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent. |
+| `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket support** enabled; otherwise `Connection` is cleared. |
+| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent (except hosts that forward to the Corvus console). |
 
-Your service sees the connection coming from the Corvus container's address (on a shared Docker network) or the gateway server's address (for services on other servers). Add that address to your app's trusted proxies setting (see [How it works](../getting-started/how-it-works.md)).
+Your service sees the connection coming from the Corvus container's address (on a shared Docker
+network) or the gateway server's address (for services on other servers). Add that address to
+your app's trusted proxies setting (see
+[How it works](../getting-started/how-it-works.md#services-on-other-servers)).
 
 #### Behind a TCP tunnel or load balancer (PROXY protocol)
 

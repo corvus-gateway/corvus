@@ -233,10 +233,12 @@ Corvus는 요청을 서비스로 넘기기 전에 다음 요청 헤더를 설정
 | `X-Forwarded-Proto` | 설정 | 방문자가 연결한 방식(`http` 또는 `https`)입니다. |
 | `X-Forwarded-Host` | 설정 | 방문자가 요청한 도메인입니다. |
 | `X-Corvus-User` | 설정 또는 제거 | [로그인 페이지](../security/login-page.md#pass-the-user-name-to-the-app)에서 로그인한 사용자 이름만 전달하며, 그 외의 값은 제거합니다. |
-| `Upgrade` / `Connection` | 조건부 | **WebSocket**이 켜진 호스트에서만 전달하며, 그 외에는 `Connection`을 비웁니다. |
-| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **제거** | 빈 값으로 보내 방문자가 보낸 값이 서비스에 닿지 않게 합니다. |
+| `Upgrade` / `Connection` | 조건부 | **WebSocket 지원**이 켜진 호스트에서만 전달하며, 그 외에는 `Connection`을 비웁니다. |
+| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **제거** | 빈 값으로 보내 방문자가 보낸 값이 서비스에 닿지 않게 합니다(Corvus 콘솔로 전달하는 호스트는 제외). |
 
-서비스 입장에서는 요청이 Corvus 컨테이너 주소(같은 Docker 네트워크) 또는 게이트웨이 서버 주소(다른 서버의 서비스)에서 들어옵니다. 이 주소를 앱의 신뢰 프록시 설정에 추가하세요([동작 방식](../getting-started/how-it-works.md) 참고).
+서비스 입장에서는 요청이 Corvus 컨테이너 주소(같은 Docker 네트워크) 또는 게이트웨이 서버
+주소(다른 서버의 서비스)에서 들어옵니다. 이 주소를 앱의 신뢰 프록시 설정에 추가하세요
+([동작 방식](../getting-started/how-it-works.md#services-on-other-servers) 참고).
 
 #### TCP 터널이나 로드 밸런서 뒤에 있을 때 (PROXY protocol) { #behind-a-tcp-tunnel-or-load-balancer-proxy-protocol }
 
