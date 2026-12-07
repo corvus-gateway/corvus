@@ -1,10 +1,12 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
 	"regexp"
+	"regexp/syntax"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -327,9 +329,31 @@ func RuleRegex(p string) error {
 		return fmt.Errorf("unsupported regular expression construct")
 	}
 	if _, err := regexp.Compile(p); err != nil {
+		// Name the PCRE-only features that RE2 does not support, so the user knows what to change.
+		var se *syntax.Error
+		if errors.As(err, &se) {
+			if (se.Code == syntax.ErrInvalidPerlOp || se.Code == syntax.ErrInvalidNamedCapture) &&
+				hasAnyPrefix(se.Expr, "(?=", "(?!", "(?<=", "(?<!") {
+				return errors.New("lookahead and lookbehind ((?=, (?!, (?<=, (?<!) are not supported: regular expressions use RE2 syntax")
+			}
+			if se.Code == syntax.ErrInvalidEscape && backrefRe.MatchString(se.Expr) {
+				return errors.New(`backreferences (\1 to \9) are not supported: regular expressions use RE2 syntax`)
+			}
+		}
 		return fmt.Errorf("invalid regular expression: %v", err)
 	}
 	return nil
+}
+
+var backrefRe = regexp.MustCompile(`^\\[1-9]`)
+
+func hasAnyPrefix(s string, prefixes ...string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // IPList validates and normalises a list (either kind) and its feed settings.
