@@ -148,7 +148,7 @@ export default function ApiTokens() {
           <Callout tone="warn" icon={ShieldAlert} title={t("tokRevealWarnTitle")}>{t("tokRevealWarn")}</Callout>
           <div className="flex gap-2">
             <Input readOnly aria-label={created.name} className="font-mono text-xs" value={created.token} onFocus={(e) => e.currentTarget.select()} />
-            <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
+            <Button className="shrink-0" onClick={async () => { if (await copyText(created.token)) toast.success(t("copied")); else toast.error(t("copyFailed")); }}><Copy className="h-3.5 w-3.5" />{t("tokCopy")}</Button>
           </div>
           <div className="text-xs font-medium text-fg-muted">{t("tokPromTitle")}</div>
           <CodeBlock code={scrapeConfig(created.token, window.location.host)} />

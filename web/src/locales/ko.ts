@@ -189,7 +189,7 @@ export const ko = {
   // deployments
   deployDesc: "설정이 배포될 때마다 버전이 기록됩니다. 생성된 설정을 확인하고 이전 버전으로 되돌릴 수 있습니다.", deployNow: "지금 배포", deployNowDesc: "저장된 설정을 게이트웨이에 새 버전으로 배포합니다.",
   messagePlaceholder: "변경 내용을 간단히 적어 두세요 (선택)", noDeployments: "배포 이력이 없습니다", noDeploymentsDesc: "프록시 호스트를 저장하면 첫 버전이 만들어집니다.",
-  statusActive: "적용 중", statusSuperseded: "이전 버전", statusFailed: "실패", noMessage: "메시지 없음", rollbackOf: "#{n}로 롤백", viewFiles: "설정 파일", viewFailure: "실패 원인",
+  deploySystemAuthor: "시스템", statusActive: "적용 중", statusSuperseded: "이전 버전", statusFailed: "실패", noMessage: "메시지 없음", rollbackOf: "#{n}로 롤백", viewFiles: "설정 파일", viewFailure: "실패 원인",
   rollback: "롤백", rollbackTitle: "버전 #{n}(으)로 롤백", confirmRollback: "이 버전의 설정으로 게이트웨이를 되돌립니다. 현재 저장된 설정은 유지되며, 롤백 후 '다시 배포'로 복귀할 수 있습니다.",
   rolledBack: "롤백했습니다", generatedFiles: "생성된 설정 파일", generatedFilesDesc: "이 버전에서 게이트웨이에 적용된 nginx 설정입니다.", deployFailed: "배포 실패",
   deployFailedDesc: "게이트웨이가 생성된 설정을 거부했습니다. 기존 설정은 그대로 유지됩니다.", noOutput: "출력이 없습니다.",

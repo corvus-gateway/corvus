@@ -1,6 +1,7 @@
 package sigs
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -203,6 +204,29 @@ func TestCovCheck(t *testing.T) {
 	closed.Close()
 	if _, err := (&Service{}).get(ctx, closed.URL); err == nil {
 		t.Fatal("closed server must fail")
+	}
+}
+
+func TestGetBundleSizeLimit(t *testing.T) {
+	e := newCovEnv(t)
+	ctx := context.Background()
+	body := []byte{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	e.s.Client = srv.Client()
+
+	// one byte over 8 MiB must be an error, not truncated data
+	body = bytes.Repeat([]byte("x"), 8<<20+1)
+	if b, err := e.s.get(ctx, srv.URL+"/big.json"); err == nil || !strings.Contains(err.Error(), "larger than 8 MB") {
+		t.Fatalf("oversized body: err = %v, got %d bytes", err, len(b))
+	}
+
+	// exactly 8 MiB is returned in full
+	body = bytes.Repeat([]byte("x"), 8<<20)
+	if b, err := e.s.get(ctx, srv.URL+"/exact.json"); err != nil || len(b) != 8<<20 {
+		t.Fatalf("exact size: err = %v, got %d bytes", err, len(b))
 	}
 }
 

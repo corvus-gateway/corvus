@@ -102,6 +102,7 @@ export function CodeBlock({ code, lines, className, maxHeight = "28rem", copy = 
   const rows = code.replace(/\n$/, "").split("\n");
   const onCopy = async () => {
     if (await copyText(code)) { setDone(true); toast.success(t("copied")); setTimeout(() => setDone(false), 1500); }
+    else toast.error(t("copyFailed"));
   };
   return (
     <div className={cn("group relative overflow-hidden rounded-lg border", tone === "danger" ? "border-danger/30 bg-danger/5" : "border-line bg-surface-2", className)}>
