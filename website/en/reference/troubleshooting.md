@@ -25,7 +25,7 @@ docker compose exec corvus corvus-control reset-admin
 It prints a new random password for the only active administrator, ends their sessions and deletes
 the API tokens they created. Add `--disable-mfa` if you also lost your authenticator app and recovery
 codes, and `--email you@example.com` if there are several administrators. Sign in, change the
-password on the **Account** page and set up two-step verification again. The reset is recorded in
+password on the **Account security** page and set up two-step verification again. The reset is recorded in
 the audit log. It works while Corvus is running, with SQLite and PostgreSQL.
 
 ## 502 Bad Gateway
@@ -58,7 +58,7 @@ The service took longer than the **Upstream timeout** (60 s by default). Raise i
 
 ## 413 Request Entity Too Large
 
-The upload is larger than **Max upload size** (100 MB by default). Raise it under *Advanced*
+The upload is larger than **Maximum upload size** (100 MB by default). Raise it under *Advanced*
 (`0` = unlimited). With the [hardened install](hardened.md) also mind the `/tmp` size.
 
 ## Let's Encrypt fails { #lets-encrypt-fails }

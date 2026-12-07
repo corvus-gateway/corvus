@@ -59,7 +59,7 @@ verify e-mail addresses (or a multi-tenant application), also restrict who can s
 Scripts and Prometheus use **API tokens** (created on the *API tokens* page) with an
 `Authorization: Bearer cvs_…` header. A token has a role and an optional expiry, can't exceed its
 creator's role, and is shown only once. When a password changes (an administrator resets it, or
-users change their own on the *Account* page), the user's other sessions end and the API tokens
+users change their own on the *Account security* page), the user's other sessions end and the API tokens
 they created are deleted. See the [HTTP API](../reference/api.md). The token list sorts by name,
 last use or expiry; tokens never used or without an expiry stay last.
 
