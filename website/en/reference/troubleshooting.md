@@ -97,8 +97,8 @@ domain's NS records point to the provider of the DNS credential (not a previous 
 
 `error presenting token: …` with `401`, `403`, `unauthorized` or `zone could not be found`. The API
 token is wrong, expired or lacks permission. For Cloudflare, use an API token with
-**Zone → DNS → Edit** (and **Zone → Read**) for this zone. Update it under
-**Certificates → DNS credentials**.
+**Zone → DNS → Edit** and **Zone → Read** for this zone. Update it under
+**Certificates → DNS credentials** (see [DNS-01](../proxy/certificates.md#dns-01) for each provider's keys).
 
 ### Nameservers not found { #dns01-lookup }
 

@@ -187,8 +187,7 @@ const menuContent =
 const menuItem =
   "flex cursor-pointer select-none items-center gap-2 px-3 py-1.5 text-sm text-fg outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3/70";
 
-export function RowMenu({ items, label }: { items: MenuItem[]; label?: string }) {
-  const { t } = useI18n();
+export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) {
   const { can, isAdmin } = useCan();
   // Viewers get no mutation menus; a menu with nothing visible renders nothing.
   const visible = can || isAdmin ? items.filter((i) => !i.hidden) : [];
@@ -196,7 +195,7 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label?: string })
   return (
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild>
-        <IconButton label={label ?? t("actions")} className="data-[state=open]:bg-surface-3"><MoreHorizontal className="h-4 w-4" /></IconButton>
+        <IconButton label={label} className="data-[state=open]:bg-surface-3"><MoreHorizontal className="h-4 w-4" /></IconButton>
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content align="end" sideOffset={4} className={menuContent} onCloseAutoFocus={returnFocusIfLost}>

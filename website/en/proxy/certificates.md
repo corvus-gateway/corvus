@@ -31,9 +31,17 @@ and port 80 must be reachable from the internet.
 Corvus creates a TXT record with your DNS provider. Use it for **wildcard certificates**
 (`*.example.com`) and for servers that are not reachable from the internet.
 
-Supported providers: Cloudflare, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap.
-Create an API token at your provider that can edit DNS records and paste it into the form (for
-Cloudflare: permission *Zone → DNS → Edit*). The token is stored encrypted and never shown again.
+The credentials box takes `key = value` lines (lines starting with `#` or `;` are ignored). The keys match certbot and Nginx Proxy Manager, so values copied from NPM work. Replace the example placeholder in the template before saving (`replace the example value of … with your … credentials`). Credentials are stored encrypted and never shown again.
+
+| Provider | Keys | Note |
+|---|---|---|
+| **Cloudflare** | `dns_cloudflare_api_token`, or `dns_cloudflare_email` + `dns_cloudflare_api_key` (global API key) | Token needs **Zone → DNS → Edit** and **Zone → Read** for the zone |
+| **DigitalOcean** | `dns_digitalocean_token` | Read & write token |
+| **DuckDNS** | `dns_duckdns_token` | |
+| **Gandi** | `dns_gandi_token` (personal access token), or legacy `dns_gandi_api_key` | PAT needs *Domain · Manage technical configurations* |
+| **GoDaddy** | `dns_godaddy_key` + `dns_godaddy_secret` | Production key, not an OTE (test) key |
+| **Hetzner** | `dns_hetzner_cloud_token` (Hetzner Cloud, read & write), or legacy DNS Console `dns_hetzner_api_token` | |
+| **Namecheap** | `dns_namecheap_username` + `dns_namecheap_api_key` | The server's public IP must be whitelisted at Namecheap |
 
 After creating the record, Corvus waits until the domain's authoritative name servers return it
 before Let's Encrypt checks it, for up to 10 minutes (Gandi and Namecheap, whose updates can take
