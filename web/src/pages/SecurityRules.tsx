@@ -18,6 +18,7 @@ import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource, type Resource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n, type Key, type TFn } from "../i18n";
+import { CH_DIFFICULTY, CH_TTLS, ttlLabel } from "../lib/challenge";
 import {
   LIMITS, STATUS_CODES, expressionText, flag, summarize, toGroups, toRows, usesCountry, validateRule, newRow,
   type CondRow, type RuleErrors,
@@ -27,9 +28,6 @@ import { cn, fmtCompact, fmtDateTime, fmtNum, relTime } from "../lib/utils";
 
 type Form = Pick<SecurityRule, "name" | "description" | "enabled" | "action" | "status_code" | "skip_basic_auth" | "scope" | "host_ids"
   | "challenge_mode" | "challenge_difficulty" | "challenge_ttl_s" | "challenge_bind">;
-// Challenge limits (control/internal/validate/rules.go).
-const CH_DIFFICULTY = { min: 12, max: 24, def: 16 } as const;
-const CH_TTLS = [300, 1800, 3600, 21600, 86400, 259200, 604800] as const;
 const blank: Form = {
   name: "", description: "", enabled: true, action: "block", status_code: 403, skip_basic_auth: false, scope: "all", host_ids: [],
   challenge_mode: "js", challenge_difficulty: CH_DIFFICULTY.def, challenge_ttl_s: 86400, challenge_bind: "ip",
@@ -46,8 +44,6 @@ const bodyOf = (f: Form, groups: SecurityRule["expression"]["groups"]) => ({
   host_ids: f.scope === "hosts" ? f.host_ids : [], expression: { groups },
 });
 
-const ttlKeys: Record<number, Key> = { 300: "chTtl5m", 1800: "chTtl30m", 3600: "chTtl1h", 21600: "chTtl6h", 86400: "chTtl24h", 259200: "chTtl3d", 604800: "chTtl7d" };
-const ttlLabel = (t: TFn, s: number) => (ttlKeys[s] ? t(ttlKeys[s]) : t("chTtlSeconds", { n: s }));
 /** Short challenge summary for the rule list: "JavaScript (proof of work) · 16 · 24 hours". */
 const challengeSummary = (t: TFn, r: Pick<SecurityRule, "challenge_mode" | "challenge_difficulty" | "challenge_ttl_s">) =>
   [r.challenge_mode === "cookie" ? t("chModeCookie") : t("chModeJs"), r.challenge_mode === "cookie" ? "" : String(r.challenge_difficulty || CH_DIFFICULTY.def), ttlLabel(t, r.challenge_ttl_s || 86400)]

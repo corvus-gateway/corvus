@@ -26,4 +26,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL rechazó el usuario o la contraseña. Use las credenciales de la base de datos que figuran en la configuración de Nginx Proxy Manager.",
   hintNetMysqlDb: "Esa base de datos MySQL no existe. Revise el nombre de la base de datos (en Nginx Proxy Manager es npm por defecto).",
   hintNetOidcIssuer: "La URL del emisor no coincide exactamente con el issuer que informa el proveedor. Copie tal cual el valor issuer del documento de descubrimiento, incluida la barra final.",
+  hintNetTooManyRequests: "El destino está limitando las solicitudes (HTTP 429). Espere y vuelva a intentarlo, o use un intervalo de actualización más largo para una fuente de lista.",
+  hintNetServerError: "El destino tiene un problema de su lado (HTTP 5xx). Suele ser temporal, así que vuelva a intentarlo más tarde.",
 };

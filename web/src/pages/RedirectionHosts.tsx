@@ -154,7 +154,7 @@ export default function RedirectionHosts() {
                         </div>
                       </Td>
                       <Td className="text-right">
-                        <RowMenu items={[
+                        <RowMenu label={t("actionsFor", { name: h.domains[0] })} items={[
                           { label: t("edit"), icon: Pencil, onSelect: () => open(h) },
                           { label: t("copyDomain"), icon: Copy, onSelect: async () => { if (await copyText(h.domains[0])) toast.success(t("copied")); else toast.error(t("copyFailed")); } },
                           ...(can ? [{ label: t("delete"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => setDeleting(h) }] : []),
