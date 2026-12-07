@@ -12,20 +12,18 @@ function splitAction(action: string): [area: string, verb: string] {
   return i < 0 ? [action, ""] : [action.slice(0, i), action.slice(i + 1)];
 }
 
-export function actionLabel(action: string, lang: Lang): string {
-  if (!action.includes(".")) return action;
-  const [area, verb] = splitAction(action);
-  const localeLabels = localeOf(lang)?.audit;
-  const areas = localeLabels?.area ?? areaLabels[lang] ?? areaLabels.en!;
-  const verbs = localeLabels?.verb ?? verbLabels[lang] ?? verbLabels.en!;
-  return `${areas[area] ?? areaLabels.en![area] ?? area} ${verbs[verb] ?? verbLabels.en![verb] ?? verb.replace(/_/g, " ")}`;
-}
-
 /** The readable name of an audit area (the part before the dot), in the console language. */
 export function areaLabel(area: string, lang: Lang): string {
   const localeLabels = localeOf(lang)?.audit;
   const areas = localeLabels?.area ?? areaLabels[lang] ?? areaLabels.en!;
   return areas[area] ?? areaLabels.en![area] ?? area;
+}
+
+export function actionLabel(action: string, lang: Lang): string {
+  if (!action.includes(".")) return action;
+  const [area, verb] = splitAction(action);
+  const verbs = localeOf(lang)?.audit?.verb ?? verbLabels[lang] ?? verbLabels.en!;
+  return `${areaLabel(area, lang)} ${verbs[verb] ?? verbLabels.en![verb] ?? verb.replace(/_/g, " ")}`;
 }
 
 export function actionMeta(action: string): { icon: LucideIcon; tone: Tone } {
