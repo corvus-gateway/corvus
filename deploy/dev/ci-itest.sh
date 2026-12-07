@@ -26,6 +26,7 @@ finish() {
       echo "kept stack: console $A"
       echo "  admin credentials: deploy/dev/itest-admin.txt"
       echo "  run the checks again: CORVUS_HOST=$CORVUS_HOST CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh"
+      echo "  (run by hand, itest.sh skips the feed, backend TLS and pool failover checks)"
       echo "  stop the stack: docker compose -p $P down -v"
     fi
   else

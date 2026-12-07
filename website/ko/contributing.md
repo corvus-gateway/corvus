@@ -114,7 +114,8 @@ deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:
 테스트 스택(Pebble ACME 테스트 CA, 데모 백엔드)을 띄우고, 관리자와 첫 프록시 호스트를 만든 뒤
 `deploy/dev/itest.sh`를 실행합니다. `KEEP_STACK=1`을 주면 끝난 뒤에도 스택을 남겨 둡니다.
 남겨진 스택의 관리자 계정 정보는 `deploy/dev/itest-admin.txt`(모드 600)에 저장됩니다. 해당 파일의
-이메일과 비밀번호로 콘솔에 로그인할 수 있고, `CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`로
+이메일과 비밀번호로 콘솔에 로그인할 수 있고,
+`CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`로
 검사를 다시 실행하고, `docker compose -p itestci down -v`로 스택을 중지할 수 있습니다.
 `upgrade-test.sh`는 같은 데이터 볼륨에서 최신 릴리스로부터 업그레이드해 봅니다. Docker(compose
 v2), curl, python3, openssl이 필요합니다.
