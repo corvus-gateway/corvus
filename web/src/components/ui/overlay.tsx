@@ -112,11 +112,18 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
 
 /** Centered modal for confirmations and short flows.
  *  `dismissible`: when false, Escape and outside clicks do not close the modal. */
-export function Modal({ open, onOpenChange, title, description, children, footer, width = "max-w-md", dismissible = true }: {
-  open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: string; dismissible?: boolean;
+export function Modal({ open, onOpenChange, onSubmit, title, description, children, footer, width = "max-w-md", dismissible = true }: {
+  open: boolean; onOpenChange: (o: boolean) => void; onSubmit?: () => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: string; dismissible?: boolean;
 }) {
   const returnFocus = useReturnFocus(open);
   const dismiss = dialogDismissProps(dismissible, () => onOpenChange(false));
+  const inner = (
+    <>
+      {children && <div className="px-5 pt-3">{children}</div>}
+      {footer && <div className="mt-5 flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+      {!footer && <div className="h-5" />}
+    </>
+  );
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -126,9 +133,9 @@ export function Modal({ open, onOpenChange, title, description, children, footer
             <Dialog.Title className="text-base font-semibold tracking-tight text-fg">{title}</Dialog.Title>
             <Dialog.Description className={cn("mt-1.5 text-sm text-fg-muted", !description && "sr-only")}>{description ?? String(title)}</Dialog.Description>
           </div>
-          {children && <div className="px-5 pt-3">{children}</div>}
-          {footer && <div className="mt-5 flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
-          {!footer && <div className="h-5" />}
+          {onSubmit ? (
+            <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inner}</form>
+          ) : inner}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

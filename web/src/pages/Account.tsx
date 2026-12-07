@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Copy, Download, KeyRound, Lock, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { api, isMissing, type MfaSetup, type User } from "../api";
@@ -72,6 +72,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
   const start = useSubmit();
   const confirm = useSubmit();
   const off = useSubmit();
+  const disableRef = useRef(false);
   const [dis, setDis] = useState({ password: "", code: "" });
   const missing = isMissing(start.error);
 
@@ -85,8 +86,12 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
     else setWizard((w) => (w ? { ...w, code: "" } : w)); // a rejected code: empty boxes for the next try
   };
   const disable = async () => {
-    const r = await off.run(() => api.post("/api/auth/mfa/disable", dis), { success: t("mfaDisabled"), deployed: false });
-    if (r !== undefined) { setDisabling(false); setDis({ password: "", code: "" }); onChanged(); }
+    if (!dis.password || dis.code.length < 6 || off.busy || disableRef.current) return;
+    disableRef.current = true;
+    try {
+      const r = await off.run(() => api.post("/api/auth/mfa/disable", dis), { success: t("mfaDisabled"), deployed: false });
+      if (r !== undefined) { setDisabling(false); setDis({ password: "", code: "" }); onChanged(); }
+    } finally { disableRef.current = false; }
   };
   const enabled = !!user.mfa_enabled;
 
@@ -142,8 +147,8 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
         )}
       </Sheet>
 
-      <Modal open={disabling} onOpenChange={setDisabling} title={t("mfaDisable")} description={t("mfaDisableDesc")}
-        footer={<><Button onClick={() => setDisabling(false)}>{t("cancel")}</Button><Button variant="danger" loading={off.busy} disabled={!dis.password || dis.code.length < 6} onClick={disable}>{t("mfaDisable")}</Button></>}>
+      <Modal open={disabling} onOpenChange={setDisabling} onSubmit={disable} title={t("mfaDisable")} description={t("mfaDisableDesc")}
+        footer={<><Button onClick={() => setDisabling(false)}>{t("cancel")}</Button><Button type="submit" variant="danger" loading={off.busy} disabled={!dis.password || dis.code.length < 6}>{t("mfaDisable")}</Button></>}>
         <div className="space-y-4">
           <ErrorBox error={off.error} />
           <IdField label={t("password")} error={fieldErr(off.error, "password")}>{(id) => <Input id={id} type="password" autoComplete="current-password" value={dis.password} onChange={(e) => setDis({ ...dis, password: e.target.value })} />}</IdField>

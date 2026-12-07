@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Copy, KeyRound, Link2Off, Lock, Pencil, Plus, ShieldOff, Trash2, UserCheck, UserX, Users as UsersIcon, Wand2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -43,6 +43,7 @@ export default function Users() {
   const { busy, error, setError, run } = useSubmit();
   const row = useSubmit();
   const pwSub = useSubmit();
+  const resetPwRef = useRef(false);
 
   const [sort, setSort] = useState<UserSort | null>(null);
   const rows = useMemo(() => {
@@ -72,9 +73,12 @@ export default function Users() {
     if (r !== undefined) done();
   };
   const resetPw = async () => {
-    if (!pw) return;
-    const r = await pwSub.run(() => api.put(`/api/users/${pw.user.id}`, { name: pw.user.name, role: pw.user.role, disabled: !!pw.user.disabled, password: pw.value }), { deployed: false, success: t("passwordResetDone") });
-    if (r !== undefined) { setPw(null); done(); }
+    if (!pw || pw.value.length < 10 || pwSub.busy || resetPwRef.current) return;
+    resetPwRef.current = true;
+    try {
+      const r = await pwSub.run(() => api.put(`/api/users/${pw.user.id}`, { name: pw.user.name, role: pw.user.role, disabled: !!pw.user.disabled, password: pw.value }), { deployed: false, success: t("passwordResetDone") });
+      if (r !== undefined) { setPw(null); done(); }
+    } finally { resetPwRef.current = false; }
   };
   const resetMfa = async () => {
     if (!mfaFor) return;
@@ -164,8 +168,8 @@ export default function Users() {
         </>)}
       </Sheet>
 
-      <Modal open={!!pw} onOpenChange={(o) => !o && setPw(null)} title={t("resetPassword")} description={t("resetPasswordDesc")}
-        footer={<><Button onClick={() => setPw(null)}>{t("cancel")}</Button><Button variant="primary" loading={pwSub.busy} disabled={!pw || pw.value.length < 10} onClick={resetPw}>{t("resetPassword")}</Button></>}>
+      <Modal open={!!pw} onOpenChange={(o) => !o && setPw(null)} onSubmit={resetPw} title={t("resetPassword")} description={t("resetPasswordDesc")}
+        footer={<><Button onClick={() => setPw(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={pwSub.busy} disabled={!pw || pw.value.length < 10}>{t("resetPassword")}</Button></>}>
         {pw && (<div className="space-y-3">
           <div className="rounded border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{pw.user.name || pw.user.email} <span className="text-fg-subtle">· {pw.user.email}</span></div>
           <ErrorBox error={pwSub.error && !fieldErr(pwSub.error, "password") ? pwSub.error : null} />
