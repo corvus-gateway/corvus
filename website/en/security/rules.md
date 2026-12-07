@@ -77,12 +77,19 @@ if it didn't.
     IP address **is not in** `192.168.0.0/16`, `10.0.0.0/8` (or your own ranges, or an
     [IP list](ip-lists.md)) → **Block**, with **Applies to → Selected hosts**.
 
-    - Let's Encrypt HTTP-01 validation keeps working, because rules never block certificate validation paths.
-    - Check on the *Traffic* page which address Corvus actually sees for a visitor on your network. With NAT loopback, IPv6, or Docker's userland proxy, it may not be the LAN address you expect — in the Docker proxy case, allowing the Docker range would let everyone in (see the [Docker gateway warning](../proxy/proxy-hosts.md#client-ip)).
-    - A host behind Cloudflare or another proxy needs the right [Client IP](../proxy/proxy-hosts.md#client-ip) setting first.
+    - Let's Encrypt HTTP-01 validation keeps working, because rules never block certificate
+      validation paths.
+    - Check in the [Traffic monitor](../operations/traffic.md) which address Corvus actually sees
+      for a visitor on your network. With NAT loopback, IPv6, or Docker's userland proxy, it may
+      not be the LAN address you expect. In the Docker proxy case, allowing the Docker range would
+      let everyone in (see the
+      [Docker gateway warning](../proxy/proxy-hosts.md#behind-a-tcp-tunnel-or-load-balancer-proxy-protocol)).
+    - A host behind Cloudflare or another proxy needs the right
+      [Client IP](../proxy/proxy-hosts.md#client-ip) setting first.
 
 ??? example "Only visitors from my country"
-    Country **is not in** `XX` → **Block**. Start with **Log** first, as in *Block a country*, to verify who would be blocked.
+    Country **is not in** `XX` → **Block**. Start with **Log**, as in *Block a country*, to verify
+    who would be blocked.
 
 ## Check what a rule does
 
