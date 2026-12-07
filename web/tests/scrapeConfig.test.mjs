@@ -16,8 +16,9 @@ describe("scrapeConfig", () => {
     const tokenLines = lines.filter((line) => line.includes(token));
     assert.deepEqual(tokenLines, [`      credentials: ${token}`]);
 
-    const hostLines = lines.filter((line) => line.includes(host));
-    assert.deepEqual(hostLines, [`      - targets: ["${host}"]`]);
+    const targetLines = lines.filter((line) => line.trimStart().startsWith("- targets:"));
+    assert.deepEqual(targetLines, [`      - targets: ["${host}"]`]);
+    assert.equal(text.split(host).length - 1, 1);
 
     assert.ok(lines.includes("    scheme: https"));
     assert.ok(lines.includes("    metrics_path: /metrics"));
