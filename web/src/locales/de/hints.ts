@@ -26,4 +26,6 @@ export const hintsStrings: Record<HintKey, string> = {
   hintNetMysqlAuth: "MySQL hat Benutzername oder Passwort abgelehnt. Verwenden Sie die Datenbank-Zugangsdaten aus der Konfiguration von Nginx Proxy Manager.",
   hintNetMysqlDb: "Diese MySQL-Datenbank existiert nicht. Prüfen Sie den Datenbanknamen (Standard bei Nginx Proxy Manager: npm).",
   hintNetOidcIssuer: "Die Issuer-URL stimmt nicht exakt mit dem vom Anbieter gemeldeten Issuer überein. Kopieren Sie den issuer-Wert aus dem Discovery-Dokument unverändert, einschließlich eines abschließenden Schrägstrichs.",
+  hintNetTooManyRequests: "Das Ziel begrenzt die Anzahl der Anfragen (HTTP 429). Warten Sie und versuchen Sie es erneut, oder verwenden Sie bei einem Listen-Feed ein längeres Aktualisierungsintervall.",
+  hintNetServerError: "Das Ziel hat ein Problem auf seiner Seite (HTTP 5xx). Das ist meist vorübergehend; versuchen Sie es später erneut.",
 };

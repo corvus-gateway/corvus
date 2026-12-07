@@ -280,6 +280,9 @@ func (s *Service) Check(ctx context.Context) (Status, error) {
 	return s.Status(ctx), err
 }
 
+// maxBundle is the largest bundle or signature file get accepts (8 MiB).
+const maxBundle = 8 << 20
+
 func (s *Service) get(ctx context.Context, url string) ([]byte, error) {
 	c := s.Client
 	if c == nil {
@@ -298,7 +301,14 @@ func (s *Service) get(ctx context.Context, url string) ([]byte, error) {
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBundle+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > maxBundle {
+		return nil, fmt.Errorf("%s: larger than 8 MB", url)
+	}
+	return b, nil
 }
 
 // Run checks for updates daily when auto-update is on.

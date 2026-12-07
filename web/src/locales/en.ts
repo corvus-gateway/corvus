@@ -191,7 +191,7 @@ export const en: Record<keyof typeof ko, string> = {
   // deployments
   deployDesc: "Every deployment is versioned. Inspect the generated configuration and roll back when needed.", deployNow: "Deploy now", deployNowDesc: "Deploy the saved configuration to the gateway as a new version.",
   messagePlaceholder: "Briefly describe the change (optional)", noDeployments: "No deployments yet", noDeploymentsDesc: "Saving a proxy host creates the first version.",
-  statusActive: "Active", statusSuperseded: "Superseded", statusFailed: "Failed", noMessage: "No message", rollbackOf: "Rollback to #{n}", viewFiles: "Config files", viewFailure: "Failure output",
+  deploySystemAuthor: "System", statusActive: "Active", statusSuperseded: "Superseded", statusFailed: "Failed", noMessage: "No message", rollbackOf: "Rollback to #{n}", viewFiles: "Config files", viewFailure: "Failure output",
   rollback: "Roll back", rollbackTitle: "Roll back to version #{n}", confirmRollback: "The gateway will run this version's configuration. Your saved configuration is kept, and you can return with 'Redeploy'.",
   rolledBack: "Rolled back", generatedFiles: "Generated config files", generatedFilesDesc: "The nginx configuration applied to the gateway in this version.", deployFailed: "Deployment failed",
   deployFailedDesc: "The gateway rejected the generated configuration. The previous configuration is still running.", noOutput: "No output.",

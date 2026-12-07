@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, CheckCircle2, FileCode2, History, Rocket, RotateCcw, XCircle } from "lucide-react";
 import { api, type DeploymentPage, type Version } from "../api";
 import { Pagination } from "../components/Pagination";
@@ -31,11 +31,18 @@ export default function Deployments() {
   const tabsId = useId();
   const act = useSubmit();
   const view = useSubmit();
+  // Id of the version whose files are loading. A finished request clears it only if it is still
+  // that version, so a later click on another version keeps its own spinner.
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  // Synchronous guard: the render-time `act.busy` is stale for a second Enter before re-render.
+  const deployingRef = useRef(false);
 
   const reload = () => { setOffset(0); res.reload(); window.dispatchEvent(new Event("corvus:refresh")); };
 
   const openFiles = async (v: Version) => {
+    setViewingId(v.id);
     const r = await view.run(() => api.get<{ names: string[]; files: Record<string, string> }>(`/api/deployments/${v.id}/files`), { deployed: false });
+    setViewingId((cur) => (cur === v.id ? null : cur));
     if (r) {
       const all = r.names?.length ? r.names : Object.keys(r.files);
       const names = [...all].sort((a, b) => Number(b === "nginx.conf") - Number(a === "nginx.conf"));
@@ -48,8 +55,12 @@ export default function Deployments() {
     if (r !== undefined) reload();
   };
   const deploy = async () => {
-    const r = await act.run(() => api.post("/api/deployments", deploying ? { message: deploying } : {}), { success: t("deployed") });
-    if (r !== undefined) { setDeploying(null); reload(); }
+    if (deployingRef.current) return;
+    deployingRef.current = true;
+    try {
+      const r = await act.run(() => api.post("/api/deployments", deploying ? { message: deploying } : {}), { success: t("deployed") });
+      if (r !== undefined) { setDeploying(null); reload(); }
+    } finally { deployingRef.current = false; }
   };
 
   const versions = res.data?.versions ?? [];
@@ -89,11 +100,11 @@ export default function Deployments() {
                             {v.rollback_of != null && <Badge tone="warn" icon={RotateCcw}>{t("rollbackOf", { n: v.rollback_of })}</Badge>}
                           </div>
                           <p className="mt-1 text-sm text-fg-muted">{v.message || <span className="text-fg-subtle">{t("noMessage")}</span>}</p>
-                          <p className="mt-1 text-xs text-fg-subtle" title={fmtDateTime(v.created_at, lang)}>{v.email || "system"} · {relTime(v.created_at, lang)} · {fmtDateTime(v.created_at, lang)}</p>
+                          <p className="mt-1 text-xs text-fg-subtle" title={fmtDateTime(v.created_at, lang)}>{v.email || t("deploySystemAuthor")} · {relTime(v.created_at, lang)} · {fmtDateTime(v.created_at, lang)}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {v.status === "failed" && <Button size="sm" variant="danger-ghost" onClick={() => setFailed(v)}><XCircle className="h-3.5 w-3.5" />{t("viewFailure")}</Button>}
-                          <Button size="sm" loading={view.busy && files?.v.id === v.id} onClick={() => openFiles(v)}><FileCode2 className="h-3.5 w-3.5" />{t("viewFiles")}</Button>
+                          <Button size="sm" loading={viewingId === v.id} onClick={() => openFiles(v)}><FileCode2 className="h-3.5 w-3.5" />{t("viewFiles")}</Button>
                           {can && v.status !== "failed" && !isActive && <Button size="sm" onClick={() => setRolling(v)}><RotateCcw className="h-3.5 w-3.5" />{t("rollback")}</Button>}
                         </div>
                       </div>
@@ -127,7 +138,9 @@ export default function Deployments() {
       <Modal open={deploying !== null} onOpenChange={(o) => !o && setDeploying(null)} title={t("deployNow")} description={t("deployNowDesc")}
         footer={<><Button onClick={() => setDeploying(null)}>{t("cancel")}</Button><Button variant="primary" loading={act.busy} onClick={deploy}><Rocket className="h-4 w-4" />{t("deployNow")}</Button></>}>
         <ErrorBox error={act.error} className="mb-4" />
-        <Field label={t("message")} htmlFor="dmsg"><Input id="dmsg" value={deploying ?? ""} onChange={(e) => setDeploying(e.target.value)} placeholder={t("messagePlaceholder")} autoFocus /></Field>
+        <form onSubmit={(e) => { e.preventDefault(); void deploy(); }}>
+          <Field label={t("message")} htmlFor="dmsg"><Input id="dmsg" value={deploying ?? ""} onChange={(e) => setDeploying(e.target.value)} placeholder={t("messagePlaceholder")} autoFocus /></Field>
+        </form>
       </Modal>
     </>
   );

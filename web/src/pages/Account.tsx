@@ -117,7 +117,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
                   <img src={wizard.setup.qr_png} alt={t("mfaQrAlt")} width={168} height={168} className="h-[168px] w-[168px] [image-rendering:pixelated]" />
                   <div className="min-w-0 flex-1 text-xs text-neutral-600"><div className="mb-1 font-medium text-neutral-800">{t("mfaManualKey")}</div>
                     <code className="block break-all rounded bg-neutral-100 px-2 py-1.5 font-mono text-[11px] text-neutral-800">{wizard.setup.secret}</code>
-                    <button type="button" onClick={async () => { if (await copyText(wizard.setup.secret)) toast.success(t("copied")); }} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"><Copy className="h-3 w-3" />{t("copy")}</button></div>
+                    <button type="button" onClick={async () => { if (await copyText(wizard.setup.secret)) toast.success(t("copied")); else toast.error(t("copyFailed")); }} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"><Copy className="h-3 w-3" />{t("copy")}</button></div>
                 </div></div></li>
               <li className="flex gap-3"><Step n={2} /><div className="flex-1"><div className="font-medium">{t("mfaStep2")}</div>
                 <div className="mt-3 space-y-3">
@@ -135,7 +135,7 @@ function MfaCard({ user, onChanged }: { user: User; onChanged: () => void }) {
               {wizard.codes.map((c) => <code key={c} className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-center font-mono text-sm tracking-wider">{c}</code>)}
             </div>
             <div className="flex gap-2">
-              <Button onClick={async () => { if (await copyText(wizard.codes!.join("\n"))) toast.success(t("copied")); }}><Copy className="h-3.5 w-3.5" />{t("copyAll")}</Button>
+              <Button onClick={async () => { if (await copyText(wizard.codes!.join("\n"))) toast.success(t("copied")); else toast.error(t("copyFailed")); }}><Copy className="h-3.5 w-3.5" />{t("copyAll")}</Button>
               <Button onClick={() => download("corvus-recovery-codes.txt", wizard.codes!.join("\n") + "\n")}><Download className="h-3.5 w-3.5" />{t("download")}</Button>
             </div>
           </div>
