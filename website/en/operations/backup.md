@@ -48,7 +48,7 @@ their place. To roll back, stop the container and move those files back. If the 
 their checks, the current state is kept and the files are moved to `./data/restore-failed-<time>/`
 (see `docker compose logs`).
 
-## Restore by hand
+## Restore by hand { #restore-by-hand }
 
 The archive layout is the data directory layout. On a new server, before the first start:
 
@@ -56,3 +56,37 @@ The archive layout is the data directory layout. On a new server, before the fir
 mkdir data && tar -xzf corvus-backup-….tar.gz -C data
 docker compose up -d
 ```
+
+## Move Corvus to a new server { #move-to-a-new-server }
+
+The steps above restore the data. A full move also needs what lives outside it:
+
+1. **Copy `docker-compose.yml` and its environment variables.** The backup holds neither. Check
+   `CORVUS_ADMIN_HOSTS`, `CORVUS_DB_URL`, `PUID`/`PGID`, the published
+   [stream ports](../proxy/streams.md#publish-the-port) and the networks of the services Corvus
+   forwards to (see [Configuration](../reference/configuration.md)).
+2. **Use the same Corvus image or a newer one.** Database migrations only go forward, so an older
+   image cannot read a database that a newer one has changed (see
+   [Upgrade](../getting-started/upgrade.md#go-back-to-the-previous-version)).
+3. **Extract the backup into an empty `./data` before the first start**, as in
+   [Restore by hand](#restore-by-hand). With the default compose file the container sets the owner
+   of `./data` when it starts (`PUID`/`PGID`). With the
+   [hardened compose file](../reference/hardened.md) (`user: "10001:10001"`) it does not, so set it
+   yourself: `sudo chown -R 10001:10001 data`.
+4. **With PostgreSQL, restore the `pg_dump` too.** The archive holds no database, and the console
+   refuses a backup made with a different database engine.
+5. **Make sure every forward target exists on the new server**: containers on a network shared with
+   Corvus, services on the Docker host reachable at `127.0.0.1`, and other machines reachable from
+   the new address (see [Forward targets](../proxy/proxy-hosts.md#forward-targets)).
+6. **Switch DNS records and router port forwarding, then stop the old server.** Certificates come
+   with the backup, so nothing has to be issued again. While both servers run, both renew the same
+   certificates, which counts toward
+   [Let's Encrypt's limits](../reference/troubleshooting.md#acme-rate-limited).
+
+Traffic history, request logs and the entries of IP lists from a URL start empty (the lists are
+downloaded again within about a minute). To keep history, stop Corvus on the old server and copy
+the whole `./data` folder instead of using the archive.
+
+If **Admin console allowed networks** (on the *Network* page) does not include your address on the
+new network, start the container once with `CORVUS_ADMIN_ALLOW_ANY=1`, fix the list, and remove the
+variable again.

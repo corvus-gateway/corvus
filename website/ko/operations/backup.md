@@ -56,3 +56,34 @@ PostgreSQL(`CORVUS_DB_URL`)을 쓰면 압축 파일에 데이터베이스가 들
 mkdir data && tar -xzf corvus-backup-….tar.gz -C data
 docker compose up -d
 ```
+
+## 새 서버로 옮기기 { #move-to-a-new-server }
+
+위 절차는 데이터를 복원합니다. 서버를 완전히 옮기려면 데이터 밖에 있는 것도 챙겨야 합니다.
+
+1. **`docker-compose.yml`과 환경 변수를 복사합니다.** 백업에는 둘 다 들어 있지 않습니다.
+   `CORVUS_ADMIN_HOSTS`, `CORVUS_DB_URL`, `PUID`/`PGID`, 공개한
+   [스트림 포트](../proxy/streams.md#publish-the-port), Corvus가 전달하는 서비스의 네트워크를
+   확인하세요([환경 변수](../reference/configuration.md) 참고).
+2. **같은 Corvus 이미지나 더 새로운 이미지를 씁니다.** 데이터베이스 마이그레이션은 앞으로만
+   진행되므로, 새 버전이 변경한 데이터베이스를 이전 이미지는 읽을 수 없습니다
+   ([업그레이드](../getting-started/upgrade.md#go-back-to-the-previous-version) 참고).
+3. **처음 시작하기 전에 빈 `./data`에 백업을 풉니다.** 방법은 [직접 복원](#restore-by-hand)과
+   같습니다. 기본 compose 파일을 쓰면 컨테이너가 시작할 때 `./data`의 소유자를 맞춥니다
+   (`PUID`/`PGID`). [강화 compose 파일](../reference/hardened.md)(`user: "10001:10001"`)을 쓰면
+   그렇게 하지 않으므로 직접 바꾸세요: `sudo chown -R 10001:10001 data`.
+4. **PostgreSQL을 쓰면 `pg_dump`도 복원합니다.** 압축 파일에는 데이터베이스가 들어 있지 않고,
+   콘솔은 다른 데이터베이스 엔진으로 만든 백업을 거부합니다.
+5. **모든 전달 대상이 새 서버에 있는지 확인합니다.** 컨테이너는 Corvus와 공유하는 네트워크에,
+   Docker 호스트의 서비스는 `127.0.0.1`로 접속할 수 있게, 다른 머신은 새 주소에서 접속할 수 있게
+   해야 합니다([전달 대상 예시](../proxy/proxy-hosts.md#forward-targets) 참고).
+6. **DNS 레코드와 공유기 포트 포워딩을 바꾼 다음, 이전 서버를 멈춥니다.** 인증서는 백업에 들어
+   있으므로 다시 발급할 필요가 없습니다. 두 서버가 함께 동작하는 동안에는 둘 다 같은 인증서를
+   갱신하므로 [Let's Encrypt 한도](../reference/troubleshooting.md#acme-rate-limited)에 포함됩니다.
+
+트래픽 기록, 요청 로그, URL에서 가져온 IP 목록의 항목은 비어 있는 상태로 시작합니다(목록은 보통
+1분 안에 다시 내려받습니다). 기록을 유지하려면 이전 서버에서 Corvus를 멈추고, 압축 파일 대신
+`./data` 폴더 전체를 복사하세요.
+
+새 네트워크에서 내 주소가 *네트워크* 페이지의 **관리 콘솔 접근 허용 네트워크**에 들어 있지 않으면
+`CORVUS_ADMIN_ALLOW_ANY=1`로 컨테이너를 한 번 시작해 목록을 고친 다음, 변수를 다시 지우세요.
