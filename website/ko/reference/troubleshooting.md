@@ -188,6 +188,7 @@ IP 주소, `localhost`, `nas.lan` 같은 내부 이름은 안 됩니다. 공개 
 | --- | --- |
 | `no such host`, `server misbehaving` | 이름을 조회할 수 없습니다. URL과 서버의 DNS를 확인하세요. |
 | `connection refused` | 그 주소에서 수신하는 서비스가 없습니다. 호스트, 포트, 서비스 실행 여부를 확인하세요. |
+| `network is unreachable`, `no route to host` | 서버에서 목적지까지 가는 경로가 없습니다. 외부 인터넷 접속과 라우팅, 방화벽을 확인하고, IPv6 주소라면 IPv6 연결을 확인하세요. |
 | `i/o timeout`, `deadline exceeded` | 응답이 없습니다. 외부 방화벽이나 프록시를 확인하세요. |
 | `x509:` | 인증서를 신뢰할 수 없습니다. URL을 확인하고 공인 인증 기관의 인증서를 쓰세요. |
 | `is not allowed`, `non-public address` | Corvus는 루프백, 링크 로컬, (목록 피드는) 사설 주소로 접속하지 않습니다. |

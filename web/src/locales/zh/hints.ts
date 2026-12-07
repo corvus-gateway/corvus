@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "某个主机的高级配置中含有 nginx 不接受的指令。请修改输出中所示主机的高级配置。",
   hintNetDns: "无法解析主机名。请检查地址是否有拼写错误，以及 Corvus 服务器的 DNS 设置。",
   hintNetRefused: "目标服务器拒绝了连接。请检查主机和端口是否正确，以及服务是否正在运行。",
+  hintNetUnreachable: "服务器到该地址没有路由。请检查服务器的出站网络与路由、防火墙；若是 IPv6 地址，还需检查 IPv6 连接。",
   hintNetTimeout: "目标服务器未在时限内响应。请检查 Corvus 服务器的出站访问（防火墙、代理）以及目标服务器的状态。",
   hintNetTls: "无法验证目标服务器的 TLS 证书。请检查地址，并使用公共 CA 签发的证书。",
   hintNetBlocked: "出于安全考虑，Corvus 不会连接此地址（回环、链路本地或私有地址）。请使用可从外部访问的地址。",

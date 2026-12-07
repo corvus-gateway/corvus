@@ -73,6 +73,8 @@ func TestNet(t *testing.T) {
 		{`Get "https://lists.example/x.txt": dial tcp: lookup lists.example on 127.0.0.11:53: no such host`, NetDNS},
 		{`dial tcp: lookup x on 127.0.0.11:53: server misbehaving`, NetDNS},
 		{`Get "http://10.0.0.1/": dial tcp 10.0.0.1:80: connect: connection refused`, NetRefused},
+		{`dial tcp [2606:4700::1]:443: connect: network is unreachable`, NetUnreachable},
+		{`dial tcp 10.1.2.3:443: connect: no route to host`, NetUnreachable},
 		{`Get "https://x/": dial tcp 1.2.3.4:443: i/o timeout`, NetTimeout},
 		{`Get "https://x/": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`, NetTimeout},
 		{`Get "https://x/": tls: failed to verify certificate: x509: certificate signed by unknown authority`, NetTLS},

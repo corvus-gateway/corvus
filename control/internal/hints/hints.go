@@ -29,6 +29,7 @@ const (
 	DeployAdvanced      = "deploy.advanced_config"
 	NetDNS              = "net.dns"
 	NetRefused          = "net.refused"
+	NetUnreachable      = "net.unreachable"
 	NetTimeout          = "net.timeout"
 	NetTLS              = "net.tls"
 	NetBlocked          = "net.blocked"
@@ -152,6 +153,8 @@ func Net(msg string) string {
 		return NetDNS
 	case has(m, "connection refused"):
 		return NetRefused
+	case has(m, "network is unreachable", "no route to host"):
+		return NetUnreachable
 	case has(m, "x509:"):
 		return NetTLS
 	case has(m, "i/o timeout", "client.timeout exceeded", "context deadline exceeded"):

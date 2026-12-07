@@ -194,6 +194,7 @@ discovery and the NPM import connect from the Corvus server. Their errors carry 
 | --- | --- |
 | `no such host`, `server misbehaving` | The name does not resolve: check the URL and the server's DNS. |
 | `connection refused` | Nothing listens there: check host, port and that the service runs. |
+| `network is unreachable`, `no route to host` | No route from the server to the destination: check its outbound internet access, routes and firewall; for an IPv6 address, check IPv6 connectivity. |
 | `i/o timeout`, `deadline exceeded` | No answer: check the outbound firewall or proxy. |
 | `x509:` | Certificate not trusted: check the URL; use a certificate from a public CA. |
 | `is not allowed`, `non-public address` | Corvus does not connect to loopback, link-local or (for list feeds) private addresses. |

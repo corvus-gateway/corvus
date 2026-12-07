@@ -18,6 +18,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintDeployAdvanced: "La configuración avanzada de un host contiene una directiva que nginx no acepta. Corrija la configuración avanzada del host indicado en la salida.",
   hintNetDns: "No se pudo resolver el nombre de host. Compruebe que la dirección no tenga errores y revise la configuración DNS del servidor de Corvus.",
   hintNetRefused: "El destino rechazó la conexión. Compruebe el host y el puerto, y que el servicio esté en ejecución.",
+  hintNetUnreachable: "No hay ruta desde el servidor hasta esta dirección. Revise el acceso saliente a Internet y las rutas del servidor, así como el cortafuegos; si la dirección es IPv6, revise también la conectividad IPv6.",
   hintNetTimeout: "El destino no respondió a tiempo. Revise el acceso saliente del servidor de Corvus (cortafuegos, proxy) y el estado del destino.",
   hintNetTls: "No se pudo verificar el certificado TLS del destino. Revise la dirección y use un certificado de una CA pública.",
   hintNetBlocked: "Por seguridad, Corvus no se conecta a esta dirección (loopback, enlace local o red privada). Use una dirección accesible desde fuera.",
