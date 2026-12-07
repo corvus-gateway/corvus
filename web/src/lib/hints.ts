@@ -27,6 +27,8 @@ export const HINTS: Record<string, { key: Key; anchor: string }> = {
   "net.mysql_auth": { key: "hintNetMysqlAuth", anchor: "outbound-errors" },
   "net.mysql_db": { key: "hintNetMysqlDb", anchor: "outbound-errors" },
   "net.oidc_issuer": { key: "hintNetOidcIssuer", anchor: "outbound-errors" },
+  "net.too_many_requests": { key: "hintNetTooManyRequests", anchor: "outbound-errors" },
+  "net.server_error": { key: "hintNetServerError", anchor: "outbound-errors" },
 };
 
 /** Troubleshooting guide URL for a hint code (null when the code is unknown). */

@@ -82,7 +82,7 @@ export default function Waitrooms() {
                       <Badge tone={w.fail_mode === "open" ? "neutral" : "danger"}>{w.fail_mode === "open" ? "fail-open" : "fail-closed"}</Badge>
                     </div>
                   </div>
-                  <RowMenu items={[
+                  <RowMenu label={t("actionsFor", { name: w.name })} items={[
                     { label: t("edit"), icon: Pencil, onSelect: () => open(w) },
                     { label: t("previewWaitPage"), icon: Eye, onSelect: () => preview(w) },
                     { label: t("turnOn"), icon: Power, hidden: w.enabled, onSelect: () => setEnabled(w, true) },

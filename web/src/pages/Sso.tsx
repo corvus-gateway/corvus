@@ -64,7 +64,7 @@ export default function SsoPage() {
     const r = await test.run(() => api.post<{ ok: boolean; discovery: Discovery }>("/api/settings/sso/test", { issuer: f.issuer.trim() }), { deployed: false, success: t("ssoDiscoveryOk"), silentError: true });
     if (r) setDisc(r.discovery);
   };
-  const copyRedirect = async () => { if (res.data && await copyText(res.data.redirect_uri)) toast.success(t("copied")); };
+  const copyRedirect = async () => { if (!res.data) return; if (await copyText(res.data.redirect_uri)) toast.success(t("copied")); else toast.error(t("copyFailed")); };
   const err = (k: string) => fieldErr(save.error, k);
   const testErr = fieldErr(test.error, "issuer");
 
