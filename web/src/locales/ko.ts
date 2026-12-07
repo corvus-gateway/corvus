@@ -124,7 +124,7 @@ export const ko = {
   refresh: "입장권 재확인 주기", refreshHint: "최대 {n}초 (무활동 만료의 절반 이하)", refreshTooHigh: "무활동 만료의 절반 이하여야 합니다.",
   grantTTL: "입장 차례 유효 시간", grantTTLHint: "차례가 된 사용자가 이 시간 안에 입장해야 합니다.",
   queueTTL: "대기 이탈 판정", queueTTLHint: "대기 중 이 시간 동안 응답이 없으면 대기열에서 제외합니다.",
-  secFailure: "장애 대응", failMode: "캐시 DB 장애 시", failOpenShort: "모두 통과", failClosedShort: "접속 차단", failOpenBadge: "fail-open", failClosedBadge: "fail-closed",
+  secFailure: "장애 대응", failMode: "캐시 DB 장애 시", failOpenShort: "모두 통과", failClosedShort: "접속 차단", failOpenBadge: "장애 시 통과", failClosedBadge: "장애 시 차단",
   failOpenDesc: "fail-open: 캐시 DB에 연결할 수 없으면 접속 대기열을 건너뛰고 모든 요청을 통과시킵니다. 서비스 가용성을 우선합니다.",
   failClosedDesc: "fail-closed: 캐시 DB에 연결할 수 없으면 신규 접속을 차단합니다. 정원 초과 방지를 우선하지만 장애 시 서비스가 막힐 수 있습니다.",
   secAbuse: "남용 방지", secAbuseDesc: "봇이 대기열을 채우거나 입장권을 돌려 쓰는 것을 막습니다.",
@@ -167,7 +167,7 @@ export const ko = {
   http01Desc: "80 포트로 들어오는 검증 요청에 응답합니다. 도메인이 이 서버를 가리키고 있어야 합니다.",
   dns01Title: "DNS-01", dns01Desc: "DNS 업체(Cloudflare, DigitalOcean, Hetzner 등)에 TXT 레코드를 만듭니다. 와일드카드 인증서나 외부에서 접속할 수 없는 서버에 적합합니다.",
   wildcardNeedsDns: "와일드카드 도메인은 DNS-01로만 발급할 수 있습니다.", cfApiToken: "Cloudflare API 토큰", cfApiTokenHint: "Zone:DNS:Edit 권한이 필요합니다. 인증서 갱신에 사용되며 외부로 표시되지 않습니다.",
-  acmeStaging: "테스트 환경(staging) 사용", acmeStagingDesc: "발급 한도에 영향을 주지 않는 테스트용입니다. 발급된 인증서는 브라우저에서 신뢰되지 않습니다.", acmeEnvStaging: "staging", acmeEnvProduction: "production",
+  acmeStaging: "테스트 환경(staging) 사용", acmeStagingDesc: "발급 한도에 영향을 주지 않는 테스트용입니다. 발급된 인증서는 브라우저에서 신뢰되지 않습니다.", acmeEnvStaging: "테스트", acmeEnvProduction: "운영",
   acmeReviewDesc: "입력한 내용으로 발급을 시작합니다.", acmeAsyncNote: "발급은 비동기로 진행됩니다. 목록에서 '발급 중' 상태가 '정상'으로 바뀔 때까지 몇 분 걸릴 수 있습니다.",
   http01Precheck: "발급 전 확인: 도메인 DNS가 이 서버를 가리키고, 80 포트가 외부에서 열려 있어야 합니다.", issueNow: "발급 시작", acmeStarted: "인증서 발급을 시작했습니다",
   // network
