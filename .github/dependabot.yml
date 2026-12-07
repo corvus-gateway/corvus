@@ -21,6 +21,12 @@ updates:
     groups:
       a11y:
         patterns: ["*"]
+  - package-ecosystem: npm          # console e2e checks (CI only)
+    directory: /web/e2e
+    schedule: { interval: weekly }
+    groups:
+      e2e:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /deploy
     schedule: { interval: weekly }
