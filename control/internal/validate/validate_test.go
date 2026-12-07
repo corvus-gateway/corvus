@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 
 	"corvus/control/internal/store"
@@ -67,57 +66,69 @@ func TestHostDomains(t *testing.T) {
 }
 
 func TestSchemePortPathHints(t *testing.T) {
+	const (
+		domain = "enter only the domain name"
+		host   = "enter only the host name or IPv4 address"
+	)
 	cert := int64(1)
-	for _, tc := range []struct {
-		value, field, code, hint string
-	}{
-		{"http://10.0.0.5", "forward_host", "invalid", "without http:// or https://"},
-		{"app:8080", "forward_host", "invalid", "without a port"},
-		{"app/x", "forward_host", "invalid", "without a path"},
-		{"::1", "forward_host", "ipv6_unsupported", ""},
+	// Proxy host forward hosts (and its backends and locations) have scheme and port fields.
+	for _, tc := range []struct{ value, code, msg string }{
+		{"http://10.0.0.5", "invalid", `invalid upstream host "http://10.0.0.5": ` + host + ", without http:// or https:// (choose the scheme separately)"},
+		{"app:8080", "invalid", `invalid upstream host "app:8080": ` + host + ", without a port (set the port separately)"},
+		{"app/x", "invalid", `invalid upstream host "app/x": ` + host + ", without a path"},
+		{"::1", "ipv6_unsupported", "IPv6 upstreams are not supported yet"},
 	} {
-		var errs Errors
-		forwardHost(&errs, "forward_host", tc.value)
-		checkHint(t, "forward host "+tc.value, errs, "forward_host", tc.code, tc.hint)
+		h := validHost()
+		h.ForwardHost = tc.value
+		checkHint(t, "proxy host "+tc.value, validateErrs(t, ProxyHost(&h)), "forward_host", tc.code, tc.msg)
 
-		st := store.Stream{IncomingPort: 5432, TCP: true, ForwardHost: tc.value, ForwardPort: 5432, CertificateID: &cert}
-		checkHint(t, "stream "+tc.value, streamErrs(t, &st), "forward_host", tc.code, tc.hint)
+		h = validHost()
+		h.ExtraTargets = []store.Target{{ForwardHost: tc.value, ForwardPort: 8081}}
+		checkHint(t, "backend "+tc.value, validateErrs(t, ProxyHost(&h)), "extra_targets[0].forward_host", tc.code, tc.msg)
+
+		h = validHost()
+		h.Locations = []store.Location{{Path: "/api", ForwardHost: tc.value, ForwardPort: 8081}}
+		checkHint(t, "location "+tc.value, validateErrs(t, ProxyHost(&h)), "locations[0].forward_host", tc.code, tc.msg)
 	}
-	for _, tc := range []struct {
-		value, code, hint string
-	}{
-		{"https://example.com", "invalid_domain", "without http:// or https://"},
-		{"example.com:8443", "invalid_domain", "without a port"},
-		{"example.com/x", "invalid_domain", "without a path"},
-		{"exa mple.com", "invalid_domain", ""},
+	// Stream forward hosts have a port field but no scheme field.
+	for _, tc := range []struct{ value, code, msg string }{
+		{"http://10.0.0.5", "invalid", `invalid upstream host "http://10.0.0.5": ` + host + ", without http:// or https://"},
+		{"app:8080", "invalid", `invalid upstream host "app:8080": ` + host + ", without a port (set the port separately)"},
+		{"app/x", "invalid", `invalid upstream host "app/x": ` + host + ", without a path"},
+		{"::1", "ipv6_unsupported", "IPv6 upstreams are not supported yet"},
 	} {
-		var errs Errors
-		hostDomains(&errs, []string{tc.value})
-		checkHint(t, "domain "+tc.value, errs, "domains", tc.code, tc.hint)
+		st := store.Stream{IncomingPort: 5432, TCP: true, ForwardHost: tc.value, ForwardPort: 5432, CertificateID: &cert}
+		checkHint(t, "stream "+tc.value, validateErrs(t, Stream(&st)), "forward_host", tc.code, tc.msg)
+	}
+	// Proxy and redirection host domains have neither.
+	for _, tc := range []struct{ value, msg string }{
+		{"https://example.com", `invalid domain name "https://example.com": ` + domain + ", without http:// or https://"},
+		{"example.com:8443", `invalid domain name "example.com:8443": ` + domain + ", without a port"},
+		{"example.com/x", `invalid domain name "example.com/x": ` + domain + ", without a path"},
+		{"exa mple.com", `invalid domain name "exa mple.com"`},
+	} {
+		h := validHost()
+		h.Domains = []string{tc.value}
+		checkHint(t, "proxy domain "+tc.value, validateErrs(t, ProxyHost(&h)), "domains", "invalid_domain", tc.msg)
+
+		r := store.RedirectionHost{Domains: []string{tc.value}, ForwardDomain: "example.org", HTTPCode: 301}
+		checkHint(t, "redirection domain "+tc.value, validateErrs(t, RedirectionHost(&r)), "domains", "invalid_domain", tc.msg)
 	}
 }
 
-func streamErrs(t *testing.T, st *store.Stream) Errors {
+func validateErrs(t *testing.T, err error) Errors {
 	t.Helper()
 	var errs Errors
-	if err := Stream(st); err != nil && !errors.As(err, &errs) {
+	if err != nil && !errors.As(err, &errs) {
 		t.Fatalf("unexpected error type: %v", err)
 	}
 	return errs
 }
 
-func checkHint(t *testing.T, name string, errs Errors, field, code, hint string) {
+func checkHint(t *testing.T, name string, errs Errors, field, code, msg string) {
 	t.Helper()
-	if len(errs) != 1 || errs[0].Field != field || errs[0].Code != code {
-		t.Errorf("%s: errors %+v, want one %s %s", name, errs, field, code)
-		return
-	}
-	if msg := errs[0].Message; hint == "" {
-		if strings.Contains(msg, "without") {
-			t.Errorf("%s: generic message expected, got %q", name, msg)
-		}
-	} else if !strings.Contains(msg, hint) {
-		t.Errorf("%s: message %q does not contain %q", name, msg, hint)
+	if len(errs) != 1 || errs[0].Field != field || errs[0].Code != code || errs[0].Message != msg {
+		t.Errorf("%s: errors %+v, want one %s %s %q", name, errs, field, code, msg)
 	}
 }
 

@@ -15,7 +15,7 @@ func Stream(st *store.Stream) error {
 	if !st.TCP && !st.UDP {
 		errs.add("tcp_forwarding", "required", "choose TCP, UDP or both")
 	}
-	st.ForwardHost = forwardHost(&errs, "forward_host", st.ForwardHost)
+	st.ForwardHost = forwardHost(&errs, "forward_host", st.ForwardHost, false)
 	if st.ForwardPort < 1 || st.ForwardPort > 65535 {
 		errs.add("forward_port", "invalid", "port must be 1-65535")
 	}
