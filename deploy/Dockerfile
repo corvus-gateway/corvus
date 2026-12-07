@@ -16,7 +16,7 @@
 # The Go program is built with CGO_ENABLED=0, so the C variables do not apply to it; the web
 # stage produces JavaScript and CSS only and has no compiler or linker flags to honour.
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS openresty
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS openresty
 ARG CC=""
 ARG CFLAGS=""
 ARG CPPFLAGS=""
@@ -52,7 +52,7 @@ COPY --from=openresty /usr/local/openresty /openresty
 COPY --from=web /out/dist /web
 COPY --from=control /out/corvus-control /corvus-control
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # Latest Alpine security updates + minimal runtime (OpenSSL/PCRE2/zlib are linked statically).
 # apk's log has the time of every transaction; it is removed so the layer does not depend on
 # when it was built. The installed versions stay in the package database (/lib/apk/db).
