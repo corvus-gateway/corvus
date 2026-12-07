@@ -34,7 +34,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   // common
   save: "保存", cancel: "取消", delete: "删除", edit: "编辑", close: "关闭", back: "返回", next: "下一步", remove: "移除",
   enabled: "已启用", disabled: "已停用", on: "开启", off: "关闭", actions: "操作", status: "状态", name: "名称", message: "消息",
-  search: "搜索", clear: "清除", copy: "复制", copied: "已复制到剪贴板", copyAll: "全部复制", download: "下载",
+  search: "搜索", clear: "清除", copy: "复制", copied: "已复制到剪贴板", copyFailed: "无法复制到剪贴板", copyAll: "全部复制", download: "下载",
   upload: "上传", select: "选择", selectAll: "全选", selectNone: "取消选择", details: "详情", when: "时间", who: "操作人",
   action: "操作", target: "对象", host: "主机", request: "请求", size: "大小", rows: "行数", category: "类别",
   allCategories: "全部类别", nItems: "{n} 项", lastN: "最近 {n} 条", unavailable: "不可用", range: "时间范围", ranges: "网段",
@@ -132,8 +132,8 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "所有访客将无需排队直接通过。突发流量可能对上游造成严重冲击。", deleteRoomTitle: "删除访问排队",
   // rate limits
   rateLimitsDesc: "限制每个 IP 的每秒请求数和并发连接数，防止上游被滥用。",
-  addRateLimit: "添加策略", editRateLimit: "编辑策略", rateLimitSheetDesc: "设置阈值、响应状态码和豁免网段。",
-  noRateLimits: "暂无速率限制策略", noRateLimitsDesc: "创建策略并关联到代理主机。建议先使用观察模式评估影响。",
+  addRateLimit: "添加策略", editRateLimit: "编辑策略", viewRateLimit: "查看策略", rateLimitSheetDesc: "设置阈值、响应状态码和豁免网段。",
+  noRateLimits: "暂无速率限制策略", searchRateLimits: "搜索策略名称", noRateLimitsDesc: "创建策略并关联到代理主机。建议先使用观察模式评估影响。",
   rpsLimit: "每秒请求数", burst: "突发", maxConn: "连接数", mode: "模式", dryRunBadge: "观察", enforcing: "强制 · {code}", exemptN: "{n} 个豁免网段",
   deleteRateLimitTitle: "删除策略",
   secThreshold: "阈值", secThresholdDesc: "单个 IP 不能超过的限制。", rpsHint: "每个 IP 允许的平均速率", burstHint: "短时突增时额外允许的请求数",
@@ -153,7 +153,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   addUser: "添加用户", basicAuthWarn: "选择“所有规则”且没有允许的 IP 时，任何人都无法访问。",
   // certificates
   certsDesc: "上传 TLS 证书，或通过 Let's Encrypt（ACME）签发并自动续期。", uploadCert: "上传证书", issueAcme: "通过 ACME 签发",
-  noCerts: "暂无证书", noCertsDesc: "上传证书，或从 Let's Encrypt 获取免费证书。", expires: "过期时间", autoRenew: "自动续期",
+  noCerts: "暂无证书", searchCerts: "搜索名称或域名", noCertsDesc: "上传证书，或从 Let's Encrypt 获取免费证书。", expires: "过期时间", autoRenew: "自动续期",
   selfSigned: "自签名", custom: "已上传", certValid: "有效", certPending: "签发中", certError: "错误", expiringSoon: "即将过期",
   renewNow: "立即续期", renewStarted: "已开始续期", certDeleted: "证书已删除", certUploaded: "证书已上传",
   deleteCertTitle: "删除证书", deleteCertDesc: "正在使用的证书无法删除。", uploadCertDesc: "粘贴 PEM 格式证书（含证书链）及其私钥。",
@@ -235,7 +235,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   sendResolved: "发送恢复通知", sendResolvedDesc: "问题解除时发送消息。", alertLang: "告警语言", publicUrl: "控制台 URL", publicUrlHint: "用于消息中的链接，例如 https://corvus.example.com:9443",
   unitMin: "分钟", unitCount: "次", unitPeopleShort: "人", unitDays: "天", unitTimes: "倍", severity: "级别", windowMin: "统计窗口", minRequests: "最少请求数", minRps: "最低 RPS", threshold: "阈值",
   noParams: "无其他设置", rulesUnavailable: "无法加载规则列表",
-  history: "告警历史", noHistory: "暂无告警历史", noHistoryDesc: "匹配检测规则的事件将记录在此处。",
+  history: "告警历史", historySearch: "搜索标题、主机、IP 或规则", noHistory: "暂无告警历史", noHistoryDesc: "匹配检测规则的事件将记录在此处。",
   stFiring: "告警中", stResolved: "已恢复", stTest: "测试", activeNow: "当前告警", activeNowN: "{n} 条活动告警", alViewLogs: "查看请求", alBanIp: "封禁 24 小时", alBanned: "已封禁 {ip} 24 小时", alBanConfirm: "封禁 {ip} 24 小时?", alBanConfirmDesc: "来自该地址的所有请求将在所有主机上被拦截,使用同一共享地址(办公室、移动网络)的用户也会被拦截。可在 IP 封禁中解除。", alViewTraffic: "查看流量", alOpen: "打开", noActive: "当前无告警", since: "自 {t} 起",
   delivery: "发送状态", noDelivery: "无接收方", showMessage: "查看消息",
   rule_error_rate: "5xx 错误率", ruled_error_rate: "主机的 5xx 比例超过阈值时告警。",
