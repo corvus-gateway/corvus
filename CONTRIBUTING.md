@@ -143,7 +143,7 @@ See also [GOVERNANCE.md](GOVERNANCE.md), [ROADMAP.md](ROADMAP.md),
 
 ## Development setup
 
-Requirements: Go (version from `go.mod`), Node.js 22.18 or later (the console tests import `.ts` modules directly), Docker.
+Requirements: Go (version from `go.mod`), Node.js 22.18 or later (the console tests import `.ts` modules directly), Docker. `web/.nvmrc` names the Node version, so running `nvm use` (or `fnm use`) in `web/` picks it.
 
 ```bash
 npm --prefix web ci && npm --prefix web run build      # admin UI → embedded into the Go binary

@@ -65,7 +65,8 @@ More detail, including how a configuration change is applied step by step, is in
 
 ## Local development
 
-Requirements: Go (version from `go.mod`), Node.js 22.18 or later (the console tests import `.ts` modules directly), and Docker for the full image. The commands
+Requirements: Go (version from `go.mod`), Node.js 22.18 or later (the console tests import `.ts` modules directly), and Docker for the full image.
+`web/.nvmrc` names the Node version, so running `nvm use` (or `fnm use`) in `web/` picks it. The commands
 below are the ones CI runs, so if they pass locally, the checks will most likely pass too.
 
 ### Console and control plane
