@@ -136,7 +136,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   addRateLimit: "Añadir política", editRateLimit: "Editar política", viewRateLimit: "Ver política", rateLimitSheetDesc: "Defina los umbrales, el estado de respuesta y los rangos exentos.",
   noRateLimits: "No hay políticas de límite de tasa", searchRateLimits: "Buscar nombre de política", noRateLimitsDesc: "Cree una política y asóciela a un host proxy. Empiece en modo observación para ver primero el impacto.",
   rpsLimit: "Solicitudes / s", burst: "Ráfaga", maxConn: "Conexiones", mode: "Modo", dryRunBadge: "Observación", enforcing: "Aplicar · {code}", exemptN: "{n} rangos exentos",
-  deleteRateLimitTitle: "Eliminar política", inUseWarn: "La usan {n} host(s). Al eliminarla, puede desvincularse de esos hosts o rechazarse la operación.",
+  deleteRateLimitTitle: "Eliminar política",
   secThreshold: "Umbrales", secThresholdDesc: "Límites que una sola IP no puede superar.", rpsHint: "Tasa media permitida por IP", burstHint: "Solicitudes adicionales permitidas en un pico breve",
   maxConnPerIp: "Conexiones simultáneas por IP", maxConnHint: "0 desactiva el límite.", statusCode: "Estado al limitar", statusCodeHint: "Normalmente 429",
   secMode: "Comportamiento", dryRun: "Modo observación (solo registrar, sin bloquear)", dryRunDesc: "No se bloquea nada; los bloqueos que se habrían producido se registran en la supervisión del tráfico.",

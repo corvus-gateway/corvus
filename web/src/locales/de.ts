@@ -136,7 +136,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   addRateLimit: "Richtlinie hinzufügen", editRateLimit: "Richtlinie bearbeiten", viewRateLimit: "Richtlinie ansehen", rateLimitSheetDesc: "Schwellenwerte, Antwortstatus und ausgenommene Bereiche festlegen.",
   noRateLimits: "Keine Ratenbegrenzungsrichtlinien", searchRateLimits: "Richtliniennamen suchen", noRateLimitsDesc: "Erstellen Sie eine Richtlinie und verknüpfen Sie sie mit einem Proxy-Host. Beginnen Sie im Beobachtungsmodus, um die Auswirkungen zuerst zu sehen.",
   rpsLimit: "Anfragen / s", burst: "Burst", maxConn: "Verbindungen", mode: "Modus", dryRunBadge: "Beobachten", enforcing: "Erzwingen · {code}", exemptN: "{n} ausgenommene Bereiche",
-  deleteRateLimitTitle: "Richtlinie löschen", inUseWarn: "Wird von {n} Host(s) verwendet. Beim Löschen wird sie ggf. von diesen Hosts getrennt oder das Löschen wird abgelehnt.",
+  deleteRateLimitTitle: "Richtlinie löschen",
   secThreshold: "Schwellenwerte", secThresholdDesc: "Grenzwerte, die eine einzelne IP nicht überschreiten darf.", rpsHint: "Durchschnittlich erlaubte Rate pro IP", burstHint: "Zusätzlich erlaubte Anfragen bei kurzen Spitzen",
   maxConnPerIp: "Gleichzeitige Verbindungen pro IP", maxConnHint: "0 deaktiviert die Begrenzung.", statusCode: "Status bei Begrenzung", statusCodeHint: "Üblicherweise 429",
   secMode: "Verhalten", dryRun: "Beobachtungsmodus (nur protokollieren, nicht blockieren)", dryRunDesc: "Es wird nichts blockiert; potenzielle Blockierungen werden im Traffic-Monitoring erfasst.",

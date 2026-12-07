@@ -135,7 +135,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   addRateLimit: "添加策略", editRateLimit: "编辑策略", rateLimitSheetDesc: "设置阈值、响应状态码和豁免网段。",
   noRateLimits: "暂无速率限制策略", noRateLimitsDesc: "创建策略并关联到代理主机。建议先使用观察模式评估影响。",
   rpsLimit: "每秒请求数", burst: "突发", maxConn: "连接数", mode: "模式", dryRunBadge: "观察", enforcing: "强制 · {code}", exemptN: "{n} 个豁免网段",
-  deleteRateLimitTitle: "删除策略", inUseWarn: "已被 {n} 个主机使用。删除可能会解除与这些主机的关联，或被拒绝。",
+  deleteRateLimitTitle: "删除策略",
   secThreshold: "阈值", secThresholdDesc: "单个 IP 不能超过的限制。", rpsHint: "每个 IP 允许的平均速率", burstHint: "短时突增时额外允许的请求数",
   maxConnPerIp: "每 IP 并发连接数", maxConnHint: "为 0 时不限制。", statusCode: "限制时的状态码", statusCodeHint: "通常为 429",
   secMode: "行为", dryRun: "观察模式（仅记录，不拦截）", dryRunDesc: "不拦截任何请求；本应拦截的请求会记录在流量监控中。",

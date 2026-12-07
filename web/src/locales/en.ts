@@ -49,6 +49,9 @@ export const en: Record<keyof typeof ko, string> = {
   themeSystem: "System", themeLight: "Light", themeDark: "Dark", expandSidebar: "Expand sidebar", collapseSidebar: "Collapse sidebar",
   saveAndDeploy: "Save & deploy", savedDeployed: "Saved and deployed", deletedDeployed: "Deleted and deployed", versionN: "Version #{n}",
   confirmDelete: "Delete this item? The change is deployed to the gateway immediately.",
+  deleteHostsChecking: "Checking which proxy hosts use this item…",
+  deleteHostsUnavailable: "Could not check which proxy hosts use this item. Close this dialog and try again.",
+  deleteHostsInUse: "Remove this item from these proxy hosts before deleting it: {hosts}.",
   // nav
   navGroupOverview: "Overview", navGroupTraffic: "Traffic", navGroupSecurity: "Security", navGroupSystem: "System",
   navDashboard: "Dashboard", navHosts: "Proxy hosts", navRooms: "Access queues", navTraffic: "Traffic monitor", navRateLimits: "Rate limits",
@@ -137,7 +140,7 @@ export const en: Record<keyof typeof ko, string> = {
   addRateLimit: "Add policy", editRateLimit: "Edit policy", viewRateLimit: "View policy", viewStream: "View stream", viewRedirect: "View redirection", rateLimitSheetDesc: "Set the thresholds, the response status and exempt ranges.",
   noRateLimits: "No rate limit policies", searchRateLimits: "Search policy name", noRateLimitsDesc: "Create a policy and attach it to a proxy host. Start in observe mode to see the impact first.",
   rpsLimit: "Requests / s", burst: "Burst", maxConn: "Connections", mode: "Mode", dryRunBadge: "Observe", enforcing: "Enforce · {code}", exemptN: "{n} exempt ranges",
-  deleteRateLimitTitle: "Delete policy", inUseWarn: "Used by {n} host(s). Deleting may detach it from those hosts or be refused.",
+  deleteRateLimitTitle: "Delete policy",
   secThreshold: "Thresholds", secThresholdDesc: "Limits a single IP cannot exceed.", rpsHint: "Average allowed rate per IP", burstHint: "Extra requests allowed in a short spike",
   maxConnPerIp: "Concurrent connections per IP", maxConnHint: "0 disables the limit.", statusCode: "Status when limited", statusCodeHint: "Sent to clients that exceed the limit. 429 is the usual choice.",
   secMode: "Behavior", dryRun: "Observe mode (log only, don't block)", dryRunDesc: "Nothing is blocked; would-be blocks are recorded in traffic monitoring.",

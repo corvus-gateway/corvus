@@ -47,6 +47,9 @@ export const ko = {
   themeSystem: "시스템 설정", themeLight: "라이트", themeDark: "다크", expandSidebar: "사이드바 펼치기", collapseSidebar: "사이드바 접기",
   saveAndDeploy: "저장 및 배포", savedDeployed: "저장 및 배포 완료", deletedDeployed: "삭제 및 배포 완료", versionN: "버전 #{n}",
   confirmDelete: "정말 삭제할까요? 변경 사항은 즉시 게이트웨이에 배포됩니다.",
+  deleteHostsChecking: "이 항목을 사용하는 프록시 호스트를 확인하는 중입니다…",
+  deleteHostsUnavailable: "이 항목을 사용하는 프록시 호스트를 확인하지 못했습니다. 이 창을 닫고 다시 시도하세요.",
+  deleteHostsInUse: "삭제하려면 다음 프록시 호스트에서 이 항목을 먼저 해제하세요: {hosts}.",
   // nav
   navGroupOverview: "개요", navGroupTraffic: "트래픽", navGroupSecurity: "보안", navGroupSystem: "시스템",
   navDashboard: "대시보드", navHosts: "프록시 호스트", navRooms: "접속 대기열", navTraffic: "트래픽 관제", navRateLimits: "Rate Limit 정책",
@@ -135,7 +138,7 @@ export const ko = {
   addRateLimit: "정책 추가", editRateLimit: "정책 편집", viewRateLimit: "정책 보기", viewStream: "스트림 보기", viewRedirect: "리디렉션 보기", rateLimitSheetDesc: "임계값을 넘는 요청에 반환할 상태 코드와 예외 대역을 설정합니다.",
   noRateLimits: "Rate Limit 정책이 없습니다", searchRateLimits: "정책 이름 검색", noRateLimitsDesc: "정책을 만든 뒤 프록시 호스트에 연결하세요. 처음에는 관찰 모드로 영향을 확인할 수 있습니다.",
   rpsLimit: "초당 요청 수", burst: "버스트", maxConn: "동시 연결", mode: "모드", dryRunBadge: "관찰 모드", enforcing: "차단 · {code}", exemptN: "예외 대역 {n}건",
-  deleteRateLimitTitle: "정책 삭제", inUseWarn: "{n}개 호스트가 사용 중입니다. 삭제하면 해당 호스트에서 정책이 해제되거나 삭제가 거부될 수 있습니다.",
+  deleteRateLimitTitle: "정책 삭제",
   secThreshold: "임계값", secThresholdDesc: "IP 하나가 넘을 수 없는 한도입니다.", rpsHint: "IP당 평균 허용 속도", burstHint: "순간적으로 허용하는 추가 요청 수",
   maxConnPerIp: "IP당 동시 연결", maxConnHint: "0이면 사용하지 않습니다.", statusCode: "차단 시 상태 코드", statusCodeHint: "보통 429",
   secMode: "동작", dryRun: "관찰 모드 (차단하지 않고 기록만)", dryRunDesc: "실제로 막지 않고, 막혔을 요청만 트래픽 관제에 기록합니다.",

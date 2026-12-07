@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { Eye, Gauge, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, type RateLimit } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, NumberInput, SearchInput, Select, Switch, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
+import { RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { SortTh } from "../components/hosts";
@@ -131,9 +132,7 @@ export default function RateLimits() {
         </>)}
       </Sheet>
 
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("deleteRateLimitTitle")} description={deleting?.hosts ? t("inUseWarn", { n: deleting.hosts }) : t("confirmDelete")} confirmLabel={t("delete")} onConfirm={remove}>
-        {deleting && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{deleting.name}</div>}
-      </ConfirmDialog>
+      {deleting && <ProxyHostDeleteDialog record={deleting} reference="rate_limit_id" title={t("deleteRateLimitTitle")} onClose={() => setDeleting(null)} onConfirm={remove} />}
     </>
   );
 }

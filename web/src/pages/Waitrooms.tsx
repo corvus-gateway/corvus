@@ -3,6 +3,7 @@ import { Eye, Globe, Pencil, Plus, Power, PowerOff, Trash2, Users } from "lucide
 import { api, type ProxyHost, type Waitroom } from "../api";
 import { RadialGauge } from "../components/charts";
 import { ErrorBox, PageHeader, useSubmit } from "../components/common";
+import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, Skeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, Segmented, SwitchRow, fieldErr } from "../components/ui/form";
@@ -172,9 +173,7 @@ export default function Waitrooms() {
         confirmLabel={t("emergencyOff")} onConfirm={async () => { if (releasing) await setEnabled(releasing, false); }}>
         {releasing && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs">{releasing.name}</div>}
       </ConfirmDialog>
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("deleteRoomTitle")} description={t("confirmDelete")} confirmLabel={t("delete")} onConfirm={remove}>
-        {deleting && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs">{deleting.name}</div>}
-      </ConfirmDialog>
+      {deleting && <ProxyHostDeleteDialog record={deleting} reference="waitroom_id" title={t("deleteRoomTitle")} onClose={() => setDeleting(null)} onConfirm={remove} />}
     </>
   );
 }

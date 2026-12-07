@@ -135,13 +135,14 @@ export function Modal({ open, onOpenChange, title, description, children, footer
   );
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, danger = true, children }: {
-  open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode; confirmLabel: string; cancelLabel?: string;
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, confirmDisabled = false, onConfirm, danger = true, children }: {
+  open: boolean; onOpenChange: (o: boolean) => void; title: ReactNode; description?: ReactNode; confirmLabel: string; cancelLabel?: string; confirmDisabled?: boolean;
   onConfirm: () => void | Promise<void>; danger?: boolean; children?: ReactNode;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const run = async () => {
+    if (confirmDisabled) return;
     setBusy(true);
     try { await onConfirm(); onOpenChange(false); } finally { setBusy(false); }
   };
@@ -151,7 +152,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
     description={description}
     footer={<>
       <Button onClick={() => onOpenChange(false)} disabled={busy}>{cancelLabel ?? t("cancel")}</Button>
-      <Button variant={danger ? "danger" : "primary"} loading={busy} onClick={run}>{confirmLabel}</Button>
+      <Button variant={danger ? "danger" : "primary"} loading={busy} disabled={confirmDisabled} onClick={run}>{confirmLabel}</Button>
     </>}>
       {children}
     </Modal>
