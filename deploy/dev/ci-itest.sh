@@ -14,9 +14,12 @@ export CORVUS_IMAGE=${CORVUS_IMAGE:-corvus/gateway:dev}
 P=${COMPOSE_PROJECT:-itestci}
 export CORVUS_HOST=${CORVUS_HOST:-localhost}
 A=https://$CORVUS_HOST:9443
-T=$(mktemp -d)
 dc() { docker compose -p "$P" "$@"; }
-logs() { docker logs "$(dc ps -q corvus)" 2>&1 | grep -v setup_token | tail -${1:-60}; }
+logs() {
+  local id; id=$(dc ps -q corvus)
+  [ -n "$id" ] || return 0   # no container: nothing to show
+  docker logs "$id" 2>&1 | grep -v setup_token | tail -${1:-60}
+}
 # Where the throwaway admin credentials are kept when KEEP_STACK=1, so the
 # kept console can still be signed in to (repo-relative: deploy/dev/itest-admin.txt).
 ADMIN_KEEP=itest-admin.txt
@@ -35,6 +38,22 @@ finish() {
   rm -rf "$T"
 }
 die() { echo "ci-itest: $*"; logs; exit 1; }
+
+# Check the requirements before anything is started (before the trap, so a stack left
+# running by an earlier KEEP_STACK=1 run is not torn down by a failed check).
+for t in curl python3 openssl; do
+  command -v "$t" >/dev/null 2>&1 || { echo "ci-itest: $t is not installed"; exit 1; }
+done
+docker compose version >/dev/null 2>&1 || { echo "ci-itest: docker compose v2 is not available"; exit 1; }
+docker info >/dev/null 2>&1 || { echo "ci-itest: the docker daemon is not running or not reachable"; exit 1; }
+docker image inspect "$CORVUS_IMAGE" >/dev/null 2>&1 || {
+  echo "ci-itest: image $CORVUS_IMAGE not found: build it from the repository root with"
+  echo "  docker build -f deploy/Dockerfile -t corvus/gateway:ci ."
+  echo "and run CORVUS_IMAGE=corvus/gateway:ci deploy/dev/ci-itest.sh"
+  exit 1
+}
+# Created after the checks, so no early exit above leaves a temp directory behind.
+T=$(mktemp -d)
 trap finish EXIT
 
 [ -s pebble-ca.pem ] && [ -s import/npm/data/database.sqlite ] && [ -s fixtures/www/blocklist-in.txt ] && grep -q 'location /probe' fixtures/nginx.conf || sh setup-fixtures.sh || die "fixtures"
