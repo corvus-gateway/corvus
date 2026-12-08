@@ -5,7 +5,7 @@ export const koAlerts = {
   noChannels: "알림 채널이 없습니다", noChannelsDesc: "채널을 추가하면 탐지 규칙에 해당하는 이벤트를 바로 받아볼 수 있습니다.",
   chKind: "종류", chKindPick: "채널 종류", minSeverity: "최소 등급", sevInfo: "정보", sevWarning: "경고", sevCritical: "심각",
   allRules: "모든 규칙", nRules: "규칙 {n}개", chEvents: "받을 규칙", chEventsDesc: "선택하지 않으면 모든 규칙의 알림을 받습니다.",
-  testSend: "테스트 전송", testOk: "테스트 메시지를 보냈습니다", testFail: "테스트 전송 실패", deleteChannelTitle: "채널 삭제",
+  testSend: "테스트 전송", testOk: "테스트 메시지를 보냈습니다", testFail: "테스트 전송 실패", deleteChannelTitle: "채널 삭제", channelDeletedToast: "채널을 삭제했습니다",
   secretKeep: "변경하지 않으려면 비워 두세요", chCreated: "채널을 추가했습니다", chCreatedTest: "채널을 추가했습니다. 테스트 메시지를 보내 연결을 확인해 보세요.",
   fUrl: "Webhook URL", fUsername: "표시 이름 (선택)", fChannel: "채널 (선택)", fBotToken: "봇 토큰", fChatId: "chat_id", fSecret: "서명 비밀키 (선택)", clearSecret: "서명 비밀키 삭제",
   hintSlack: "Slack 앱 → Incoming Webhooks 활성화 → 채널 선택 후 Webhook URL 복사",

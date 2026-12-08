@@ -7,7 +7,7 @@ export const enAlerts: Record<keyof typeof koAlerts, string> = {
   noChannels: "No alert channels", noChannelsDesc: "Add a channel to start receiving events matched by the detection rules.",
   chKind: "Type", chKindPick: "Channel type", minSeverity: "Minimum severity", sevInfo: "Info", sevWarning: "Warning", sevCritical: "Critical",
   allRules: "All rules", nRules: "{n} rules", chEvents: "Rules to receive", chEventsDesc: "Leave empty to receive alerts from every rule.",
-  testSend: "Send test", testOk: "Test message sent", testFail: "Test delivery failed", deleteChannelTitle: "Delete channel",
+  testSend: "Send test", testOk: "Test message sent", testFail: "Test delivery failed", deleteChannelTitle: "Delete channel", channelDeletedToast: "Channel deleted",
   secretKeep: "Leave blank to keep the current value", chCreated: "Channel added", chCreatedTest: "Channel added. Send a test message to verify the connection.",
   fUrl: "Webhook URL", fUsername: "Display name (optional)", fChannel: "Channel (optional)", fBotToken: "Bot token", fChatId: "chat_id", fSecret: "Signing secret (optional)", clearSecret: "Remove the signing secret",
   hintSlack: "Slack app → enable Incoming Webhooks → pick a channel and copy the Webhook URL",

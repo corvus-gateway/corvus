@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Activity, AlertTriangle, Ban, Bell, BellRing, Check, ChevronDown, FlaskConical, Hash, MessageSquare, MessagesSquare, Pencil, Plus, Save, Send, Trash2, Search, Users, Webhook, X, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -98,7 +98,7 @@ function ActiveStrip({ items }: { items: AlertActive[] | null }) {
               <span className="ml-auto flex flex-wrap gap-1.5">
                 {IP_RULES.has(a.rule) && <>
                   <Link to={`/traffic?tab=logs&range=1h&q=${encodeURIComponent(a.key)}`} className={buttonClass("ghost", "sm")}><Search className="h-3.5 w-3.5" aria-hidden />{t("alViewLogs")}</Link>
-                  {can && <Button size="sm" variant="danger" loading={ban.busy} onClick={() => setBanning(a)}><Ban className="h-3.5 w-3.5" />{t("alBanIp")}</Button>}
+                  {can && <Button size="sm" variant="danger" onClick={() => setBanning(a)}><Ban className="h-3.5 w-3.5" />{t("alBanIp")}</Button>}
                 </>}
                 {HOST_RULES.has(a.rule) && <Link to={`/traffic?host=${encodeURIComponent(a.key)}`} className={buttonClass("ghost", "sm")}><Activity className="h-3.5 w-3.5" aria-hidden />{t("alViewTraffic")}</Link>}
                 {PAGE_FOR[a.rule] && <Link to={PAGE_FOR[a.rule]} className={buttonClass("ghost", "sm")}>{t("alOpen")}</Link>}
@@ -128,6 +128,8 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
   const [deleting, setDeleting] = useState<AlertChannel | null>(null);
   const { busy, error, setError, run } = useSubmit();
   const row = useSubmit();
+  const testingRef = useRef(new Set<number>());
+  const [testing, setTesting] = useState<number[]>([]);
 
   const open = (c?: AlertChannel) => { setError(null); setEditing({ id: c?.id ?? null, form: channelForm(c) }); };
   const save = async () => {
@@ -139,11 +141,15 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
     toast.success(t("savedOk"));
   };
   const test = async (c: AlertChannel) => {
+    // the ref blocks a second click before React re-renders; the state shows the spinner
+    if (testingRef.current.has(c.id)) return;
+    testingRef.current.add(c.id); setTesting([...testingRef.current]);
     try {
       const r = await api.post<{ ok: boolean; status_code?: number; error?: string; hint?: string }>(`/api/alerts/channels/${c.id}/test`);
       if (r.ok) toast.success(`${t("testOk")} · ${c.name}`);
       else { const h = hintToast(r.hint); toast.error(`${t("testFail")}: ${r.error || r.status_code || ""}`, { description: h.hint || undefined, duration: h.duration, action: h.action }); }
     } catch (e) { toastError(e, { title: t("testFail") }); }
+    finally { testingRef.current.delete(c.id); setTesting([...testingRef.current]); }
   };
   const toggle = async (c: AlertChannel, enabled: boolean) => {
     const r = await row.run(() => api.put(`/api/alerts/channels/${c.id}`, { name: c.name, kind: c.kind, enabled, min_severity: c.min_severity, events: c.events ?? [] }), { deployed: false });
@@ -151,7 +157,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
   };
   const remove = async () => {
     if (!deleting) return;
-    const r = await row.run(() => api.del(`/api/alerts/channels/${deleting.id}`), { deployed: false });
+    const r = await row.run(() => api.del(`/api/alerts/channels/${deleting.id}`), { deployed: false, success: t("channelDeletedToast") });
     if (r !== undefined) res.reload();
   };
 
@@ -179,7 +185,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
                       </div>
                       <RowMenu label={t("actionsFor", { name: c.name })} items={[
                         { label: t("edit"), icon: Pencil, onSelect: () => open(c) },
-                        { label: t("testSend"), icon: FlaskConical, onSelect: () => test(c) },
+                        { label: t("testSend"), icon: FlaskConical, disabled: testing.includes(c.id), onSelect: () => test(c) },
                         { label: t("delete"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => setDeleting(c) },
                       ]} />
                     </div>
@@ -190,7 +196,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
                     {c.target_hint && <div className="mt-2 truncate font-mono text-xs text-fg-subtle" title={c.target_hint}>{c.target_hint}</div>}
                     <div className="mt-auto flex items-center justify-between pt-4">
                       <Switch checked={c.enabled} onCheckedChange={(v) => toggle(c, v)} label={`${c.name} ${t("enabled")}`} disabled={!can} />
-                      {can && <Button size="sm" onClick={() => test(c)}><FlaskConical className="h-3.5 w-3.5" />{t("testSend")}</Button>}
+                      {can && <Button size="sm" loading={testing.includes(c.id)} onClick={() => test(c)}><FlaskConical className="h-3.5 w-3.5" />{t("testSend")}</Button>}
                     </div>
                   </Card>
                 );
