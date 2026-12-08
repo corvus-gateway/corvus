@@ -5,7 +5,8 @@ import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, SearchInput, SwitchRow, TagInput, Textarea, fieldErr, radioKeys } from "../components/ui/form";
-import { ConfirmDialog, RowMenu, Sheet, SheetCancel, Tip, tipTrigger, useDirty } from "../components/ui/overlay";
+import { CertificateDeleteDialog } from "../components/CertificateDeleteDialog";
+import { RowMenu, Sheet, SheetCancel, Tip, tipTrigger, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useDnsProviders } from "../hooks/useDnsProviders";
@@ -239,9 +240,7 @@ export default function Certificates() {
         </>}
       </Sheet>
 
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("deleteCertTitle")} description={t("deleteCertDesc")} confirmLabel={t("delete")} onConfirm={remove}>
-        {deleting && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{deleting.name}</div>}
-      </ConfirmDialog>
+      {deleting && <CertificateDeleteDialog certificate={deleting} onClose={() => setDeleting(null)} onConfirm={remove} />}
     </>
   );
 }
