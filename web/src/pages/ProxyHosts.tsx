@@ -373,7 +373,7 @@ export default function ProxyHosts() {
                 {useDns ? (
                   <DnsFields providers={providers} value={req.dnsc} onChange={(dnsc) => setReq({ dnsc })} fieldError={(f) => fieldErr(error, `certificate_request.${f}`)} />
                 ) : <p className="text-xs leading-5 text-fg-subtle">{t("httpChallengeHint")}</p>}
-                {fieldErr(error, "certificate_request") && <p role="alert" className="text-xs text-danger">{fieldErr(error, "certificate_request")}</p>}
+                {fieldErr(error, "certificate_request", "certificate_request.domains") && <p role="alert" className="text-xs text-danger">{fieldErr(error, "certificate_request", "certificate_request.domains")}</p>}
                 <p className="text-xs leading-5 text-fg-subtle">{t("autoRenewNote")}</p>
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                   <input type="checkbox" checked={req.agree} onChange={(e) => setReq({ agree: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--brand-solid))]" />{t("agreeTos")}

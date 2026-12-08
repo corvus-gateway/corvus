@@ -167,6 +167,18 @@ func schemePortPathHint(s, what string, schemeField, portField bool) string {
 	return ""
 }
 
+// DomainHint says what to change in a domain that a certificate order refuses, or "" when
+// there is no hint. A name without a dot is not a public domain name.
+func DomainHint(d string) string {
+	if hint := schemePortPathHint(d, "domain name", false, false); hint != "" {
+		return hint
+	}
+	if !strings.Contains(d, ".") {
+		return "Let's Encrypt issues certificates only for public domain names such as app.example.com; for a local name, upload your own certificate instead"
+	}
+	return ""
+}
+
 // forwardHost normalizes and checks an upstream host name or IPv4 address. schemeField
 // says whether the form has a scheme field next to it (proxy hosts do, streams do not).
 func forwardHost(errs *Errors, field, host string, schemeField bool) string {

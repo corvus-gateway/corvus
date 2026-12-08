@@ -63,7 +63,11 @@ func (s *Server) buildACME(ctx context.Context, st *store.Store, domains []strin
 		}
 		seen[d] = true
 		if !validate.Domain(d) || !strings.Contains(d, ".") {
-			add("domains", "invalid_domain", fmt.Sprintf("invalid public domain name %q", d))
+			msg := fmt.Sprintf("invalid public domain name %q", d)
+			if hint := validate.DomainHint(d); hint != "" {
+				msg += ": " + hint
+			}
+			add("domains", "invalid_domain", msg)
 		}
 		wildcard = wildcard || strings.HasPrefix(d, "*.")
 		out = append(out, d)

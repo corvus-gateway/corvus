@@ -535,3 +535,28 @@ func TestZZHACME(t *testing.T) {
 		}
 	}
 }
+
+// TestZZHACMEDomainMessage: a refused domain says what to change, not just that it is invalid.
+func TestZZHACMEDomainMessage(t *testing.T) {
+	t.Parallel()
+	e := newFullEnv(t)
+	e.s.ACME = &startRecorder{}
+	for _, c := range []struct{ domain, want string }{
+		{"intranet", "public domain names such as app.example.com"},
+		{"https://example.com", "without http:// or https://"},
+	} {
+		m := e.must(422, "POST", "/api/certificates/acme", map[string]any{"domains": []string{c.domain}, "email": "ops@example.com"})
+		zzhHasField(t, m, "domains", "invalid_domain")
+		msg := ""
+		l, _ := m["fields"].([]any)
+		for _, f := range l {
+			fm, _ := f.(map[string]any)
+			if fm["field"] == "domains" {
+				msg, _ = fm["message"].(string)
+			}
+		}
+		if !strings.Contains(msg, c.want) {
+			t.Fatalf("domain %q: message %q lacks %q", c.domain, msg, c.want)
+		}
+	}
+}
