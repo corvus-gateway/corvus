@@ -53,8 +53,10 @@ Run `docker compose up -d`. Note that Corvus here publishes only 9443: with the
 tunnel in front, nothing needs to listen on 80 or 443 on the host.
 
 Give `cloudflared` a fixed address on the shared network, or put it on a dedicated
-Docker network of its own: you will need its address in step 3, and an address that
-changes on every restart is easy to get wrong.
+Docker network of its own: you will need its address in step 4, and an address that
+changes on every restart is easy to get wrong. For a fixed address, create the network
+with a subnet (`docker network create --subnet 172.30.0.0/24 proxy`) and set
+`ipv4_address` under the cloudflared service's `networks` entry.
 
 ## 2. Point the tunnel at HTTPS, not HTTP
 
