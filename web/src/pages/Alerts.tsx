@@ -16,6 +16,7 @@ import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { alertTitle } from "../lib/alerts";
+import { alertRulesDirty } from "../lib/alertRules";
 import { filterAlertHistory } from "../lib/alertHistory";
 import { channelBody, channelForm, type ChForm } from "../lib/alertChannels";
 import { useI18n, type Key, type TFn } from "../i18n";
@@ -46,10 +47,20 @@ const PER_IP_RULES = new Set(["attack_source", "scan_suspect"]);
 const ruleName = (t: TFn, id: string) => ((`rule_${id}`) in ruleKeys ? t(`rule_${id}` as Key) : id);
 const ruleKeys: Record<string, true> = Object.fromEntries(RULE_IDS.map((r) => [`rule_${r}`, true]));
 
+type AlertTab = "channels" | "rules" | "history";
+
 export default function Alerts() {
   const { t } = useI18n();
   const tabsId = useId();
-  const [tab, setTab] = useState<"channels" | "rules" | "history">("channels");
+  const [tab, setTab] = useState<AlertTab>("channels");
+  // unsaved edits on the Rules tab; leaving it asks first
+  const [rulesDirty, setRulesDirty] = useState(false);
+  const [leaving, setLeaving] = useState<AlertTab | null>(null);
+  const pickTab = (next: AlertTab) => {
+    if (next === tab) return;
+    if (tab === "rules" && rulesDirty) { setLeaving(next); return; }
+    setTab(next);
+  };
   const active = useResource<AlertActive[]>("/api/alerts/active", { poll: 10000 });
   const channels = useResource<AlertChannel[]>("/api/alerts/channels");
 
@@ -60,13 +71,16 @@ export default function Alerts() {
     <>
       <PageHeader title={t("navAlerts")} description={t("alertsDesc")} />
       <ActiveStrip items={active.data} />
-      <Tabs id={tabsId} label={t("alertViews")} className="mb-4" value={tab} onChange={setTab}
+      <Tabs id={tabsId} label={t("alertViews")} className="mb-4" value={tab} onChange={pickTab}
         tabs={[{ key: "channels", label: t("tabChannels") }, { key: "rules", label: t("tabRules") }, { key: "history", label: t("tabHistory") }]} />
       <TabPanel id={tabsId} tab={tab}>
         {tab === "channels" && <Channels res={channels} />}
-        {tab === "rules" && <Rules />}
+        {tab === "rules" && <Rules onDirtyChange={setRulesDirty} />}
         {tab === "history" && <History />}
       </TabPanel>
+      <ConfirmDialog open={leaving !== null} onOpenChange={(o) => { if (!o) setLeaving(null); }} title={t("discardTitle")} description={t("discardDesc")}
+        confirmLabel={t("discardConfirm")} cancelLabel={t("keepEditing")}
+        onConfirm={() => { if (leaving) { setTab(leaving); setRulesDirty(false); } }} />
     </>
   );
 }
@@ -258,13 +272,18 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
 
 /* ------------------------------------------------------------------- rules */
 
-function Rules() {
+function Rules({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useI18n();
   const { can } = useCan();
   const res = useResource<{ settings: AlertSettings; rules: AlertRuleInfo[] }>("/api/alerts/rules");
   const [s, setS] = useState<AlertSettings | null>(null);
   const { busy, error, run } = useSubmit();
   useEffect(() => { if (res.data) setS(structuredClone(res.data.settings)); }, [res.data]);
+  const dirty = !!s && !!res.data && alertRulesDirty(s, res.data.settings, res.data.rules);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   if (res.loading) return <Skeleton className="h-72 rounded-xl" />;
   if (res.missing) return <Card><ComingSoon icon={Bell} /></Card>;
@@ -344,7 +363,7 @@ function Rules() {
         </ul>
       </Card>
       {can && <div className="sticky bottom-0 -mx-4 flex justify-end border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-        <Button variant="primary" loading={busy} onClick={save}><Save className="h-4 w-4" />{t("rulesSave")}</Button>
+        <Button variant="primary" loading={busy} disabled={!dirty} onClick={save}><Save className="h-4 w-4" />{t("rulesSave")}</Button>
       </div>}
     </fieldset>
   );
