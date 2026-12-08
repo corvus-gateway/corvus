@@ -155,8 +155,11 @@ func ipv6Available() bool {
 }
 
 func envBool(key string, def bool) bool {
-	v, err := strconv.ParseBool(env(key, strconv.FormatBool(def)))
+	raw := env(key, strconv.FormatBool(def))
+	v, err := strconv.ParseBool(raw)
 	if err != nil {
+		slog.Warn("on/off setting is not true/false or 1/0; using the default",
+			"key", key, "value", raw, "default", def, "accepted", "true/false or 1/0")
 		return def
 	}
 	return v

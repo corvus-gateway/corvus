@@ -46,6 +46,8 @@ services:
 | `CORVUS_ACME_DIRECTORY` | Let's Encrypt 대신 쓸 다른 CA의 ACME 디렉터리 URL. 예: 사설 step-ca `https://ca.internal/acme/acme/directory` |
 | `LEGO_CA_CERTIFICATES` | ACME 클라이언트가 신뢰할 사설 CA의 PEM 파일(컨테이너에 마운트). 예: `/data/ca.pem` |
 
+위의 on/off 변수(`CORVUS_GATEWAY`, `CORVUS_DEBUG_ENDPOINTS`, `CORVUS_UPDATE_CHECK`, `CORVUS_ADMIN_TLS`)는 `true`/`false` 또는 `1`/`0`을 사용합니다. `CORVUS_GEOIP`와 `CORVUS_IPV6`는 각 행에 적힌 단어를 사용합니다. 그 밖의 값은 무시되며 시작 시 로그에 경고가 남습니다.
+
 ## 데이터 디렉터리
 
 | `./data` 안의 경로 | 내용 |
