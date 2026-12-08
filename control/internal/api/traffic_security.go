@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"corvus/control/internal/auth"
 	"corvus/control/internal/compiler"
 	"corvus/control/internal/hints"
 	"corvus/control/internal/netcfg"
@@ -173,25 +172,11 @@ func (in accessListInput) build(a *store.AccessList, existing []store.AccessList
 	}
 	a.Users = nil
 	for _, u := range in.Users {
-		name := strings.TrimSpace(u.Username)
-		hash := old[name]
-		if u.Password != "" {
-			if len(u.Password) < 8 {
-				return validate.Errors{{Field: "users", Code: "weak", Message: "passwords must be at least 8 characters"}}
-			}
-			if len(u.Password) > 72 {
-				return validate.Errors{{Field: "users", Code: "too_long", Message: "passwords must be at most 72 bytes"}}
-			}
-			h, err := auth.HtpasswdHash(u.Password)
-			if err != nil {
-				return err
-			}
-			hash = h
+		entry, err := basicAuthUserError(u.Username, u.Password, "users", old)
+		if err != nil {
+			return err
 		}
-		if hash == "" {
-			return validate.Errors{{Field: "users", Code: "password_required", Message: fmt.Sprintf("a password is required for new user %q", name)}}
-		}
-		a.Users = append(a.Users, store.AccessListUser{Username: name, PasswordHash: hash})
+		a.Users = append(a.Users, entry)
 	}
 	return validate.AccessList(a)
 }

@@ -3,9 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
-	"strings"
 
-	"corvus/control/internal/auth"
 	"corvus/control/internal/store"
 	"corvus/control/internal/validate"
 )
@@ -59,25 +57,11 @@ func applyBasicAuth(ctx context.Context, tx *store.Store, h *store.ProxyHost, be
 		list.ID, list.CreatedAt = current.ID, current.CreatedAt
 	}
 	for _, u := range in.Users {
-		name := strings.TrimSpace(u.Username)
-		hash := old[name]
-		if u.Password != "" {
-			if len(u.Password) < 8 {
-				return validate.Errors{{Field: "basic_auth", Code: "weak", Message: "passwords must be at least 8 characters"}}
-			}
-			if len(u.Password) > 72 {
-				return validate.Errors{{Field: "basic_auth", Code: "too_long", Message: "passwords must be at most 72 bytes"}}
-			}
-			h, err := auth.HtpasswdHash(u.Password)
-			if err != nil {
-				return err
-			}
-			hash = h
+		entry, err := basicAuthUserError(u.Username, u.Password, "basic_auth", old)
+		if err != nil {
+			return err
 		}
-		if hash == "" {
-			return validate.Errors{{Field: "basic_auth", Code: "password_required", Message: fmt.Sprintf("a password is required for new user %q", name)}}
-		}
-		list.Users = append(list.Users, store.AccessListUser{Username: name, PasswordHash: hash})
+		list.Users = append(list.Users, entry)
 	}
 	if err := validate.AccessList(list); err != nil {
 		var out validate.Errors

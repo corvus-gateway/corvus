@@ -591,7 +591,7 @@ func AccessList(a *store.AccessList) error {
 	seen := map[string]bool{}
 	for _, u := range a.Users {
 		if !usernameRe.MatchString(u.Username) {
-			errs.add("users", "invalid", "invalid username %q", u.Username)
+			errs.add("users", "invalid", "the user name %q must be 1-64 letters, digits or . _ @ -", u.Username)
 		}
 		if seen[u.Username] {
 			errs.add("users", "duplicate", "duplicate username %q", u.Username)
