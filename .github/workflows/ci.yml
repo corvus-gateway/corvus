@@ -123,7 +123,7 @@ jobs:
           unzip -q /tmp/stylua.zip -d /tmp/stylua
           /tmp/stylua/stylua --check gateway
       - name: Lua unit tests (pure helpers)
-        run: for f in gateway/test/*_test.lua; do luajit "$f" || exit 1; done
+        run: gateway/test/run.sh
       # The same tests with LuaCov (JIT off): every shipped Lua file is measured, see
       # docs/assurance/test-coverage.md.
       - name: Line coverage of the gateway Lua code must stay at 80% or more

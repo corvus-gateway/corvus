@@ -88,7 +88,7 @@ control plane (`CORVUS_API`, default `https://localhost:9443`).
 | Go (`go`) | `gofmt -l control tools` (must print nothing), `go vet ./...`, `go test -race ./...` |
 | Go coverage | `go test -race -coverpkg=./... -coverprofile=cover.out ./...` then `go tool cover -func=cover.out`: the total for all Go code (control plane and tools/) must stay at 80% or more |
 | Console (`web`) | `npm --prefix web run lint` (ESLint: lint rules and formatting; `npm --prefix web run format` fixes formatting), `npm --prefix web test` (unit tests), then `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
-| Lua (`lua`) | `for f in gateway/test/*_test.lua; do luajit "$f" \|\| exit 1; done`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null`. Style: `luacheck gateway` and `stylua --check gateway` (`stylua gateway` reformats) |
+| Lua (`lua`) | `gateway/test/run.sh`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null`. Style: `luacheck gateway` and `stylua --check gateway` (`stylua gateway` reformats) |
 | Integration (`integration`) | see below |
 
 Go tests need the console build directory to exist. Without a console build, create it first:
