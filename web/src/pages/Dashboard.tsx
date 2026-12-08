@@ -136,7 +136,7 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader icon={Users} title={t("liveRooms")} actions={<Link to="/waitrooms" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}</Link>} />
+          <CardHeader icon={Users} title={t("liveRooms")} actions={<Link to="/waitrooms" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}<span className="sr-only">: {t("liveRooms")}</span></Link>} />
           <div className="px-4 pb-4">
             {loadingOv ? <Skeleton className="h-28" /> : !overview?.rooms.length ? (
               <EmptyState icon={Users} className="py-8" title={t("noRooms")} description={t("noRoomsDesc")} />
@@ -178,7 +178,7 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader icon={History} title={t("recentActivity")} actions={<Link to="/audit" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}</Link>} />
+          <CardHeader icon={History} title={t("recentActivity")} actions={<Link to="/audit" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}<span className="sr-only">: {t("recentActivity")}</span></Link>} />
           <div className="px-4 pb-3">
             <RefreshError res={audit} className="mb-3" />
             {audit.loading ? <div className="space-y-3 py-2"><Skeleton /><Skeleton /><Skeleton /></div> : audit.error && !audit.data && !audit.missing ? (
@@ -205,7 +205,7 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader icon={ShieldCheck} title={t("expiringCerts")} actions={<Link to="/certificates" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}</Link>} />
+          <CardHeader icon={ShieldCheck} title={t("expiringCerts")} actions={<Link to="/certificates" className="text-xs text-fg-subtle hover:text-fg">{t("viewAll")}<span className="sr-only">: {t("expiringCerts")}</span></Link>} />
           <div className="px-4 pb-4">
             <RefreshError res={certs} className="mb-3" />
             {certs.loading ? <Skeleton className="h-16" /> : certs.error && !certs.data && !certs.missing ? (
@@ -225,7 +225,7 @@ export default function Dashboard() {
               </ul>
             )}
           </div>
-          <div className="px-4 pb-4 pt-0"><Link to="/certificates" className="inline-flex items-center gap-1 text-xs text-brand hover:underline">{t("manageCerts")}<ArrowRight className="h-3 w-3" /></Link></div>
+          <div className="px-4 pb-4 pt-0"><Link to="/certificates" className="inline-flex items-center gap-1 text-xs text-brand hover:underline">{t("manageCerts")}<ArrowRight className="h-3 w-3" aria-hidden /></Link></div>
         </Card>
       </div>
     </div>
