@@ -51,16 +51,21 @@ Which address goes in `trusted_proxies` depends on the setup:
 | Setup | Address to trust |
 |---|---|
 | Shared Docker network | The Corvus container's address, or the shared network's subnet |
-| Host networking | The Docker bridge gateway of Corvus's network, for example `172.18.0.1` |
+| Host networking | The Corvus container's address on its Docker network, or that network's subnet (for example `172.18.0.0/16`) |
 | Another machine | The Corvus server's LAN address |
 
-For example, with host networking and a bridge gateway of `172.18.0.1`:
+With host networking, Corvus reaches Home Assistant through its network's gateway (for example
+`172.18.0.1`), but Home Assistant sees the Corvus container's own address (for example
+`172.18.0.2`), so trust that address or the subnet, not the gateway.
+`docker network inspect <network>` shows both.
+
+For example, with host networking and Corvus on the `172.18.0.0/16` network:
 
 ```yaml
 http:
   use_x_forwarded_for: true
   trusted_proxies:
-    - 172.18.0.1
+    - 172.18.0.0/16
 ```
 
 If you are not sure which address to add, look at the address in Home Assistant's
@@ -80,7 +85,7 @@ the gateway should be able to reach Home Assistant's port: see
 **WebSocket support** is on for new hosts, so nothing extra is needed for the
 frontend: `/api/websocket` works, and with no upstream timeout set, idle
 connections stay open for 1 hour. See
-[Forward target](../proxy/proxy-hosts.md#forward-targets).
+[Forward target](../proxy/proxy-hosts.md#forward-target).
 
 ## 4. What not to turn on for the whole host
 
