@@ -198,11 +198,18 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
   const query = `${filters}&limit=${limit}`;
   const res = useResource<{ items: LogLine[] }>(`/api/traffic/logs?${query}`, { poll });
   const exp = useSubmit();
+  // The export being downloaded: only its button spins, the others are disabled meanwhile.
+  const [exporting, setExporting] = useState<"csv" | "json" | "combined" | null>(null);
 
   const doExport = async (format: "csv" | "json" | "combined") => {
-    const text = await exp.run(() => getText(`/api/traffic/logs?${filters}&limit=1000&format=${format}`), { deployed: false });
-    const [ext, type] = format === "csv" ? ["csv", "text/csv"] : format === "json" ? ["json", "application/json"] : ["log", "text/plain"];
-    if (text != null) download(`corvus-traffic-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${ext}`, text, type);
+    setExporting(format);
+    try {
+      const text = await exp.run(() => getText(`/api/traffic/logs?${filters}&limit=1000&format=${format}`), { deployed: false });
+      const [ext, type] = format === "csv" ? ["csv", "text/csv"] : format === "json" ? ["json", "application/json"] : ["log", "text/plain"];
+      if (text != null) download(`corvus-traffic-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${ext}`, text, type);
+    } finally {
+      setExporting(null);
+    }
   };
   const items = res.data?.items ?? [];
 
@@ -214,9 +221,9 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
         <div className="w-28"><Select aria-label={t("rows")} value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="!h-8">{[100, 200, 500, 1000].map((n) => <option key={n} value={n}>{t("lastN", { n })}</option>)}</Select></div>
         <div className="ml-auto flex items-center gap-2">
           <span className="text-xs text-fg-subtle num">{t("nItems", { n: items.length })}</span>
-          <Button size="sm" loading={exp.busy} onClick={() => doExport("csv")}><Download className="h-3.5 w-3.5" />CSV</Button>
-          <Button size="sm" loading={exp.busy} onClick={() => doExport("json")}><Download className="h-3.5 w-3.5" />JSON</Button>
-          <Button size="sm" loading={exp.busy} onClick={() => doExport("combined")} title={t("combinedHint")}><Download className="h-3.5 w-3.5" />Combined</Button>
+          <Button size="sm" loading={exp.busy && exporting === "csv"} disabled={exp.busy} onClick={() => void doExport("csv")}><Download className="h-3.5 w-3.5" />CSV</Button>
+          <Button size="sm" loading={exp.busy && exporting === "json"} disabled={exp.busy} onClick={() => void doExport("json")}><Download className="h-3.5 w-3.5" />JSON</Button>
+          <Button size="sm" loading={exp.busy && exporting === "combined"} disabled={exp.busy} onClick={() => void doExport("combined")} title={t("combinedHint")}><Download className="h-3.5 w-3.5" />Combined</Button>
         </div>
       </Toolbar>
       <RefreshError res={res} className="m-3" />
