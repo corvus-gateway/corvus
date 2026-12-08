@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Rocket, ShieldAlert } from "lucide-react";
-import { ApiError, api, deployedVersion } from "../api";
+import { ApiError, NetworkError, api, deployedVersion } from "../api";
 import { useI18n, type TFn } from "../i18n";
 import { cn } from "../lib/utils";
 import { Callout, CodeBlock } from "./ui/display";
@@ -90,7 +90,7 @@ export function useSubmit({ toastAll = false }: { toastAll?: boolean } = {}) {
       else if (e instanceof ApiError && (e.kind === "validation" || e.kind === "config_rejected")) {
         if (toastAll) toastError(e, { title: e.kind === "config_rejected" ? t("configRejected") : t("validationFailed"), description: errorSummary(e) });
       } else {
-        toastError(e instanceof ApiError ? e : new Error(t("requestFailed")));
+        toastError(e instanceof ApiError || e instanceof NetworkError ? e : new Error(t("requestFailed")));
       }
       return undefined;
     } finally { setBusy(false); }

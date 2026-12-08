@@ -39,6 +39,7 @@ export const ko = {
   action: "작업", target: "대상", host: "호스트", request: "요청", size: "크기", rows: "표시 개수", category: "분류",
   allCategories: "모든 분류", nItems: "{n}개", lastN: "최근 {n}건", unavailable: "조회 불가", range: "기간", ranges: "대역",
   viewAll: "전체 보기", requestFailed: "요청을 처리하지 못했습니다", validationFailed: "입력값을 확인해 주세요",
+  serverUnreachableDesc: "Corvus 서버가 응답하지 않았습니다. 컨테이너가 실행 중인지, 이 컴퓨터에서 서버에 접근할 수 있는지 확인한 뒤 다시 시도해 주세요.",
   rateLimited: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요", configRejected: "게이트웨이가 설정을 거부했습니다",
   configRejectedDesc: "아무것도 변경되지 않았습니다. 아래 nginx 출력을 확인하고 입력을 수정해 주세요.",
   noResults: "검색 결과가 없습니다", noResultsDesc: "다른 검색어나 필터로 다시 시도해 보세요.",

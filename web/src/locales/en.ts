@@ -41,6 +41,7 @@ export const en: Record<keyof typeof ko, string> = {
   action: "Action", target: "Target", host: "Host", request: "Request", size: "Size", rows: "Rows", category: "Category",
   allCategories: "All categories", nItems: "{n} items", lastN: "Last {n}", unavailable: "Unavailable", range: "Range", ranges: "ranges",
   viewAll: "View all", requestFailed: "The request could not be completed", validationFailed: "Please check your input",
+  serverUnreachableDesc: "The Corvus server did not respond. Check that the container is running and that this computer can reach it, then try again.",
   rateLimited: "Too many requests. Please try again shortly", configRejected: "The gateway rejected the configuration",
   configRejectedDesc: "Nothing was changed. Review the nginx output below and fix your input.",
   noResults: "No results", noResultsDesc: "Try a different search term or filter.",

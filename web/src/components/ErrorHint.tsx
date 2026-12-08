@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { Lightbulb } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError } from "../api";
+import { ApiError, NetworkError } from "../api";
 import { useI18n, type Key, type TFn } from "../i18n";
 import { HINTS, hintLink } from "../lib/hints";
 import { cn } from "../lib/utils";
@@ -51,6 +51,7 @@ const FIXED: Record<string, Key> = {
 
 /** The message of a failure in the console language when the server's text is a known one. */
 export function errorText(t: TFn, e: unknown): string {
+  if (e instanceof NetworkError) return t("serverUnreachableDesc");
   if (!(e instanceof ApiError)) return e instanceof Error ? e.message : t("requestFailed");
   const m = e.message;
   const u = IN_USE.exec(m);

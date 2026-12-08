@@ -25,11 +25,27 @@ export class ApiError extends Error {
 /** True when an endpoint is not (yet) implemented by the connected backend. */
 export const isMissing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501);
 
+/** No answer from the server at all (container restarting, network down, proxy down). Not an
+ *  ApiError: the server did not reply, so it has no status. */
+export class NetworkError extends Error {
+  constructor() {
+    super("the server could not be reached");
+    this.name = "NetworkError";
+  }
+}
+
+/** fetch() rejects with a TypeError when the server cannot be reached; report that as NetworkError.
+ *  An abort requested by the caller (AbortError) is passed on unchanged. */
+export const send = (input: string, init?: RequestInit) => fetch(input, init).catch((e: unknown) => {
+  if (e instanceof Error && e.name === "AbortError") throw e;
+  throw new NetworkError();
+});
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method !== "GET") headers["X-Corvus-Request"] = "1";
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(path, {
+  const res = await send(path, {
     method, headers, credentials: "same-origin",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -52,7 +68,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 /** GET that returns raw text (CSV/JSON export). */
 export async function getText(path: string): Promise<string> {
-  const res = await fetch(path, { credentials: "same-origin" });
+  const res = await send(path, { credentials: "same-origin" });
   const text = await res.text();
   if (!res.ok) {
     let b: ErrorBody | null = null;
