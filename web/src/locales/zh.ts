@@ -158,7 +158,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   noCerts: "暂无证书", searchCerts: "搜索名称或域名", noCertsDesc: "上传证书，或从 Let's Encrypt 获取免费证书。", expires: "过期时间", autoRenew: "自动续期",
   selfSigned: "自签名", custom: "已上传", certValid: "有效", certPending: "签发中", certError: "错误", expiringSoon: "即将过期",
   renewNow: "立即续期", renewStarted: "已开始续期", certDeleted: "证书已删除", certUploaded: "证书已上传",
-  deleteCertTitle: "删除证书", deleteCertDesc: "正在使用的证书无法删除。", uploadCertDesc: "粘贴 PEM 格式证书（含证书链）及其私钥。",
+  deleteCertTitle: "删除证书", uploadCertDesc: "粘贴 PEM 格式证书（含证书链）及其私钥。",
   secPem: "PEM", certPem: "证书（PEM，含证书链）", keyPem: "私钥（PEM）", keyPemHint: "保存后将不再显示。",
   acmeWizardTitle: "签发 ACME 证书", acmeWizardDesc: "从 Let's Encrypt 获取免费证书，并在过期前自动续期。",
   acmeStepDomains: "域名", acmeStepChallenge: "验证", acmeStepReview: "确认", acmeDomainsHint: "列出要包含的所有域名。通配符域名需要使用 DNS-01。",

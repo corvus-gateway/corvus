@@ -156,7 +156,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   noCerts: "証明書がありません", noCertsDesc: "証明書をアップロードするか、Let's Encrypt から無料の証明書を取得してください。", expires: "有効期限", autoRenew: "自動更新",
   selfSigned: "自己署名", custom: "アップロード", certValid: "有効", certPending: "発行中", certError: "エラー", expiringSoon: "期限間近",
   renewNow: "今すぐ更新", renewStarted: "更新を開始しました", certDeleted: "証明書を削除しました", certUploaded: "証明書をアップロードしました",
-  deleteCertTitle: "証明書を削除", deleteCertDesc: "使用中の証明書は削除できません。", uploadCertDesc: "PEM 形式の証明書（チェーンを含む）と秘密鍵を貼り付けてください。",
+  deleteCertTitle: "証明書を削除", uploadCertDesc: "PEM 形式の証明書（チェーンを含む）と秘密鍵を貼り付けてください。",
   secPem: "PEM", certPem: "証明書（PEM、チェーンを含む）", keyPem: "秘密鍵（PEM）", keyPemHint: "保存後は再表示されません。",
   acmeWizardTitle: "ACME 証明書を発行", acmeWizardDesc: "Let's Encrypt から無料の証明書を取得し、期限切れ前に自動更新します。",
   acmeStepDomains: "ドメイン", acmeStepChallenge: "検証", acmeStepReview: "確認", acmeDomainsHint: "含めるドメインをすべて入力してください。ワイルドカードには DNS-01 が必要です。",

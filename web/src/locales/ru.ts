@@ -155,7 +155,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   noCerts: "Нет сертификатов", noCertsDesc: "Загрузите сертификат или получите бесплатный от Let's Encrypt.", expires: "Истекает", autoRenew: "Автопродление",
   selfSigned: "Самоподписанный", custom: "Загруженный", certValid: "Действителен", certPending: "Выпускается", certError: "Ошибка", expiringSoon: "Скоро истекает",
   renewNow: "Продлить сейчас", renewStarted: "Продление запущено", certDeleted: "Сертификат удалён", certUploaded: "Сертификат загружен",
-  deleteCertTitle: "Удаление сертификата", deleteCertDesc: "Используемые сертификаты удалить нельзя.", uploadCertDesc: "Вставьте сертификат PEM (с цепочкой) и его закрытый ключ.",
+  deleteCertTitle: "Удаление сертификата", uploadCertDesc: "Вставьте сертификат PEM (с цепочкой) и его закрытый ключ.",
   secPem: "PEM", certPem: "Сертификат (PEM, с цепочкой)", keyPem: "Закрытый ключ (PEM)", keyPemHint: "После сохранения он больше не будет показан.",
   acmeWizardTitle: "Выпуск сертификата ACME", acmeWizardDesc: "Получите бесплатный сертификат Let's Encrypt, который автоматически продлевается до истечения срока.",
   acmeStepDomains: "Домены", acmeStepChallenge: "Проверка", acmeStepReview: "Обзор", acmeDomainsHint: "Перечислите все домены, которые нужно включить. Для подстановочных доменов требуется DNS-01.",

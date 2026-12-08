@@ -1,6 +1,7 @@
 import type { ProxyHost, RedirectionHost, Stream } from "../api";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
+import { certificateUsers } from "../lib/certificateUsers";
 import { protoLabel } from "../lib/streams";
 import { ConfirmDialog } from "./ui/overlay";
 
@@ -20,11 +21,9 @@ export function CertificateDeleteDialog({ certificate, onClose, onConfirm }: {
   const redirectData = redirects.error ? null : redirects.data;
   const streamData = streams.error ? null : streams.data;
   const checked = Array.isArray(hostData) && Array.isArray(redirectData) && Array.isArray(streamData);
-  const items = checked ? [
-    ...hostData.filter((h) => h.certificate_id === certificate.id).map((h) => h.domains[0]),
-    ...redirectData.filter((r) => r.certificate_id === certificate.id).map((r) => r.domains[0]),
-    ...streamData.filter((s) => s.certificate_id === certificate.id).map((s) => `${s.incoming_port} ${protoLabel(s)}`),
-  ] : [];
+  const items = checked
+    ? certificateUsers(certificate.id, hostData, redirectData, streamData, (s) => `${s.incoming_port} ${protoLabel(s)}`)
+    : [];
   let description = t("deleteCertUnused");
   if (loading) description = t("deleteCertChecking");
   else if (!checked) description = t("deleteCertUnavailable");

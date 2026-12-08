@@ -161,7 +161,7 @@ export const en: Record<keyof typeof ko, string> = {
   noCerts: "No certificates", searchCerts: "Search name or domain", noCertsDesc: "Upload one or get a free certificate from Let's Encrypt.", expires: "Expires", autoRenew: "Auto-renew",
   selfSigned: "Self-signed", custom: "Uploaded", certValid: "Valid", certPending: "Issuing", certError: "Error", expiringSoon: "Expiring soon",
   renewNow: "Renew now", renewStarted: "Renewal started", certDeleted: "Certificate deleted", certUploaded: "Certificate uploaded",
-  deleteCertTitle: "Delete certificate", deleteCertDesc: "Certificates in use cannot be deleted.", deleteCertUnused: "No proxy host, redirection host or stream uses this certificate.", deleteCertChecking: "Checking which hosts and streams use this certificate…",
+  deleteCertTitle: "Delete certificate", deleteCertUnused: "No proxy host, redirection host or stream uses this certificate.", deleteCertChecking: "Checking which hosts and streams use this certificate…",
   deleteCertUnavailable: "Could not check which hosts and streams use this certificate. Close this dialog and try again.", deleteCertInUse: "Remove this certificate from these hosts and streams before deleting it: {items}.", uploadCertDesc: "Paste a PEM certificate (with chain) and its private key.",
   secPem: "PEM", certPem: "Certificate (PEM, with chain)", keyPem: "Private key (PEM)", keyPemHint: "It will not be shown again after saving.",
   acmeWizardTitle: "Issue an ACME certificate", acmeWizardDesc: "Get a free certificate from Let's Encrypt that renews automatically before it expires.",

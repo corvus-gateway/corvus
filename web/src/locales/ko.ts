@@ -159,7 +159,7 @@ export const ko = {
   noCerts: "인증서가 없습니다", searchCerts: "이름 또는 도메인 검색", noCertsDesc: "인증서를 업로드하거나 Let's Encrypt로 무료 발급받으세요.", expires: "만료일", autoRenew: "자동 갱신",
   selfSigned: "자체 서명", custom: "업로드", certValid: "정상", certPending: "발급 중", certError: "오류", expiringSoon: "만료 임박",
   renewNow: "지금 갱신", renewStarted: "갱신을 시작했습니다", certDeleted: "인증서를 삭제했습니다", certUploaded: "인증서를 업로드했습니다",
-  deleteCertTitle: "인증서 삭제", deleteCertDesc: "사용 중인 인증서는 삭제할 수 없습니다.", deleteCertUnused: "이 인증서를 사용하는 프록시 호스트, 리디렉션 호스트 또는 스트림이 없습니다.", deleteCertChecking: "이 인증서를 사용하는 호스트와 스트림을 확인하는 중입니다…",
+  deleteCertTitle: "인증서 삭제", deleteCertUnused: "이 인증서를 사용하는 프록시 호스트, 리디렉션 호스트 또는 스트림이 없습니다.", deleteCertChecking: "이 인증서를 사용하는 호스트와 스트림을 확인하는 중입니다…",
   deleteCertUnavailable: "이 인증서를 사용하는 호스트와 스트림을 확인하지 못했습니다. 이 창을 닫고 다시 시도하세요.", deleteCertInUse: "삭제하려면 다음 호스트와 스트림에서 이 인증서를 먼저 해제하세요: {items}.", uploadCertDesc: "PEM 형식의 인증서(체인 포함)와 개인키를 입력합니다.",
   secPem: "PEM", certPem: "인증서 (PEM, 체인 포함)", keyPem: "개인키 (PEM)", keyPemHint: "저장 후에는 다시 표시되지 않습니다.",
   acmeWizardTitle: "ACME 인증서 발급", acmeWizardDesc: "Let's Encrypt에서 무료 인증서를 발급받고 만료 전에 자동으로 갱신합니다.",

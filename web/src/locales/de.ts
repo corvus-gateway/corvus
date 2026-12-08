@@ -157,7 +157,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   noCerts: "Keine Zertifikate", searchCerts: "Name oder Domain suchen", noCertsDesc: "Laden Sie eines hoch oder beziehen Sie ein kostenloses Zertifikat von Let's Encrypt.", expires: "Läuft ab", autoRenew: "Automatisch erneuern",
   selfSigned: "Selbstsigniert", custom: "Hochgeladen", certValid: "Gültig", certPending: "Wird ausgestellt", certError: "Fehler", expiringSoon: "Läuft bald ab",
   renewNow: "Jetzt erneuern", renewStarted: "Erneuerung gestartet", certDeleted: "Zertifikat gelöscht", certUploaded: "Zertifikat hochgeladen",
-  deleteCertTitle: "Zertifikat löschen", deleteCertDesc: "Verwendete Zertifikate können nicht gelöscht werden.", uploadCertDesc: "Fügen Sie ein PEM-Zertifikat (mit Kette) und den zugehörigen privaten Schlüssel ein.",
+  deleteCertTitle: "Zertifikat löschen", uploadCertDesc: "Fügen Sie ein PEM-Zertifikat (mit Kette) und den zugehörigen privaten Schlüssel ein.",
   secPem: "PEM", certPem: "Zertifikat (PEM, mit Kette)", keyPem: "Privater Schlüssel (PEM)", keyPemHint: "Wird nach dem Speichern nicht mehr angezeigt.",
   acmeWizardTitle: "ACME-Zertifikat ausstellen", acmeWizardDesc: "Beziehen Sie ein kostenloses Zertifikat von Let's Encrypt, das vor Ablauf automatisch erneuert wird.",
   acmeStepDomains: "Domains", acmeStepChallenge: "Validierung", acmeStepReview: "Überprüfen", acmeDomainsHint: "Alle einzuschließenden Domains angeben. Wildcards erfordern DNS-01.",

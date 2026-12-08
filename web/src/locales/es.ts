@@ -157,7 +157,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   noCerts: "No hay certificados", searchCerts: "Buscar nombre o dominio", noCertsDesc: "Suba uno u obtenga un certificado gratuito de Let's Encrypt.", expires: "Vence", autoRenew: "Renovación automática",
   selfSigned: "Autofirmado", custom: "Subido", certValid: "Válido", certPending: "Emitiendo", certError: "Error", expiringSoon: "Vence pronto",
   renewNow: "Renovar ahora", renewStarted: "Renovación iniciada", certDeleted: "Certificado eliminado", certUploaded: "Certificado subido",
-  deleteCertTitle: "Eliminar certificado", deleteCertDesc: "No se pueden eliminar certificados en uso.", uploadCertDesc: "Pegue un certificado PEM (con la cadena) y su clave privada.",
+  deleteCertTitle: "Eliminar certificado", uploadCertDesc: "Pegue un certificado PEM (con la cadena) y su clave privada.",
   secPem: "PEM", certPem: "Certificado (PEM, con cadena)", keyPem: "Clave privada (PEM)", keyPemHint: "No se volverá a mostrar después de guardar.",
   acmeWizardTitle: "Emitir un certificado ACME", acmeWizardDesc: "Obtenga un certificado gratuito de Let's Encrypt que se renueva automáticamente antes de vencer.",
   acmeStepDomains: "Dominios", acmeStepChallenge: "Validación", acmeStepReview: "Revisión", acmeDomainsHint: "Indique todos los dominios que se deben incluir. Los comodines requieren DNS-01.",

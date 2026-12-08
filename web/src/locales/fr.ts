@@ -155,7 +155,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   noCerts: "Aucun certificat", noCertsDesc: "Importez-en un ou obtenez un certificat gratuit auprès de Let's Encrypt.", expires: "Expiration", autoRenew: "Renouvellement auto",
   selfSigned: "Auto-signé", custom: "Importé", certValid: "Valide", certPending: "Émission en cours", certError: "Erreur", expiringSoon: "Expire bientôt",
   renewNow: "Renouveler maintenant", renewStarted: "Renouvellement lancé", certDeleted: "Certificat supprimé", certUploaded: "Certificat importé",
-  deleteCertTitle: "Supprimer le certificat", deleteCertDesc: "Les certificats utilisés ne peuvent pas être supprimés.", uploadCertDesc: "Collez un certificat PEM (avec la chaîne) et sa clé privée.",
+  deleteCertTitle: "Supprimer le certificat", uploadCertDesc: "Collez un certificat PEM (avec la chaîne) et sa clé privée.",
   secPem: "PEM", certPem: "Certificat (PEM, avec la chaîne)", keyPem: "Clé privée (PEM)", keyPemHint: "Elle ne sera plus affichée après l'enregistrement.",
   acmeWizardTitle: "Émettre un certificat ACME", acmeWizardDesc: "Obtenez un certificat gratuit de Let's Encrypt, renouvelé automatiquement avant son expiration.",
   acmeStepDomains: "Domaines", acmeStepChallenge: "Validation", acmeStepReview: "Vérification", acmeDomainsHint: "Indiquez tous les domaines à inclure. Les caractères génériques nécessitent DNS-01.",
