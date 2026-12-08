@@ -26,7 +26,7 @@ COPY deploy/openresty/build.sh /build.sh
 COPY deploy/openresty/patches/ /patches/
 RUN JOBS="${JOBS:-$(nproc)}" sh /build.sh
 
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS web
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
