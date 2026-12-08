@@ -177,10 +177,41 @@ test("users: add, change role, disable, delete", async ({ page, a11y }) => {
   await saveDialog(page, "Save");
   await expect(row(page, "olga@example.com")).toContainText("Olga O.");
 
-  // own account: cannot be deleted
   await row(page, ADMIN.email).getByRole("button", { name: "Actions" }).click();
   await snap(page, "user-menu-self");
   await page.keyboard.press("Escape");
+});
+
+test("users: explain why an admin cannot disable or delete their own account", async ({ page }) => {
+  await gotoPage(page, "/users", "Users");
+  for (const [action, description] of [
+    ["Disable", "You cannot disable your own account. Ask another administrator to disable it."],
+    ["Delete", "You cannot delete your own account. Ask another administrator to delete it."],
+  ]) {
+    await rowAction(page, ADMIN.email, action);
+    const d = dialog(page);
+    await expect(d).toHaveAccessibleDescription(description);
+    await expect(d.getByRole("button", { name: action, exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden();
+  }
+
+  await page.getByRole("banner").getByRole("button").last().click();
+  await page.getByRole("menuitemradio", { name: "한국어" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ko");
+  await page.keyboard.press("Escape");
+  for (const [action, description] of [
+    ["비활성화", "본인의 계정은 비활성화할 수 없습니다. 다른 관리자에게 요청하세요."],
+    ["삭제", "본인의 계정은 삭제할 수 없습니다. 다른 관리자에게 요청하세요."],
+  ]) {
+    await row(page, ADMIN.email).getByRole("button").click();
+    await page.getByRole("menuitem", { name: action, exact: true }).click();
+    const d = dialog(page);
+    await expect(d).toHaveAccessibleDescription(description);
+    await expect(d.getByRole("button", { name: action, exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden();
+  }
 });
 
 test("SSO settings form", async ({ page, a11y }) => {
