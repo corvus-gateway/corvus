@@ -412,9 +412,12 @@ test("certificates: upload, ACME wizard steps, DNS credentials", async ({ page, 
 
   await gotoPage(page, "/certificates");
   await rowAction(page, "default-copy", "Delete");
-  await dialog(page).getByRole("button", { name: "Delete" }).click();
-  await expectToast(page, /./); // refused: in use
-  if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+  // in use: the dialog names the host and the stream, and Delete stays disabled
+  await expect(dialog(page)).toContainText("app.example.com");
+  await expect(dialog(page)).toContainText("15432");
+  await expect(dialog(page).getByRole("button", { name: "Delete" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("network settings", async ({ page, a11y }) => {
