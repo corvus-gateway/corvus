@@ -5,7 +5,7 @@ import { ArrowUpCircle, ChevronsLeft, ChevronsRight, Languages, LogOut, Menu as 
 import { api } from "../../api";
 import { useApp } from "../../lib/app";
 import { LANGS, LANG_NAMES, isLang, useI18n } from "../../i18n";
-import { groups } from "./nav";
+import { findNav, groups, pageTitle } from "./nav";
 import { roleKey, useCan } from "../../lib/rbac";
 import { useTheme, type ThemeMode } from "../../lib/theme";
 import { cn } from "../../lib/utils";
@@ -107,6 +107,10 @@ export function Shell() {
   }, []);
   const loc = useLocation();
   useEffect(() => { setDrawer(false); }, [loc.pathname]);
+  useEffect(() => {
+    const current = findNav(loc.pathname);
+    document.title = pageTitle(current ? t(current.label) : undefined, "Corvus AWPG");
+  }, [loc.pathname, t]);
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-bg">

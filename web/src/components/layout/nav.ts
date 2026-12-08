@@ -44,5 +44,9 @@ export const groups: NavGroup[] = [
   },
 ];
 
+/** The browser tab title for the current page. The product name stays last. */
+export const pageTitle = (label: string | undefined, product: string) =>
+  label ? `${label} · ${product}` : product;
+
 export const flat = groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
 export const findNav = (pathname: string) => flat.find((i) => (i.to === "/" ? pathname === "/" : pathname.startsWith(i.to)));
