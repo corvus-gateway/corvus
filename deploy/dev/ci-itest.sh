@@ -9,7 +9,7 @@
 # throwaway admin credentials in deploy/dev/itest-admin.txt (mode 600), so the
 # kept console can still be signed in to. Exit status is itest.sh's.
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 export CORVUS_IMAGE=${CORVUS_IMAGE:-corvus/gateway:dev}
 P=${COMPOSE_PROJECT:-itestci}
 export CORVUS_HOST=${CORVUS_HOST:-localhost}
@@ -78,12 +78,15 @@ r=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"$CORVUS_HOST\"],\"forward
 sleep 3
 
 # large IP list feed checks: served by the fixtures service, memory read with docker stats
-export CORVUS_FIXTURE_FEEDS=https://fixtures:8443 CORVUS_CONTAINER=$(dc ps -q corvus)
+CORVUS_CONTAINER=$(dc ps -q corvus)
+export CORVUS_FIXTURE_FEEDS=https://fixtures:8443 CORVUS_CONTAINER
 # backend certificate verification: the fixtures server as an HTTPS backend with a
 # certificate from the test CA; its log shows which requests reached it
-export CORVUS_FIXTURES_CONTAINER=$(dc ps -q fixtures) CORVUS_FIXTURE_CA=$PWD/fixtures/tls/ca.pem
+CORVUS_FIXTURES_CONTAINER=$(dc ps -q fixtures)
+export CORVUS_FIXTURES_CONTAINER CORVUS_FIXTURE_CA=$PWD/fixtures/tls/ca.pem
 # backend pool failover: the backend container stopped and started again by itest.sh
-export CORVUS_POOL_B_CONTAINER=$(dc ps -q pool-b)
+CORVUS_POOL_B_CONTAINER=$(dc ps -q pool-b)
+export CORVUS_POOL_B_CONTAINER
 bash ./itest.sh; rc=$?
 errs=$(docker logs "$(dc ps -q corvus)" 2>&1 | grep -cE 'level=ERROR|GATEWAY DOWN')
 echo "gateway log: $errs error line(s)"

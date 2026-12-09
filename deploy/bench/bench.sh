@@ -134,7 +134,7 @@ log "nproc=$NPROC cpu=\"$CPU_MODEL\" wrk=${WRK_CPUS:-any} (threads $WRK_THREADS)
 
 log "preflight: ports, /etc/hosts, images"
 for p in 80 81 443 9443 9180 9181 $REDIS_PORT $BASELINE_PORT $BACKEND_PORT; do
-  if ss -Hltn "sport = :$p" | grep -q .; then die "port $p is in use"; fi
+  if grep -q . < <(ss -Hltn "sport = :$p"); then die "port $p is in use"; fi
 done
 
 for h in $H_PLAIN $H_PROT $H_QUEUE $H_CHAL $H_NPM $H_NPMX; do
@@ -299,6 +299,7 @@ http {
     }
 }
 EOF
+# shellcheck disable=SC2046 # cpuset prints one flag per argument on purpose
 timeout 60 docker run -d --name "$C_BACKEND" --network host $(cpuset "$BACKEND_CPUS") \
   -v "$WORK/backend.conf:/etc/nginx/nginx.conf:ro" "$NGINX_IMAGE" >/dev/null
 wait_200 "http://127.0.0.1:$BACKEND_PORT/" || die "backend did not start"
@@ -335,6 +336,7 @@ http {
 }
 EOF
   log "nginx-baseline: starting nginx on CPUs ${GW_CPUS:-any}"
+  # shellcheck disable=SC2046 # cpuset prints one flag per argument on purpose
   timeout 60 docker run -d --name "$C_BASELINE" --network host $(cpuset "$GW_CPUS") \
     -v "$WORK/baseline.conf:/etc/nginx/nginx.conf:ro" "$NGINX_IMAGE" >/dev/null || die "cannot start nginx"
   wait_200 "http://127.0.0.1:$BASELINE_PORT/" || die "nginx baseline did not answer"
@@ -354,6 +356,7 @@ CORVUS_VERSION=""; CORVUS_WORKERS=""
 s_corvus_setup() {
   log "corvus: starting $CORVUS_IMAGE on CPUs ${GW_CPUS:-any}"
   timeout 30 docker volume create "$VOL" >/dev/null
+  # shellcheck disable=SC2046 # cpuset prints one flag per argument on purpose
   timeout 60 docker run -d --name "$C_CORVUS" --network host $(cpuset "$GW_CPUS") \
     -e CORVUS_REDIS_PORT=$REDIS_PORT -e CORVUS_LOOPBACK=container \
     -v "$VOL:/data" "$CORVUS_IMAGE" >/dev/null || die "cannot start Corvus"
@@ -466,7 +469,7 @@ PY
   wait_200 "http://$H_PROT/" || die "protected host not reachable"
   [ "$(code "http://$H_PROT/admin-internal/x")" = 403 ] || die "rule not effective (/admin-internal not blocked)"
   [ "$(code "http://$H_PROT/.env")" = 403 ] || die "block exploits not effective (/.env not blocked)"
-  "${CURL[@]}" -D - -o /dev/null "http://$H_PROT/" | grep -qi '^x-content-type-options: nosniff' || die "security headers missing"
+  grep -qi '^x-content-type-options: nosniff' < <("${CURL[@]}" -D - -o /dev/null "http://$H_PROT/") || die "security headers missing"
   run_wrk corvus-protected "$C_CORVUS" "30 block rules (1000-CIDR IP list), block exploits, security headers basic, rate limit 100k r/s" "http://$H_PROT/"
 }
 
@@ -512,7 +515,7 @@ s_challenge() {
   p=""
   for _ in $(seq 1 60); do
     p=$("${CURL[@]}" "http://$H_CHAL/" || true)
-    echo "$p" | grep -q 'name="t"' && break
+    grep -q 'name="t"' <<<"$p" && break
     sleep 1
   done
   tok=$(echo "$p" | sed -n 's/.*name="t" value="\([^"]*\)".*/\1/p' | head -1)
@@ -562,6 +565,7 @@ npm_api() { "${CURL[@]}" -H 'Content-Type: application/json' "$@"; }
 s_npm_setup() {
   timeout 300 docker pull -q "$NPM_IMAGE" >/dev/null || die "cannot pull $NPM_IMAGE"
   log "npm: starting $NPM_IMAGE on CPUs ${GW_CPUS:-any}"
+  # shellcheck disable=SC2046 # cpuset prints one flag per argument on purpose
   timeout 60 docker run -d --name "$C_NPM" --network host $(cpuset "$GW_CPUS") \
     -v "$VOL_NPM:/data" -v "$VOL_NPM_LE:/etc/letsencrypt" "$NPM_IMAGE" >/dev/null || die "cannot start NPM"
   local st="" pw tok r h

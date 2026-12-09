@@ -129,6 +129,36 @@ jobs:
       - name: Line coverage of the gateway Lua code must stay at 80% or more
         run: gateway/test/coverage.sh 80
 
+  # Shell code is held to the same standard as the rest of the project: the tracked
+  # scripts and the workflows' run: steps. Info and style findings are out of scope;
+  # the .sh check fails only on warnings.
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: ShellCheck (coding standard, warnings)
+        env:
+          SHELLCHECK_VERSION: v0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          curl -fsSL --retry 3 -o /tmp/shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  /tmp/shellcheck.tar.xz" | sha256sum -c -
+          mkdir -p /tmp/shellcheck
+          tar -xJf /tmp/shellcheck.tar.xz -C /tmp/shellcheck --strip-components=1
+          test -x /tmp/shellcheck/shellcheck
+          mapfile -t scripts < <(git ls-files '*.sh')
+          /tmp/shellcheck/shellcheck --severity=warning "${scripts[@]}"
+      - name: actionlint (workflows, with ShellCheck)
+        env:
+          ACTIONLINT_VERSION: v1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 -o /tmp/actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION#v}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  /tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp
+          /tmp/actionlint -shellcheck=/tmp/shellcheck/shellcheck
+
   # The image built from this source: integration checks against the dev stack
   # (deploy/dev/itest.sh), then an upgrade from the latest release on the same data volume.
   integration:

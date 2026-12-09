@@ -63,7 +63,7 @@ jobs:
         run: |
           mkdir -p data
           docker run -d --name smoke -p 18080:80 -p 19443:9443 -v "$PWD/data:/data" corvus:smoke
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             s=$(docker inspect -f '{{.State.Health.Status}}' smoke 2>/dev/null || true)
             [ "$s" = "healthy" ] && break
             sleep 2
@@ -72,8 +72,8 @@ jobs:
           test "$(docker inspect -f '{{.State.Health.Status}}' smoke)" = "healthy"
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:19443/)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/)" = "404"
-          docker logs smoke 2>&1 | grep -q "embedded redis started"
-          docker logs smoke 2>&1 | grep -q "setup_token"
+          grep -q "embedded redis started" < <(docker logs smoke 2>&1)
+          grep -q "setup_token" < <(docker logs smoke 2>&1)
           # every service process runs as corvus (the inspecting `ps` itself is excluded)
           procs=$(docker exec smoke ps -o user,args | tail -n +2 | grep -v " ps -o ")
           echo "$procs"
@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir -p data-host
           docker run -d --name smoke-host --network host -v "$PWD/data-host:/data" -e CORVUS_REDIS_PORT=6390 -e PUID=1500 -e PGID=1500 corvus:smoke
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             s=$(docker inspect -f '{{.State.Health.Status}}' smoke-host 2>/dev/null || true)
             [ "$s" = "healthy" ] && break
             sleep 2
@@ -91,7 +91,10 @@ jobs:
           docker logs smoke-host 2>&1 | grep -v setup_token | tail -20
           test "$(docker inspect -f '{{.State.Health.Status}}' smoke-host)" = "healthy"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/)" = "404"
-          ! docker logs smoke-host 2>&1 | grep -q "Permission denied"
+          docker logs smoke-host > smoke-host.log 2>&1
+          if grep -q "Permission denied" smoke-host.log; then
+            echo "the container logged a permission error:"; grep "Permission denied" smoke-host.log; exit 1
+          fi
           test "$(stat -c %u:%g data-host)" = "1500:1500"
           procs=$(docker exec smoke-host ps -o user,args | tail -n +2 | grep -v " ps -o ")
           echo "$procs"
@@ -170,6 +173,7 @@ jobs:
           case "$v" in *-*) tags="-t ${IMAGE}:${v}" ;; esac       # pre-releases do not move :latest
           major="${v%%.*}"; minor="${v#*.}"; minor="${major}.${minor%%.*}"
           case "$v" in *-*) ;; *) tags="$tags -t ${IMAGE}:${minor} -t ${IMAGE}:${major}" ;; esac
+          # shellcheck disable=SC2046,SC2086 # $tags and the digest list are split into args on purpose
           docker buildx imagetools create $tags $(for f in digests/*; do echo "${IMAGE}@$(cat "$f")"; done)
           digest=$(docker buildx imagetools inspect "${IMAGE}:${v}" --format '{{json .Manifest}}' | jq -r .digest)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
@@ -210,7 +214,7 @@ jobs:
           echo "${IMAGE}@${DIGEST}" > "corvus-${v}.image-digest.txt"
           # git archive of a commit is the same bytes every time (gzip -n: no timestamp)
           git -C ../src archive --format=tar --prefix="corvus-${v}/" "$GITHUB_SHA" | gzip -n > "corvus-${v}-source.tar.gz"
-          tar tzf "corvus-${v}-source.tar.gz" | grep -q "^corvus-${v}/deploy/Dockerfile$"
+          grep -q "^corvus-${v}/deploy/Dockerfile$" < <(tar tzf "corvus-${v}-source.tar.gz")
           sha256sum -- * > SHA256SUMS
           cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
           ls -l
@@ -247,6 +251,7 @@ jobs:
           case "$v" in *-*) tags="-t ${HUB_IMAGE}:${v}" ;; esac
           major="${v%%.*}"; minor="${v#*.}"; minor="${major}.${minor%%.*}"
           case "$v" in *-*) ;; *) tags="$tags -t ${HUB_IMAGE}:${minor} -t ${HUB_IMAGE}:${major}" ;; esac
+          # shellcheck disable=SC2046,SC2086 # $tags and the digest list are split into args on purpose
           docker buildx imagetools create $tags "${IMAGE}@${DIGEST}"
           hub=$(docker buildx imagetools inspect "${HUB_IMAGE}:${v}" --format '{{json .Manifest}}' | jq -r .digest)
           echo "Docker Hub ${hub}, GHCR ${DIGEST}"

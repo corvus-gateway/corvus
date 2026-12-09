@@ -7,6 +7,7 @@ set -uo pipefail
 H=${CORVUS_HOST:?set CORVUS_HOST}
 A=https://$H:9443
 G=http://$H:8081
+# shellcheck disable=SC2034 # the URL is kept for reference but not read here
 GS=https://$H:8443
 J=$(mktemp)
 EMAIL=$(sed -n 1p "${CORVUS_ADMIN_FILE:?}")
@@ -131,9 +132,11 @@ curl -s "$G/itest-blocked/x" | grep "Request ID" >/dev/null && ok "block page wi
 chk "$(code "$G/itest-open")" 200 "unmatched request passes"
 c -o /dev/null -X PUT $A/api/security-rules/$B1 -d "$(cond itest-block-path block ',"status_code":410' '{"field":"http.path","operator":"starts_with","value":["/itest-blocked"]}')"
 chk "$(code "$G/itest-blocked/x")" 410 "custom block status"
+# shellcheck disable=SC2034 # the rule is created for its side effect; the id is not read
 B2=$(rule "$(cond itest-ua block '' '{"field":"http.user_agent","operator":"matches","value":["(?i)sqlmap|nikto"]}')")
 chk "$(code -A 'sqlmap/1.8' "$G/ua")" 403 "block: user agent regex"
 chk "$(code -A 'Mozilla/5.0' "$G/ua")" 200 "normal user agent passes"
+# shellcheck disable=SC2034 # the rule is created for its side effect; the id is not read
 B3=$(rule "$(cond itest-header block '' '{"field":"http.header","name":"X-Itest-Evil","operator":"exists"}')")
 chk "$(code -H 'X-Itest-Evil: 1' "$G/h")" 403 "block: header exists"
 chk "$(code "$G/h")" 200 "header absent passes"
@@ -149,6 +152,7 @@ chk "$(code "$G/other/?q=%3Cscript%3E")" 403 "attack pattern still blocked elsew
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/security-rules/order -d "{\"ids\":[$AL]}")" 422 "partial order rejected"
 # IP lists
 L=$(c -X POST $A/api/ip-lists -d "{\"name\":\"itest-list\",\"items\":[\"$ip\",\"10.9.0.0/16\"]}" | js "d['ip_list']['id']")
+# shellcheck disable=SC2034 # the rule is created for its side effect; the id is not read
 B4=$(rule "$(cond itest-list block '' "{\"field\":\"ip.src\",\"operator\":\"in\",\"value\":[\"list:$L\"]},{\"field\":\"http.path\",\"operator\":\"eq\",\"value\":[\"/itest-list\"]}")")
 chk "$(code "$G/itest-list")" 403 "block: client IP in IP list"
 c -o /dev/null -X PUT $A/api/ip-lists/$L -d '{"name":"itest-list","items":["10.9.0.0/16"]}'
@@ -163,11 +167,14 @@ chk "$(code "$G/itest-geo")" 403 "block: country (private address = XX)"
 c -o /dev/null -X PUT $A/api/security-rules/$B5 -d "$(cond itest-geo block '' '{"field":"ip.country","operator":"in","value":["US"]},{"field":"http.path","operator":"eq","value":["/itest-geo"]}')"
 chk "$(code "$G/itest-geo")" 200 "other country passes"
 # log, 444, scope
+# shellcheck disable=SC2034 # the rule is created for its side effect; the id is not read
 LG=$(rule "$(cond itest-log log '' '{"field":"http.path","operator":"eq","value":["/itest-log"]}')")
 chk "$(code "$G/itest-log")" 200 "log action does not block"
+# shellcheck disable=SC2034 # the rule is created for its side effect; the id is not read
 B6=$(rule "$(cond itest-close block ',"status_code":444' '{"field":"http.path","operator":"eq","value":["/itest-close"]}')")
 chk "$(code "$G/itest-close")" 000 "444 closes the connection"
 SH=$(c -X POST $A/api/proxy-hosts -d '{"domains":["scope.corvus.test"],"forward_host":"demo","forward_port":80}' | js "d['proxy_host']['id']")
+# shellcheck disable=SC2034 # the rule is created for its side effect; the id is not read
 B7=$(rule "{\"name\":\"itest-scope\",\"action\":\"block\",\"scope\":\"hosts\",\"host_ids\":[$SH],\"expression\":{\"groups\":[[{\"field\":\"http.path\",\"operator\":\"eq\",\"value\":[\"/itest-scope\"]}]]}}")
 chk "$(code -H 'Host: scope.corvus.test' "$G/itest-scope")" 403 "host-scoped rule applies to its host"
 chk "$(code "$G/itest-scope")" 200 "host-scoped rule ignores other hosts"
@@ -330,8 +337,8 @@ chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-rules -d "$(cond
 CJ=$(mktemp)
 R=$(curl -s -D - -c "$CJ" -b "$CJ" "$G/itest-ch-cookie/page?x=1")
 chk "$(echo "$R" | status)" 403 "cookie challenge: first request gets the challenge page"
-echo "$R" | grep -qi '^cache-control: no-store' && ok "challenge page is not cacheable" || bad "challenge page without Cache-Control: no-store"
-echo "$R" | grep -qi '^x-corvus-challenge: cookie' && ok "challenge mode header" || bad "no X-Corvus-Challenge header"
+grep -qi '^cache-control: no-store' <<<"$R" && ok "challenge page is not cacheable" || bad "challenge page without Cache-Control: no-store"
+grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "challenge mode header" || bad "no X-Corvus-Challenge header"
 TOK=$(echo "$R" | field t)
 chk "$(echo "$R" | field r)" "/itest-ch-cookie/page?x=1" "return path in the challenge form"
 chk "$(code -X POST "$G/itest-ch-cookie/form")" 403 "POST without a pass is challenged too"
@@ -339,7 +346,7 @@ chk "$(code "$G/__corvus/challenge/verify")" 405 "verify endpoint accepts POST o
 chk "$(verify "$CJ" "${TOK}x" "" /itest-ch-cookie/page | status)" 403 "tampered challenge token refused"
 V=$(verify "$CJ" "$TOK" "" "/itest-ch-cookie/page?x=1")
 chk "$(echo "$V" | status)" 303 "cookie challenge: answer accepted (303)"
-echo "$V" | grep -qi '^location: .*/itest-ch-cookie/page?x=1' && ok "redirected back to the original URL" || bad "redirect target: $(echo "$V" | grep -i '^location')"
+grep -qi '^location: .*/itest-ch-cookie/page?x=1' <<<"$V" && ok "redirected back to the original URL" || bad "redirect target: $(grep -i '^location' <<<"$V")"
 SC=$(echo "$V" | grep -i '^set-cookie: __corvus_ch=')
 case "$SC" in *HttpOnly*SameSite=Lax*) ok "pass cookie is HttpOnly, SameSite=Lax";; *) bad "pass cookie flags: $SC";; esac
 chk "$(curl -s -o /dev/null -w '%{http_code}' -b "$CJ" "$G/itest-ch-cookie/page?x=1")" 200 "cookie challenge: request with the pass reaches the backend"
@@ -347,12 +354,12 @@ chk "$(curl -s -o /dev/null -w '%{http_code}' -b "$CJ" "$G/itest-ch-cookie/block
 curl -s -b "$CJ" "$G/itest-ch-cookie/blocked" | grep 'name="t"' >/dev/null && bad "block rule answered with a challenge" || ok "blocked with the block page"
 chk "$(code "$G/itest-ch-cookie/page")" 403 "without the cookie: challenged again"
 V=$(verify "$CJ" "$TOK" "" "//evil.example/x")
-echo "$V" | grep -i '^location:' | grep -qi 'evil' && bad "open redirect: $(echo "$V" | grep -i '^location')" || ok "network-path return target replaced by /"
+grep -qi 'evil' < <(grep -i '^location:' <<<"$V") && bad "open redirect: $(grep -i '^location' <<<"$V")" || ok "network-path return target replaced by /"
 # js mode: compute the proof of work here (difficulty 12 ≈ 4k hashes)
 CHJ=$(rule "$(cond itest-ch-js challenge ',"challenge_mode":"js","challenge_difficulty":12,"challenge_ttl_s":300' '{"field":"http.path","operator":"starts_with","value":["/itest-ch-js"]}')")
 JJ=$(mktemp)
 P=$(curl -s -c "$JJ" -b "$JJ" "$G/itest-ch-js/x")
-echo "$P" | grep -q 'data-mode="js" data-bits="12"' && ok "js challenge page with difficulty 12" || bad "js challenge page"
+grep -q 'data-mode="js" data-bits="12"' <<<"$P" && ok "js challenge page with difficulty 12" || bad "js challenge page"
 chk "$(curl -s -o /dev/null -w '%{http_code}' -b "$CJ" "$G/itest-ch-js/x")" 403 "a cookie-check pass does not satisfy a js challenge"
 TOK=$(echo "$P" | field t)
 chk "$(verify "$JJ" "$TOK" 0x /itest-ch-js/x | status)" 403 "js challenge: invalid proof of work refused"
@@ -391,7 +398,7 @@ UAB=$(rule "$(cond itest-ua-block block '' '{"field":"http.path","operator":"sta
 UJ=$(mktemp)
 R=$(curl -s -D - -c "$UJ" -b "$UJ" "$G/itest-ua/page?x=1")
 chk "$(echo "$R" | status)" 403 "under attack: request without a pass gets the challenge"
-echo "$R" | grep -qi '^x-corvus-challenge: cookie' && ok "under attack: cookie challenge page" || bad "under attack: no X-Corvus-Challenge header"
+grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "under attack: cookie challenge page" || bad "under attack: no X-Corvus-Challenge header"
 TOK=$(echo "$R" | field t)
 chk "$(echo "$TOK" | cut -d. -f3)" 0 "under attack: challenge token names virtual rule 0"
 chk "$(code "$G/")" 403 "under attack: site root challenged too"
@@ -400,10 +407,10 @@ chk "$(code "$G/itest-ua-blocked/x")" 403 "under attack: block rule still answer
 curl -s "$G/itest-ua-blocked/x" | grep 'name="t"' >/dev/null && bad "block rule answered with a challenge" || ok "under attack: block rules come first (block page)"
 A1=$(curl -s -D - -o /dev/null "$G/.well-known/acme-challenge/itest-ua" | tr -d '\r')
 chk "$(echo "$A1" | status)" 404 "under attack: ACME path reaches the ACME responder"
-echo "$A1" | grep -qi '^x-corvus-challenge:' && bad "ACME path challenged" || ok "under attack: ACME path not challenged"
+grep -qi '^x-corvus-challenge:' <<<"$A1" && bad "ACME path challenged" || ok "under attack: ACME path not challenged"
 V=$(verify "$UJ" "$TOK" "" "/itest-ua/page?x=1")
 chk "$(echo "$V" | status)" 303 "under attack: answer accepted (303)"
-echo "$V" | grep -qi '^location: .*/itest-ua/page?x=1' && ok "under attack: redirected back" || bad "under attack redirect: $(echo "$V" | grep -i '^location')"
+grep -qi '^location: .*/itest-ua/page?x=1' <<<"$V" && ok "under attack: redirected back" || bad "under attack redirect: $(grep -i '^location' <<<"$V")"
 chk "$(curl -s -o /dev/null -w '%{http_code}' -b "$UJ" "$G/itest-ua/page?x=1")" 200 "under attack: request with the pass reaches the backend"
 chk "$(curl -s -o /dev/null -w '%{http_code}' -b "$UJ" "$G/itest-ua/other")" 200 "under attack: the pass covers the whole host"
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/proxy-hosts/$HOST1/under-attack/deactivate)" 409 "deactivate: nothing automatic to end"
@@ -436,18 +443,18 @@ chk "$(c $A/api/proxy-hosts/$LGID | js "(d['login']['enabled'], d['login']['mode
 sleep 2
 R=$(lcurl -D - -o /dev/null -H 'Accept: text/html' "$G/photos?x=1" | tr -d '\r')
 chk "$(echo "$R" | status)" 302 "no session: a page request goes to the login page"
-echo "$R" | grep -qi '^location: .*/__corvus/login?r=%2Fphotos%3Fx%3D1$' && ok "the login page keeps the original URL" || bad "login redirect: $(echo "$R" | grep -i '^location')"
+grep -qi '^location: .*/__corvus/login?r=%2Fphotos%3Fx%3D1$' <<<"$R" && ok "the login page keeps the original URL" || bad "login redirect: $(grep -i '^location' <<<"$R")"
 lcurl -H 'Accept: text/html' "$G/photos" | grep '^Hostname:' >/dev/null && bad "backend reached without a session" || ok "backend not reached without a session"
 R=$(lcurl -D - -H 'Accept: application/json' "$G/photos" | tr -d '\r')
 chk "$(echo "$R" | status)" 401 "API client without a session: 401"
-echo "$R" | grep -q '"error":"login_required"' && ok "401 names login_required" || bad "401 body: $(echo "$R" | tail -1)"
-echo "$R" | grep -qi '^cache-control: no-store' && ok "401 is not cacheable" || bad "401 without Cache-Control: no-store"
+grep -q '"error":"login_required"' <<<"$R" && ok "401 names login_required" || bad "401 body: $(echo "$R" | tail -1)"
+grep -qi '^cache-control: no-store' <<<"$R" && ok "401 is not cacheable" || bad "401 without Cache-Control: no-store"
 chk "$(lstatus -X POST -H 'Accept: text/html' "$G/form")" 401 "form post without a session: 401"
 chk "$(lstatus "$G/api/items")" 200 "excluded path /api/ reaches the backend without a session"
 case "$(lstatus --path-as-is -H 'Accept: application/json' "$G/api%2F..%2Fsecret")" in 401|400) ok "encoded separators do not escape the excluded path";; *) bad "encoded separators passed the excluded path";; esac
 P=$(lcurl -c "$LJ" -b "$LJ" "$G/__corvus/login?r=/photos?x=1")
-echo "$P" | grep -q 'data-mode="pin" data-state="signin"' && ok "login page in PIN mode" || bad "login page state: $(echo "$P" | grep -o 'data-mode="[^"]*" data-state="[^"]*"')"
-echo "$P" | grep -q 'autocomplete="current-password"' && ok "password field marked for password managers" || bad "no autocomplete attribute"
+grep -q 'data-mode="pin" data-state="signin"' <<<"$P" && ok "login page in PIN mode" || bad "login page state: $(grep -o 'data-mode="[^"]*" data-state="[^"]*"' <<<"$P")"
+grep -q 'autocomplete="current-password"' <<<"$P" && ok "password field marked for password managers" || bad "no autocomplete attribute"
 CS=$(echo "$P" | field csrf)
 chk "$(echo "$P" | field r)" "/photos?x=1" "return path in the form"
 R=$(lpost --data-urlencode "csrf=$CS" --data-urlencode "r=/photos?x=1" --data-urlencode "secret=wrong-pin")
@@ -459,19 +466,19 @@ grep -q 'data-error="expired"' "$T/lp.html" && ok "missing form token: a fresh f
 chk "$(lstatus --data-urlencode "csrf=$CS" --data-urlencode "secret=itest-pin-1234" "$G/__corvus/login")" 403 "form token used from another browser refused"
 R=$(lpost --data-urlencode "csrf=$CS" --data-urlencode "r=/photos?x=1" --data-urlencode "secret=itest-pin-1234")
 chk "$(echo "$R" | status)" 303 "right PIN accepted (303)"
-echo "$R" | grep -qi '^location: .*/photos?x=1$' && ok "back to the original URL" || bad "redirect after sign-in: $(echo "$R" | grep -i '^location')"
+grep -qi '^location: .*/photos?x=1$' <<<"$R" && ok "back to the original URL" || bad "redirect after sign-in: $(grep -i '^location' <<<"$R")"
 SC=$(echo "$R" | grep -i '^set-cookie: __corvus_login=')
 case "$SC" in *HttpOnly*SameSite=Lax*) ok "session cookie is HttpOnly, SameSite=Lax";; *) bad "session cookie flags: $SC";; esac
 case "$SC" in *Max-Age=604800*) ok "a sign-in lasts 7 days by default";; *) bad "session lifetime: $SC";; esac
 B=$(lcurl -b "$LJ" -H 'X-Corvus-User: mallory' "$G/hdr")
-echo "$B" | grep -q '^Hostname:' && ok "signed in: the backend answers" || bad "signed in: no backend answer"
-echo "$B" | grep -qi '^x-corvus-user:' && bad "X-Corvus-User passed on in PIN mode" || ok "client X-Corvus-User removed (PIN mode)"
-echo "$B" | grep -q '__corvus_login' && bad "session cookie passed to the backend" || ok "session cookie not passed to the backend"
+grep -q '^Hostname:' <<<"$B" && ok "signed in: the backend answers" || bad "signed in: no backend answer"
+grep -qi '^x-corvus-user:' <<<"$B" && bad "X-Corvus-User passed on in PIN mode" || ok "client X-Corvus-User removed (PIN mode)"
+grep -q '__corvus_login' <<<"$B" && bad "session cookie passed to the backend" || ok "session cookie not passed to the backend"
 curl -s -H 'X-Corvus-User: mallory' "$G/hdr" | grep -i '^x-corvus-user:' >/dev/null && bad "X-Corvus-User passed on by a host without login page" || ok "client X-Corvus-User removed on other hosts too"
 R=$(lpost --data-urlencode "csrf=$CS" --data-urlencode "r=//evil.example/x" --data-urlencode "secret=itest-pin-1234")
-echo "$R" | grep -i '^location:' | grep -qi 'evil' && bad "open redirect: $(echo "$R" | grep -i '^location')" || ok "open redirect refused (r=//evil.example)"
+grep -qi 'evil' < <(grep -i '^location:' <<<"$R") && bad "open redirect: $(grep -i '^location' <<<"$R")" || ok "open redirect refused (r=//evil.example)"
 P=$(lcurl -c "$LJ" -b "$LJ" "$G/__corvus/login")
-echo "$P" | grep -q 'data-state="signedin"' && ok "login page shows the signed-in state" || bad "signed-in state missing"
+grep -q 'data-state="signedin"' <<<"$P" && ok "login page shows the signed-in state" || bad "signed-in state missing"
 chk "$(lstatus -X POST "$G/__corvus/logout")" 403 "sign out without form token or same-site origin refused"
 R=$(lcurl -D - -o /dev/null -c "$LJ" -b "$LJ" --data-urlencode "csrf=$(echo "$P" | field csrf)" "$G/__corvus/logout" | tr -d '\r')
 chk "$(echo "$R" | status)" 303 "sign out"
@@ -496,7 +503,7 @@ lcurl "$G/__corvus/login" | grep 'data-mode="users"' >/dev/null && ok "login pag
 chk "$(lsign itest-bob bob-pass-1234)" 401 "user of another group refused"
 chk "$(lsign itest-alice alice-pass-123)" 303 "user of the allowed group signs in"
 B=$(lcurl -b "$LJ" -H 'X-Corvus-User: mallory' "$G/hdr")
-echo "$B" | grep -qi '^x-corvus-user: itest-alice' && ok "X-Corvus-User is the signed-in user (spoofed value replaced)" || bad "X-Corvus-User: $(echo "$B" | grep -i '^x-corvus-user')"
+grep -qi '^x-corvus-user: itest-alice' <<<"$B" && ok "X-Corvus-User is the signed-in user (spoofed value replaced)" || bad "X-Corvus-User: $(grep -i '^x-corvus-user' <<<"$B")"
 chk "$(echo "$B" | grep -ci '^x-corvus-user:')" 1 "a single X-Corvus-User header"
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/signin-users/$UA -d "{\"username\":\"itest-alice\",\"enabled\":false,\"group_ids\":[$GF]}")" 200 "disable the user"
 sleep 1
@@ -619,7 +626,7 @@ c -o /dev/null -X PUT $A/api/settings/retention -d '{"log_mode":"notable","log_d
 echo "[traffic API]"
 sleep 3
 s=$(c "$A/api/traffic/summary?range=15m")
-echo "$s" | js "('requests' in d and d['requests']>0 and d['p95']>0)" | grep -q True && ok "summary: $(echo "$s" | js "'req=%d 4xx=%d blocked=%d p95=%sms ips=%d' % (d['requests'],d['s4xx'],d['blocked'],d['p95'],d['unique_ips'])")" || bad "summary $s"
+grep -q True < <(echo "$s" | js "('requests' in d and d['requests']>0 and d['p95']>0)") && ok "summary: $(echo "$s" | js "'req=%d 4xx=%d blocked=%d p95=%sms ips=%d' % (d['requests'],d['s4xx'],d['blocked'],d['p95'],d['unique_ips'])")" || bad "summary $s"
 chk "$(c "$A/api/traffic/timeseries?range=5m" | js "d['step_s']==10 and len(d['points'])==30")" True "timeseries 5m = 30 x 10s points"
 chk "$(c "$A/api/traffic/hosts?range=15m" | js "any(h['host']=='$H' for h in d)")" True "per-host stats"
 chk "$(c "$A/api/traffic/top-paths?range=15m&limit=5" | js "len(d)>0")" True "top paths"
@@ -628,7 +635,7 @@ chk "$(c "$A/api/traffic/logs?status=403&format=csv&limit=5" | head -1 | cut -d,
 
 echo "[MFA]"
 MS=$(c -X POST $A/api/auth/mfa/setup); SECRET=$(echo "$MS" | js "d['secret']")
-echo "$MS" | js "d['qr_png'].startswith('data:image/png;base64,')" | grep -q True && ok "QR code returned" || bad "no QR"
+grep -q True < <(echo "$MS" | js "d['qr_png'].startswith('data:image/png;base64,')") && ok "QR code returned" || bad "no QR"
 # start inside a fresh 30 s TOTP window so the enable code and the replay check share one step
 [ $(( $(date +%s) % 30 )) -gt 20 ] && sleep $((31 - $(date +%s) % 30))
 REC=$(c -X POST $A/api/auth/mfa/enable -d "{\"code\":\"$(totp "$SECRET")\"}" | js "d['recovery_codes'][0]")
@@ -779,8 +786,8 @@ EH=$(c -X POST $A/api/proxy-hosts -d '{"domains":["err.corvus.test"],"forward_sc
 sleep 2
 EB=$(curl -s -w '\n%{http_code}' -H 'Host: err.corvus.test' "$G/")
 chk "$(echo "$EB" | tail -1)" 502 "unreachable backend answers 502"
-echo "$EB" | grep -q 'Temporarily unavailable' && ok "502 uses the Corvus error page" || bad "502 without the Corvus error page"
-echo "$EB" | grep -q 'err.corvus.test' && ok "error page shows the host" || bad "error page without host"
+grep -q 'Temporarily unavailable' <<<"$EB" && ok "502 uses the Corvus error page" || bad "502 without the Corvus error page"
+grep -q 'err.corvus.test' <<<"$EB" && ok "error page shows the host" || bad "error page without host"
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$EH
 
 echo "[upstream pool]"
@@ -816,7 +823,7 @@ if [ -n "${CORVUS_CONTAINER:-}" ]; then
   PC=$(docker exec "$CORVUS_CONTAINER" cat /data/nginx/current/hosts/$BH.conf 2>/dev/null)
   chk "$(echo "$PC" | grep -cE 'server pool-[ab]:80 max_fails=3 fail_timeout=30s resolve;')" 2 "pool upstream: both backends with passive failover"
   SC=$(docker exec "$CORVUS_CONTAINER" cat /data/nginx/current/hosts/$HOST1.conf 2>/dev/null)
-  echo "$SC" | grep -q 'server demo:80 max_fails=0 resolve;' && ! echo "$SC" | grep -q 'fail_timeout' && ok "single-target host unchanged (max_fails=0)" || bad "single-target upstream changed: $(echo "$SC" | grep -E '^\s*server ')"
+  grep -q 'server demo:80 max_fails=0 resolve;' <<<"$SC" && ! grep -q 'fail_timeout' <<<"$SC" && ok "single-target host unchanged (max_fails=0)" || bad "single-target upstream changed: $(grep -E '^\s*server ' <<<"$SC")"
 fi
 if [ -n "${CORVUS_POOL_B_CONTAINER:-}" ]; then
   docker stop -t 1 "$CORVUS_POOL_B_CONTAINER" >/dev/null
@@ -868,7 +875,7 @@ else
   if [ -n "${CORVUS_CONTAINER:-}" ]; then
     TC=$(docker exec "$CORVUS_CONTAINER" cat /data/nginx/current/hosts/$TVH.conf 2>/dev/null)
     chk "$(echo "$TC" | grep -cE 'proxy_ssl_verify on;|proxy_ssl_name fixtures;|proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;|proxy_ssl_protocols TLSv1.2 TLSv1.3;')" 4 "rendered: verify on, expected name, public CAs, TLS 1.2+"
-    docker logs --since 30s "$CORVUS_CONTAINER" 2>&1 | grep -q 'upstream SSL certificate verify error' && ok "gateway log names the certificate verification error" || bad "no verification error in the gateway log"
+    grep -q 'upstream SSL certificate verify error' < <(docker logs --since 30s "$CORVUS_CONTAINER" 2>&1) && ok "gateway log names the certificate verification error" || bad "no verification error in the gateway log"
   fi
   chk "$(c -X POST $A/api/proxy-hosts/check -d '{"forward_scheme":"https","forward_host":"fixtures","forward_port":8443}' | js "(d['ok'], d.get('kind'))")" "(False, 'certificate')" "check connection reports the untrusted certificate"
   chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$TVH -d "$(tv_body ",\"backend_tls\":{\"verify\":true,\"ca\":$CAJ}")")" 200 "trust the backend's CA for this host"
@@ -927,13 +934,13 @@ R=$(spget -D - "$G/any/path?x=1" | tr -d '\r')
 chk "$(echo "$R" | awk 'NR==1{print $2}')" 503 "maintenance page answers 503 for any path"
 chk "$(echo "$R" | awk -F': ' 'tolower($1)=="cache-control"{print $2}')" no-store "503 page is not cached (no-store)"
 chk "$(echo "$R" | awk -F': ' 'tolower($1)=="content-type"{print $2}')" "text/html; charset=utf-8" "page is HTML (UTF-8)"
-echo "$R" | grep -q 'Down for maintenance' && ok "built-in maintenance template served" || bad "maintenance template missing"
-echo "$R" | grep -q '<div class="site">page.corvus.test</div>' && ok "page shows the host name" || bad "host name not filled in"
+grep -q 'Down for maintenance' <<<"$R" && ok "built-in maintenance template served" || bad "maintenance template missing"
+grep -q '<div class="site">page.corvus.test</div>' <<<"$R" && ok "page shows the host name" || bad "host name not filled in"
 chk "$(spget -o /dev/null -w '%{http_code}' -X POST -d 'a=1' "$G/form")" 503 "POST gets the page too"
 chk "$(spget -o /dev/null -w '%{http_code}/%{size_download}' -I "$G/")" 503/0 "HEAD: status without a body"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
   SPC=$(docker exec "$CORVUS_CONTAINER" cat /data/nginx/current/hosts/$SP.conf 2>/dev/null)
-  echo "$SPC" | grep -q 'require("corvus.page").serve(' && ! echo "$SPC" | grep -q "upstream corvus_up_$SP {" && ok "page host rendered without an upstream block" || bad "page host config: $(echo "$SPC" | grep -E 'upstream|corvus.page')"
+  grep -q 'require("corvus.page").serve(' <<<"$SPC" && ! grep -q "upstream corvus_up_$SP {" <<<"$SPC" && ok "page host rendered without an upstream block" || bad "page host config: $(grep -E 'upstream|corvus.page' <<<"$SPC")"
 fi
 chk "$(spget -o /dev/null -w '%{http_code}' "$G/.env")" 403 "attack-pattern blocking still applies on a page host"
 SPR=$(rule "$(cond itest-page-block block '' '{"field":"http.path","operator":"starts_with","value":["/itest-page-blocked"]}')")
@@ -954,13 +961,13 @@ chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$SP -d "$SPJ,\
 sleep 1
 chk "$(spget -o /dev/null -w '%{http_code}' "$G/")" 401 "password required for the page"
 chk "$(spget -o /dev/null -w '%{http_code}' -u pageu:page-pass-123 "$G/")" 200 "page with the correct password"
-spget -u pageu:page-pass-123 "$G/api/x" | grep -q '^GET /api/x HTTP/1.1' && ok "location /api still forwards to its backend" || bad "location on a page host does not forward"
+grep -q '^GET /api/x HTTP/1.1' < <(spget -u pageu:page-pass-123 "$G/api/x") && ok "location /api still forwards to its backend" || bad "location on a page host does not forward"
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$SP -d "$SPJ,\"locations\":[{\"path\":\"/\",\"forward_host\":\"demo\",\"forward_port\":80}]}")" 422 "location / on a page host rejected"
 # back to forwarding
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$SP -d '{"domains":["page.corvus.test"],"content":"forward","basic_auth":{"enabled":false,"users":[]}}')" 422 "forward mode needs a forward target"
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$SP -d '{"domains":["page.corvus.test"],"content":"forward","forward_host":"demo","forward_port":80,"basic_auth":{"enabled":false,"users":[]}}')" 200 "switch the host back to forwarding"
 sleep 1
-spget "$G/back" | grep -q '^GET /back HTTP/1.1' && ok "host forwards again" || bad "host does not forward after switching back"
+grep -q '^GET /back HTTP/1.1' < <(spget "$G/back") && ok "host forwards again" || bad "host does not forward after switching back"
 chk "$(c $A/api/proxy-hosts/$SP | js "(d['content'], d['page']['template'])")" "('forward', 'custom')" "page kept for switching again"
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$SP
 rm -f "$T/page.json" "$T/page.out"
@@ -976,8 +983,8 @@ sleep 2
 # a NAT in front of the test server may forward only the gateway's HTTP/HTTPS/admin ports.
 scurl() { if [ -n "${CORVUS_SSH:-}" ]; then $CORVUS_SSH curl "$@" "http://127.0.0.1:8090/stream-check"; else curl "$@" "http://$H:8090/stream-check"; fi; }
 SB=$(scurl -s -m 5 --http1.0)
-echo "$SB" | grep -q '^Hostname:' && ok "TCP stream forwards to the demo backend" || bad "no whoami answer through the stream: $SB"
-echo "$SB" | grep -q 'GET /stream-check' && ok "stream passes the request through unchanged" || bad "request not passed through: $SB"
+grep -q '^Hostname:' <<<"$SB" && ok "TCP stream forwards to the demo backend" || bad "no whoami answer through the stream: $SB"
+grep -q 'GET /stream-check' <<<"$SB" && ok "stream passes the request through unchanged" || bad "request not passed through: $SB"
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/streams -d '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}')" 422 "second TCP stream on the same port rejected"
 c -o /dev/null -X PUT $A/api/streams/$SID -d '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80,"enabled":false}'
 sleep 2
@@ -990,7 +997,7 @@ chk "$(put_host ",\"waitroom_id\":$WR,\"waitroom_path\":\"/\"")" 200 "attach acc
 WQ=$(mktemp)
 r=$(curl -s -D - -o /dev/null -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api" | tr -d '\r')
 chk "$(echo "$r" | head -1 | cut -d' ' -f2)" 429 "cookie check for an API request: 429, not a server error"
-echo "$r" | grep -qi '^retry-after: 1' && ok "cookie check sends Retry-After" || bad "cookie check without Retry-After"
+grep -qi '^retry-after: 1' <<<"$r" && ok "cookie check sends Retry-After" || bad "cookie check without Retry-After"
 chk "$(code -c "$WQ" -b "$WQ" -H 'Accept: application/json' "$G/wq-api")" 200 "with the queue cookie: admitted"
 chk "$(code -H 'Accept: text/html' "$G/wq-page")" 302 "cookie check for a page: redirect to itself"
 sleep 2
