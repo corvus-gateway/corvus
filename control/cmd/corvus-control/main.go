@@ -166,6 +166,9 @@ func envBool(key string, def bool) bool {
 }
 
 func main() {
+	if code, handled := command(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "reset-admin" {
 		os.Exit(resetAdmin(os.Args[2:], os.Stdout, os.Stderr))
 	}
