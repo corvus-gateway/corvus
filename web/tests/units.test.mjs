@@ -172,6 +172,10 @@ describe("locale-aware decimal marks", () => {
     assert.equal(fmtCompact(1500000, "fr-FR"), "1,5M");
     assert.equal(fmtCompact(10000, "de-DE"), "10K"); // trailing .0 dropped
     assert.equal(fmtCompact(999950, "de-DE"), "1M"); // rounding crosses the unit
+    assert.equal(fmtMs(1005), "1.00 s");
+    assert.equal(fmtCompact(14850), "14.8K");
+    assert.equal(fmtCompact(1e12), "1000B");
+    assert.equal(fmtCompact(1e12, "de-DE"), "1000B");
   });
 
   it("formats fixed-decimal numbers for error rates and sizes", () => {

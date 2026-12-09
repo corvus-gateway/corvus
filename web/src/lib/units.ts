@@ -8,7 +8,8 @@ export function toMs(t: number | string): number {
 /** Format a number with a fixed number of decimals in the console's locale, without grouping. */
 export function fmtFixed(n: number | null | undefined, digits: number, locale = "en-US"): string {
   if (n == null || Number.isNaN(n)) return "–";
-  return n.toLocaleString(locale, {
+  // Round with toFixed so English output stays exactly as before; Intl only supplies the decimal mark.
+  return Number(n.toFixed(digits)).toLocaleString(locale, {
     minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false,
   });
 }
@@ -46,10 +47,10 @@ export function fmtCompact(n: number | null | undefined, locale = "en-US"): stri
   // Round first: 999,950 rounds to "1000.0" K, which belongs to the next unit (1M).
   const units: [number, string][] = [[1e3, "K"], [1e6, "M"], [1e9, "B"]];
   let i = a >= 1e9 ? 2 : a >= 1e6 ? 1 : 0;
-  let scaled = n / units[i][0];
-  if (i < units.length - 1 && Math.abs(Number(scaled.toFixed(1))) >= 1000) {
+  let shown = Number((n / units[i][0]).toFixed(1));
+  if (i < units.length - 1 && Math.abs(shown) >= 1000) {
     i += 1;
-    scaled = n / units[i][0];
+    shown = Number((n / units[i][0]).toFixed(1));
   }
-  return scaled.toLocaleString(locale, { maximumFractionDigits: 1 }) + units[i][1];
+  return shown.toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: false }) + units[i][1];
 }
