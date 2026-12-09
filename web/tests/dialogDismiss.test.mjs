@@ -74,6 +74,46 @@ describe("escapeNotTaken", () => {
   });
 });
 
+describe("IME composition", () => {
+  // The three signals a browser uses to report a composition, as the Issue lists them.
+  const composingSignals = [
+    ["isComposing on the event", { key: "Escape", isComposing: true }],
+    ["isComposing on nativeEvent", { key: "Escape", nativeEvent: { isComposing: true } }],
+    ["keyCode 229", { key: "Escape", keyCode: 229 }],
+  ];
+
+  for (const [label, extra] of composingSignals) {
+    it(`escapeNotTaken keeps the dialog open and leaves the event alone (${label})`, () => {
+      let closed = 0;
+      const handler = escapeNotTaken(() => { closed += 1; });
+
+      const esc = fakeEvent({ ...extra });
+      handler(esc);
+
+      assert.equal(closed, 0);
+      assert.equal(esc.defaultPrevented, false);
+    });
+
+    it(`keepOpenForPopup prevents the dialog from closing (${label})`, () => {
+      const esc = fakeEvent({ ...extra, target: null });
+      keepOpenForPopup(esc);
+
+      assert.equal(esc.defaultPrevented, true);
+    });
+  }
+
+  it("a plain Escape after the composition ended still closes the dialog", () => {
+    let closed = 0;
+    const handler = escapeNotTaken(() => { closed += 1; });
+
+    handler(fakeEvent({ key: "Escape", isComposing: false, keyCode: 0 }));
+    assert.equal(closed, 1);
+
+    handler(fakeEvent({ key: "Escape", nativeEvent: { isComposing: false } }));
+    assert.equal(closed, 2);
+  });
+});
+
 describe("keepOpenForPopup", () => {
   it("prevents Escape when the target is inside an expanded combobox", () => {
     const FakeElement = class {

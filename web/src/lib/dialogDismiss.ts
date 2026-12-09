@@ -3,17 +3,37 @@ interface Preventable {
   preventDefault(): void;
 }
 
-interface EscapeKeyEvent extends Preventable {
+/** The fields a keyboard event needs to say whether an input method is composing.
+ *  React keeps `isComposing` on `nativeEvent`, while Radix passes the native `KeyboardEvent`,
+ *  which carries it itself; Safari also reports a composition as `keyCode` 229. */
+interface Compositing {
+  isComposing?: boolean;
+  keyCode?: number;
+  nativeEvent?: { isComposing?: boolean };
+}
+
+interface EscapeKeyEvent extends Preventable, Compositing {
   key: string;
   defaultPrevented: boolean;
 }
 
-interface TargetEvent extends Preventable {
+interface TargetEvent extends Preventable, Compositing {
   target: EventTarget | null;
+}
+
+/** True while a keyboard event belongs to an IME composition (Korean, Japanese, Chinese, …).
+ *  Escape then finishes or cancels the character being composed instead of closing a dialog. */
+function isComposing(e: Compositing) {
+  return e.isComposing === true || e.nativeEvent?.isComposing === true || e.keyCode === 229;
 }
 
 /** Escape pressed in an open combobox closes its list, not the dialog around it. */
 export function keepOpenForPopup(e: TargetEvent) {
+  if (isComposing(e)) {
+    // Radix does not check composition itself: the event must be prevented or the dialog closes.
+    e.preventDefault();
+    return;
+  }
   if (typeof Element !== "undefined" && e.target instanceof Element && e.target.closest('[role="combobox"][aria-expanded="true"]')) {
     e.preventDefault();
   }
@@ -25,6 +45,8 @@ export function keepOpenForPopup(e: TargetEvent) {
 export function escapeNotTaken(close: () => void) {
   return (e: EscapeKeyEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
+    // A composing Escape belongs to the input method; leave it alone and keep the dialog open.
+    if (isComposing(e)) return;
     e.preventDefault();
     close();
   };
