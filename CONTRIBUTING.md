@@ -129,7 +129,7 @@ and a pull request is not merged while a check fails.
 
 An exception to a rule must be rare and carry its reason on the same line
 (`// eslint-disable-next-line <rule> -- reason`, `-- luacheck: ignore <code> -- reason`,
-`-- stylua: ignore`, `# shellcheck disable=SCxxxx ## reason`), so that it can be reviewed.
+`-- stylua: ignore`, `# shellcheck disable=SCxxxx # reason`), so that it can be reviewed.
 
 ### What reviewers check
 
