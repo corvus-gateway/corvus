@@ -129,8 +129,8 @@ export default function Users() {
                           : { label: t("resetPassword"), icon: KeyRound, onSelect: () => { pwSub.setError(null); setPw({ user: u, value: "" }); } },
                         { label: t("resetMfa"), icon: ShieldOff, hidden: !u.mfa_enabled, onSelect: () => setMfaFor(u) },
                         { label: t("ssoUnlink"), icon: Link2Off, hidden: !u.sso_linked, onSelect: () => setSsoFor(u) },
-                        { label: u.disabled ? t("enableUser") : t("disableUser"), icon: u.disabled ? UserCheck : UserX, disabled: self, separatorBefore: true, onSelect: () => (u.disabled ? setDisabled(u, false) : setDisabling(u)) },
-                        { label: t("deleteUser"), icon: Trash2, danger: true, disabled: self, onSelect: () => setDeleting(u) },
+                        { label: u.disabled ? t("enableUser") : t("disableUser"), icon: u.disabled ? UserCheck : UserX, separatorBefore: true, onSelect: () => (u.disabled ? setDisabled(u, false) : setDisabling(u)) },
+                        { label: t("deleteUser"), icon: Trash2, danger: true, onSelect: () => setDeleting(u) },
                       ]} /></Td>
                     </Tr>
                   );
@@ -183,8 +183,10 @@ export default function Users() {
         {ssoFor && <div className="rounded border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{ssoFor.name || ssoFor.email}</div>}
       </ConfirmDialog>
       <ConfirmDialog open={!!disabling} onOpenChange={(o) => !o && setDisabling(null)} title={disabling ? t("disableUserTitle", { name: disabling.name || disabling.email }) : ""}
-        description={t("disableUserDesc")} confirmLabel={t("disableUser")} onConfirm={async () => { if (disabling) await setDisabled(disabling, true); }} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("deleteUserTitle")} description={t("deleteUserDesc")} confirmLabel={t("deleteUser")} onConfirm={remove}>
+        description={t(disabling?.id === me.id ? "disableSelfDesc" : "disableUserDesc")} confirmLabel={t("disableUser")} confirmDisabled={disabling?.id === me.id}
+        onConfirm={async () => { if (disabling) await setDisabled(disabling, true); }} />
+      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("deleteUserTitle")}
+        description={t(deleting?.id === me.id ? "deleteSelfDesc" : "deleteUserDesc")} confirmLabel={t("deleteUser")} confirmDisabled={deleting?.id === me.id} onConfirm={remove}>
         {deleting && <div className="rounded border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{deleting.name || deleting.email}</div>}
       </ConfirmDialog>
     </>
