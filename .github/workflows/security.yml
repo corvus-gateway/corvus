@@ -37,11 +37,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           title="Security: upstream update available for the OpenResty build"
-          if ! gh issue list --state open --search "$title in:title" --json number -q '.[0]' | grep -q .; then
+          if ! grep -q . < <(gh issue list --state open --search "$title in:title" --json number -q '.[0]'); then
             { echo "deploy/openresty/check-upstream.sh reports:"; echo '```'; cat upstream.txt; echo '```';
               echo "Update versions + SHA-256 in deploy/openresty/build.sh."
               if ls deploy/openresty/patches/*.patch >/dev/null 2>&1; then
-                echo; echo "Temporary patches are applied during the build:"; ls deploy/openresty/patches/*.patch | sed 's/^/- /'
+                echo; echo "Temporary patches are applied during the build:"; find deploy/openresty/patches -name '*.patch' -printf '- %p\n' | sort
                 echo "When the new OpenResty bundles an nginx that already contains these fixes, delete the patch files and the \`patch\` step in build.sh (the build fails if a patch no longer applies)."
               fi; } > body.md
             gh issue create --title "$title" --body-file body.md --label security || gh issue create --title "$title" --body-file body.md

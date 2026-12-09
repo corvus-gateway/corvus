@@ -4,7 +4,7 @@
 # a missing tool or a stopped daemon is named as such; no temp directory is left behind.
 # docker is faked, so no daemon is needed.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 FAKE_DAEMON=up FAKE_COMPOSE=yes FAKE_IMAGE=missing FAKE_NO_TOOL=
 docker() {
   case "$1" in

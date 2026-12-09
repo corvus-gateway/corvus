@@ -124,11 +124,12 @@ and a pull request is not merged while a check fails.
 |---|---|---|---|
 | Go (control plane, tools) | [Effective Go](https://go.dev/doc/effective_go) and the [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments); formatting is `gofmt`'s | `gofmt -l`, `go vet` (`go`) | `gofmt -l control tools` (must print nothing), `go vet ./...` |
 | TypeScript / React (console) | The [typescript-eslint](https://typescript-eslint.io/users/configs) `recommended` and `stylistic` rule sets on top of ESLint `recommended`, the [Rules of Hooks](https://react.dev/reference/rules), and the [ESLint Stylistic](https://eslint.style/rules) formatting rules listed in [`web/eslint.config.js`](web/eslint.config.js) (double quotes, semicolons, two-space indentation, trailing commas); strict TypeScript | ESLint with no warnings allowed, `tsc` (`web`) | `npm --prefix web run lint`; `npm --prefix web run format` fixes formatting; `npm --prefix web run build` |
+| Shell (scripts, workflows) | [ShellCheck](https://www.shellcheck.net/) at `--severity=warning`, and [actionlint](https://github.com/rhysd/actionlint) for the workflows (its own ShellCheck pass included) | ShellCheck 0.12.0, actionlint 1.7.12 (`shell`) | `shellcheck --severity=warning $(git ls-files '*.sh')`; `actionlint -shellcheck=$(command -v shellcheck)` |
 | Lua (gateway) | The [LuaRocks style guide](https://github.com/luarocks/lua-style-guide), with two-space indentation and the settings in [`stylua.toml`](stylua.toml); no unused or undeclared names ([`.luacheckrc`](.luacheckrc)) | [luacheck](https://github.com/lunarmodules/luacheck) 1.2.0, [StyLua](https://github.com/JohnnyMorganz/StyLua) 2.6.0 `--check`, LuaJIT syntax check (`lua`) | `luacheck gateway`; `stylua --check gateway` (`stylua gateway` reformats) |
 
 An exception to a rule must be rare and carry its reason on the same line
 (`// eslint-disable-next-line <rule> -- reason`, `-- luacheck: ignore <code> -- reason`,
-`-- stylua: ignore`), so that it can be reviewed.
+`-- stylua: ignore`, `# shellcheck disable=SCxxxx # reason`), so that it can be reviewed.
 
 ### What reviewers check
 
