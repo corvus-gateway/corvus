@@ -18,37 +18,29 @@ fi
 
 # A named file is resolved against the caller's folder before we cd to the
 # repository root. Without arguments, every test file is run.
-if [ "$#" -gt 0 ]; then
-  files=
-  for arg in "$@"; do
+if [ "$#" -eq 0 ]; then
+  set -- gateway/test/*_test.lua
+else
+  for arg do
+    shift
     case "$arg" in
-      /*) files="$files $arg" ;;
-      *)  files="$files $caller_pwd/$arg" ;;
+      /*) set -- "$@" "$arg" ;;
+      *) set -- "$@" "$caller_pwd/$arg" ;;
     esac
   done
-else
-  files="gateway/test/"*_test.lua
 fi
 
-failed=
-count=0
-for f in $files; do
-  count=$((count + 1))
-  if [ -n "${caller_pwd:-}" ]; then rel=${f#"$caller_pwd"/}; else rel=$f; fi
+count=$#
+failed=0
+for f do
   if ! luajit "$f" >/dev/null; then
-    echo "FAILED: $rel" >&2
-    failed="$failed $rel"
+    echo "FAILED: ${f#"$caller_pwd"/}" >&2
+    failed=$((failed + 1))
   fi
 done
 
-if [ -n "$failed" ]; then
-  echo >&2
-  echo "Failed files:" >&2
-  for f in $failed; do
-    echo "  $f" >&2
-  done
-  n=$(set -- $failed; echo $#)
-  echo "$n of $count test files failed"
+if [ "$failed" -gt 0 ]; then
+  echo "$failed of $count test files failed" >&2
   exit 1
 fi
-echo "$count test files passed"
+if [ "$count" -eq 1 ]; then echo "1 test file passed"; else echo "$count test files passed"; fi
