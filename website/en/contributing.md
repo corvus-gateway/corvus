@@ -185,8 +185,8 @@ All console strings are in `web/src/locales/`:
 |---|---|
 | `ko.ts`, `*.i18n.ts`, `security.ts`, `users.ts`, `alerts.ts` | Korean source strings; they define the keys |
 | `en.ts`, `en/*.ts`, `security.en.ts`, `users.en.ts`, `alerts.en.ts` | English (must have every key; the type check enforces it) |
-| `<lang>.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English |
-| `<lang>/*.ts` | The other languages' per-feature modules; a file that exists must have every key of its module (the type check enforces it), while a module with no language file falls back to English |
+| `<lang>.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English, and it must import and spread every module file that language has |
+| `<lang>/*.ts` | The other languages' per-feature modules; a file that exists must have every key of its module (the type check enforces it), and every module `en/` has must exist here too unless the language is listed in `KNOWN_GAPS` |
 
 Each feature has its own module: for example `notes.i18n.ts` holds the Korean strings for notes,
 `en/notes.ts` the English ones and `de/notes.ts` the German ones. The larger shared dictionary is
@@ -234,7 +234,9 @@ first. The pieces to add, using `xx` for the language code:
    language that still lacks the new one.
 3. The gateway pages above (`gateway/html/*.html`) and `pageTexts` in
    `control/internal/compiler/staticpage.go`.
-4. The places that say "8 languages" in the README (all languages) and the docs.
+4. `web/tests/localeModules.test.mjs`: add `xx` to `LANGS`. Without it the locale module
+   test never checks the new language, so a missing module file goes unnoticed.
+5. The places that say "8 languages" in the README (all languages) and the docs.
 
 ### Documentation
 
