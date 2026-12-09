@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fmtBytes, fmtCompact, fmtMs, fmtNum, fmtUptime, toMs } from "../src/lib/units.ts";
+import { fmtBytes, fmtCompact, fmtFixed, fmtMs, fmtNum, fmtUptime, toMs } from "../src/lib/units.ts";
 
 describe("toMs", () => {
   it("treats numbers <= 1e12 as seconds and converts to milliseconds", () => {
@@ -145,5 +145,39 @@ describe("fmtCompact", () => {
 
   it("uses the locale it is given for numbers below 10000", () => {
     assert.equal(fmtCompact(1234, "de-DE"), "1.234");
+  });
+});
+
+describe("locale-aware decimal marks", () => {
+  it("formats bytes with the locale's decimal mark", () => {
+    assert.equal(fmtBytes(1536), "1.5 KB"); // English unchanged
+    assert.equal(fmtBytes(1536, "de-DE"), "1,5 KB");
+    assert.equal(fmtBytes(1536, "fr-FR"), "1,5 KB");
+    assert.equal(fmtBytes(1024, "de-DE"), "1,0 KB"); // trailing zero kept, German mark
+    assert.equal(fmtBytes(512), "512 B");
+    assert.equal(fmtBytes(1023, "de-DE"), "1023 B"); // no thousands grouping
+  });
+
+  it("formats latencies with the locale's decimal mark", () => {
+    assert.equal(fmtMs(1234), "1.23 s");
+    assert.equal(fmtMs(1234, "de-DE"), "1,23 s");
+    assert.equal(fmtMs(1234, "fr-FR"), "1,23 s");
+    assert.equal(fmtMs(42, "de-DE"), "42 ms"); // no grouping, no decimals
+    assert.equal(fmtMs(1000, "de-DE"), "1,00 s"); // trailing zeros kept
+  });
+
+  it("formats compact K/M/B with the locale's decimal mark", () => {
+    assert.equal(fmtCompact(12345), "12.3K");
+    assert.equal(fmtCompact(12345, "de-DE"), "12,3K");
+    assert.equal(fmtCompact(1500000, "fr-FR"), "1,5M");
+    assert.equal(fmtCompact(10000, "de-DE"), "10K"); // trailing .0 dropped
+    assert.equal(fmtCompact(999950, "de-DE"), "1M"); // rounding crosses the unit
+  });
+
+  it("formats fixed-decimal numbers for error rates and sizes", () => {
+    assert.equal(fmtFixed(0.5, 2), "0.50"); // trailing zero kept
+    assert.equal(fmtFixed(0.5, 2, "de-DE"), "0,50");
+    assert.equal(fmtFixed(3.2, 1, "fr-FR"), "3,2");
+    assert.equal(fmtFixed(null, 2), "–");
   });
 });

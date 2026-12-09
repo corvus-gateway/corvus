@@ -12,7 +12,7 @@ import { RowButton, Table, THead, Td, Th, Tr, clickableRow } from "../components
 import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource } from "../hooks/useResource";
 import { useI18n, type Key } from "../i18n";
-import { cn, copyText, download, fmtBytes, fmtClock, fmtCompact, fmtDateTime, fmtMs, fmtNum, toMs } from "../lib/utils";
+import { cn, copyText, download, fmtBytes, fmtClock, fmtCompact, fmtDateTime, fmtFixed, fmtMs, fmtNum, toMs } from "../lib/utils";
 
 const RANGES = ["5m", "15m", "1h", "6h", "24h"] as const;
 type Range = (typeof RANGES)[number];
@@ -110,7 +110,7 @@ function Overview({ qs, filtered, poll, summary, loading, error, hosts, hostsLoa
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {loading || !summary ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[88px] rounded-xl" />) : (<>
           <Stat icon={Activity} label={t("kpiRequests")} value={fmtCompact(summary.requests)} sub={`${fmtNum(summary.rps, 1)} req/s`} />
-          <Stat icon={ServerCrash} label={t("kpiErrorRate")} value={`${errPct.toFixed(2)}%`} tone={errPct >= 5 ? "danger" : errPct >= 1 ? "warn" : undefined} sub={`5xx ${fmtNum(summary.s5xx)} · 4xx ${fmtNum(summary.s4xx)}`} />
+          <Stat icon={ServerCrash} label={t("kpiErrorRate")} value={`${fmtFixed(errPct, 2)}%`} tone={errPct >= 5 ? "danger" : errPct >= 1 ? "warn" : undefined} sub={`5xx ${fmtNum(summary.s5xx)} · 4xx ${fmtNum(summary.s4xx)}`} />
           <Stat icon={TimerReset} label="p95" value={fmtMs(summary.p95)} sub={`p50 ${fmtMs(summary.p50)} · p99 ${fmtMs(summary.p99)}`} />
           <Stat icon={Ban} label={t("kpiBlocked")} value={fmtCompact(summary.blocked)} sub={t("blockedHint")} tone={summary.blocked > 0 ? "warn" : undefined} />
           <Stat icon={Hourglass} label={t("queuedRequests")} value={fmtCompact(summary.queued)} sub={t("queuedHint")} />
@@ -143,7 +143,7 @@ function Overview({ qs, filtered, poll, summary, loading, error, hosts, hostsLoa
                       <Td className="font-medium"><RowButton onClick={() => onHost(h.host)} className="hover:underline">{h.host}</RowButton></Td>
                       <Td className="num text-right">{fmtNum(h.requests)}</Td>
                       <Td className="num hidden text-right text-fg-muted sm:table-cell">{fmtNum(h.rps, 1)}</Td>
-                      <Td className={cn("num text-right", er >= 5 ? "text-danger" : er >= 1 ? "text-warn" : "text-fg-muted")}>{er.toFixed(2)}%</Td>
+                      <Td className={cn("num text-right", er >= 5 ? "text-danger" : er >= 1 ? "text-warn" : "text-fg-muted")}>{fmtFixed(er, 2)}%</Td>
                       <Td className="num hidden text-right text-fg-muted md:table-cell">{fmtMs(h.p95)}</Td>
                       <Td className="num hidden text-right text-fg-muted lg:table-cell">{fmtNum(h.blocked)}</Td>
                       <Td className="num hidden text-right text-fg-muted lg:table-cell">{fmtBytes(h.bytes_out)}</Td>

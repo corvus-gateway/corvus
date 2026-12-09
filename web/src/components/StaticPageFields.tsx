@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type PageTemplate, type ProxyHost, type StaticPage } from "../api";
 import { useI18n, type Key } from "../i18n";
 import { IdField, Input, Select, Textarea, fieldErr } from "./ui/form";
+import { fmtFixed } from "../lib/utils";
 
 /** Custom HTML limit (validate.MaxPageHTMLBytes). */
 const MAX_HTML = 256 * 1024;
@@ -73,7 +74,7 @@ export function StaticPageFields({ value, onChange, error, host, htmlMissing }: 
       </div>
       <p className="-mt-2 text-xs leading-5 text-fg-subtle">{t("spStatusHint")}</p>
       {custom ? (
-        <IdField label={t("pageHtml")} required hint={tooLarge ? undefined : htmlMissing && !value.html ? t("spHtmlNotLoaded") : `${t("spHtmlHint")}${t("pageBytes", { n: (size / 1024).toFixed(1), max: MAX_HTML / 1024 })}`}
+        <IdField label={t("pageHtml")} required hint={tooLarge ? undefined : htmlMissing && !value.html ? t("spHtmlNotLoaded") : `${t("spHtmlHint")}${t("pageBytes", { n: fmtFixed(size / 1024, 1), max: MAX_HTML / 1024 })}`}
           error={tooLarge ? t("pageTooLarge", { max: MAX_HTML / 1024 }) : fieldErr(error, "page.html")}>
           {(id) => <Textarea id={id} rows={12} spellCheck={false} className="font-mono text-xs leading-5" value={value.html} invalid={tooLarge || !!fieldErr(error, "page.html")}
             onChange={(e) => set({ html: e.target.value })} placeholder={"<!doctype html>\n<title>…</title>\n<h1>…</h1>"} />}

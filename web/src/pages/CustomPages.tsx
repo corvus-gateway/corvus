@@ -8,6 +8,7 @@ import { Field, IdField, Input, Segmented, Select, Textarea, fieldErr } from "..
 import { ConfirmDialog } from "../components/ui/overlay";
 import { useResource } from "../hooks/useResource";
 import { keepEdit } from "../lib/formSync";
+import { fmtFixed } from "../lib/utils";
 import { useCan } from "../lib/rbac";
 import { previewPage, type PageName } from "../lib/pagePreview";
 import { useI18n, type Key } from "../i18n";
@@ -145,7 +146,7 @@ export default function CustomPages() {
                   {!can && <Callout tone="neutral">{t("readOnlyNotice")}</Callout>}
                   <ErrorBox error={save.error} />
                   <Field label={t("pageHtml")} error={tooLarge ? t("pageTooLarge", { max: Math.floor(max / 1024) }) : fieldErr(save.error, "html")}
-                    hint={t("pageBytes", { n: (size / 1024).toFixed(1), max: Math.floor(max / 1024) })}>
+                    hint={t("pageBytes", { n: fmtFixed(size / 1024, 1), max: Math.floor(max / 1024) })}>
                     <Textarea className="h-[28rem] font-mono text-xs leading-5" spellCheck={false} value={html[page]} invalid={tooLarge}
                       onChange={(e) => setHtml((h) => ({ ...h, [page]: e.target.value }))} />
                   </Field>

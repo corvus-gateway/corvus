@@ -11,7 +11,7 @@ import { useI18n } from "../i18n";
 import { alertTitle } from "../lib/alerts";
 import { actionLabel, actionMeta } from "../lib/audit";
 import { useApp } from "../lib/app";
-import { cn, daysUntil, fmtCompact, fmtDateTime, fmtMs, fmtNum, fmtUptime, relTime } from "../lib/utils";
+import { cn, daysUntil, fmtCompact, fmtDateTime, fmtFixed, fmtMs, fmtNum, fmtUptime, relTime } from "../lib/utils";
 
 const RANGES = ["5m", "15m", "1h"] as const;
 type Range = (typeof RANGES)[number];
@@ -106,7 +106,7 @@ export default function Dashboard() {
         {trafficKnown ? (<>
           <Kpi icon={Zap} label={t("kpiRps")} value={fmtNum(traffic!.rps, traffic!.rps < 10 ? 1 : 0)} unit="req/s" sub={`${t("range")} ${traffic!.range}`} spark={spark.rps} color="rgb(var(--chart-1))" />
           <Kpi icon={Activity} label={t("kpiRequests")} value={fmtCompact(traffic!.requests)} sub={`${t("uniqueIps")} ${fmtCompact(traffic!.unique_ips)}`} spark={spark.req} color="rgb(var(--chart-2))" />
-          <Kpi icon={AlertTriangle} label={t("kpiErrorRate")} value={errPct.toFixed(errPct < 10 ? 2 : 1)} unit="%" tone={errPct >= 5 ? "danger" : errPct >= 1 ? "warn" : undefined} sub={`5xx ${fmtNum(traffic!.s5xx)} · 4xx ${fmtNum(traffic!.s4xx)}`} spark={spark.err} color="rgb(var(--chart-4))" />
+          <Kpi icon={AlertTriangle} label={t("kpiErrorRate")} value={fmtFixed(errPct, errPct < 10 ? 2 : 1)} unit="%" tone={errPct >= 5 ? "danger" : errPct >= 1 ? "warn" : undefined} sub={`5xx ${fmtNum(traffic!.s5xx)} · 4xx ${fmtNum(traffic!.s4xx)}`} spark={spark.err} color="rgb(var(--chart-4))" />
           <Kpi icon={Clock} label={t("kpiP95")} value={fmtMs(traffic!.p95).replace(" ms", "").replace(" s", "")} unit={traffic!.p95 >= 1000 ? "s" : "ms"} sub={`p50 ${fmtMs(traffic!.p50)} · p99 ${fmtMs(traffic!.p99)}`} spark={spark.p95} color="rgb(var(--chart-5))" />
           <Kpi icon={ShieldAlert} label={t("kpiBlocked")} value={fmtCompact(traffic!.blocked)} sub={t("blockedHint")} spark={spark.blocked} color="rgb(var(--chart-3))" />
           <Kpi icon={Hourglass} label={t("kpiWaiting")} value={fmtNum(waitingNow)} sub={t("waitingHint")} spark={waitHist} color="rgb(var(--chart-1))" />

@@ -5,18 +5,26 @@ export function toMs(t: number | string): number {
   return Date.parse(t);
 }
 
-export function fmtBytes(n: number | null | undefined): string {
+/** Format a number with a fixed number of decimals in the console's locale, without grouping. */
+export function fmtFixed(n: number | null | undefined, digits: number, locale = "en-US"): string {
+  if (n == null || Number.isNaN(n)) return "–";
+  return n.toLocaleString(locale, {
+    minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false,
+  });
+}
+
+export function fmtBytes(n: number | null | undefined, locale = "en-US"): string {
   if (n == null || Number.isNaN(n)) return "–";
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0; let v = n;
   while (Math.abs(v) >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return `${v.toFixed(i === 0 || v >= 100 ? 0 : 1)} ${u[i]}`;
+  return `${fmtFixed(v, i === 0 || v >= 100 ? 0 : 1, locale)} ${u[i]}`;
 }
 
-export function fmtMs(n: number | null | undefined): string {
+export function fmtMs(n: number | null | undefined, locale = "en-US"): string {
   if (n == null || Number.isNaN(n)) return "–";
-  if (n >= 1000) return (n / 1000).toFixed(2) + " s";
-  return Math.round(n) + " ms";
+  if (n >= 1000) return fmtFixed(n / 1000, 2, locale) + " s";
+  return fmtFixed(n, 0, locale) + " ms";
 }
 
 export function fmtUptime(s: number): string {
@@ -38,10 +46,10 @@ export function fmtCompact(n: number | null | undefined, locale = "en-US"): stri
   // Round first: 999,950 rounds to "1000.0" K, which belongs to the next unit (1M).
   const units: [number, string][] = [[1e3, "K"], [1e6, "M"], [1e9, "B"]];
   let i = a >= 1e9 ? 2 : a >= 1e6 ? 1 : 0;
-  let shown = (n / units[i][0]).toFixed(1);
-  if (i < units.length - 1 && Math.abs(Number(shown)) >= 1000) {
+  let scaled = n / units[i][0];
+  if (i < units.length - 1 && Math.abs(Number(scaled.toFixed(1))) >= 1000) {
     i += 1;
-    shown = (n / units[i][0]).toFixed(1);
+    scaled = n / units[i][0];
   }
-  return shown.replace(/\.0$/, "") + units[i][1];
+  return scaled.toLocaleString(locale, { maximumFractionDigits: 1 }) + units[i][1];
 }
