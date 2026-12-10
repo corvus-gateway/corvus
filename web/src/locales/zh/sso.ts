@@ -67,7 +67,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoSyncRoleDesc: "配置了角色声明时，按映射结果更新角色（包括降级）。最后一位活跃管理员不会被降级。",
   ssoTrustEmail: "身份提供商会验证电子邮件地址",
   ssoTrustEmailDesc: "适用于从不发送 email_verified 的提供商（如 Microsoft Entra ID）。开启后，没有此声明的登录也会关联到使用相同电子邮件的现有用户。仅当提供商只签发已验证的地址时才开启。email_verified 为 false 时仍会拒绝。",
-  ssoMfaNote: "SSO 登录不经过控制台自身的双重验证（TOTP）。请在身份提供商处强制多因素认证。",
+  ssoMfaNote: "SSO 登录不经过控制台自身的两步验证（TOTP）。请在身份提供商处强制多因素认证。",
   ssoLocalNote: "密码登录仍可使用。自动创建的用户没有密码，只能通过 SSO 登录。",
   ssoSaved: "SSO 设置已保存",
   ssoEpAuthorization: "授权端点",
