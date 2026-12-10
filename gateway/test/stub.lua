@@ -173,10 +173,30 @@ local M = { sha256 = sha256 }
 function M.set_time(t) now = t end
 
 M.failed = 0
+
+-- Show control bytes so a tab, CR, NUL or trailing space is visible in a failure.
+local function show(v)
+  if type(v) ~= "string" then return tostring(v) end
+  local out = {}
+  for i = 1, #v do
+    local b = v:byte(i)
+    if b == 9 then out[#out + 1] = "\\t"
+    elseif b == 13 then out[#out + 1] = "\\r"
+    elseif b == 10 then out[#out + 1] = "\\n"
+    elseif b == 34 then out[#out + 1] = '\\"'
+    elseif b == 92 then out[#out + 1] = "\\\\"
+    elseif b < 32 or b == 127 then out[#out + 1] = string.format("\\%03d", b)
+    else out[#out + 1] = string.char(b) end
+  end
+  return '"' .. table.concat(out) .. '"'
+end
+
 function M.eq(got, want, what)
   if got ~= want then
     M.failed = M.failed + 1
-    io.stderr:write(("FAIL %s\n  got:  %s\n  want: %s\n"):format(what, tostring(got), tostring(want)))
+    local info = debug.getinfo(2, "Sl")
+    local where = info and (" (%s:%d)"):format(info.short_src, info.currentline) or ""
+    io.stderr:write(("FAIL %s%s\n  got:  %s\n  want: %s\n"):format(what, where, show(got), show(want)))
   end
 end
 function M.done(name)
