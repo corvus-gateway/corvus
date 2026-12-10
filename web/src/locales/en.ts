@@ -177,7 +177,7 @@ export const en: Record<keyof typeof ko, string> = {
   networkDesc: "Make the gateway identify real client IPs correctly when a proxy or CDN sits in front of it.",
   trustedProxies: "Trusted proxies", trustedProxiesDesc: "Forwarded headers are only trusted from these ranges.", trustedProxyCidrs: "Trusted proxy CIDRs",
   trustedProxyHint: "Enter the IP ranges of your load balancers or upstream proxies.", realIpHeader: "Real IP header", realIpHeaderHint: "The header your trusted proxy uses to pass the client IP.",
-  maskIps: "Mask IPs in logs", maskIpsDesc: "Hides the last octet of client IPs in traffic logs and exports.",
+  maskIps: "Mask IPs in logs", maskIpsDesc: "Hides the last octet of IPv4 addresses and shortens IPv6 addresses to their /48 network in traffic logs and exports.",
   newCertOption: "Request a new certificate (Let's Encrypt)", certStatusPending: "Issuing", certNone: "None", dnsChallenge: "Use DNS challenge", dnsChallengeDesc: "Validate the domain with a DNS TXT record. Required for wildcard domains.", dnsChallengeLocked: "A wildcard domain is present, so the DNS challenge is required.",
   dnsProvider: "DNS provider", dnsCredentials: "Credentials", dnsCredentialsHint: "Create an API token with permission to edit DNS records at your provider, then replace the example values. The comment in the template says what is needed. Used for renewals and never displayed again.",
   httpChallengeHint: "The domain must point to this server and port 80 must be reachable from the internet.", agreeTos: "I agree to the Let's Encrypt Terms of Service", autoRenewNote: "Renews automatically 30 days before expiry. The host keeps serving HTTP while issuing; HTTPS turns on automatically once done.",
