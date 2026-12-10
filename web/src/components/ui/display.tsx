@@ -107,9 +107,9 @@ export function CodeBlock({ code, lines, className, maxHeight = "28rem", copy = 
   return (
     <div className={cn("group relative overflow-hidden rounded-lg border", tone === "danger" ? "border-danger/30 bg-danger/5" : "border-line bg-surface-2", className)}>
       {copy && (
-        <button type="button" onClick={onCopy} aria-label={t("copy")}
+        <button type="button" onClick={onCopy} aria-label={t("copy")} title={t("copy")}
           className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-md border border-line bg-surface text-fg-muted opacity-0 transition hover:text-fg focus-visible:opacity-100 group-hover:opacity-100">
-          {done ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
+          {done ? <Check className="h-3.5 w-3.5 text-ok" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
         </button>
       )}
       <div className="overflow-auto" style={{ maxHeight }} tabIndex={0} role="region" aria-label={t("codeRegion")}>
