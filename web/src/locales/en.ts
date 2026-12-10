@@ -64,8 +64,8 @@ export const en: Record<keyof typeof ko, string> = {
   dirtyBanner: "After a rollback (or similar), the running configuration differs from the saved one. Redeploy to apply the saved configuration.",
   redeploy: "Redeploy", deployed: "Deployed",
   // auth
-  ckServer: "Server", ckHint: "Log in with your Corvus administrator account.", ckOtherOptions: "Other options",
-  ckShowPassword: "Show password", ckHidePassword: "Hide password", ckSigningIn: "Logging in…",
+  ckServer: "Server", ckHint: "Sign in with your Corvus administrator account.", ckOtherOptions: "Other options",
+  ckShowPassword: "Show password", ckHidePassword: "Hide password", ckSigningIn: "Signing in…",
   loginTitle: "Sign in", loginSub: "Sign in with your administrator account.", login: "Sign in", logout: "Sign out",
   email: "Email", password: "Password", passwordHint: "At least 10 characters", setupTitle: "Initial setup", setupLead: "Create the first administrator account to get started with Corvus.",
   setupToken: "Setup token", setupTokenHint: "Find it in the corvus container logs (docker compose logs corvus).", createAdmin: "Create administrator",

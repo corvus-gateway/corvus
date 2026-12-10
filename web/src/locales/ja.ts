@@ -59,8 +59,8 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   dirtyBanner: "ロールバックなどにより、稼働中の設定が保存済みの設定と異なります。再デプロイして保存済みの設定を適用してください。",
   redeploy: "再デプロイ", deployed: "デプロイ済み",
   // auth
-  ckServer: "サーバー", ckHint: "Corvus の管理者アカウントでログインしてください。", ckOtherOptions: "その他のオプション",
-  ckShowPassword: "パスワードを表示", ckHidePassword: "パスワードを非表示", ckSigningIn: "ログイン中…",
+  ckServer: "サーバー", ckHint: "Corvus の管理者アカウントでサインインしてください。", ckOtherOptions: "その他のオプション",
+  ckShowPassword: "パスワードを表示", ckHidePassword: "パスワードを非表示", ckSigningIn: "サインイン中…",
   loginTitle: "サインイン", loginSub: "管理者アカウントでサインインしてください。", login: "サインイン", logout: "サインアウト",
   email: "メールアドレス", password: "パスワード", passwordHint: "10 文字以上", setupTitle: "初期設定", setupLead: "Corvus を使い始めるには、最初の管理者アカウントを作成してください。",
   setupToken: "セットアップトークン", setupTokenHint: "corvus コンテナのログで確認できます（docker compose logs corvus）。", createAdmin: "管理者を作成",
