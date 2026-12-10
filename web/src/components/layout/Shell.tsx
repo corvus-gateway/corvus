@@ -116,7 +116,7 @@ export function Shell() {
         <button type="button" onClick={() => setDrawer(true)} aria-label={t("menu")} className="grid h-9 w-9 place-items-center text-[#d2d2d2] hover:bg-[#2a2d31] hover:text-white lg:hidden">
           <MenuIcon className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
+        <button type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")} title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
           className="hidden h-9 w-9 place-items-center text-[#d2d2d2] hover:bg-[#2a2d31] hover:text-white lg:grid">
           <MenuIcon className="h-5 w-5" />
         </button>
@@ -138,7 +138,7 @@ export function Shell() {
               </span>
             )}
             {collapsed && overview?.update && <UpdateLink update={overview.update} iconOnly />}
-            <button type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
+            <button type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")} title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
               className="grid h-7 w-7 place-items-center text-[#a3a6a9] hover:bg-[#2a2d31] hover:text-white">
               {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
             </button>
