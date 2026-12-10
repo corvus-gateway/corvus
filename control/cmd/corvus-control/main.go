@@ -270,9 +270,49 @@ func applyStagedRestore(dataDir string, now time.Time) error {
 	return nil
 }
 
+func adminCertPaths(cert, key, defaultDir string, tlsOn bool) (string, string, error) {
+	cert = strings.TrimSpace(cert)
+	key = strings.TrimSpace(key)
+
+	if !tlsOn {
+		if cert != "" {
+			slog.Warn("CORVUS_ADMIN_CERT is ignored because CORVUS_ADMIN_TLS is disabled")
+		}
+		if key != "" {
+			slog.Warn("CORVUS_ADMIN_KEY is ignored because CORVUS_ADMIN_TLS is disabled")
+		}
+		return "", "", nil
+	}
+
+	if cert == "" && key != "" {
+		return "", "", fmt.Errorf("CORVUS_ADMIN_KEY is set but CORVUS_ADMIN_CERT is not: set both or neither")
+	}
+	if cert != "" && key == "" {
+		return "", "", fmt.Errorf("CORVUS_ADMIN_CERT is set but CORVUS_ADMIN_KEY is not: set both or neither")
+	}
+
+	if cert == "" {
+		return filepath.Join(defaultDir, "fullchain.pem"),
+			filepath.Join(defaultDir, "privkey.pem"), nil
+	}
+
+	return cert, key, nil
+}
+
 func run() error {
 	dataDir := env("CORVUS_DATA_DIR", "/data")
 	withGateway := envBool("CORVUS_GATEWAY", true)
+	tlsOn := envBool("CORVUS_ADMIN_TLS", true)
+
+	adminCert, adminKey, err := adminCertPaths(
+		os.Getenv("CORVUS_ADMIN_CERT"),
+		os.Getenv("CORVUS_ADMIN_KEY"),
+		filepath.Join(dataDir, "certs", "default"),
+		tlsOn,
+	)
+	if err != nil {
+		return err
+	}
 	validate.SetDataDir(dataDir)
 	if err := applyStagedRestore(dataDir, time.Now()); err != nil {
 		return err
@@ -313,7 +353,7 @@ func run() error {
 		// Public CAs for verified HTTPS backends (a host's own CA bundle replaces them).
 		CABundle: env("CORVUS_CA_BUNDLE", compiler.DefaultCABundle),
 	}
-	if env("CORVUS_ADMIN_CERT", "") == "" {
+	if strings.TrimSpace(os.Getenv("CORVUS_ADMIN_CERT")) == "" {
 		// the console serves the self-signed default certificate: hosts that forward to
 		// the console over HTTPS verify against exactly that certificate
 		paths.ConsoleCert = paths.DefaultCert + "/fullchain.pem"
@@ -628,7 +668,6 @@ func run() error {
 		go updates.Run(ctx)
 	}
 
-	tlsOn := envBool("CORVUS_ADMIN_TLS", true)
 	adminProxies, err := netcfg.NormalizeTrustedCIDRs(strings.Split(env("CORVUS_ADMIN_TRUSTED_PROXIES", ""), ","))
 	if err != nil {
 		return fmt.Errorf("CORVUS_ADMIN_TRUSTED_PROXIES: %w", err)
@@ -683,9 +722,7 @@ func run() error {
 		slog.Info("admin UI/API listening", "addr", hs.Addr, "tls", tlsOn, "version", version)
 		var err error
 		if tlsOn {
-			cert := env("CORVUS_ADMIN_CERT", filepath.Join(paths.DefaultCert, "fullchain.pem"))
-			key := env("CORVUS_ADMIN_KEY", filepath.Join(paths.DefaultCert, "privkey.pem"))
-			err = hs.ListenAndServeTLS(cert, key)
+			err = hs.ListenAndServeTLS(adminCert, adminKey)
 		} else {
 			err = hs.ListenAndServe()
 		}
