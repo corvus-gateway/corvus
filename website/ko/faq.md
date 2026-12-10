@@ -1,5 +1,5 @@
 ---
-description: "Corvus AWPG에 대해 자주 묻는 질문입니다. 무엇인지, 라이선스와 비용, Nginx Proxy Manager와의 차이, WAF와 자동 차단, DDoS, 요구 사항, 이전 방법, 그리고 하지 않는 일을 다룹니다."
+description: "Corvus AWPG에 대해 자주 묻는 질문입니다. 무엇인지, 라이선스와 비용, Nginx Proxy Manager와의 차이, WAF와 자동 차단, DDoS, 요구 사항, 이전 방법, 백업, 비밀번호 복구, API, 그리고 하지 않는 일을 다룹니다."
 faq: true
 ---
 
@@ -130,6 +130,30 @@ Docker와 Compose 플러그인이 설치된 Linux 서버(amd64 또는 arm64), �
 네, DNS 인증으로 지원합니다. 저장해 두고 쓰는 DNS 인증 정보는 Cloudflare, DigitalOcean, DuckDNS,
 Gandi, GoDaddy, Hetzner, Namecheap을 지원합니다. 직접 가진 인증서를 올릴 수도 있습니다.
 [인증서](proxy/certificates.md)를 참고하세요.
+
+### 관리자 비밀번호를 잊어버렸습니다. 어떻게 다시 들어가나요?
+
+다른 관리자가 **사용자** 페이지에서 비밀번호를 재설정할 수 있습니다. 유일한 관리자라면 서버에서
+`docker compose exec corvus corvus-control reset-admin`을 실행해 새 비밀번호를 발급받으세요.
+2단계 인증도 잃어버렸다면 `--disable-mfa`를 함께 붙입니다. 이 재설정은 해당 관리자의 기존 세션을
+종료하고 그 관리자가 만든 API 토큰도 함께 삭제합니다. 자세한 내용은
+[문제 해결](reference/troubleshooting.md#i-forgot-the-password-or-lost-two-step-verification)을 참고하세요.
+
+### Corvus는 어떻게 백업하나요?
+
+Corvus가 저장하는 모든 데이터는 `./data`에 있으며, 특히 `secrets/`는 잃어버리면 안 됩니다.
+관리자는 브라우저로 로그인한 상태에서 콘솔에서 백업을 내려받을 수 있습니다(API 토큰으로는
+`/api/backup`을 호출할 수 없습니다). 내장 SQLite 대신 PostgreSQL을 사용한다면 `pg_dump`로
+데이터베이스도 함께 백업하세요. [백업](operations/backup.md)과
+[새 서버로 옮기기](operations/backup.md#move-to-a-new-server)를 참고하세요.
+
+### 스크립트로 Corvus를 관리할 수 있나요?
+
+네, JSON HTTP API와 API 토큰으로 관리할 수 있습니다. 토큰은 `viewer`, `operator`, `admin` 중 하나의
+역할을 가지며 만든 사용자의 권한을 넘을 수 없고, 사용자·API 토큰·백업 관리는 브라우저 세션이
+필요해 토큰으로 호출할 수 없습니다. Prometheus `/metrics` 수집에는 `viewer` 토큰이면 충분합니다.
+[HTTP API](reference/api.md), [API 토큰](operations/users.md#api-tokens),
+[Prometheus](operations/traffic.md#prometheus)를 참고하세요.
 
 ## Corvus가 하지 않는 일
 
