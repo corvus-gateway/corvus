@@ -7,12 +7,15 @@ import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Select, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
 import { ConfirmDialog, Sheet } from "../components/ui/overlay";
+import { SortTh } from "../components/hosts";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
 import { copyText, fmtDateTime, relTime } from "../lib/utils";
 import { isScanExclude, normalizeScanExclude } from "../lib/scanExclude";
+import { toggleSort } from "../lib/sort";
+import { sortBans, type BanSort } from "../lib/banSort";
 
 interface IPBan { id: number; ip: string; reason: string; source: "auto" | "manual"; offenses: number; created_at: string; expires_at: string | null }
 interface AutoBan { enabled: boolean; threshold: number; window_s: number; duration_s: number; max_duration_s: number; permanent_after: number; include_scans: boolean; scan_threshold: number; scan_exclude?: string[]; exempt: string[];
@@ -47,11 +50,14 @@ export default function Bans() {
     }
   };
 
+  const [sort, setSort] = useState<BanSort | null>(null);
+  const onSort = (key: BanSort["key"]) => setSort((cur) => toggleSort(cur, key));
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return bans.data ?? [];
-    return (bans.data ?? []).filter((b) => b.ip.toLowerCase().includes(s) || b.reason.toLowerCase().includes(s));
-  }, [bans.data, q]);
+    const rows = (bans.data ?? []).filter((b) => !s || b.ip.toLowerCase().includes(s) || b.reason.toLowerCase().includes(s));
+    if (sort) rows.sort((a, b) => sortBans(a, b, sort));
+    return rows;
+  }, [bans.data, q, sort]);
 
   useEffect(() => { if (settings.data) setS(settings.data); }, [settings.data]);
   const dirty = !!s && !!settings.data && JSON.stringify(s) !== JSON.stringify(settings.data);
@@ -146,7 +152,7 @@ export default function Bans() {
             <EmptyState icon={Ban} title={t("noResults")} description={t("noResultsDesc")} />
           ) : (
             <Table>
-              <THead><tr><Th>{t("banIp")}</Th><Th className="hidden md:table-cell">{t("banReason")}</Th><Th>{t("banSource")}</Th><Th className="hidden sm:table-cell">{t("banOffenses")}</Th><Th className="hidden sm:table-cell">{t("banSince")}</Th><Th>{t("banExpires")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
+              <THead><tr><Th>{t("banIp")}</Th><Th className="hidden md:table-cell">{t("banReason")}</Th><Th>{t("banSource")}</Th><SortTh label={t("banOffenses")} k="offenses" sort={sort} onSort={onSort} className="hidden sm:table-cell" /><SortTh label={t("banSince")} k="since" sort={sort} onSort={onSort} className="hidden sm:table-cell" /><SortTh label={t("banExpires")} k="expires" sort={sort} onSort={onSort} /><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
               <tbody>
                 {filtered.map((b) => (
                   <Tr key={b.id}>
