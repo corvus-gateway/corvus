@@ -167,7 +167,7 @@ number in the file name is the host's ID; fix or remove the snippet on that host
 
 ## The gateway is stopped { #gateway-stopped }
 
-The header shows **Gateway · stopped** (hover or focus it for the reason, e.g.
+The header shows **Gateway · Stopped** (hover or focus it for the reason, e.g.
 `bind() to 0.0.0.0:8443 failed (98: Address already in use)`). The console keeps running so you can
 fix it; Corvus does not restart the container in a loop.
 
