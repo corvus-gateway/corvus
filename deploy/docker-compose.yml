@@ -23,5 +23,14 @@ services:
       - "80:80"
       - "443:443"
       - "9443:9443"   # admin console — allow only trusted networks
+    environment:
+      # Extra names/IPs for the self-signed admin console certificate, e.g. "corvus.example.com,203.0.113.10"
+      CORVUS_ADMIN_HOSTS: ${CORVUS_ADMIN_HOSTS:-}
+      # User and group the container runs as and that own ./data (default 10001; e.g. your NAS user)
+      # PUID: 10001
+      # PGID: 10001
+      # One-time setup token (at least 12 characters); leave unset for a random token in the log
+      # CORVUS_SETUP_TOKEN:
+      # All settings: https://corvusgateway.org/docs/reference/configuration/
     volumes:
       - ./data:/data

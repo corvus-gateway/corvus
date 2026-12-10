@@ -12,6 +12,21 @@
   "volumes": [{ "container": "/data" }],
   "env": [
     {
+      "name": "CORVUS_ADMIN_HOSTS",
+      "label": "Admin console hosts (optional)",
+      "description": "Extra names or IPs for the self-signed admin console certificate, e.g. corvus.example.com,203.0.113.10. Leave empty for localhost and 127.0.0.1 only."
+    },
+    {
+      "name": "PUID",
+      "label": "User ID (optional)",
+      "description": "Numeric user ID the container runs as and that owns /data, e.g. your NAS user. Leave empty for 10001."
+    },
+    {
+      "name": "PGID",
+      "label": "Group ID (optional)",
+      "description": "Numeric group ID the container runs as and that owns /data, e.g. your NAS group. Leave empty for 10001."
+    },
+    {
       "name": "CORVUS_SETUP_TOKEN",
       "label": "Setup token (optional)",
       "description": "One-time token for creating the administrator, at least 12 characters. Leave empty to use a random token printed in the container log."
