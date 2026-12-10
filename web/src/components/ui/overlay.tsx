@@ -4,6 +4,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { AlertTriangle, MoreHorizontal, X, type LucideIcon } from "lucide-react";
 import { dialogDismissProps } from "../../lib/dialogDismiss";
+import { scrollBehavior } from "../../lib/motion";
 import { cn } from "../../lib/utils";
 import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/rbac";
@@ -69,9 +70,9 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
     const id = requestAnimationFrame(() => {
       const el = body.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (el) {
-        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
         (el.matches("input, select, textarea, button, [tabindex]") ? el : el.querySelector<HTMLElement>("input, select, textarea, button") ?? el).focus({ preventScroll: true });
-      } else body.current?.scrollTo({ top: 0, behavior: "smooth" });
+      } else body.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
     });
     return () => cancelAnimationFrame(id);
   }, [error, open]);

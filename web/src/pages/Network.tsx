@@ -9,6 +9,7 @@ import { Badge, Callout, Card, CardHeader, ComingSoon, Skeleton } from "../compo
 import { Field, IdField, Input, NumberInput, Select, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
 import { useResource } from "../hooks/useResource";
 import { keepEdit } from "../lib/formSync";
+import { scrollBehavior } from "../lib/motion";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
 import { fmtDateTime } from "../lib/utils";
@@ -59,7 +60,7 @@ export default function NetworkPage() {
   useEffect(() => {
     if (!loaded || !hash) return;
     const el = document.getElementById(hash.slice(1));
-    if (el) requestAnimationFrame(() => el.scrollIntoView({ block: "start", behavior: "smooth" }));
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ block: "start", behavior: scrollBehavior() }));
   }, [loaded, hash]);
 
   const dirty = !!res.data && (JSON.stringify(proxies) !== JSON.stringify(res.data.trusted_proxies ?? []) || header !== (res.data.real_ip_header || "X-Forwarded-For") || ("mask_ips" in res.data && mask !== !!res.data.mask_ips) || JSON.stringify(allow) !== JSON.stringify(res.data.admin_allow ?? [])
