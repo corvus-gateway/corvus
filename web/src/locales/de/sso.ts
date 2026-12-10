@@ -67,7 +67,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoSyncRoleDesc: "Mit konfiguriertem Rollen-Claim wird die Rolle anhand der Zuordnung aktualisiert (auch herabgestuft). Der letzte aktive Administrator wird nie herabgestuft.",
   ssoTrustEmail: "Der Identitätsanbieter verifiziert E-Mail-Adressen",
   ssoTrustEmailDesc: "Für Anbieter, die nie email_verified senden (etwa Microsoft Entra ID). Wenn an, wird eine Anmeldung ohne diesen Claim mit dem vorhandenen Benutzer mit derselben E-Mail-Adresse verknüpft. Nur einschalten, wenn der Anbieter ausschließlich verifizierte Adressen ausstellt. email_verified false wird weiterhin abgelehnt.",
-  ssoMfaNote: "SSO-Anmeldungen überspringen die konsoleneigene Zwei-Faktor-Prüfung (TOTP). Erzwingen Sie die Mehr-Faktor-Authentifizierung beim Identitätsanbieter.",
+  ssoMfaNote: "SSO-Anmeldungen überspringen die konsoleneigene zweistufige Verifizierung (TOTP). Erzwingen Sie die Mehr-Faktor-Authentifizierung beim Identitätsanbieter.",
   ssoLocalNote: "Die Anmeldung mit Passwort bleibt verfügbar. Automatisch angelegte Benutzer haben kein Passwort und können sich nur per SSO anmelden.",
   ssoSaved: "SSO-Einstellungen gespeichert",
   ssoEpAuthorization: "Authorization endpoint",

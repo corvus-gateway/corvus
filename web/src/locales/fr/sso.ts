@@ -67,7 +67,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoSyncRoleDesc: "Si une revendication de rôle est configurée, le rôle est mis à jour selon le mappage (rétrogradations comprises). Le dernier administrateur actif n'est jamais rétrogradé.",
   ssoTrustEmail: "Le fournisseur d'identité vérifie les adresses e-mail",
   ssoTrustEmailDesc: "Pour les fournisseurs qui n'envoient jamais email_verified (comme Microsoft Entra ID). Si activé, une connexion sans cette revendication est liée à l'utilisateur existant ayant la même adresse. N'activez que si le fournisseur n'émet que des adresses vérifiées. email_verified à false reste refusé.",
-  ssoMfaNote: "Les connexions SSO ignorent la double authentification propre à la console (TOTP). Imposez l'authentification multifacteur chez le fournisseur d'identité.",
+  ssoMfaNote: "Les connexions SSO ignorent la vérification en deux étapes propre à la console (TOTP). Imposez l'authentification multifacteur chez le fournisseur d'identité.",
   ssoLocalNote: "La connexion par mot de passe reste disponible. Les utilisateurs créés automatiquement n'ont pas de mot de passe et ne peuvent se connecter que par SSO.",
   ssoSaved: "Paramètres SSO enregistrés",
   ssoEpAuthorization: "Authorization endpoint",

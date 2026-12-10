@@ -67,7 +67,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoSyncRoleDesc: "With a role claim configured, the role is updated from the mapping (including downgrades). The last active administrator is never demoted.",
   ssoTrustEmail: "The identity provider verifies email addresses",
   ssoTrustEmailDesc: "For providers that never send email_verified (such as Microsoft Entra ID). When on, a sign-in without this claim is linked to the existing user with the same email. Turn on only if the provider issues verified addresses only. email_verified false is still refused.",
-  ssoMfaNote: "SSO sign-ins skip the console's own two-factor step (TOTP). Enforce multi-factor authentication at the identity provider.",
+  ssoMfaNote: "SSO sign-ins skip the console's own two-step verification (TOTP). Enforce multi-factor authentication at the identity provider.",
   ssoLocalNote: "Password sign-in stays available. Automatically created users have no password and can only sign in via SSO.",
   ssoSaved: "SSO settings saved",
   ssoEpAuthorization: "Authorization endpoint",
