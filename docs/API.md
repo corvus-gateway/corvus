@@ -39,25 +39,36 @@ Bearer requests don't need it.
   | Status | `error` | Meaning |
   |---|---|---|
   | 400 | `bad_request` | Malformed JSON or parameters |
+  | 400 | `mfa_not_started` | `POST /api/auth/mfa/enable` called before starting setup |
   | 401 | `unauthorized` | Missing or invalid session/token |
   | 401 | `invalid_credentials` | Sign-in: wrong email or password, or a disabled user |
   | 401 | `invalid_code` | Sign-in: wrong MFA code |
   | 401 | `mfa_expired` | Unknown, expired or exhausted `mfa_token`; sign in again |
   | 403 | `forbidden`, `csrf`, `session_required` | Role too low, missing `X-Corvus-Request`, or a token used on a session-only endpoint |
   | 403 | `invalid_token` | Wrong setup token |
-| 403 | `invalid_credentials` | Wrong current password on `POST /api/auth/password`, or a wrong password or code on `POST /api/auth/mfa/disable` |
+  | 403 | `invalid_credentials` | Wrong current password on `POST /api/auth/password`, or a wrong password or code on `POST /api/auth/mfa/disable` |
   | 404 | `not_found` | Unknown resource or endpoint |
   | 409 | `conflict` | Conflicts with existing data (e.g. a domain already in use) |
   | 409 | `already_setup` | An administrator already exists |
-  | 429 | `rate_limited` | Too many attempts (sign-in, MFA) |
-  | 502 | `update_failed`, `geoip_failed` | Managed-rules check or GeoIP refresh failed (`hint` and `status` in the body) |
-  | 503 | `busy` | Too many sign-ins being checked at once |
-  | 422 | `validation` | Invalid fields (see `fields`) |
-| 422 | `invalid_code` | Wrong code on `POST /api/auth/mfa/enable` |
+  | 409 | `mfa_enabled` | Two-factor authentication is already enabled |
+  | 409 | `mfa_disabled` | Two-factor authentication is not enabled |
+  | 409 | `not_acme` | Only ACME certificates can be renewed |
+  | 409 | `not_active` | Under-attack mode is not active |
+  | 409 | `invalid_version_dir` | The files of this configuration version cannot be used |
   | 413 | `too_large` | Upload larger than allowed (backup restore: 200 MB; managed-rules upload: 9 MB) |
+  | 422 | `validation` | Invalid fields (see `fields`) |
+  | 422 | `invalid_code` | Wrong code on `POST /api/auth/mfa/enable` |
   | 422 | `invalid_backup` | Uploaded backup failed its checks (`message` says why) |
   | 422 | `config_rejected` | The gateway rejected the generated configuration; nothing was changed (`output` contains the message; the body always has `version_id`, `0` if no version was recorded, and `hint`, empty if the cause is unknown) |
   | 422 | `reload_rejected` | The configuration passed `openresty -t`, but the gateway kept serving the previous one after the reload (e.g. a port already in use). The attempt is recorded as a failed version; `message` says why, and `hint` and `version_id` are included when available |
+  | 429 | `rate_limited` | Too many attempts (sign-in, MFA) |
+  | 500 | `internal` | Unexpected internal error |
+  | 500 | `unreadable` | A request log file cannot be read |
+  | 501 | `unavailable` | ACME is not available |
+  | 502 | `update_failed`, `geoip_failed` | Managed-rules check or GeoIP refresh failed (`hint` and `status` in the body) |
+  | 502 | `fetch_failed` | Could not download Cloudflare IP ranges (`hint` in the body) |
+  | 503 | `busy` | Too many sign-ins being checked at once |
+  | 503 | `unavailable` | Data directory not configured (backups) or list feeds are not available |
 
 - Every configuration change is validated, written as a new configuration version, tested with
   `openresty -t` and applied atomically; on failure the previous version stays live.
