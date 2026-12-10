@@ -37,12 +37,12 @@ release workflow can only start, not change. Its build provenance meets
 directly (Build Level 2). The commands below accept both.
 
 ```bash
-cosign verify ghcr.io/corvus-gateway/gateway:1.10.9 \
+cosign verify ghcr.io/corvus-gateway/gateway:1.10.12 \
   --certificate-identity-regexp '^https://github.com/corvus-gateway/corvus/.github/workflows/(build-image|release).yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # build provenance (SLSA Build Level 3), with the GitHub CLI
-gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.9 --owner corvus-gateway \
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.12 --owner corvus-gateway \
   --signer-workflow corvus-gateway/corvus/.github/workflows/build-image.yml
 
 # 1.9.x and earlier were built by release.yml itself: leave out --signer-workflow
@@ -79,11 +79,11 @@ archives GitHub generates under "Source code" are not signed; use `corvus-<versi
 when you need a verified copy of the source. To check only the files you downloaded, use
 `sha256sum -c --ignore-missing SHA256SUMS`.
 
-Git tags of releases up to 1.10.9 are not signed. The signature of the image and its provenance
+Git tags of releases up to 1.10.12 are not signed. The signature of the image and its provenance
 name the exact commit a release was built from, which is what to compare a checkout against:
 
 ```bash
-gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.9 --owner corvus-gateway \
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.10.12 --owner corvus-gateway \
   --format json --jq '.[0].verificationResult.statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit'
-git rev-parse 'v1.10.9^{commit}'      # must print the same commit
+git rev-parse 'v1.10.12^{commit}'      # must print the same commit
 ```
