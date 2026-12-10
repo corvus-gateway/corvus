@@ -175,7 +175,7 @@ export const ko = {
   networkDesc: "게이트웨이 앞단에 프록시나 CDN이 있을 때 실제 클라이언트 IP를 올바르게 식별하도록 설정합니다.",
   trustedProxies: "신뢰 프록시", trustedProxiesDesc: "이 대역에서 온 요청의 전달 헤더만 신뢰합니다.", trustedProxyCidrs: "신뢰 프록시 CIDR",
   trustedProxyHint: "로드밸런서·상위 프록시의 IP 대역을 입력하세요.", realIpHeader: "실제 IP 헤더", realIpHeaderHint: "신뢰 프록시가 클라이언트 IP를 담아 보내는 헤더입니다.",
-  maskIps: "로그에서 IP 마스킹", maskIpsDesc: "트래픽 로그와 내보내기에서 클라이언트 IP의 마지막 구간을 가립니다.",
+  maskIps: "로그에서 IP 마스킹", maskIpsDesc: "트래픽 로그와 내보내기에서 IPv4 주소는 마지막 구간을 가리고, IPv6 주소는 /48 네트워크까지만 표시합니다.",
   newCertOption: "새 인증서 요청 (Let's Encrypt)", certStatusPending: "발급 중", certNone: "없음", dnsChallenge: "DNS 챌린지 사용", dnsChallengeDesc: "DNS TXT 레코드로 도메인을 검증합니다. 와일드카드 도메인에 필요합니다.", dnsChallengeLocked: "와일드카드 도메인이 있어 DNS 챌린지가 필수입니다.",
   dnsProvider: "DNS 공급자", dnsCredentials: "인증 정보", dnsCredentialsHint: "DNS 업체에서 DNS 레코드 편집 권한이 있는 API 토큰을 만든 뒤 예시 값을 바꿔 넣으세요. 필요한 항목은 템플릿의 주석에 적혀 있습니다. 갱신에 사용되며 다시 표시되지 않습니다.",
   httpChallengeHint: "도메인이 이 서버를 가리키고 80 포트가 외부에서 열려 있어야 합니다.", agreeTos: "Let's Encrypt 이용약관에 동의합니다", autoRenewNote: "발급 후 만료 30일 전에 자동 갱신됩니다. 발급되는 동안은 HTTP로 계속 서비스되며, 완료되면 HTTPS가 자동으로 켜집니다.",
