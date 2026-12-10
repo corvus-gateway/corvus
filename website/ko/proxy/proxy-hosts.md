@@ -27,7 +27,9 @@ TLS와 보호 기능을 적용합니다. 처음 설정하는 방법은
 ### 전달 대상
 
 서비스의 **프로토콜**, **호스트 / IP**, **포트**입니다. 새 호스트는 **WebSocket 지원**이 켜져
-있습니다. 클라이언트가 WebSocket을 요청할 때만 업그레이드를 전달하므로 다른 앱에는 영향이 없습니다.
+있습니다. 클라이언트가 업그레이드를 요청할 때만 전달하므로 다른 앱에는 영향이 없습니다. WebSocket
+외에 Headscale(Tailscale) 클라이언트가 쓰는 것 같은 다른 업그레이드 프로토콜도 전달하며, HTTP/2
+평문 업그레이드(h2c)는 전달하지 않습니다.
 켜 두고 업스트림 타임아웃을 비워 두면 타임아웃이 1시간이 되어, 유휴 WebSocket 연결과
 SSE(server-sent events)가 끊기지 않습니다.
 
@@ -233,7 +235,7 @@ Corvus는 요청을 서비스로 넘기기 전에 다음 요청 헤더를 설정
 | `X-Forwarded-Proto` | 설정 | 방문자가 연결한 방식(`http` 또는 `https`)입니다. |
 | `X-Forwarded-Host` | 설정 | 방문자가 요청한 도메인입니다. |
 | `X-Corvus-User` | 설정 또는 제거 | [로그인 페이지](../security/login-page.md#pass-the-user-name-to-the-app)에서 로그인한 사용자 이름만 전달하며, 그 외의 값은 제거합니다. |
-| `Upgrade` / `Connection` | 조건부 | **WebSocket 지원**이 켜진 호스트에서만 전달하며, 그 외에는 `Connection`을 비웁니다. |
+| `Upgrade` / `Connection` | 조건부 | **WebSocket 지원**이 켜진 호스트에서만 HTTP/2(h2c)를 뺀 업그레이드를 전달하며, 그 외에는 `Connection`을 비웁니다. |
 | `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **제거** | 빈 값으로 보내 방문자가 보낸 값이 서비스에 닿지 않게 합니다(Corvus 콘솔로 전달하는 호스트는 제외). |
 
 서비스 입장에서는 요청이 Corvus 컨테이너 주소(같은 Docker 네트워크) 또는 게이트웨이 서버

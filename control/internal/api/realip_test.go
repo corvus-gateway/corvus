@@ -72,3 +72,40 @@ func TestAdminAllowSeesVisitorBehindGateway(t *testing.T) {
 		}
 	}
 }
+
+// Cookies get Secure when the console serves TLS, or when a trusted proxy in front says
+// the browser is on HTTPS (CORVUS_ADMIN_TLS=false behind a TLS-ending proxy).
+func TestSecureCookieBehindTrustedProxy(t *testing.T) {
+	p := NewConsoleProxies([]string{"10.9.0.0/16"}, "gw-key")
+	p.local = func(ip net.IP) bool { return ip.IsLoopback() }
+	cases := []struct {
+		name, peer, key, proto string
+		tlsOn, want            bool
+	}{
+		{"console TLS", "192.168.1.50:5000", "", "", true, true},
+		{"plain HTTP, no proxy", "192.168.1.50:5000", "", "", false, false},
+		{"untrusted peer claiming https", "192.168.1.50:5000", "", "https", false, false},
+		{"trusted proxy on https", "10.9.1.1:80", "", "https", false, true},
+		{"trusted proxy, first entry decides", "10.9.1.1:80", "", "HTTPS, http", false, true},
+		{"trusted proxy on http", "10.9.1.1:80", "", "http", false, false},
+		{"own gateway on https", "127.0.0.1:4000", "gw-key", "https", false, true},
+		{"local stream without the gateway key", "127.0.0.1:4000", "", "https", false, false},
+	}
+	for _, c := range cases {
+		s := &Server{Proxies: p, SecureCookie: c.tlsOn}
+		var got bool
+		h := s.realIP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = s.secureCookie(r) }))
+		r := httptest.NewRequest("POST", "/api/auth/login", nil)
+		r.RemoteAddr = c.peer
+		if c.proto != "" {
+			r.Header.Set("X-Forwarded-Proto", c.proto)
+		}
+		if c.key != "" {
+			r.Header.Set(GatewayKeyHeader, c.key)
+		}
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		if got != c.want {
+			t.Errorf("%s: secure=%v, want %v", c.name, got, c.want)
+		}
+	}
+}

@@ -754,6 +754,16 @@ local function login_view(host_id, lg, state, v, status, cookies)
   return send_page(LOGIN_PAGE, status or 200, v)
 end
 
+-- A browser POST sent from another site, including a sibling subdomain that SameSite does
+-- not separate: its Origin names a different host. The scheme is not compared, because a
+-- tunnel or proxy in front may end TLS. No Origin (a non-browser client) is not cross-site.
+local function cross_site()
+  local origin = ngx.var.http_origin
+  if type(origin) ~= "string" then return false end
+  local host = origin:match("^https?://([^/]+)$")
+  return host == nil or host:lower() ~= (ngx.var.http_host or ""):lower()
+end
+
 local function post_arg(args, k, max)
   local v = args[k]
   if type(v) == "table" then v = v[1] end
@@ -784,6 +794,7 @@ function _M.login_page(host_id)
     ngx.header["Allow"] = "GET, POST"
     return ngx.exit(405)
   end
+  if cross_site() then return deny(403) end
   ngx.req.read_body()
   local args = ngx.req.get_post_args(12)
   if type(args) ~= "table" then args = {} end
@@ -863,6 +874,7 @@ function _M.logout(host_id)
     ngx.header["Allow"] = "POST"
     return ngx.exit(405)
   end
+  if cross_site() then return deny(403) end
   ngx.req.read_body()
   local args = ngx.req.get_post_args(4)
   if type(args) ~= "table" then args = {} end

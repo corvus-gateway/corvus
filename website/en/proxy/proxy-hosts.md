@@ -27,7 +27,9 @@ belong to only one proxy or redirection host.
 ### Forward target
 
 **Scheme**, **Host / IP** and **Port** of your service. **WebSocket support** is on for new hosts:
-the upgrade is forwarded only when a client asks for a WebSocket, so other apps are unaffected. With
+the upgrade is forwarded only when a client asks for one, so other apps are unaffected. Besides
+WebSocket this covers other upgrade protocols, such as the one Headscale (Tailscale) clients use;
+HTTP/2 cleartext upgrades (h2c) are never forwarded. With
 it on and no upstream timeout set, the timeout is 1 hour, so idle WebSocket connections and
 server-sent events (SSE) stay open.
 
@@ -240,7 +242,7 @@ Corvus sets or clears these request headers before forwarding to your service:
 | `X-Forwarded-Proto` | Set | `http` or `https`, as the visitor connected. |
 | `X-Forwarded-Host` | Set | The domain the visitor asked for. |
 | `X-Corvus-User` | Set or cleared | Carries only the signed-in user of the [login page](../security/login-page.md#pass-the-user-name-to-the-app); any other value is removed. |
-| `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket support** enabled; otherwise `Connection` is cleared. |
+| `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket support** enabled, for any upgrade except HTTP/2 (h2c); otherwise `Connection` is cleared. |
 | `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent (except hosts that forward to the Corvus console). |
 
 Your service sees the connection coming from the Corvus container's address (on a shared Docker

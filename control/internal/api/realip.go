@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/subtle"
 	"net"
 	"net/http"
@@ -122,16 +123,52 @@ func (p *ConsoleProxies) visitor(r *http.Request) string {
 	return found
 }
 
+// forwardedHTTPS reports whether a trusted proxy (the gateway with its key, or a network
+// of CORVUS_ADMIN_TRUSTED_PROXIES) says the browser reached it over HTTPS, in the first
+// X-Forwarded-Proto entry. Only used to add Secure to cookies, so a wrong "https" from a
+// misconfigured proxy can only make sign-in fail over plain HTTP, never weaken anything.
+func (p *ConsoleProxies) forwardedHTTPS(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	peer := net.ParseIP(host)
+	if peer == nil || !(p.fromGateway(r, peer) || p.inNets(peer)) {
+		return false
+	}
+	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+	return strings.EqualFold(strings.TrimSpace(proto), "https")
+}
+
+type httpsKey struct{}
+
+// secureCookie reports whether cookies set in answer to r get the Secure attribute: when
+// the console serves TLS itself, or the browser is on HTTPS at a trusted proxy in front
+// (CORVUS_ADMIN_TLS=false behind a TLS-ending proxy).
+func (s *Server) secureCookie(r *http.Request) bool {
+	if s.SecureCookie || r.TLS != nil {
+		return true
+	}
+	v, _ := r.Context().Value(httpsKey{}).(bool)
+	return v
+}
+
 // realIP sets r.RemoteAddr to the visitor's address for requests forwarded by a trusted
-// proxy, so rate limits, the admin allowlist, sessions and the audit log see the visitor.
+// proxy, so rate limits, the admin allowlist, sessions and the audit log see the visitor,
+// and notes when that proxy reports HTTPS (see secureCookie).
 func (s *Server) realIP(next http.Handler) http.Handler {
 	if s.Proxies == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := s.Proxies.visitor(r)
-		if ip != "" || r.Header.Get(GatewayKeyHeader) != "" {
-			r = r.Clone(r.Context())
+		https := s.Proxies.forwardedHTTPS(r) // before the gateway key is removed below
+		if ip != "" || https || r.Header.Get(GatewayKeyHeader) != "" {
+			ctx := r.Context()
+			if https {
+				ctx = context.WithValue(ctx, httpsKey{}, true)
+			}
+			r = r.Clone(ctx)
 			r.Header.Del(GatewayKeyHeader) // never visible to handlers or logs
 			if ip != "" {
 				r.RemoteAddr = net.JoinHostPort(ip, "0")

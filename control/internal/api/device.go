@@ -67,7 +67,7 @@ func (s *Server) rememberDevice(w http.ResponseWriter, r *http.Request, email st
 	}
 	exp := time.Now().Add(deviceTTL).Unix()
 	http.SetCookie(w, &http.Cookie{Name: deviceCookie, Value: id + "." + strconv.FormatInt(exp, 10) + "." + s.deviceMAC(email, id, exp),
-		Path: devicePath, HttpOnly: true, Secure: s.SecureCookie, SameSite: http.SameSiteStrictMode, MaxAge: int(deviceTTL.Seconds())})
+		Path: devicePath, HttpOnly: true, Secure: s.secureCookie(r), SameSite: http.SameSiteStrictMode, MaxAge: int(deviceTTL.Seconds())})
 }
 
 // accountKey is the key failed sign-ins to email count against: the account, or for a

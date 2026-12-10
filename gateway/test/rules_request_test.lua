@@ -729,6 +729,7 @@ local function post(host_id, args, answer, o)
     method = "POST",
     post = args,
     scheme = o and o.scheme,
+    headers = o and o.headers,
     cookies = { __corvus_lt = o and o.nonce or form_nonce },
   })
   rules.login_page(host_id)
@@ -770,6 +771,15 @@ eq(out.exit, nil, "the new session is valid")
 request({ uri = "/__corvus/login", cookies = { __corvus_login = sess, __corvus_lt = form_nonce } })
 rules.login_page(5)
 eq(view()[2], "signedin", "GET with a valid session: signed-in view")
+
+-- Origin: a sign-in sent from another site, even a sibling subdomain SameSite does not
+-- separate, is refused before the form is checked; the scheme may differ (TLS ended in front).
+for _, o in ipairs({ "https://evil.example", "https://sub.app.example", "null", "https://app.example.evil" }) do
+  post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4 }, { headers = { origin = o } })
+  eq(ngx.status .. ":" .. tostring(capture.uri) .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil:nil", "sign-in from " .. o .. " refused")
+end
+post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4 }, { headers = { origin = "http://APP.example" } })
+eq(out.exit .. ":" .. tostring(capture.uri), "303:/__corvus/signin-check", "same host behind a TLS-ending tunnel (http Origin, any case)")
 
 v = post(5, { secret = "0000" }, { result = "fail", event = "login_failed" })
 eq(ngx.status .. ":" .. v[3] .. ":" .. ngx.var.corvus_rule, "401:fail:login:failed", "wrong PIN")
@@ -852,6 +862,15 @@ eq(out.exit, 303, "logout from a page of the same site (Origin)")
 request({ uri = "/__corvus/logout", method = "POST", post = "x", headers = { origin = "https://evil.example" } })
 rules.logout(5)
 eq(ngx.status .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil", "logout from another site refused")
+request({
+  uri = "/__corvus/logout",
+  method = "POST",
+  post = { csrf = csrf },
+  cookies = { __corvus_lt = form_nonce },
+  headers = { origin = "https://sub.app.example" },
+})
+rules.logout(5)
+eq(ngx.status .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil", "logout with a valid form but from a sibling subdomain refused")
 
 -- ---------------------------------------------------------------- upstream error page
 

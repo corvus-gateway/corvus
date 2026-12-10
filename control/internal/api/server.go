@@ -471,7 +471,7 @@ func (s *Server) setSession(w http.ResponseWriter, r *http.Request, u *store.Use
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{Name: auth.SessionCookie, Value: token, Path: "/", HttpOnly: true,
-		Secure: s.SecureCookie, SameSite: http.SameSiteStrictMode, MaxAge: int(auth.SessionTTL.Seconds())})
+		Secure: s.secureCookie(r), SameSite: http.SameSiteStrictMode, MaxAge: int(auth.SessionTTL.Seconds())})
 	return nil
 }
 
@@ -620,7 +620,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(auth.SessionCookie); err == nil {
 		_ = s.Store.DeleteSession(r.Context(), auth.TokenHash(c.Value))
 	}
-	http.SetCookie(w, &http.Cookie{Name: auth.SessionCookie, Value: "", Path: "/", HttpOnly: true, Secure: s.SecureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: auth.SessionCookie, Value: "", Path: "/", HttpOnly: true, Secure: s.secureCookie(r), SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	s.audit(r, "auth.logout", userFrom(r).Email, nil)
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
