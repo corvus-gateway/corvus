@@ -180,13 +180,21 @@ local function show(v)
   local out = {}
   for i = 1, #v do
     local b = v:byte(i)
-    if b == 9 then out[#out + 1] = "\\t"
-    elseif b == 13 then out[#out + 1] = "\\r"
-    elseif b == 10 then out[#out + 1] = "\\n"
-    elseif b == 34 then out[#out + 1] = '\\"'
-    elseif b == 92 then out[#out + 1] = "\\\\"
-    elseif b < 32 or b == 127 then out[#out + 1] = string.format("\\%03d", b)
-    else out[#out + 1] = string.char(b) end
+    if b == 9 then
+      out[#out + 1] = "\\t"
+    elseif b == 13 then
+      out[#out + 1] = "\\r"
+    elseif b == 10 then
+      out[#out + 1] = "\\n"
+    elseif b == 34 then
+      out[#out + 1] = '\\"'
+    elseif b == 92 then
+      out[#out + 1] = "\\\\"
+    elseif b < 32 or b == 127 then
+      out[#out + 1] = string.format("\\%03d", b)
+    else
+      out[#out + 1] = string.char(b)
+    end
   end
   return '"' .. table.concat(out) .. '"'
 end
