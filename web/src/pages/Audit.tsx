@@ -63,7 +63,7 @@ export default function Audit() {
                       <Td className="hidden max-w-[16rem] truncate font-mono text-xs text-fg-muted md:table-cell">{a.target || "–"}</Td>
                       <Td className="hidden text-fg-muted sm:table-cell">{a.email || "–"}</Td>
                       <Td className="hidden font-mono text-xs text-fg-subtle lg:table-cell">{a.ip || "–"}</Td>
-                      <Td>{hasDetail && <button type="button" aria-expanded={isOpen} aria-label={t("details")} onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : a.id); }} className="grid h-6 w-6 place-items-center rounded text-fg-subtle hover:bg-surface-3"><ChevronDown className={cn("h-4 w-4 transition", isOpen && "rotate-180")} /></button>}</Td>
+                      <Td>{hasDetail && <button type="button" aria-expanded={isOpen} aria-label={`${t("details")}: ${actionLabel(a.action, lang)}${a.target ? ` ${a.target}` : ""}`} onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : a.id); }} className="grid h-6 w-6 place-items-center rounded text-fg-subtle hover:bg-surface-3"><ChevronDown className={cn("h-4 w-4 transition", isOpen && "rotate-180")} aria-hidden /></button>}</Td>
                     </Tr>
                     {isOpen && <tr className="border-b border-line bg-surface-2/40"><td colSpan={6} className="px-4 py-3"><CodeBlock code={JSON.stringify(a.detail, null, 2)} maxHeight="16rem" /></td></tr>}
                   </Fragment>
