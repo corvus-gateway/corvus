@@ -369,6 +369,8 @@ local function poll_interval(room, rank)
   return s
 end
 
+_M._poll_interval = poll_interval -- tests
+
 -- "Wait and come back" answers (cookie check, waiting, queue full) to requests that
 -- cannot follow the waiting page (API calls, fetch/XHR, WebSockets): 429 + Retry-After.
 -- The site is not failing, so these must not read as server errors (503) in logs, error
