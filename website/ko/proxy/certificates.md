@@ -34,6 +34,7 @@ Corvus가 DNS 업체에 TXT 레코드를 만듭니다. **와일드카드 인증�
 | 업체 | 키 | 참고 |
 |---|---|---|
 | **Cloudflare** | `dns_cloudflare_api_token`, 또는 `dns_cloudflare_email` + `dns_cloudflare_api_key` (Global API Key) | 토큰에 해당 영역의 **Zone → DNS → Edit** 및 **Zone → Read** 권한 필요 |
+| **deSEC** | `dns_desec_token` | desec.io의 Token management에서 만든 토큰. NPM의 `dns_desec_endpoint` 줄은 그대로 둬도 됨 |
 | **DigitalOcean** | `dns_digitalocean_token` | 읽기/쓰기 토큰 |
 | **DuckDNS** | `dns_duckdns_token` | |
 | **Gandi** | `dns_gandi_token` (개인 액세스 토큰), 또는 구형 `dns_gandi_api_key` | PAT에 *Domain · Manage technical configurations* 권한 필요 |

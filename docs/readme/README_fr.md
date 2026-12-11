@@ -71,7 +71,7 @@ OpenResty, plan de contrôle en Go, console React) capable d'**importer une conf
 - Tester la connexion : vérifier la cible d’un hôte depuis la passerelle avant d’enregistrer (DNS, port, pare-feu, TLS), et voir dans la liste des hôtes pourquoi les visiteurs ont reçu une 502/504
 - Emplacements personnalisés : des chemins (ex. `/api`) vers leur propre upstream, avec les protections de l'hôte
 - Hôtes de redirection : renvoyer des domaines vers un autre domaine (301/302/303/307/308, en conservant éventuellement le chemin), avec le même TLS et la même protection
-- Certificats Let's Encrypt gratuits (HTTP-01, ou DNS-01 via Cloudflare, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, avec des identifiants de fournisseur enregistrés et réutilisables) avec renouvellement automatique, ou import des vôtres (remplaçables sur place lors du renouvellement)
+- Certificats Let's Encrypt gratuits (HTTP-01, ou DNS-01 via Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, avec des identifiants de fournisseur enregistrés et réutilisables) avec renouvellement automatique, ou import des vôtres (remplaçables sur place lors du renouvellement)
 - Flux (streams) : rediriger des ports TCP/UDP (bases de données, SSH, MQTT, serveurs de jeu) vers un autre hôte, avec terminaison TLS et PROXY protocol (entrant et sortant) optionnels pour TCP
 - Les noms d’hôte inconnus reçoivent au choix une page 404, une connexion fermée ou une redirection
 - Véritable IP client derrière Cloudflare, des proxys de confiance ou via le PROXY protocol (FRP, HAProxy, répartiteurs de charge) ; protection par mot de passe optionnelle par hôte

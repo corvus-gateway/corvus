@@ -14,6 +14,7 @@ func TestDNSPropagationTimeout(t *testing.T) {
 		"dns_cloudflare_api_token": "t", "dns_digitalocean_token": "t", "dns_duckdns_token": "t",
 		"dns_gandi_token": "t", "dns_godaddy_key": "k", "dns_godaddy_secret": "s",
 		"dns_hetzner_cloud_token": "t", "dns_namecheap_username": "u", "dns_namecheap_api_key": "k",
+		"dns_desec_token": "t",
 	}
 	longer := map[string]time.Duration{"gandi": 20 * time.Minute, "namecheap": time.Hour}
 	for _, p := range Providers {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-acme/lego/v4/challenge"
 	"github.com/go-acme/lego/v4/providers/dns/cloudflare"
+	"github.com/go-acme/lego/v4/providers/dns/desec"
 	"github.com/go-acme/lego/v4/providers/dns/digitalocean"
 	"github.com/go-acme/lego/v4/providers/dns/duckdns"
 	"github.com/go-acme/lego/v4/providers/dns/gandiv5"
@@ -22,7 +23,8 @@ import (
 //
 // Only lego providers that need no extra Go modules are included; providers
 // with large SDKs (Route 53, Azure, Google Cloud) or extra modules (IONOS) are
-// intentionally left out.
+// intentionally left out. deSEC is the one exception: its client
+// (github.com/nrdcg/desec) is small, pure Go and kept by lego's maintainer (#864).
 type Provider struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -65,6 +67,15 @@ var Providers = []Provider{
 			}
 			atLeast(&cfg.PropagationTimeout)
 			return cloudflare.NewDNSProviderConfig(cfg)
+		}},
+	{ID: "desec", Name: "deSEC",
+		Template: tmpl("# deSEC API token (desec.io · Token management)", "dns_desec_token=TOKEN"),
+		oneOf:    [][]string{{"dns_desec_token"}},
+		build: func(v map[string]string) (challenge.Provider, error) {
+			cfg := desec.NewDefaultConfig()
+			cfg.Token = v["dns_desec_token"]
+			atLeast(&cfg.PropagationTimeout)
+			return desec.NewDNSProviderConfig(cfg)
 		}},
 	{ID: "digitalocean", Name: "DigitalOcean",
 		Template: tmpl("# DigitalOcean API token (read & write)", "dns_digitalocean_token=TOKEN"),

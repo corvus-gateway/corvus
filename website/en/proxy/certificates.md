@@ -36,6 +36,7 @@ The credentials box takes `key = value` lines (lines starting with `#` or `;` ar
 | Provider | Keys | Note |
 |---|---|---|
 | **Cloudflare** | `dns_cloudflare_api_token`, or `dns_cloudflare_email` + `dns_cloudflare_api_key` (global API key) | Token needs **Zone → DNS → Edit** and **Zone → Read** for the zone |
+| **deSEC** | `dns_desec_token` | Token from desec.io (Token management); NPM's `dns_desec_endpoint` line can stay |
 | **DigitalOcean** | `dns_digitalocean_token` | Read & write token |
 | **DuckDNS** | `dns_duckdns_token` | |
 | **Gandi** | `dns_gandi_token` (personal access token), or legacy `dns_gandi_api_key` | PAT needs *Domain · Manage technical configurations* |

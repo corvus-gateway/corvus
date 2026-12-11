@@ -127,7 +127,7 @@ Docker와 Compose 플러그인이 설치된 Linux 서버(amd64 또는 arm64), �
 
 ### Corvus는 와일드카드 인증서를 지원하나요?
 
-네, DNS 인증으로 지원합니다. 저장해 두고 쓰는 DNS 인증 정보는 Cloudflare, DigitalOcean, DuckDNS,
+네, DNS 인증으로 지원합니다. 저장해 두고 쓰는 DNS 인증 정보는 Cloudflare, deSEC, DigitalOcean, DuckDNS,
 Gandi, GoDaddy, Hetzner, Namecheap을 지원합니다. 직접 가진 인증서를 올릴 수도 있습니다.
 [인증서](proxy/certificates.md)를 참고하세요.
 

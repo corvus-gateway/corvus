@@ -128,7 +128,7 @@ See [Corvus behind a Cloudflare Tunnel](guides/cloudflare-tunnel.md) for the ful
 
 ### Does Corvus support wildcard certificates?
 
-Yes, with a DNS challenge. Saved DNS credentials are supported for Cloudflare, DigitalOcean, DuckDNS,
+Yes, with a DNS challenge. Saved DNS credentials are supported for Cloudflare, deSEC, DigitalOcean, DuckDNS,
 Gandi, GoDaddy, Hetzner and Namecheap. You can also upload your own certificates. See
 [Certificates](proxy/certificates.md).
 

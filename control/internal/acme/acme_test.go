@@ -42,6 +42,7 @@ func TestProviders(t *testing.T) {
 		"godaddy":      "dns_godaddy_key = k\ndns_godaddy_secret = s",
 		"hetzner":      "dns_hetzner_api_token = legacy", // NPM's certbot-dns-hetzner key
 		"namecheap":    "dns_namecheap_username = u\ndns_namecheap_api_key = k",
+		"desec":        "dns_desec_token = t\ndns_desec_endpoint = https://desec.io/api/v1/", // NPM's certbot-dns-desec keys
 	}
 	for _, p := range Providers {
 		if _, err := ParseCredentials(p.ID, p.Template); err == nil {
