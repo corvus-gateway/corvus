@@ -785,10 +785,19 @@ local function allowed(h, what)
   post(5, { secret = "1234" }, OK, { headers = h })
   eq(out.exit .. ":" .. tostring(capture.uri), "303:/__corvus/signin-check", what)
 end
-for _, o in ipairs({ "https://evil.example", "https://sub.app.example", "null", "https://app.example.evil", "https://app.example@evil.example" }) do
+for _, o in ipairs({
+  "https://evil.example",
+  "https://sub.app.example",
+  "null",
+  "https://app.example.evil",
+  "https://app.example@evil.example",
+}) do
   refused({ origin = o }, "sign-in from " .. o .. " refused")
 end
-refused({ sec_fetch_site = "same-site", origin = "https://sub.app.example" }, "sibling subdomain (Sec-Fetch-Site: same-site) refused")
+refused(
+  { sec_fetch_site = "same-site", origin = "https://sub.app.example" },
+  "sibling subdomain (Sec-Fetch-Site: same-site) refused"
+)
 refused({ sec_fetch_site = "cross-site" }, "Sec-Fetch-Site: cross-site refused")
 refused({ sec_fetch_site = "same-site", origin = "https://app.example" }, "Sec-Fetch-Site decides over a matching Origin")
 allowed({ sec_fetch_site = "same-origin", origin = "null" }, "own page in a browser that still sends Origin: null")
@@ -886,7 +895,11 @@ request({
   headers = { origin = "https://sub.app.example", sec_fetch_site = "same-site" },
 })
 rules.logout(5)
-eq(ngx.status .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil", "logout with a valid form but from a sibling subdomain refused")
+eq(
+  ngx.status .. ":" .. tostring(out.headers["Set-Cookie"]),
+  "403:nil",
+  "logout with a valid form but from a sibling subdomain refused"
+)
 request({
   uri = "/__corvus/logout",
   method = "POST",
