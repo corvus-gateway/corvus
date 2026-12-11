@@ -360,13 +360,8 @@ func run() error {
 	}
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
-	adminHosts := []string{"localhost", "127.0.0.1"}
-	for _, h := range strings.Split(env("CORVUS_ADMIN_HOSTS", ""), ",") {
-		if h = strings.TrimSpace(h); h != "" {
-			adminHosts = append(adminHosts, h)
-		}
-	}
-	if err := certs.EnsureSelfSigned(paths.DefaultCert, "corvus-default", adminHosts); err != nil {
+	hosts := adminHosts(env("CORVUS_ADMIN_HOSTS", ""), slog.Default())
+	if err := certs.EnsureSelfSigned(paths.DefaultCert, "corvus-default", hosts); err != nil {
 		return fmt.Errorf("default certificate: %w", err)
 	}
 
