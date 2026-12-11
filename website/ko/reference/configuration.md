@@ -36,8 +36,8 @@ services:
 | `CORVUS_DB_URL_FILE`, `CORVUS_REDIS_PASSWORD_FILE`, `CORVUS_SETUP_TOKEN_FILE` | 해당 값을 환경 변수 대신 파일에서 읽습니다. 예: `/run/secrets/corvus_db_url`의 [Docker secret](https://docs.docker.com/compose/how-tos/use-secrets/). 파일에는 값만 넣습니다. 자격 증명을 바꾸려면 파일을 교체하고 컨테이너를 다시 시작하세요. 변수와 `_FILE` 형태를 함께 설정하면 오류입니다 |
 | `CORVUS_CA_BUNDLE` | [HTTPS 백엔드 검증](../proxy/proxy-hosts.md#https-backends-certificate-verification)에 쓰는 공개 CA PEM 파일(기본값 `/etc/ssl/certs/ca-certificates.crt`). 호스트에 **신뢰할 CA 인증서**를 넣으면 그 호스트에서는 그것이 대신 쓰입니다 |
 | `CORVUS_UPDATE_CHECK=false` | 새 릴리스 확인을 끕니다. 기본적으로 Corvus는 하루 두 번 GitHub에 최신 릴리스를 묻고(설치 정보는 보내지 않습니다), 새 버전이 있으면 콘솔 사이드바 아래에 릴리스 노트로 가는 **업데이트** 버튼을 보여 줍니다 |
-| `CORVUS_ADMIN_TLS=false` | 관리 콘솔을 HTTPS 대신 일반 HTTP로 엽니다. 앞단의 리버스 프록시가 TLS를 처리할 때 씁니다. 설정된 `CORVUS_ADMIN_CERT`와 `CORVUS_ADMIN_KEY` 값은 무시되며 시작 시 경고가 기록됩니다. 이때 세션 쿠키에 *Secure* 표시가 붙지 않으므로 9443 포트는 그 프록시나 신뢰하는 네트워크에서만 접근할 수 있게 하세요 |
-| `CORVUS_ADMIN_TRUSTED_PROXIES` | 관리 콘솔 앞에 둔 리버스 프록시 중 `X-Forwarded-For`를 믿을 주소. 예: `10.0.0.5,172.30.0.0/16`. Corvus 자체 프록시 호스트는 넣지 않아도 됩니다. 다른 사람이 접속해 올 수 없는 주소만 넣으세요 |
+| `CORVUS_ADMIN_TLS=false` | 관리 콘솔을 HTTPS 대신 일반 HTTP로 엽니다. 앞단의 리버스 프록시가 TLS를 처리할 때 씁니다. 설정된 `CORVUS_ADMIN_CERT`와 `CORVUS_ADMIN_KEY` 값은 무시되며 시작 시 경고가 기록됩니다. 이때 세션 쿠키의 *Secure* 표시는 신뢰하는 프록시(Corvus 프록시 호스트나 `CORVUS_ADMIN_TRUSTED_PROXIES`에 넣은 프록시)가 `X-Forwarded-Proto: https`를 보낼 때만 붙으므로, 9443 포트는 그 프록시나 신뢰하는 네트워크에서만 접근할 수 있게 하세요 |
+| `CORVUS_ADMIN_TRUSTED_PROXIES` | 관리 콘솔 앞에 둔 리버스 프록시 중 `X-Forwarded-For`와 `X-Forwarded-Proto`를 믿을 주소. 예: `10.0.0.5,172.30.0.0/16`. Corvus 자체 프록시 호스트는 넣지 않아도 됩니다. 다른 사람이 접속해 올 수 없는 주소만 넣으세요 |
 | `CORVUS_ADMIN_ALLOW_ANY=1` | 관리 콘솔 접근 허용 목록 때문에 접속이 막혔을 때 쓰는 복구 스위치 |
 | `CORVUS_RESOLVER` | 전달 대상 호스트 이름을 조회할 DNS 서버. 기본값: Docker의 DNS, 호스트 네트워크에서는 `/etc/resolv.conf`의 첫 번째 `nameserver` |
 | `CORVUS_LOOPBACK=container` | 전달 대상 `127.0.0.1`/`localhost`가 Docker 호스트 대신 컨테이너 자신을 가리키게 합니다 |

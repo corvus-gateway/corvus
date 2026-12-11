@@ -746,7 +746,9 @@ local function login_view(host_id, lg, state, v, status, cookies)
   if #cookies > 0 then ngx.header["Set-Cookie"] = cookies end
   ngx.header["X-Robots-Tag"] = "noindex"
   ngx.header["X-Frame-Options"] = "DENY"
-  ngx.header["Referrer-Policy"] = "no-referrer"
+  -- same-origin, not no-referrer: with no-referrer the page's own form POSTs would carry
+  -- Origin: null, which the cross-site check below refuses. Other sites still get nothing.
+  ngx.header["Referrer-Policy"] = "same-origin"
   v.MODE = lg.mode
   v.STATE = state
   v.ERROR = v.ERROR or ""
@@ -755,13 +757,20 @@ local function login_view(host_id, lg, state, v, status, cookies)
 end
 
 -- A browser POST sent from another site, including a sibling subdomain that SameSite does
--- not separate: its Origin names a different host. The scheme is not compared, because a
--- tunnel or proxy in front may end TLS. No Origin (a non-browser client) is not cross-site.
+-- not separate. Sec-Fetch-Site decides when the browser sends it (same-site, a sibling
+-- subdomain, is refused). Otherwise the Origin host must be this host; the scheme and port
+-- are not compared (a tunnel or proxy in front may end TLS, cookies ignore ports), and
+-- Origin "null" is refused because any page can make its own requests send it. No Origin
+-- (a non-browser client) is not cross-site: the form token still has to verify.
 local function cross_site()
+  local fetch = ngx.var.http_sec_fetch_site
+  if type(fetch) == "string" then return fetch ~= "same-origin" and fetch ~= "none" end
   local origin = ngx.var.http_origin
   if type(origin) ~= "string" then return false end
-  local host = origin:match("^https?://([^/]+)$")
-  return host == nil or host:lower() ~= (ngx.var.http_host or ""):lower()
+  local host = origin:lower():match("^https?://([^/]+)$")
+  if not host then return true end
+  host = host:match("^(%[[^%]]+%])") or host:match("^([^:]+)")
+  return host ~= (ngx.var.host or ""):lower()
 end
 
 local function post_arg(args, k, max)

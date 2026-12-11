@@ -136,12 +136,12 @@ http {
     }
 
     # Protocol upgrades are forwarded on hosts with WebSocket support: WebSocket and others
-    # such as Headscale's POST /ts2021 (tailscale-control-protocol). HTTP/2 (h2c, h2) is
+    # such as Headscale's POST /ts2021 (tailscale-control-protocol). HTTP/2 (h2c, h2, HTTP/2) is
     # dropped: it would tunnel requests past the gateway's per-request rules (F5).
     map $http_upgrade $corvus_upgrade {
         default         $http_upgrade;
         ""              "";
-        "~*(?:^|[\s,])h2c?(?:[\s,/]|$)" "";
+        "~*(?:^|[\s,])(?:h2c?|http/2(?:\.0)?)(?:[\s,/]|$)" "";
     }
     map $corvus_upgrade $corvus_connection_upgrade {
         default upgrade;

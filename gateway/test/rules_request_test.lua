@@ -704,7 +704,7 @@ local function view()
 end
 local v = view()
 eq(ngx.status .. ":" .. v[1] .. ":" .. v[2] .. ":" .. v[5], "200:pin:signin:/app", "GET: the sign-in form")
-eq(out.headers["X-Frame-Options"] .. ":" .. out.headers["Referrer-Policy"], "DENY:no-referrer", "login page headers")
+eq(out.headers["X-Frame-Options"] .. ":" .. out.headers["Referrer-Policy"], "DENY:same-origin", "login page headers")
 local nonce_cookie = out.headers["Set-Cookie"][1]
 local form_nonce = nonce_cookie:match("^__corvus_lt=(%x+); Path=/__corvus/; Max%-Age=600; HttpOnly; SameSite=Strict; Secure$")
 eq(form_nonce ~= nil and #form_nonce, 32, "form nonce cookie issued")
@@ -771,15 +771,30 @@ eq(out.exit, nil, "the new session is valid")
 request({ uri = "/__corvus/login", cookies = { __corvus_login = sess, __corvus_lt = form_nonce } })
 rules.login_page(5)
 eq(view()[2], "signedin", "GET with a valid session: signed-in view")
+eq(out.headers["Referrer-Policy"], "same-origin", "login page: same-origin, so its own form POSTs carry the real Origin")
 
 -- Origin: a sign-in sent from another site, even a sibling subdomain SameSite does not
 -- separate, is refused before the form is checked; the scheme may differ (TLS ended in front).
-for _, o in ipairs({ "https://evil.example", "https://sub.app.example", "null", "https://app.example.evil" }) do
-  post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4 }, { headers = { origin = o } })
-  eq(ngx.status .. ":" .. tostring(capture.uri) .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil:nil", "sign-in from " .. o .. " refused")
+-- Sec-Fetch-Site decides when a browser sends it.
+local OK = { result = "ok", user_id = 0, version = 4 }
+local function refused(h, what)
+  post(5, { secret = "1234" }, OK, { headers = h })
+  eq(ngx.status .. ":" .. tostring(capture.uri) .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil:nil", what)
 end
-post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4 }, { headers = { origin = "http://APP.example" } })
-eq(out.exit .. ":" .. tostring(capture.uri), "303:/__corvus/signin-check", "same host behind a TLS-ending tunnel (http Origin, any case)")
+local function allowed(h, what)
+  post(5, { secret = "1234" }, OK, { headers = h })
+  eq(out.exit .. ":" .. tostring(capture.uri), "303:/__corvus/signin-check", what)
+end
+for _, o in ipairs({ "https://evil.example", "https://sub.app.example", "null", "https://app.example.evil", "https://app.example@evil.example" }) do
+  refused({ origin = o }, "sign-in from " .. o .. " refused")
+end
+refused({ sec_fetch_site = "same-site", origin = "https://sub.app.example" }, "sibling subdomain (Sec-Fetch-Site: same-site) refused")
+refused({ sec_fetch_site = "cross-site" }, "Sec-Fetch-Site: cross-site refused")
+refused({ sec_fetch_site = "same-site", origin = "https://app.example" }, "Sec-Fetch-Site decides over a matching Origin")
+allowed({ sec_fetch_site = "same-origin", origin = "null" }, "own page in a browser that still sends Origin: null")
+allowed({ sec_fetch_site = "none" }, "typed or bookmarked (Sec-Fetch-Site: none)")
+allowed({ origin = "http://APP.example" }, "same host behind a TLS-ending tunnel (http Origin, any case)")
+allowed({ origin = "https://app.example:8443" }, "same host on another port (cookies ignore ports)")
 
 v = post(5, { secret = "0000" }, { result = "fail", event = "login_failed" })
 eq(ngx.status .. ":" .. v[3] .. ":" .. ngx.var.corvus_rule, "401:fail:login:failed", "wrong PIN")
@@ -867,10 +882,19 @@ request({
   method = "POST",
   post = { csrf = csrf },
   cookies = { __corvus_lt = form_nonce },
-  headers = { origin = "https://sub.app.example" },
+  headers = { origin = "https://sub.app.example", sec_fetch_site = "same-site" },
 })
 rules.logout(5)
 eq(ngx.status .. ":" .. tostring(out.headers["Set-Cookie"]), "403:nil", "logout with a valid form but from a sibling subdomain refused")
+request({
+  uri = "/__corvus/logout",
+  method = "POST",
+  post = { csrf = csrf },
+  cookies = { __corvus_lt = form_nonce },
+  headers = { origin = "https://app.example", sec_fetch_site = "same-origin" },
+})
+rules.logout(5)
+eq(out.exit, 303, "sign-out from the login page in a browser")
 
 -- ---------------------------------------------------------------- upstream error page
 
