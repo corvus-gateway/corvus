@@ -194,7 +194,7 @@ func (s *Server) loadSSO(ctx context.Context) (sso.Settings, error) {
 // ssoRedirectURI is the callback URL to register at the IdP.
 func (s *Server) ssoRedirectURI(r *http.Request) string {
 	scheme := "http"
-	if r.TLS != nil || s.SecureCookie {
+	if s.secureCookie(r) { // console TLS, or HTTPS at a trusted proxy in front (#877)
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host + callbackPath
@@ -371,15 +371,12 @@ func (s *Server) ssoFail(w http.ResponseWriter, r *http.Request, code, email str
 	}
 	detail["reason"] = code
 	s.audit(r, "auth.sso_failed", email, detail)
-	s.clearOIDCCookie(w)
+	s.clearOIDCCookie(w, r)
 	http.Redirect(w, r, "/login?sso_error="+url.QueryEscape(code), http.StatusFound)
 }
 
-// The SSO binding cookie keeps Secure tied to CORVUS_ADMIN_TLS, like ssoRedirectURI: behind
-// a TLS-ending proxy the callback URI the IdP was given is http, and a Secure cookie would
-// not come back on it.
-func (s *Server) clearOIDCCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: oidcCookiePath, HttpOnly: true, Secure: s.SecureCookie, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+func (s *Server) clearOIDCCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: oidcCookiePath, HttpOnly: true, Secure: s.secureCookie(r), SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
 // oidcStart redirects the browser to the identity provider.
@@ -411,7 +408,7 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 	state, nonce, bind, verifier := auth.RandomToken(24), auth.RandomToken(24), auth.RandomToken(32), oauth2.GenerateVerifier()
 	s.ssoRT.putFlow(state, &oidcFlow{nonce: nonce, verifier: verifier, redirectURI: redirectURI, issuer: c.Issuer, clientID: c.ClientID,
 		bindHash: auth.TokenHash(bind), ip: flowClientKey(clientIP(r)), exp: time.Now().Add(oidcFlowTTL)})
-	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: bind, Path: oidcCookiePath, HttpOnly: true, Secure: s.SecureCookie,
+	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: bind, Path: oidcCookiePath, HttpOnly: true, Secure: s.secureCookie(r),
 		SameSite: http.SameSiteLaxMode, MaxAge: int(oidcFlowTTL.Seconds())})
 	http.Redirect(w, r, oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 }
@@ -422,7 +419,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	ip := clientIP(r)
 	if blocked, _ := s.Limiter.Blocked(ip); blocked {
-		s.clearOIDCCookie(w)
+		s.clearOIDCCookie(w, r)
 		http.Redirect(w, r, "/login?sso_error=rate_limited", http.StatusFound)
 		return
 	}
@@ -566,7 +563,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = s.Store.TouchLogin(ctx, u.ID)
-	s.clearOIDCCookie(w)
+	s.clearOIDCCookie(w, r)
 	r = r.WithContext(context.WithValue(ctx, ctxKey{}, u))
 	detail["role"] = u.Role
 	detail["provisioned"] = provisioned

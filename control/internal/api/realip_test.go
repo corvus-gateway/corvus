@@ -109,3 +109,25 @@ func TestSecureCookieBehindTrustedProxy(t *testing.T) {
 		}
 	}
 }
+
+// Behind a trusted TLS-ending proxy (CORVUS_ADMIN_TLS=false), the SSO callback URL given
+// to the IdP is https, like the cookies (#877); an untrusted peer cannot make it so.
+func TestSSORedirectURIBehindTrustedProxy(t *testing.T) {
+	p := NewConsoleProxies([]string{"10.9.0.0/16"}, "")
+	p.local = func(ip net.IP) bool { return false }
+	s := &Server{Proxies: p}
+	for _, c := range []struct{ peer, want string }{
+		{"10.9.1.1:80", "https://console.example/api/auth/oidc/callback"},
+		{"192.168.1.50:5000", "http://console.example/api/auth/oidc/callback"},
+	} {
+		var got string
+		h := s.realIP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = s.ssoRedirectURI(r) }))
+		r := httptest.NewRequest("GET", "http://console.example/api/settings/sso", nil)
+		r.RemoteAddr = c.peer
+		r.Header.Set("X-Forwarded-Proto", "https")
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		if got != c.want {
+			t.Errorf("peer %s: got %q, want %q", c.peer, got, c.want)
+		}
+	}
+}

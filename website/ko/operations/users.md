@@ -34,6 +34,10 @@ description: "Corvus 사용자와 로그인: 역할, 2단계 인증, SSO(OIDC), 
 로그인하도록 설정할 수 있습니다. 로그인할 수 있는 이메일 도메인을 제한하고, 제공자의 그룹을 역할에
 연결하고, 처음 보는 사용자를 자동으로 만들지 정할 수 있습니다.
 
+SSO 화면에 나오는 **Redirect URI**를 제공자에 등록하세요. 콘솔이 직접 TLS를 처리하거나,
+`CORVUS_ADMIN_TLS=false`로 두고 `CORVUS_ADMIN_TRUSTED_PROXIES`에 넣은 프록시(또는 Corvus 프록시
+호스트) 뒤에서 그 프록시가 `X-Forwarded-Proto: https`를 보내면 `https://` 주소가 됩니다.
+
 사용자는 이메일 주소만이 아니라 로그인에 쓴 제공자 계정(issuer와 subject)에 연결됩니다.
 
 - 첫 SSO 로그인 때 자동으로 만들어진 사용자는 그 제공자 계정에 연결됩니다.

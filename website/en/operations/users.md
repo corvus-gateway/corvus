@@ -33,6 +33,10 @@ Under **SSO** administrators can let users sign in with an OpenID Connect provid
 Microsoft Entra ID, Google, Keycloak and others. You can limit sign-in to e-mail domains, map
 provider groups to roles, and choose whether unknown users are created automatically.
 
+Register the **Redirect URI** the SSO page shows at your provider. It is `https://` when the
+console serves TLS, or when it runs with `CORVUS_ADMIN_TLS=false` behind a proxy listed in
+`CORVUS_ADMIN_TRUSTED_PROXIES` (or a Corvus proxy host) that sends `X-Forwarded-Proto: https`.
+
 A user is bound to the provider account they sign in with (issuer and subject), not only to the
 e-mail address:
 
