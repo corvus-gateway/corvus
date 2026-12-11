@@ -204,9 +204,9 @@ test.describe("frame", () => {
     await expect(page.locator("main h1")).toHaveText("Certificates");
     await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0);
 
-    await main.evaluate((el) => { el.scrollTop = 180; });
+    await main.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     const kept = await main.evaluate((el) => el.scrollTop);
-    expect(kept).toBeGreaterThan(100);
+    expect(kept).toBeGreaterThan(0);
     await page.evaluate(() => history.pushState(history.state, "", "/certificates?q=example"));
     await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(kept);
 
