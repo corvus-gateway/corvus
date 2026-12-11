@@ -194,6 +194,32 @@ test.describe("frame", () => {
     await expect(page.locator("main h1")).toHaveText("Dashboard");
   });
 
+  test("a new page starts at the top; anchors and query changes keep their position", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await gotoPage(page, "/", "Dashboard");
+    const main = page.locator("main#main");
+    await main.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Certificates" }).click();
+    await expect(page.locator("main h1")).toHaveText("Certificates");
+    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await main.evaluate((el) => { el.scrollTop = 180; });
+    const kept = await main.evaluate((el) => el.scrollTop);
+    expect(kept).toBeGreaterThan(100);
+    await page.evaluate(() => history.pushState(history.state, "", "/certificates?q=example"));
+    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(kept);
+
+    await gotoPage(page, "/network#proxy-protocol", "Network");
+    await expect(page).toHaveURL(/\/network#proxy-protocol$/);
+    const target = page.locator("#proxy-protocol");
+    await expect(target).toBeVisible();
+    await expect.poll(() => Promise.all([
+      main.evaluate((el) => el.scrollTop),
+      target.evaluate((el) => el.getBoundingClientRect().top),
+    ]).then(([scrolled, top]) => scrolled > 0 && top < 700)).toBe(true);
+  });
+
   test("server unreachable: announced, retry works", async ({ page, a11y }) => {
     await page.route("**/api/status", (r) => r.abort());
     await page.goto("/");

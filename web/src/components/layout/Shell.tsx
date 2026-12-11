@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useId, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes, matchPath, useLocation } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpCircle, ChevronsLeft, ChevronsRight, Languages, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, UserCog } from "lucide-react";
@@ -106,7 +106,13 @@ export function Shell() {
     return () => document.documentElement.classList.remove("corvus-app-shell");
   }, []);
   const loc = useLocation();
-  useEffect(() => { setDrawer(false); }, [loc.pathname]);
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    setDrawer(false);
+    // <main> is the only scroll container and stays mounted between pages, so
+    // reset it when the page changes. A hash is the destination page's job.
+    if (!loc.hash) mainRef.current?.scrollTo({ top: 0 });
+  }, [loc.pathname, loc.hash]);
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-bg">
@@ -160,7 +166,7 @@ export function Shell() {
         {/* overflow-x-hidden + stable gutter: a scrollbar appearing must not change the content width (prevents resize/scrollbar feedback loops) */}
         {/* relative: absolutely positioned descendants (e.g. sr-only labels) must use main as their
             containing block; otherwise they escape the scroll container and lengthen the whole page. */}
-        <main id="main" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] focus:outline-none focus-visible:ring-0">
+        <main ref={mainRef} id="main" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] focus:outline-none focus-visible:ring-0">
           {overview?.dirty && <DirtyBanner />}
           <div className="w-full px-4 pb-10 sm:px-6 lg:px-8">
             {/* keyed by the route: a page that failed does not keep the next one from showing */}
