@@ -769,7 +769,7 @@ local function cross_site()
   if type(origin) ~= "string" then return false end
   local host = origin:lower():match("^https?://([^/]+)$")
   if not host then return true end
-  host = host:match("^(%[[^%]]+%])") or host:match("^([^:]+)")
+  host = host:match("^(%[[^%]]+%])") or (host:match("^([^:]+)") or ""):gsub("%.$", "")
   return host ~= (ngx.var.host or ""):lower()
 end
 
@@ -890,8 +890,10 @@ function _M.logout(host_id)
   local same =
     login.check_form(post_arg(args, "csrf", 100), host_id, ngx.var.host, ngx.var["cookie_" .. login.NONCE_COOKIE], ngx.time())
   if not same then
-    local origin = ngx.var.http_origin
-    same = type(origin) == "string" and origin == ngx.var.scheme .. "://" .. (ngx.var.http_host or "")
+    -- a button on a page of this site: cross_site() above already refused other sites, so
+    -- a browser saying same-origin, or naming a (matching) Origin, is enough
+    local fetch, origin = ngx.var.http_sec_fetch_site, ngx.var.http_origin
+    same = fetch == "same-origin" or (fetch == nil and type(origin) == "string" and origin ~= "null")
   end
   if not same then return deny(403) end
   ngx.header["Set-Cookie"] = login.clear_cookie(ngx.var.scheme == "https")

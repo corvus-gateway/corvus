@@ -795,6 +795,7 @@ allowed({ sec_fetch_site = "same-origin", origin = "null" }, "own page in a brow
 allowed({ sec_fetch_site = "none" }, "typed or bookmarked (Sec-Fetch-Site: none)")
 allowed({ origin = "http://APP.example" }, "same host behind a TLS-ending tunnel (http Origin, any case)")
 allowed({ origin = "https://app.example:8443" }, "same host on another port (cookies ignore ports)")
+allowed({ origin = "http://app.example." }, "trailing-dot host name ($host drops the dot)")
 
 v = post(5, { secret = "0000" }, { result = "fail", event = "login_failed" })
 eq(ngx.status .. ":" .. v[3] .. ":" .. ngx.var.corvus_rule, "401:fail:login:failed", "wrong PIN")
@@ -895,6 +896,15 @@ request({
 })
 rules.logout(5)
 eq(out.exit, 303, "sign-out from the login page in a browser")
+request({ uri = "/__corvus/logout", method = "POST", scheme = "http", headers = { origin = "https://app.example" } })
+rules.logout(5)
+eq(out.exit, 303, "sign-out button on an app page behind a TLS-ending tunnel")
+request({ uri = "/__corvus/logout", method = "POST", headers = { origin = "null", sec_fetch_site = "same-origin" } })
+rules.logout(5)
+eq(out.exit, 303, "sign-out button on an app page with no-referrer (Origin null, same-origin)")
+request({ uri = "/__corvus/logout", method = "POST" })
+rules.logout(5)
+eq(ngx.status, 403, "sign-out with neither a form token nor a browser origin refused")
 
 -- ---------------------------------------------------------------- upstream error page
 
