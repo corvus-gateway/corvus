@@ -26,6 +26,8 @@ func TestAdminHosts(t *testing.T) {
 		{name: "lower-cases", raw: "CORVUS.EXAMPLE.COM", want: []string{"localhost", "127.0.0.1", "corvus.example.com"}},
 		{name: "bracketed IPv6", raw: "[2001:db8::1]", want: []string{"localhost", "127.0.0.1", "2001:db8::1"}},
 		{name: "wildcard domain", raw: "*.example.com", want: []string{"localhost", "127.0.0.1", "*.example.com"}},
+		{name: "IPv6 without brackets", raw: "2001:db8::1", want: []string{"localhost", "127.0.0.1", "2001:db8::1"}},
+		{name: "empty entries are skipped", raw: "a.example.com,, ,b.example.com,", want: []string{"localhost", "127.0.0.1", "a.example.com", "b.example.com"}},
 		{name: "scheme is dropped", raw: "https://corvus.example.com", want: []string{"localhost", "127.0.0.1"}, warn: "without http:// or https://"},
 		{name: "port is dropped", raw: "corvus.example.com:9443", want: []string{"localhost", "127.0.0.1"}, warn: "without a port"},
 		{name: "IP with port is dropped", raw: "203.0.113.10:9443", want: []string{"localhost", "127.0.0.1"}, warn: "without a port"},
