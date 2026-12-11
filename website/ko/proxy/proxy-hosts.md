@@ -29,7 +29,8 @@ TLS와 보호 기능을 적용합니다. 처음 설정하는 방법은
 서비스의 **프로토콜**, **호스트 / IP**, **포트**입니다. 새 호스트는 **WebSocket 지원**이 켜져
 있습니다. 클라이언트가 업그레이드를 요청할 때만 전달하므로 다른 앱에는 영향이 없습니다. WebSocket
 외에 Headscale(Tailscale) 클라이언트가 쓰는 것 같은 다른 업그레이드 프로토콜도 전달하며, HTTP/2
-평문 업그레이드(h2c)는 전달하지 않습니다.
+평문 업그레이드(h2c)는 전달하지 않습니다. 전달 대상에는 HTTP/1.1로 접속하며, gRPC 서비스는 별도의 위치가
+필요합니다([gRPC 서비스](#grpc-services) 참고).
 켜 두고 업스트림 타임아웃을 비워 두면 타임아웃이 1시간이 되어, 유휴 WebSocket 연결과
 SSE(server-sent events)가 끊기지 않습니다.
 
@@ -43,6 +44,27 @@ SSE(server-sent events)가 끊기지 않습니다.
 
 호스트의 `127.0.0.1`에서만 수신하는 서비스에 접속하려면 Corvus를
 [호스트 네트워크](../getting-started/install.md#run-it-with-host-networking-optional)로 실행하세요.
+
+#### gRPC 서비스 { #grpc-services }
+
+gRPC 서비스는 호스트의 **고급 nginx 설정**에 gRPC 서비스마다 위치를 하나씩 추가해 공개합니다. 일반
+전달 대상은 그대로 둡니다. **HTTP/2**를 켜고 호스트에 인증서를 지정하세요. gRPC 클라이언트는 HTTPS로
+접속해야 합니다(80 포트는 HTTP/2를 쓰지 않습니다).
+
+```nginx
+location /signalexchange.SignalExchange/ {
+    grpc_pass grpc://netbird-server:80;   # TLS를 쓰는 백엔드는 grpcs://
+    grpc_set_header X-Real-IP $remote_addr;
+    grpc_read_timeout 1h;                 # 오래 유지되는 스트림
+    grpc_send_timeout 1h;
+}
+```
+
+경로는 gRPC 서비스의 전체 이름(`/package.Service/`)입니다. 호스트의 보안 규칙, Rate Limit, 비밀번호
+보호, 로그인 페이지는 이 위치에도 적용되며, 거부된 호출은 403이나 429 같은 HTTP 상태로 끝납니다.
+`grpc_pass`는 호스트의 전달 헤더와 업스트림 타임아웃을 이어받지 않으므로 위처럼 따로 적습니다. gRPC가
+아닌 HTTP/2 전용 백엔드는 프록시할 수 없으니, 원시 TCP를 그대로 전달하는 [스트림](streams.md)을
+쓰세요. 스트림에는 이런 보호 기능이 적용되지 않습니다.
 
 #### HTTPS 백엔드: 인증서 검증 { #https-backends-certificate-verification }
 

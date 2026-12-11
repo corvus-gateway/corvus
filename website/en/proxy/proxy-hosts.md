@@ -29,10 +29,8 @@ belong to only one proxy or redirection host.
 **Scheme**, **Host / IP** and **Port** of your service. **WebSocket support** is on for new hosts:
 the upgrade is forwarded only when a client asks for one, so other apps are unaffected. Besides
 WebSocket this covers other upgrade protocols, such as the one Headscale (Tailscale) clients use;
-HTTP/2 cleartext upgrades (h2c) are never forwarded. Proxy hosts always use HTTP/1.1
-to the backend, so gRPC and other HTTP/2-only services are not supported here. To publish one,
-put it on a [stream](streams.md) with its own port and TLS instead: a stream forwards raw
-TCP, so it cannot apply a proxy host's rules, rate limits or login page. With
+HTTP/2 cleartext upgrades (h2c) are never forwarded. The forward target is reached over
+HTTP/1.1; a gRPC service needs a location of its own (see [gRPC services](#grpc-services)). With
 it on and no upstream timeout set, the timeout is 1 hour, so idle WebSocket connections and
 server-sent events (SSE) stay open.
 
@@ -46,6 +44,27 @@ server-sent events (SSE) stay open.
 
 To reach services that listen only on the host's `127.0.0.1`, run Corvus with
 [host networking](../getting-started/install.md#run-it-with-host-networking-optional).
+
+#### gRPC services { #grpc-services }
+
+A gRPC service is published with a location per gRPC service in the host's **Advanced nginx
+config**, next to the normal forward target. Turn on **HTTP/2** and give the host a
+certificate: gRPC clients must connect over HTTPS (port 80 does not speak HTTP/2).
+
+```nginx
+location /signalexchange.SignalExchange/ {
+    grpc_pass grpc://netbird-server:80;   # grpcs:// for a backend that uses TLS
+    grpc_set_header X-Real-IP $remote_addr;
+    grpc_read_timeout 1h;                 # long-lived streams
+    grpc_send_timeout 1h;
+}
+```
+
+The path is the gRPC service's full name (`/package.Service/`). The host's security rules, rate
+limit, password protection and login page apply to these locations too; a refused call ends with
+an HTTP status such as 403 or 429. `grpc_pass` does not take the host's forwarded headers or
+upstream timeout, hence the extra lines above. HTTP/2-only backends that are not gRPC cannot be
+proxied: put them on a [stream](streams.md), which forwards raw TCP without those protections.
 
 #### HTTPS backends: certificate verification
 
