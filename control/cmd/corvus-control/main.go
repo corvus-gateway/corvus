@@ -360,13 +360,8 @@ func run() error {
 	}
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
-	adminHosts := []string{"localhost", "127.0.0.1"}
-	for _, h := range strings.Split(env("CORVUS_ADMIN_HOSTS", ""), ",") {
-		if h = strings.TrimSpace(h); h != "" {
-			adminHosts = append(adminHosts, h)
-		}
-	}
-	if err := certs.EnsureSelfSigned(paths.DefaultCert, "corvus-default", adminHosts); err != nil {
+	hosts := adminHosts(env("CORVUS_ADMIN_HOSTS", ""))
+	if err := certs.EnsureSelfSigned(paths.DefaultCert, "corvus-default", hosts); err != nil {
 		return fmt.Errorf("default certificate: %w", err)
 	}
 
@@ -753,4 +748,41 @@ func run() error {
 		rd.Stop(5 * time.Second)
 	}
 	return runErr
+}
+
+func adminHostHint(s string) string {
+	switch {
+	case strings.Contains(s, "://"):
+		return "without http:// or https://"
+	case strings.Contains(s, "/"):
+		return "without a path"
+	case strings.Contains(s, ":"):
+		return "without a port"
+	default:
+		return "must be a host name or IP address"
+	}
+}
+
+func adminHosts(raw string) []string {
+	hosts := []string{"localhost", "127.0.0.1"}
+	for _, entry := range strings.Split(raw, ",") {
+		orig := strings.TrimSpace(entry)
+		if orig == "" {
+			continue
+		}
+		h := strings.ToLower(orig)
+		if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+			inner := h[1 : len(h)-1]
+			if ip := net.ParseIP(inner); ip != nil {
+				hosts = append(hosts, inner)
+				continue
+			}
+		}
+		if net.ParseIP(h) != nil || validate.Domain(h) {
+			hosts = append(hosts, h)
+			continue
+		}
+		slog.Warn("ignoring invalid CORVUS_ADMIN_HOSTS entry", "entry", orig, "hint", adminHostHint(h))
+	}
+	return hosts
 }
