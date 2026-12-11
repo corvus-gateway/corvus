@@ -29,7 +29,10 @@ belong to only one proxy or redirection host.
 **Scheme**, **Host / IP** and **Port** of your service. **WebSocket support** is on for new hosts:
 the upgrade is forwarded only when a client asks for one, so other apps are unaffected. Besides
 WebSocket this covers other upgrade protocols, such as the one Headscale (Tailscale) clients use;
-HTTP/2 cleartext upgrades (h2c) are never forwarded. With
+HTTP/2 cleartext upgrades (h2c) are never forwarded. Proxy hosts always use HTTP/1.1
+to the backend, so gRPC and other HTTP/2-only services are not supported here. To publish one,
+put it on a [stream](streams.md) with its own port and TLS instead: a stream forwards raw
+TCP, so it cannot apply a proxy host's rules, rate limits or login page. With
 it on and no upstream timeout set, the timeout is 1 hour, so idle WebSocket connections and
 server-sent events (SSE) stay open.
 
