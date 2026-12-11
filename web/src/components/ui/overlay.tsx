@@ -235,8 +235,8 @@ export function Tip({ label, children, side = "top" }: { label: ReactNode; child
     <Tooltip.Root delayDuration={250}>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content side={side} sideOffset={6}
-          className="z-[60] max-w-xs rounded-md border border-line bg-fg px-2 py-1 text-xs text-bg shadow-pop data-[state=delayed-open]:animate-pop-in">
+        <Tooltip.Content side={side} sideOffset={6} collisionPadding={8}
+          className="z-[60] max-w-xs break-words [overflow-wrap:anywhere] rounded-md border border-line bg-fg px-2 py-1 text-xs text-bg shadow-pop data-[state=delayed-open]:animate-pop-in">
           {label}
         </Tooltip.Content>
       </Tooltip.Portal>
