@@ -58,7 +58,7 @@ BunkerWeb, SafeLine and others.
 
 <p align="center">
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
-<img src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+<img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
 <img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
@@ -83,11 +83,12 @@ Go control plane, React console) that can **import an existing NPM setup**.
 ## Features
 
 **Proxy & TLS**
-- Proxy hosts with wildcards, WebSocket, HTTP/2, forced HTTPS and custom Nginx snippets
+- Proxy hosts with wildcards, WebSocket and other upgrades (e.g. Headscale), HTTP/2, forced HTTPS and custom Nginx snippets (also for [gRPC services](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
 - Several backends per proxy host: requests spread round-robin, a failing backend skipped for 30 seconds (passive failover)
 - Pages without a backend: a proxy host can serve a coming soon, maintenance or parked page (or your own HTML) with the status you choose, protections included; custom locations keep forwarding (e.g. `/api` during maintenance)
 - Notes on hosts and streams, to remember what each one is for (searchable)
 - Check connection: test a host's target from the gateway before saving (DNS, port, firewall, TLS), and see in the host list why visitors got a 502/504
+- HTTPS backends: the backend's certificate is verified (on by default for new hosts), with an optional certificate name and your own trusted CA
 - Custom locations: route paths (e.g. `/api`) to their own upstream, with the host's protections
 - Redirection hosts: send domains to another domain (301/302/303/307/308, optionally keeping the path), with the same TLS and protection
 - Free Let's Encrypt certificates (HTTP-01, or DNS-01 via Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, with saved, reusable provider credentials) with automatic renewal, or upload your own (and replace it in place when it is renewed)
@@ -133,6 +134,8 @@ Go control plane, React console) that can **import an existing NPM setup**.
 - Non-root containers with a read-only root filesystem and no Linux capabilities
 - Redis protected by a generated password and a minimal ACL
 - OpenResty built from signature-verified sources
+- Secrets can stay in files (Docker or Kubernetes secrets): database URL, Redis password, DNS credentials, SSO and alert secrets
+- Signed images (GHCR and Docker Hub) with SLSA Build Level 3 provenance, reproducible builds and a signed source archive ([docs](https://corvusgateway.org/docs/reference/hardened/))
 
 ## Screenshots
 

@@ -32,8 +32,9 @@ of them without assembling a reverse proxy, a WAF, fail2ban and a log viewer by 
 
 No. Requests, logs and statistics stay on your server. The only outgoing connections are to Let's
 Encrypt (certificates), to GitHub twice a day to check for a new release (can be turned off, and
-nothing about your installation is sent), and the alert channels and optional rule bundle you set
-up yourself.
+nothing about your installation is sent), to DB-IP for the free country database used by country
+rules (can be turned off with `CORVUS_GEOIP=off`), and the alert channels and optional rule bundle
+you set up yourself.
 
 ## Compared with other tools
 
@@ -105,7 +106,7 @@ ports published by Docker; see [Install](getting-started/install.md).
 
 A Linux server (amd64 or arm64) with Docker and the Compose plugin, and ports 80 and 443. A small
 VPS, a NAS (TrueNAS SCALE, Unraid) or a 64-bit Raspberry Pi is enough: in the benchmark Corvus used
-about 70–90 MB of memory. See [Install](getting-started/install.md).
+about 80–95 MB of memory. See [Install](getting-started/install.md).
 
 ### How do I move from Nginx Proxy Manager?
 

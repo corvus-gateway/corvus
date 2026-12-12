@@ -32,7 +32,8 @@ Corvus AWPG(Active Web Protection Gateway)는 웹 애플리케이션 방화벽(W
 
 아니요. 요청, 로그, 통계는 내 서버에 그대로 있습니다. 밖으로 나가는 연결은 Let's Encrypt(인증서),
 새 릴리스를 확인하려고 하루 두 번 접속하는 GitHub(끌 수 있으며, 설치 환경에 대한 정보는 아무것도
-보내지 않습니다), 그리고 직접 설정한 알림 채널과 선택 사항인 규칙 번들뿐입니다.
+보내지 않습니다), 국가 규칙에 쓰는 무료 국가 데이터베이스를 받는 DB-IP(`CORVUS_GEOIP=off`로 끌 수
+있습니다), 그리고 직접 설정한 알림 채널과 선택 사항인 규칙 번들뿐입니다.
 
 ## 다른 도구와 비교
 
@@ -104,7 +105,7 @@ paranoia level까지 포함한 OWASP CRS 전체가 필요하다면 BunkerWeb이�
 
 Docker와 Compose 플러그인이 설치된 Linux 서버(amd64 또는 arm64), 그리고 80·443 포트가 필요합니다.
 작은 VPS, NAS(TrueNAS SCALE, Unraid), 64비트 Raspberry Pi면 충분합니다. 벤치마크에서 Corvus는
-메모리를 약 70~90 MB 사용했습니다. [설치](getting-started/install.md)를 참고하세요.
+메모리를 약 80~95 MB 사용했습니다. [설치](getting-started/install.md)를 참고하세요.
 
 ### Nginx Proxy Manager에서 어떻게 옮기나요?
 
