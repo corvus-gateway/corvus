@@ -20,7 +20,7 @@
 <a href="https://github.com/corvus-gateway/corvus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/corvus-gateway/corvus/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI status"></a>
 
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
-<img src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+<img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
 <img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
@@ -50,11 +50,12 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 ## 功能特性
 
 **代理与 TLS**
-- 代理主机支持通配符、WebSocket、HTTP/2、强制 HTTPS 以及自定义 Nginx 片段
+- 代理主机支持通配符、WebSocket 及其他协议升级（如 Headscale）、HTTP/2、强制 HTTPS 以及自定义 Nginx 片段（也适用于 [gRPC 服务](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)）
 - 每个代理主机可配置多个后端：请求以轮询方式分配，失败的后端跳过 30 秒（被动故障转移）
 - 无需后端的页面：代理主机可以按所选状态码返回即将推出、维护或停放域名页面（或自定义 HTML），各项防护照常生效；自定义位置继续转发（例如维护期间的 `/api`）
 - 为主机和流添加备注，记下每一项的用途（可搜索）
 - 检查连接：保存前从网关测试主机的转发目标（DNS、端口、防火墙、TLS），并在主机列表中查看访客收到 502/504 的原因
+- HTTPS 后端：验证后端证书（新建主机默认开启），可选指定证书名称和自有受信任 CA
 - 自定义位置：按路径（如 `/api`）转发到不同的上游，并保留主机的全部防护
 - 重定向主机：将域名跳转到另一个域名（301/302/303/307/308，可选保留路径），同样享有 TLS 与防护
 - 免费的 Let's Encrypt 证书（HTTP-01，或DNS-01：Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap，服务商凭据保存后可重复使用），自动续期，也可上传自有证书（续期后可原地替换）
@@ -100,6 +101,8 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 - 非 root 容器，只读根文件系统，且不授予任何 Linux capabilities
 - Redis 使用自动生成的密码和最小化 ACL 进行保护
 - OpenResty 从经过签名验证的源码构建
+- 机密信息可保存在文件中（Docker 或 Kubernetes secrets）：数据库 URL、Redis 密码、DNS 凭据、SSO 和告警密钥
+- 已签名的镜像（GHCR 和 Docker Hub），附带 SLSA Build Level 3 来源证明、可复现构建以及已签名的源码归档（[文档](https://corvusgateway.org/docs/reference/hardened/)）
 
 ## 截图
 

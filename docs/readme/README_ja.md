@@ -20,7 +20,7 @@
 <a href="https://github.com/corvus-gateway/corvus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/corvus-gateway/corvus/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI status"></a>
 
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
-<img src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+<img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
 <img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
@@ -61,11 +61,12 @@ Corvus は Nginx Proxy Manager のフォークではありません。既存の 
 ## 主な機能
 
 **プロキシと TLS**
-- ワイルドカード、WebSocket、HTTP/2、HTTPS 強制、カスタム Nginx スニペットに対応したプロキシホスト
+- ワイルドカード、WebSocket などのアップグレード(例: Headscale)、HTTP/2、HTTPS 強制、カスタム Nginx スニペットに対応したプロキシホスト([gRPC サービス](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)にも対応)
 - プロキシホストごとに複数のバックエンド：リクエストをラウンドロビンで分散し、失敗したバックエンドは 30 秒間スキップ（パッシブフェイルオーバー）
 - バックエンド不要のページ：プロキシホストで近日公開・メンテナンス・パーキングのページ（または独自の HTML）を任意のステータスで返せます。保護機能はそのまま適用され、カスタムロケーションは転送を続けます（例：メンテナンス中も `/api` は転送）
 - ホストとストリームごとに用途を書いておけるメモ（検索可能）
 - 接続の確認：保存する前にゲートウェイからホストの転送先をテスト（DNS、ポート、ファイアウォール、TLS）。訪問者が 502/504 を受けた理由もホスト一覧に表示
+- HTTPS バックエンド: バックエンドの証明書を検証(新しいホストでは既定で有効)。証明書名の指定と独自の信頼済み CA も設定可能
 - カスタムロケーション: パス（例: `/api`）ごとに別のアップストリームへ転送し、ホストの保護をそのまま適用
 - リダイレクトホスト: ドメインを別のドメインへ転送(301/302/303/307/308、パスの維持も可能)。TLS と保護機能も同じように適用
 - 自動更新される無料の Let's Encrypt 証明書(HTTP-01、または DNS-01: Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap、プロバイダーの認証情報は保存して再利用可能)、または独自証明書のアップロード(更新時はそのまま置き換え可能)
@@ -111,6 +112,8 @@ Corvus は Nginx Proxy Manager のフォークではありません。既存の 
 - 読み取り専用のルートファイルシステムで Linux ケーパビリティなし、非 root で動作するコンテナ
 - 自動生成されたパスワードと最小限の ACL で保護された Redis
 - 署名検証済みのソースからビルドした OpenResty
+- 秘密情報はファイルで渡すことも可能(Docker や Kubernetes の Secret): データベース URL、Redis パスワード、DNS 認証情報、SSO とアラートのシークレット
+- 署名済みイメージ(GHCR と Docker Hub)、SLSA Build Level 3 の来歴証明、再現可能なビルド、署名付きソースアーカイブ([ドキュメント](https://corvusgateway.org/docs/reference/hardened/))
 
 ## スクリーンショット
 

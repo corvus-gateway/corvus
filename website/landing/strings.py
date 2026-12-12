@@ -42,7 +42,7 @@ EN = {
     "p1_h": "Proxy and HTTPS",
     "p1_sub": "Add a site with free HTTPS in a minute",
     "p1_b1": "<strong>Let's Encrypt</strong> certificates, renewed on time, wildcards via DNS",
-    "p1_b2": "<strong>WebSocket, HTTP/2</strong>, custom locations and TCP/UDP streams",
+    "p1_b2": "<strong>WebSocket and other upgrades</strong> (e.g. Headscale), HTTP/2, gRPC, custom locations and TCP/UDP streams",
     "p1_b3": "A <strong>connection check</strong> that says why a backend can't be reached",
     "p1_alt": "The proxy host form in the Corvus console: domains, forward target and WebSocket support",
 
@@ -130,7 +130,7 @@ EN = {
             "be turned off."),
     "k3": "It's built to be checked",
     "k3d": ('Releases are signed and ship with an SBOM and SLSA Build Level 3 provenance '
-            '(<a href="/docs/reference/hardened/">verify an image</a>). 431 integration checks run on '
+            '(<a href="/docs/reference/hardened/">verify an image</a>). 451 integration checks run on '
             'every change. <a href="https://www.bestpractices.dev/projects/16315">OpenSSF Best '
             'Practices</a> passing badge and Baseline-1. AI-assisted development is disclosed in the '
             '<a href="https://github.com/corvus-gateway/corvus/blob/main/AI-DECLARATION.md">AI '

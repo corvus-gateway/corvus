@@ -28,7 +28,7 @@ Corvus는 [Nginx Proxy Manager](https://nginxproxymanager.com/)(NPM)의 간단�
 | 트래픽이 몰릴 때 접속 대기열 | ❌ | ✅ [내장](../access-queue.md) |
 | 실시간 트래픽 관제와 요청 로그 | ❌ (접근 로그 파일) | ✅ [호스트별](../operations/traffic.md) |
 | 알림 (Slack, Discord, Teams, Telegram 등) | ❌ | ✅ [내장](../operations/alerts.md) |
-| 설정 버전 관리와 롤백 | ❌ | ✅ 변경마다 `openresty -t`로 검사하고 [버전으로 남김](../proxy/proxy-hosts.md) |
+| 설정 버전 관리와 롤백 | ❌ | ✅ 변경마다 `openresty -t`로 검사하고 [버전으로 남김](../proxy/proxy-hosts.md#how-changes-are-applied) |
 | 사용자와 역할 | ✅ | ✅ 관리자·운영자·조회자, [SSO(OIDC)](../operations/users.md), API 토큰, 감사 로그 |
 | 백업 | 수동 (data 폴더 복사) | ✅ 콘솔에서 [내려받기와 복원](../operations/backup.md) |
 | 데이터베이스 | SQLite, MySQL/MariaDB, PostgreSQL | SQLite(기본) 또는 PostgreSQL |

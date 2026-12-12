@@ -20,7 +20,7 @@
 <a href="https://github.com/corvus-gateway/corvus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/corvus-gateway/corvus/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI status"></a>
 
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
-<img src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+<img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
 <img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
@@ -61,11 +61,12 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 ## 주요 기능
 
 **프록시 및 TLS**
-- 와일드카드, WebSocket, HTTP/2, HTTPS 강제 전환, 사용자 정의 Nginx 스니펫을 지원하는 프록시 호스트
+- 와일드카드, WebSocket 등 업그레이드 연결(예: Headscale), HTTP/2, HTTPS 강제 전환, 사용자 정의 Nginx 스니펫을 지원하는 프록시 호스트([gRPC 서비스](https://corvusgateway.org/ko/docs/proxy/proxy-hosts/#grpc-services)에도 사용 가능)
 - 프록시 호스트마다 여러 백엔드: 요청을 라운드 로빈으로 나누고, 실패한 백엔드는 30초 동안 건너뜀(수동 장애 조치)
 - 백엔드 없는 페이지: 프록시 호스트가 준비 중·점검 중·주차된 도메인 페이지(또는 직접 작성한 HTML)를 원하는 상태 코드로 응답하며 보호 기능은 그대로 적용, 사용자 지정 위치는 계속 전달(예: 점검 중에도 `/api`는 전달)
 - 호스트와 스트림마다 용도를 적어 두는 메모(검색 가능)
 - 연결 확인: 저장하기 전에 게이트웨이에서 전달 대상에 접속해 봅니다(DNS, 포트, 방화벽, TLS). 방문자가 502/504를 받은 이유도 호스트 목록에 표시됩니다
+- HTTPS 백엔드: 백엔드의 인증서를 검증합니다(새 호스트는 기본으로 켜짐). 인증서 이름과 직접 신뢰하는 CA도 선택적으로 지정할 수 있습니다
 - 사용자 지정 위치: 경로(예: `/api`)별로 다른 업스트림으로 전달하며 호스트의 보호가 그대로 적용됩니다
 - 리디렉션 호스트: 도메인을 다른 도메인으로 보냅니다(301/302/303/307/308, 경로 유지 선택). TLS와 보호 기능도 똑같이 적용됩니다
 - 자동 갱신되는 무료 Let's Encrypt 인증서(HTTP-01, 또는 DNS-01: Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, DNS 인증 정보는 한 번 저장해 다시 사용) 또는 직접 업로드한 인증서(갱신 시 그 자리에서 교체 가능)
@@ -111,6 +112,8 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 - 읽기 전용 루트 파일시스템과 Linux capability 없이 비루트로 실행되는 컨테이너
 - 자동 생성된 비밀번호와 최소 ACL로 보호되는 Redis
 - 서명 검증을 거친 소스로 빌드한 OpenResty
+- 비밀 값은 파일(Docker 또는 Kubernetes secret)로 둘 수 있습니다: 데이터베이스 URL, Redis 비밀번호, DNS 인증 정보, SSO 및 알림 비밀 값
+- 서명된 이미지(GHCR, Docker Hub)와 SLSA Build Level 3 출처 증명, 재현 가능한 빌드, 서명된 소스 아카이브 ([문서](https://corvusgateway.org/ko/docs/reference/hardened/))
 
 ## 스크린샷
 

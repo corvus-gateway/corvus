@@ -20,7 +20,7 @@
 <a href="https://github.com/corvus-gateway/corvus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/corvus-gateway/corvus/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI status"></a>
 
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
-<img src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+<img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
 <img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
@@ -50,11 +50,12 @@ Corvus — не форк Nginx Proxy Manager. Это новая реализац
 ## Возможности
 
 **Прокси и TLS**
-- Прокси-хосты с поддержкой wildcard, WebSocket, HTTP/2, принудительного HTTPS и собственных фрагментов Nginx
+- Прокси-хосты с поддержкой wildcard, WebSocket и других upgrade-соединений (например, Headscale), HTTP/2, принудительного HTTPS и собственных фрагментов Nginx (в том числе для [gRPC-сервисов](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
 - Несколько бэкендов на прокси-хост: запросы распределяются по кругу (round-robin), сбойный бэкенд пропускается 30 секунд (пассивное переключение)
 - Страницы без бэкенда: прокси-хост может отдавать страницу «скоро открытие», техработ или припаркованного домена (или свой HTML) с выбранным статусом, со всеми защитами; пути с отдельной переадресацией продолжают работать (например, `/api` во время техработ)
 - Заметки к хостам и потокам, чтобы помнить, для чего каждый из них (с поиском)
 - Проверка соединения: цель хоста проверяется со шлюза до сохранения (DNS, порт, файрвол, TLS), а в списке хостов видно, почему посетители получили 502/504
+- HTTPS-бэкенды: сертификат бэкенда проверяется (по умолчанию включено для новых хостов), с возможностью указать имя сертификата и собственный доверенный CA
 - Пользовательские пути: отдельный upstream для путей (например, `/api`) с защитой хоста
 - Хосты перенаправления: отправка доменов на другой домен (301/302/303/307/308, по желанию с сохранением пути), с тем же TLS и той же защитой
 - Бесплатные сертификаты Let's Encrypt (HTTP-01 или DNS-01 через Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap с сохраняемыми и повторно используемыми учётными данными провайдера) с автоматическим продлением, либо загрузка собственных (с заменой на месте при продлении)
@@ -100,6 +101,8 @@ Corvus — не форк Nginx Proxy Manager. Это новая реализац
 - Контейнеры без root-прав, с корневой файловой системой только для чтения и без Linux capabilities
 - Redis защищён сгенерированным паролем и минимальным ACL
 - OpenResty собирается из исходников с проверкой подписи
+- Секреты можно хранить в файлах (секреты Docker или Kubernetes): URL базы данных, пароль Redis, учётные данные DNS, секреты SSO и оповещений
+- Подписанные образы (GHCR и Docker Hub) с аттестацией происхождения SLSA Build Level 3, воспроизводимые сборки и подписанный архив исходного кода ([документация](https://corvusgateway.org/docs/reference/hardened/))
 
 ## Скриншоты
 

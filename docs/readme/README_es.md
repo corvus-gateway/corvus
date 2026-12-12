@@ -20,7 +20,7 @@
 <a href="https://github.com/corvus-gateway/corvus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/corvus-gateway/corvus/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI status"></a>
 
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
-<img src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+<img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
 <img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
@@ -64,11 +64,12 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 ## Características
 
 **Proxy y TLS**
-- Hosts proxy con comodines, WebSocket, HTTP/2, HTTPS forzado y fragmentos de Nginx personalizados
+- Hosts proxy con comodines, WebSocket y otros upgrades (p. ej. Headscale), HTTP/2, HTTPS forzado y fragmentos de Nginx personalizados (también para [servicios gRPC](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
 - Varios backends por host proxy: peticiones repartidas en round-robin y un backend que falla se omite durante 30 segundos (failover pasivo)
 - Páginas sin backend: un host proxy puede servir una página de «próximamente», de mantenimiento o de dominio aparcado (o su propio HTML) con el estado que elija, con todas las protecciones; las ubicaciones personalizadas siguen reenviando (p. ej. `/api` durante el mantenimiento)
 - Notas en hosts y streams para recordar para qué sirve cada uno (con búsqueda)
 - Comprobar conexión: probar el destino de un host desde el gateway antes de guardar (DNS, puerto, firewall, TLS), y ver en la lista de hosts por qué los visitantes recibieron un 502/504
+- Backends HTTPS: se verifica el certificado del backend (activado por defecto en los hosts nuevos), con un nombre de certificado opcional y su propia CA de confianza
 - Ubicaciones personalizadas: rutas (p. ej. `/api`) hacia su propio upstream, con las protecciones del host
 - Hosts de redirección: envíe dominios a otro dominio (301/302/303/307/308, conservando opcionalmente la ruta), con el mismo TLS y la misma protección
 - Certificados gratuitos de Let's Encrypt (HTTP-01 o DNS-01 mediante Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, con credenciales del proveedor guardadas y reutilizables) con renovación automática, o suba los suyos (y reemplácelos en su sitio al renovarlos)
@@ -114,6 +115,8 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 - Contenedores sin root, con sistema de archivos raíz de solo lectura y sin capacidades de Linux
 - Redis protegido con una contraseña generada y una ACL mínima
 - OpenResty compilado a partir de fuentes con firma verificada
+- Los secretos pueden quedarse en archivos (secretos de Docker o Kubernetes): URL de la base de datos, contraseña de Redis, credenciales DNS, secretos de SSO y de alertas
+- Imágenes firmadas (GHCR y Docker Hub) con procedencia SLSA Build Level 3, compilaciones reproducibles y un archivo de código fuente firmado ([docs](https://corvusgateway.org/docs/reference/hardened/))
 
 ## Capturas de pantalla
 
