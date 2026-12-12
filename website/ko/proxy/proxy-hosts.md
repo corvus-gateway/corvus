@@ -251,11 +251,11 @@ Corvus는 요청을 서비스로 넘기기 전에 다음 요청 헤더를 설정
 
 | 헤더 | 동작 | 설명 |
 | --- | --- | --- |
-| `Host` | 설정 | 방문자가 요청한 도메인입니다. |
+| `Host` | 설정 | 방문자가 요청한 도메인입니다. 방문자 주소에 포트가 있으면 포트도 함께 보냅니다(예: `example.com:8443`). |
 | `X-Real-IP` | 설정 | 검증된 방문자 IP 주소입니다. |
 | `X-Forwarded-For` | **덮어씀** | 검증된 단일 방문자 IP 주소로 바꿉니다. 방문자가 보낸 값 뒤에 이어 붙이지 않습니다. |
 | `X-Forwarded-Proto` | 설정 | 방문자가 연결한 방식(`http` 또는 `https`)입니다. |
-| `X-Forwarded-Host` | 설정 | 방문자가 요청한 도메인입니다. |
+| `X-Forwarded-Host` | 설정 | `Host`와 같은 값입니다. |
 | `X-Corvus-User` | 설정 또는 제거 | [로그인 페이지](../security/login-page.md#pass-the-user-name-to-the-app)에서 로그인한 사용자 이름만 전달하며, 그 외의 값은 제거합니다. |
 | `Upgrade` / `Connection` | 조건부 | **WebSocket 지원**이 켜진 호스트에서만 HTTP/2(h2c)를 뺀 업그레이드를 전달하며, 그 외에는 `Connection`을 비웁니다. |
 | `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **제거** | 빈 값으로 보내 방문자가 보낸 값이 서비스에 닿지 않게 합니다(Corvus 콘솔로 전달하는 호스트는 제외). |
