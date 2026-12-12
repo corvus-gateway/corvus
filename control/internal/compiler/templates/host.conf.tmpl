@@ -42,7 +42,7 @@
             proxy_http_version 1.1;
             # The client's host with its port (#887), so Origin-vs-Host checks upstream
             # see the same value the browser sent.
-            proxy_set_header Host $corvus_host;
+            proxy_set_header Host $corvus_proxy_host;
             proxy_set_header X-Real-IP $remote_addr;
             # Always the verified client address (after real-IP processing); client-supplied
             # X-Forwarded-For values are never passed on, so upstreams cannot be spoofed.
@@ -51,7 +51,7 @@
             # The host as this gateway saw it; the other forwarding headers a client could
             # send are dropped. Applications that build links or cache keys from them
             # (password reset mails, redirects) cannot be misled by a visitor.
-            proxy_set_header X-Forwarded-Host $corvus_host;
+            proxy_set_header X-Forwarded-Host $corvus_proxy_host;
             proxy_set_header X-Forwarded-Port "";
             proxy_set_header Forwarded "";
             # Framework-internal headers clients must never set (Next.js CVE-2025-29927).
