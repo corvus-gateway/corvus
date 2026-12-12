@@ -82,6 +82,17 @@ chk "$(code "$G/@fs/app/config.json?import&raw??")" 403 "Vite /@fs/ blocked"
 chk "$(code "$G/search?q=%EA%B5%AD%EC%96%B4")" 200 "Korean query (%AD bytes) not a false positive"
 curl -s -H 'X-Middleware-Subrequest: middleware:middleware:middleware' "$G/echo" | grep -i 'x-middleware-subrequest' >/dev/null && bad "X-Middleware-Subrequest forwarded" || ok "X-Middleware-Subrequest stripped (CVE-2025-29927)"
 
+echo "[forwarded Host]"
+# The upstream sees the name nginx validated (lowercased) plus the visitor's port, for
+# every domain of the host, not only the first (#887). whoami ends lines with CRLF.
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$HOST1 -d "{\"domains\":[\"$H\",\"alias.corvus.test\"],\"forward_host\":\"demo\",\"forward_port\":80}")" 200 "second domain on the test host"
+out=$(curl -s -H 'Host: ALIAS.corvus.test:8081' "$G/host-echo" | tr -d '\r')
+echo "$out" | grep -Fx 'Host: alias.corvus.test:8081' >/dev/null && ok "Host keeps the second domain and the port" || bad "Host not forwarded as alias.corvus.test:8081: $(echo "$out" | grep -i '^Host:')"
+echo "$out" | grep -Fx 'X-Forwarded-Host: alias.corvus.test:8081' >/dev/null && ok "X-Forwarded-Host matches Host" || bad "X-Forwarded-Host: $(echo "$out" | grep -i '^X-Forwarded-Host:')"
+out=$(curl -s -H 'Host: alias.corvus.test' "$G/host-echo" | tr -d '\r')
+echo "$out" | grep -Fx 'Host: alias.corvus.test' >/dev/null && ok "Host without a port stays the bare name" || bad "Host without a port: $(echo "$out" | grep -i '^Host:')"
+put_host '' >/dev/null
+
 echo "[client IP]"
 chk "$(put_host ",\"client_ip\":\"cloudflare\"")" 200 "client_ip=cloudflare"
 curl -s -o /dev/null -H 'CF-Connecting-IP: 6.6.6.6' "$G/cf-spoof"

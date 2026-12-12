@@ -155,9 +155,11 @@ http {
     # header; the name itself stays nginx's validated, lowercased $host, so a client
     # cannot slip anything else into the Host and X-Forwarded-Host an upstream sees.
     # Requests without a port (or without a Host header) get $host as before.
-    map $http_host $corvus_host {
+    # Not $corvus_host: that name is the log and rate-limit key each server block sets
+    # to its first domain, and a `set` there would override this map.
+    map $http_host $corvus_proxy_host {
         default                                 $host;
-        "~:(?<corvus_host_port>[0-9]{1,5})$"    $host:$corvus_host_port;
+        "~:(?<corvus_proxy_port>[0-9]{1,5})$"    $host:$corvus_proxy_port;
     }
 
     # Upstream responses must not steer nginx internally (X-Accel-* headers), except

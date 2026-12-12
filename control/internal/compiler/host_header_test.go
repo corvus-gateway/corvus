@@ -42,23 +42,30 @@ func TestProxyHostKeepsTheClientPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hc := string(hostConf); !regexp.MustCompile(`proxy_set_header Host \$corvus_host;`).MatchString(hc) {
-		t.Errorf("host config does not forward Host through $corvus_host (the client's host with its port):\n%s", hc)
+	if hc := string(hostConf); !regexp.MustCompile(`proxy_set_header Host \$corvus_proxy_host;`).MatchString(hc) {
+		t.Errorf("host config does not forward Host through $corvus_proxy_host (the client's host with its port):\n%s", hc)
 	}
 	nconf, err := os.ReadFile(filepath.Join(out, "nginx.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?m)^\s*map \$http_host \$corvus_host \{`).MatchString(string(nconf)) {
-		t.Errorf("nginx.conf has no map from $http_host to $corvus_host")
+	if !regexp.MustCompile(`(?m)^\s*map \$http_host \$corvus_proxy_host \{`).MatchString(string(nconf)) {
+		t.Errorf("nginx.conf has no map from $http_host to $corvus_proxy_host")
 	}
 	// The name must stay nginx's validated $host; only a numeric port comes from the
 	// raw header, and everything else falls back to $host.
 	if !regexp.MustCompile(`(?m)^\s*default\s+\$host;`).MatchString(string(nconf)) {
-		t.Errorf("the $corvus_host map must default to $host")
+		t.Errorf("the $corvus_proxy_host map must default to $host")
 	}
-	if !regexp.MustCompile(`(?m)^\s*"~:\(\?<corvus_host_port>\[0-9\]\{1,5\}\)\$"\s+\$host:\$corvus_host_port;`).MatchString(string(nconf)) {
-		t.Errorf("the $corvus_host map must take only a numeric port from $http_host and keep the name from $host")
+	if !regexp.MustCompile(`(?m)^\s*"~:\(\?<corvus_proxy_port>\[0-9\]\{1,5\}\)\$"\s+\$host:\$corvus_proxy_port;`).MatchString(string(nconf)) {
+		t.Errorf("the $corvus_proxy_host map must take only a numeric port from $http_host and keep the name from $host")
+	}
+	// No template may `set` the map's variable: a server-level set overrides the map, which
+	// is how the first version of this change forwarded the first domain instead.
+	for name, text := range map[string]string{"nginx.conf": string(nconf), "hosts/1.conf": string(hostConf)} {
+		if regexp.MustCompile(`set \$corvus_proxy_host\b`).MatchString(text) {
+			t.Errorf("%s sets $corvus_proxy_host, which overrides the map", name)
+		}
 	}
 	if regexp.MustCompile(`(?m)^\s*default\s+\$http_host;`).MatchString(string(nconf)) {
 		t.Errorf("the raw $http_host must never be forwarded as is")
