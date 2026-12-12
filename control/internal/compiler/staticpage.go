@@ -38,6 +38,7 @@ var pageTexts = map[string]map[string][3]string{
 		"fr": {"Domaine parqué", "Ce domaine est parqué", "Ce domaine est enregistré, mais aucun site n’est encore publié ici."},
 		"de": {"Geparkte Domain", "Diese Domain ist geparkt", "Diese Domain ist registriert, aber hier gibt es noch keine Website."},
 		"es": {"Dominio aparcado", "Este dominio está aparcado", "Este dominio está registrado, pero todavía no hay ningún sitio web aquí."},
+		"nl": {"Geparkeerd domein", "Dit domein is geparkeerd", "Dit domein is geregistreerd, maar er staat hier nog geen website."},
 	},
 	store.PageComingSoon: {
 		"en": {"Coming soon", "Coming soon", "We are working on something new. Please check back soon."},
@@ -48,6 +49,7 @@ var pageTexts = map[string]map[string][3]string{
 		"fr": {"Bientôt", "Bientôt disponible", "Nous préparons quelque chose de nouveau. Revenez bientôt."},
 		"de": {"Demnächst", "Demnächst verfügbar", "Wir arbeiten an etwas Neuem. Schauen Sie bald wieder vorbei."},
 		"es": {"Próximamente", "Próximamente", "Estamos preparando algo nuevo. Vuelva pronto."},
+		"nl": {"Binnenkort", "Binnenkort beschikbaar", "We werken aan iets nieuws. Kom binnenkort nog eens terug."},
 	},
 	store.PageMaintenance: {
 		"en": {"Maintenance", "Down for maintenance", "This site is undergoing maintenance and will be back shortly. Thank you for your patience."},
@@ -58,6 +60,7 @@ var pageTexts = map[string]map[string][3]string{
 		"fr": {"Maintenance", "Site en maintenance", "Ce site est en cours de maintenance et sera bientôt de retour. Merci de votre patience."},
 		"de": {"Wartung", "Wartungsarbeiten", "Diese Website wird gerade gewartet und ist in Kürze wieder erreichbar. Vielen Dank für Ihre Geduld."},
 		"es": {"Mantenimiento", "En mantenimiento", "Este sitio está en mantenimiento y volverá a estar disponible en breve. Gracias por su paciencia."},
+		"nl": {"Onderhoud", "Tijdelijk in onderhoud", "Deze website is tijdelijk in onderhoud en is binnenkort weer bereikbaar. Bedankt voor uw geduld."},
 	},
 }
 

@@ -6,7 +6,7 @@ description: "Keep your site up during launches and traffic spikes: the Corvus a
 
 An access queue (waiting room) keeps your site up during a launch, a ticket sale or a sudden spike:
 Corvus lets in only as many visitors as your service can handle and queues the rest **in order**.
-Waiting visitors see a page with their position, localized in 8 languages, that refreshes by itself.
+Waiting visitors see a page with their position, localized in 9 languages, that refreshes by itself.
 
 ![Access queues](img/waitrooms.png){ .shot }
 

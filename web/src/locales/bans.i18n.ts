@@ -1,4 +1,4 @@
-// IP bans, admin console allowlist and security event labels (8 languages).
+// IP bans, admin console allowlist and security event labels (9 languages).
 export const koBans = {
   navBans: "IP 차단",
   bansDesc: "보안 탐지가 반복되는 IP를 자동으로 일정 시간 차단합니다. 수동으로 차단·해제할 수도 있습니다. 관리 콘솔(9443)에는 적용되지 않습니다.",

@@ -1,0 +1,28 @@
+import type { StreamKey } from "../streams.i18n";
+
+export const streamsStrings: Record<StreamKey, string> = {
+  navStreams: "Streams",
+  streamsDesc: "TCP/UDP-poorten doorsturen naar een andere host (databases, SSH, MQTT, gameservers). Wijzigingen worden direct bij het opslaan op de gateway uitgerold.",
+  addStream: "Stream toevoegen",
+  editStream: "Stream bewerken",
+  streamSheetDesc: "Kies de poort en het protocol om op te luisteren en de host en poort om naar door te sturen.",
+  noStreams: "Nog geen streams",
+  noStreamsDesc: "Voeg een stream toe om een TCP- of UDP-dienst door te sturen die geen HTTP spreekt.",
+  searchStreams: "Poorten of hosts zoeken",
+  incomingPort: "Inkomende poort",
+  incomingPortHint: "De poort waarop de gatewaycontainer luistert. In een Docker-bridgenetwerk moet u hem ook publiceren onder ports in compose (bijv. \"5432:5432\").",
+  streamProtocol: "Protocol",
+  streamProtocolHint: "TCP, UDP of beide.",
+  secStreamSource: "Luisteren",
+  secStreamForward: "Doorsturen naar",
+  streamTlsHint: "Indien ingesteld, wordt TLS op TCP-verbindingen door de gateway afgehandeld en onversleuteld doorgestuurd. Niet voor UDP.",
+  streamTlsPending: "TCP blijft gesloten totdat het certificaat is uitgegeven.",
+  streamEnabledDesc: "Uit: deze poort wordt niet geopend.",
+  deleteStreamTitle: "Stream verwijderen",
+  secStreamPP: "PROXY protocol",
+  streamPPBoth: "Geldt alleen voor TCP-verbindingen; UDP blijft ongewijzigd.",
+  streamPPIn: "PROXY protocol accepteren",
+  streamPPInDesc: "Elke verbinding moet beginnen met een PROXY protocol-header (FRP, HAProxy, load balancers). Het client-IP uit de header wordt alleen gebruikt voor verbindingen vanaf de vertrouwde PROXY protocol-bronnen op de pagina Netwerk.",
+  streamPPOut: "PROXY protocol naar de backend sturen",
+  streamPPOutDesc: "De backend ontvangt het client-IP in een header (v1). De backend moet het PROXY protocol verwachten, anders mislukken verbindingen.",
+};

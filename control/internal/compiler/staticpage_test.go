@@ -179,8 +179,8 @@ func TestRenderStaticPageTemplates(t *testing.T) {
 				t.Errorf("%s/%s:\n%s", tpl, lang, s)
 			}
 		}
-		if len(pageTexts[tpl]) != 8 {
-			t.Errorf("%s: %d languages, want 8", tpl, len(pageTexts[tpl]))
+		if len(pageTexts[tpl]) != 9 {
+			t.Errorf("%s: %d languages, want 9", tpl, len(pageTexts[tpl]))
 		}
 	}
 	b, err := PreviewStaticPage(store.StaticPage{Template: store.PageComingSoon}, "xx", `*.a"<b>.example.com`)

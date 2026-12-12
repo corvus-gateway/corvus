@@ -1,4 +1,4 @@
-// Data retention (traffic history, request log archives) — 8 languages.
+// Data retention (traffic history, request log archives) — 9 languages.
 export const koRetention = {
   navRetention: "데이터 보관",
   retentionDesc: "트래픽 통계·보안 이벤트·요청 로그를 얼마나 오래, 얼마만큼 보관할지 정합니다. 기간이나 용량을 넘은 데이터는 매시간 자동으로 정리됩니다.",

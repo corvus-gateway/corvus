@@ -55,7 +55,7 @@ States checked (about 145 in total, most of them in both themes):
 - confirmation dialogs, row menus, the user menu, the collapsed sidebar, the mobile drawer;
 - validation and server error states of the forms;
 - dashboard and traffic monitor with traffic data, request log with an opened row, events;
-- one screen in each of the eight languages; a form in Korean;
+- one screen in each of the nine languages; a form in Korean;
 - a failed page (error boundary) and the "server unreachable" screen;
 - the read-only (viewer) role;
 - narrow screens (375 px and 320 px);

@@ -12,7 +12,7 @@ import { describe, it } from "node:test";
 const locales = new URL("../src/locales/", import.meta.url);
 
 /** Language directories that carry per-feature modules. Korean is the source, in ko.ts. */
-const LANGS = ["de", "es", "fr", "ja", "ru", "zh"];
+const LANGS = ["de", "es", "fr", "ja", "nl", "ru", "zh"];
 
 const modulesIn = (lang) =>
   new Set(

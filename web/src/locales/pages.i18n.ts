@@ -1,4 +1,4 @@
-// Custom block and error pages — 8 languages.
+// Custom block and error pages — 9 languages.
 export const koPages = {
   navPages: "차단·오류 페이지",
   pagesDesc: "보안 규칙·차단 IP·공격 패턴 차단 시 보여 줄 차단 페이지와, 백엔드에 연결할 수 없을 때(502/503/504) 보여 줄 오류 페이지를 직접 꾸밉니다. 저장하면 즉시 게이트웨이에 배포됩니다.",

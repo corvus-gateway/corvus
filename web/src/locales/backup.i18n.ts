@@ -1,4 +1,4 @@
-// Backup & restore (data retention page) — 8 languages.
+// Backup & restore (data retention page) — 9 languages.
 export const koBackup = {
   backupTitle: "백업 및 복원",
   backupDesc: "설정 DB·인증서·비밀 키를 하나의 압축 파일로 내려받거나, 백업 파일로 복원합니다.",

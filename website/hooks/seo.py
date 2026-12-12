@@ -230,7 +230,7 @@ LLMS_INTRO = {
         "otherwise bolt on: exploit blocking on by default, security rules (IP, country, path, header, "
         "User-Agent), automatic IP bans, rate limits, a browser challenge and 'under attack' mode, a "
         "waiting room (access queue) for traffic spikes, a live traffic monitor, request logs and alerts. "
-        "One Docker container (OpenResty + Go), amd64 and arm64, console in 8 languages. It can import "
+        "One Docker container (OpenResty + Go), amd64 and arm64, console in 9 languages. It can import "
         "an existing Nginx Proxy Manager setup."
     ),
     "ko": (
@@ -238,7 +238,7 @@ LLMS_INTRO = {
         "셀프 호스팅 리버스 프록시입니다. Nginx Proxy Manager처럼 웹 콘솔에서 프록시 호스트와 무료 "
         "Let's Encrypt SSL을 설정하고, 기본으로 켜진 공격 차단, 보안 규칙(IP·국가·경로·헤더·User-Agent), "
         "자동 IP 차단, 요청 속도 제한, 브라우저 확인과 공격 대응 모드, 접속 대기열, 실시간 트래픽 관제, "
-        "요청 로그와 알림을 더했습니다. Docker 컨테이너 하나(OpenResty + Go), amd64·arm64, 콘솔 8개 언어. "
+        "요청 로그와 알림을 더했습니다. Docker 컨테이너 하나(OpenResty + Go), amd64·arm64, 콘솔 9개 언어. "
         "기존 Nginx Proxy Manager 설정을 가져올 수 있습니다."
     ),
 }

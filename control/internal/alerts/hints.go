@@ -1,7 +1,7 @@
 package alerts
 
 // hintTexts holds the actionable sentence appended to an acme_failed alert for each
-// certificate error hint code (internal/hints). The console has its own (8 languages).
+// certificate error hint code (internal/hints). The console has its own (9 languages).
 var hintTexts = map[string]map[string]string{
 	"ko": {
 		"acme.rate_limited":       "Let's Encrypt 발급 한도에 걸렸습니다. 같은 도메인으로 반복 발급하지 말고 오류에 표시된 시각 이후 다시 시도하세요.",

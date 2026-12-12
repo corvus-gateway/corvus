@@ -25,7 +25,7 @@ Corvus는 메인테이너 한 사람이 기여자들과 함께 공개적으로 �
 | 앞으로의 계획 보기 | [ROADMAP.md](https://github.com/corvus-gateway/corvus/blob/main/ROADMAP.md) |
 | 내 구성 소개하기 | [Discussions: Show and tell](https://github.com/corvus-gateway/corvus/discussions/categories/show-and-tell) |
 | 코드나 문서로 기여 | [기여 가이드](contributing.md)와 [good first issue](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue) 라벨이 붙은 이슈 |
-| 콘솔 번역·검수 (8개 언어) | 기여 가이드의 [번역](contributing.md#translating) 항목, 원어민 검수는 이슈 [#93](https://github.com/corvus-gateway/corvus/issues/93) |
+| 콘솔 번역·검수 (9개 언어) | 기여 가이드의 [번역](contributing.md#translating) 항목, 원어민 검수는 이슈 [#93](https://github.com/corvus-gateway/corvus/issues/93) |
 
 ## 소식 받기
 

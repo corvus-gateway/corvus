@@ -1,4 +1,4 @@
-// Virtual-patch templates and managed rule bundle — 8 languages.
+// Virtual-patch templates and managed rule bundle — 9 languages.
 export const koTemplates = {
   fromTemplate: "템플릿에서 추가",
   templatesTitle: "가상 패치 템플릿",

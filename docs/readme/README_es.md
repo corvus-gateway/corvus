@@ -1,6 +1,6 @@
 <div align="center">
 
-[English](../../README.md) · [한국어](README_ko.md) · [简体中文](README_zh.md) · [日本語](README_ja.md) · [Русский](README_ru.md) · [Français](README_fr.md) · [Deutsch](README_de.md) · **Español**
+[English](../../README.md) · [한국어](README_ko.md) · [简体中文](README_zh.md) · [日本語](README_ja.md) · [Русский](README_ru.md) · [Français](README_fr.md) · [Deutsch](README_de.md) · **Español** · [Nederlands](README_nl.md)
 
 <br>
 
@@ -22,7 +22,7 @@
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
 <img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
-<img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
+<img src="https://img.shields.io/badge/i18n-9_languages-8250df?style=flat-square" alt="Console in 9 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
 <a href="https://scorecard.dev/viewer/?uri=github.com/corvus-gateway/corvus"><img src="https://api.scorecard.dev/projects/github.com/corvus-gateway/corvus/badge?style=flat-square" alt="OpenSSF Scorecard"></a>
 <a href="https://www.bestpractices.dev/projects/16315"><img src="https://www.bestpractices.dev/projects/16315/badge" alt="OpenSSF Best Practices"></a>
@@ -97,7 +97,7 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 **Cola de acceso**
 - Admite visitantes hasta una capacidad determinada y pone en cola al resto de forma equitativa durante los picos
 - Tasa de admisión, política fail-open / fail-closed, contadores en vivo de activos/en espera, liberación de emergencia
-- Página de espera localizada en 8 idiomas
+- Página de espera localizada en 9 idiomas
 
 **Monitorización y alertas**
 - Solicitudes/s en vivo, códigos de estado, latencia p50/p95/p99, desglose por host y por ruta
@@ -109,7 +109,7 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 **Administración**
 - Roles, MFA (TOTP + códigos de recuperación), inicio de sesión único con OIDC, tokens de API, recuperación del administrador desde la línea de comandos (`reset-admin`)
 - Lista de IP permitidas para la consola de administración, registro de auditoría, historial de despliegues
-- SQLite por defecto o PostgreSQL; consola de administración en 8 idiomas con temas claro y oscuro
+- SQLite por defecto o PostgreSQL; consola de administración en 9 idiomas con temas claro y oscuro
 
 **Reforzado por defecto**
 - Contenedores sin root, con sistema de archivos raíz de solo lectura y sin capacidades de Linux

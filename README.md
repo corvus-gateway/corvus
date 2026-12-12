@@ -1,6 +1,6 @@
 <div align="center">
 
-**English** · [한국어](docs/readme/README_ko.md) · [简体中文](docs/readme/README_zh.md) · [日本語](docs/readme/README_ja.md) · [Русский](docs/readme/README_ru.md) · [Français](docs/readme/README_fr.md) · [Deutsch](docs/readme/README_de.md) · [Español](docs/readme/README_es.md)
+**English** · [한국어](docs/readme/README_ko.md) · [简体中文](docs/readme/README_zh.md) · [日本語](docs/readme/README_ja.md) · [Русский](docs/readme/README_ru.md) · [Français](docs/readme/README_fr.md) · [Deutsch](docs/readme/README_de.md) · [Español](docs/readme/README_es.md) · [Nederlands](docs/readme/README_nl.md)
 
 <br>
 
@@ -60,7 +60,7 @@ BunkerWeb, SafeLine and others.
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
 <img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
-<img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
+<img src="https://img.shields.io/badge/i18n-9_languages-8250df?style=flat-square" alt="Console in 9 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
 <a href="https://scorecard.dev/viewer/?uri=github.com/corvus-gateway/corvus"><img src="https://api.scorecard.dev/projects/github.com/corvus-gateway/corvus/badge?style=flat-square" alt="OpenSSF Scorecard"></a>
 <a href="https://www.bestpractices.dev/projects/16315"><img src="https://www.bestpractices.dev/projects/16315/badge" alt="OpenSSF Best Practices"></a>
@@ -116,7 +116,7 @@ Go control plane, React console) that can **import an existing NPM setup**.
 **Access Queue**
 - Admit visitors up to a capacity and queue the rest fairly during spikes
 - Admission rate, fail-open / fail-closed policy, live active/waiting counts, emergency release
-- Waiting page localized in 8 languages
+- Waiting page localized in 9 languages
 
 **Monitoring & alerts**
 - Live requests/s, status codes, p50/p95/p99 latency, per-host and per-path breakdown
@@ -128,7 +128,7 @@ Go control plane, React console) that can **import an existing NPM setup**.
 **Administration**
 - Roles, MFA (TOTP + recovery codes), OIDC single sign-on, API tokens, admin recovery from the command line (`reset-admin`)
 - Admin-console IP allowlist, audit log, deployment history
-- SQLite by default or PostgreSQL; admin console in 8 languages with light and dark themes
+- SQLite by default or PostgreSQL; admin console in 9 languages with light and dark themes
 
 **Hardened by default**
 - Non-root containers with a read-only root filesystem and no Linux capabilities

@@ -173,8 +173,8 @@ What reviewers look for (we can help with any of it):
 
 ## Translating
 
-The console is available in 8 languages: English, Korean, Simplified Chinese, Japanese, Russian,
-French, German and Spanish. Users switch it in the user menu (**Language**) or on the sign-in
+The console is available in 9 languages: English, Korean, Simplified Chinese, Japanese, Russian,
+French, German, Spanish and Dutch. Users switch it in the user menu (**Language**) or on the sign-in
 page. English is the default and the fallback for any missing string.
 
 ### Where the strings are
@@ -185,7 +185,7 @@ All console strings are in `web/src/locales/`:
 |---|---|
 | `ko.ts`, `*.i18n.ts`, `security.ts`, `users.ts`, `alerts.ts` | Korean source strings; they define the keys |
 | `en.ts`, `en/*.ts`, `security.en.ts`, `users.en.ts`, `alerts.en.ts` | English (must have every key; the type check enforces it) |
-| `<lang>.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`); a missing key falls back to English |
+| `<lang>.ts` | The other languages (`zh`, `ja`, `ru`, `fr`, `de`, `es`, `nl`); a missing key falls back to English |
 | `<lang>/*.ts` | The other languages' per-feature modules; every module in `en/` needs a matching file imported and spread in `<lang>.ts` (enforced by `web/tests/localeModules.test.mjs`, except files temporarily listed in `KNOWN_GAPS`), and each existing file must have every key of its module (enforced by the type check) |
 
 Each feature has its own module: for example `notes.i18n.ts` holds the Korean strings for notes,
@@ -236,11 +236,11 @@ first. The pieces to add, using `xx` for the language code:
    the new language's modules exist and are imported and spread in `xx.ts`.
 4. The gateway pages above (`gateway/html/*.html`) and `pageTexts` in
    `control/internal/compiler/staticpage.go`.
-5. The places that say "8 languages" in the README (all languages) and the docs.
+5. The places that say "9 languages" in the README (all languages) and the docs.
 
 ### Documentation
 
 The documentation is in English (`website/en/`) and Korean (`website/ko/`), with the same file
 names in both. A change to a page goes into both languages; if you can write only one of them,
 say so in the pull request and we will do the other. The docs are not translated into other
-languages. The README exists in 8 languages (`README.md` and `docs/readme/`).
+languages. The README exists in 9 languages (`README.md` and `docs/readme/`).

@@ -203,7 +203,7 @@ With the login page on, the gateway checks every request after bans, security ru
 blocking and the under-attack challenge (allow rules with `skip_basic_auth` skip it, as do
 `exclude_paths`, `/__corvus/` and certificate validation). Without a valid session, `GET`/`HEAD`
 requests that accept `text/html` are redirected (`302`) to `/__corvus/login?r=<path>`; anything
-else gets `401` `{"error":"login_required"}` with `Cache-Control: no-store`. The page (8 languages,
+else gets `401` `{"error":"login_required"}` with `Cache-Control: no-store`. The page (9 languages,
 works without JavaScript) posts to `/__corvus/login`: the gateway asks corvus-control over a Unix
 socket (it never sees password hashes or TOTP secrets), then sets the `__corvus_login` cookie
 (HttpOnly, SameSite=Lax, Secure on HTTPS, valid for `session_hours`, not bound to the IP) and
@@ -563,7 +563,7 @@ any group whose conditions all match), and for `challenge`:
 | `challenge_bind` | `ip` | Pass cookie bound to the client IP (`ip`) or to the IP and User-Agent (`ip_ua`) |
 
 A **challenge** answers matching requests with a challenge page (status `403`, `Cache-Control: no-store`,
-`X-Corvus-Challenge: js|cookie`, localized client-side in 8 languages, no external resources). The page
+`X-Corvus-Challenge: js|cookie`, localized client-side in 9 languages, no external resources). The page
 posts its answer to `/__corvus/challenge/verify` (POST only, at most 4 KB, rate-limited per IP); on success
 the gateway sets the `__corvus_ch` cookie (HttpOnly, SameSite=Lax, Secure on HTTPS) and redirects (303) back
 to the original URL — same-host paths only, and `/` for requests other than GET/HEAD, whose body cannot be

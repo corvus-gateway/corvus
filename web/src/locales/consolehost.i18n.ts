@@ -1,4 +1,4 @@
-// Warnings when changing the proxy host the console itself is opened through — 8 languages.
+// Warnings when changing the proxy host the console itself is opened through — 9 languages.
 export const koConsoleHost = {
   consoleHostTitle: "지금 이 호스트를 통해 콘솔에 접속 중입니다",
   consoleHostEdit: "설정을 잘못 바꾸면 이 주소로는 콘솔에 들어올 수 없게 됩니다. 그럴 때는 서버의 9443 포트(https://서버-IP:9443)로 직접 접속하세요.",

@@ -5,18 +5,18 @@ import type { RuleLabels } from "./lib/rules";
 import type { AuditLabels } from "./lib/audit";
 
 /** Supported console languages. English is the default and the fallback for missing keys. */
-export const LANGS = ["en", "ko", "zh", "ja", "ru", "fr", "de", "es"] as const;
+export const LANGS = ["en", "ko", "zh", "ja", "ru", "fr", "de", "es", "nl"] as const;
 export type Lang = (typeof LANGS)[number];
 export type Key = keyof typeof ko;
 
 /** Native language names for pickers. */
 export const LANG_NAMES: Record<Lang, string> = {
-  en: "English", ko: "한국어", zh: "简体中文", ja: "日本語", ru: "Русский", fr: "Français", de: "Deutsch", es: "Español",
+  en: "English", ko: "한국어", zh: "简体中文", ja: "日本語", ru: "Русский", fr: "Français", de: "Deutsch", es: "Español", nl: "Nederlands",
 };
 
 /** BCP 47 tags for Intl (dates, numbers, region names). */
 export const LOCALE_TAG: Record<Lang, string> = {
-  en: "en-US", ko: "ko-KR", zh: "zh-CN", ja: "ja-JP", ru: "ru-RU", fr: "fr-FR", de: "de-DE", es: "es-ES",
+  en: "en-US", ko: "ko-KR", zh: "zh-CN", ja: "ja-JP", ru: "ru-RU", fr: "fr-FR", de: "de-DE", es: "es-ES", nl: "nl-NL",
 };
 export const localeTag = (l: Lang) => LOCALE_TAG[l];
 
@@ -38,6 +38,7 @@ const loaders: Record<Exclude<Lang, "en">, () => Promise<Locale>> = {
   fr: () => import("./locales/fr").then((m) => ({ dict: m.fr, rules: m.frRuleLabels, audit: m.frAuditLabels })),
   de: () => import("./locales/de").then((m) => ({ dict: m.de, rules: m.deRuleLabels, audit: m.deAuditLabels })),
   es: () => import("./locales/es").then((m) => ({ dict: m.es, rules: m.esRuleLabels, audit: m.esAuditLabels })),
+  nl: () => import("./locales/nl").then((m) => ({ dict: m.nl, rules: m.nlRuleLabels, audit: m.nlAuditLabels })),
 };
 const loaded: Partial<Record<Lang, Locale>> = { en: { dict: en } };
 

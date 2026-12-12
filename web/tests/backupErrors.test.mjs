@@ -22,7 +22,7 @@ describe("not a Corvus backup message", () => {
 
   it("is translated into Korean and every console language", () => {
     assert.match(read("../src/locales/console.i18n.ts"), /^\s*errNotABackup: "[^"]*[가-힣]/m);
-    for (const lang of ["en", "de", "es", "fr", "ja", "ru", "zh"]) {
+    for (const lang of ["en", "de", "es", "fr", "ja", "nl", "ru", "zh"]) {
       assert.match(read(`../src/locales/${lang}/console.ts`), /^\s*errNotABackup: "[^"]*corvus-backup-[^"]*\.tar\.gz/m, `${lang} has no errNotABackup text`);
     }
   });

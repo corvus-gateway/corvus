@@ -1,6 +1,6 @@
 <div align="center">
 
-[English](../../README.md) · **한국어** · [简体中文](README_zh.md) · [日本語](README_ja.md) · [Русский](README_ru.md) · [Français](README_fr.md) · [Deutsch](README_de.md) · [Español](README_es.md)
+[English](../../README.md) · **한국어** · [简体中文](README_zh.md) · [日本語](README_ja.md) · [Русский](README_ru.md) · [Français](README_fr.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Nederlands](README_nl.md)
 
 <br>
 
@@ -22,7 +22,7 @@
 <img src="https://img.shields.io/badge/OpenResty-1.31-00b140?style=flat-square" alt="OpenResty 1.31">
 <img src="https://img.shields.io/badge/Go-1.27-00add8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27">
 <img src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 18">
-<img src="https://img.shields.io/badge/i18n-8_languages-8250df?style=flat-square" alt="Console in 8 languages">
+<img src="https://img.shields.io/badge/i18n-9_languages-8250df?style=flat-square" alt="Console in 9 languages">
 <img src="https://img.shields.io/badge/platform-amd64_|_arm64-555?style=flat-square&logo=docker&logoColor=white" alt="Platforms: amd64 and arm64">
 <a href="https://scorecard.dev/viewer/?uri=github.com/corvus-gateway/corvus"><img src="https://api.scorecard.dev/projects/github.com/corvus-gateway/corvus/badge?style=flat-square" alt="OpenSSF Scorecard"></a>
 <a href="https://www.bestpractices.dev/projects/16315"><img src="https://www.bestpractices.dev/projects/16315/badge" alt="OpenSSF Best Practices"></a>
@@ -94,7 +94,7 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 **접속 대기열(Access Queue)**
 - 수용 한도까지만 방문자를 입장시키고, 트래픽이 몰리면 나머지는 공정하게 대기열에 세웁니다
 - 입장 속도, fail-open / fail-closed 정책, 실시간 입장/대기 인원, 긴급 해제
-- 8개 언어로 현지화된 대기 페이지
+- 9개 언어로 현지화된 대기 페이지
 
 **모니터링 및 알림**
 - 실시간 초당 요청 수, 상태 코드, p50/p95/p99 지연 시간, 호스트별·경로별 분석
@@ -106,7 +106,7 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 **관리**
 - 역할, MFA(TOTP + 복구 코드), OIDC 싱글 사인온, API 토큰, 명령줄로 관리자 계정 복구(`reset-admin`)
 - 관리 콘솔 IP 허용 목록, 감사 로그, 배포 이력
-- 기본 SQLite 또는 PostgreSQL, 라이트/다크 테마를 지원하는 8개 언어 관리 콘솔
+- 기본 SQLite 또는 PostgreSQL, 라이트/다크 테마를 지원하는 9개 언어 관리 콘솔
 
 **기본값부터 견고하게**
 - 읽기 전용 루트 파일시스템과 Linux capability 없이 비루트로 실행되는 컨테이너

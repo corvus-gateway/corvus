@@ -152,7 +152,7 @@ def jsonld(lang: str, texts: dict, home: str, docs: str, prefix: str) -> str:
             "installUrl": docs + "getting-started/install/",
             "downloadUrl": "https://github.com/corvus-gateway/corvus/pkgs/container/gateway",
             "releaseNotes": seo.GITHUB + "/releases",
-            "inLanguage": ["en", "ko", "zh", "ja", "ru", "fr", "de", "es"],
+            "inLanguage": ["en", "ko", "zh", "ja", "ru", "fr", "de", "es", "nl"],
             "author": {"@type": "Person", "name": "Jikwang Moon", "url": "https://github.com/moonjikwang"},
             "publisher": {"@id": org_id},
             "sameAs": seo.SAME_AS,

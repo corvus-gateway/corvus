@@ -42,7 +42,7 @@ A few things we look for before merging — we can help with any of them:
 - **Text in the console:** define new keys in the Korean source dictionaries in `web/src/locales/`
   (`ko.ts` or a `*.i18n.ts` module; an English text there is fine) and add the English text to
   `en.ts` / `en/*.ts` (the type check requires it). A new `*.i18n.ts` module also needs a file in
-  each language folder (`de/`, `es/`, `fr/`, `ja/`, `ru/`, `zh/`), imported and spread in
+  each language folder (`de/`, `es/`, `fr/`, `ja/`, `nl/`, `ru/`, `zh/`), imported and spread in
   `<lang>.ts`, or `npm --prefix web test` (`web/tests/localeModules.test.mjs`) fails; when adding
   keys to an existing module, add them to each language file that exists (English text is fine as a
   placeholder if you cannot translate it). Keys in `ko.ts` are optional for the other languages;

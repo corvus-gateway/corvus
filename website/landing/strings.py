@@ -78,7 +78,7 @@ EN = {
     "p5_sub": "Let in what your service can handle, queue the rest",
     "p5_b1": "<strong>Capacity and admission rate</strong> that you choose",
     "p5_b2": "Protect the <strong>whole site or one path</strong>",
-    "p5_b3": "A waiting page in <strong>8 languages</strong>, emergency release in one click",
+    "p5_b3": "A waiting page in <strong>9 languages</strong>, emergency release in one click",
     "p5_alt": "The access queue form: name, capacity, admission rate and expiry times",
 
     "p6_h": "Import from NPM",

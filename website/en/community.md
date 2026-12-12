@@ -25,7 +25,7 @@ everywhere.
 | See what is planned | [ROADMAP.md](https://github.com/corvus-gateway/corvus/blob/main/ROADMAP.md) |
 | Show your setup | [Discussions: Show and tell](https://github.com/corvus-gateway/corvus/discussions/categories/show-and-tell) |
 | Contribute code or documentation | The [contributor guide](contributing.md) and issues labelled [good first issue](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue) |
-| Translate or review the console (8 languages) | [Translating](contributing.md#translating) in the contributor guide, and issue [#93](https://github.com/corvus-gateway/corvus/issues/93) for native-speaker review |
+| Translate or review the console (9 languages) | [Translating](contributing.md#translating) in the contributor guide, and issue [#93](https://github.com/corvus-gateway/corvus/issues/93) for native-speaker review |
 
 ## Follow the project
 

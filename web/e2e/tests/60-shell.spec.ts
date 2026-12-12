@@ -68,7 +68,7 @@ test.describe("frame", () => {
     await expect(trigger).toBeFocused();
 
     // every language: the page language is announced correctly and the screen still passes
-    const names: Record<string, string> = { ko: "한국어", zh: "简体中文", ja: "日本語", ru: "Русский", fr: "Français", de: "Deutsch", es: "Español", en: "English" };
+    const names: Record<string, string> = { ko: "한국어", zh: "简体中文", ja: "日本語", ru: "Русский", fr: "Français", de: "Deutsch", es: "Español", nl: "Nederlands", en: "English" };
     for (const [code, label] of Object.entries(names)) {
       await page.getByRole("banner").getByRole("button").last().click();
       await page.getByRole("menuitemradio", { name: label }).click();
