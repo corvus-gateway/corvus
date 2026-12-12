@@ -5,10 +5,12 @@
 // secret without a restart.
 //
 // Only files inside one directory can be referenced: CORVUS_SECRETS_DIR, by default
-// /run/secrets (where Docker and Kubernetes mount secrets). Otherwise an administrator
+// /run/secrets (where Docker mounts secrets; on Kubernetes, mount the Secret volume below
+// it or set the variable to its mountPath). Otherwise an administrator
 // could point a webhook secret or DNS token at the data key or a certificate key and
 // have it sent to a server of their choosing. Error messages name the file but never
-// quote its content.
+// quote its content. Corvus's own start-up secrets (OwnSecretEnvs), which the docs also
+// suggest mounting in /run/secrets, cannot be referenced.
 package secretfile
 
 import (
@@ -38,6 +40,12 @@ func Dir() string {
 	}
 	return DefaultDir
 }
+
+// OwnSecretEnvs name the files that hold Corvus's own start-up secrets (see secretEnv in
+// corvus-control). They may sit in the secrets directory but must never be readable as a
+// console secret: an administrator could otherwise send the database URL or the Redis
+// password to a server of their choosing.
+var OwnSecretEnvs = []string{"CORVUS_DB_URL_FILE", "CORVUS_REDIS_PASSWORD_FILE", "CORVUS_SETUP_TOKEN_FILE"}
 
 // IsRef reports whether v is a file reference.
 func IsRef(v string) bool {
@@ -91,6 +99,8 @@ func read(path string) (string, error) {
 		return "", unreadable(path, err)
 	} else if !st.Mode().IsRegular() {
 		return "", fmt.Errorf("%s is not a file", path)
+	} else if ownSecret(st) {
+		return "", fmt.Errorf("%s holds one of Corvus's own settings and cannot be used as a console secret", path)
 	}
 	b, err := io.ReadAll(io.LimitReader(f, MaxSize+1))
 	if err != nil {
@@ -104,6 +114,18 @@ func read(path string) (string, error) {
 		return "", fmt.Errorf("the file %s is empty", path)
 	}
 	return v, nil
+}
+
+// ownSecret reports whether st is the file of one of Corvus's own start-up secrets.
+func ownSecret(st os.FileInfo) bool {
+	for _, env := range OwnSecretEnvs {
+		if p := strings.TrimSpace(os.Getenv(env)); p != "" {
+			if pst, err := os.Stat(p); err == nil && os.SameFile(st, pst) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // inside reports whether path (clean and absolute) is below dir.

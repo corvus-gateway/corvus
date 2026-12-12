@@ -166,3 +166,23 @@ func TestUnreadable(t *testing.T) {
 		failsWith(t, "file:"+filepath.Join(dir, "locked"), "cannot be read")
 	}
 }
+
+// Corvus's own start-up secrets in the secrets directory cannot be referenced, also not
+// through a second link to the same file.
+func TestOwnSecretRefused(t *testing.T) {
+	dir := secretsDir(t)
+	db := filepath.Join(dir, "corvus_db_url")
+	write(t, db, "TOPSECRET")
+	t.Setenv("CORVUS_DB_URL_FILE", db)
+	failsWith(t, Prefix+db, "Corvus's own settings")
+	alias := filepath.Join(dir, "alias")
+	if err := os.Link(db, alias); err != nil {
+		t.Skip("hard links not supported:", err)
+	}
+	failsWith(t, Prefix+alias, "Corvus's own settings")
+	other := filepath.Join(dir, "slack")
+	write(t, other, "https://hooks.example/x")
+	if v, err := Resolve(Prefix + other); err != nil || v != "https://hooks.example/x" {
+		t.Fatalf("other secret: %q %v", v, err)
+	}
+}

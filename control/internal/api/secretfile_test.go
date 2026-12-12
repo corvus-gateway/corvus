@@ -160,4 +160,17 @@ func TestAlertChannelSecretFileReference(t *testing.T) {
 	if v := e.s.channelView(*c); c.TargetHint != "file:"+filepath.Join(dir, "slack") || !v.HasSecret {
 		t.Fatalf("hint %q view %+v", c.TargetHint, v)
 	}
+	// the file goes away: switching the channel off (no secrets in the request) still saves
+	if err := os.Remove(filepath.Join(dir, "slack")); err != nil {
+		t.Fatal(err)
+	}
+	c.ID = 1
+	off := false
+	if err := e.s.buildChannel(channelInput{Name: "h", Enabled: &off, MinSeverity: "warning"}, c); err != nil || c.Enabled {
+		t.Fatalf("switching off with a missing kept file: %v enabled=%v", err, c.Enabled)
+	}
+	// entering a new reference to a missing file is still refused
+	if f := fields(e.s.buildChannel(channelInput{Name: "h", URL: "file:" + filepath.Join(dir, "slack")}, c)); !strings.Contains(f["url"], "cannot be read") {
+		t.Fatalf("new missing reference: %v", f)
+	}
 }

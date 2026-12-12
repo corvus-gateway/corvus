@@ -86,6 +86,7 @@ func (s *Server) buildChannel(in channelInput, c *store.AlertChannel) error {
 	}
 
 	var t alerts.Target
+	isNew, oldKind := c.Target == "", c.Kind
 	if c.Target != "" { // keep existing secrets unless replaced
 		if raw, err := seal.Open(s.DataKey, c.Target); err == nil {
 			_ = json.Unmarshal([]byte(raw), &t)
@@ -121,22 +122,32 @@ func (s *Server) buildChannel(in channelInput, c *store.AlertChannel) error {
 		t.Username, t.Channel = "", ""
 	}
 	// secrets can be file references (secretfile): the reference is stored and checked
-	// here, the destination it leads to is checked like one entered directly
-	unreadable := false
-	for _, f := range []struct{ field, v string }{{"url", t.URL}, {"bot_token", t.BotToken}, {"secret", t.Secret}} {
+	// here, the destination it leads to is checked like one entered directly. Only
+	// references this request enters are checked: a kept one whose file has gone must
+	// not block switching the channel off (each delivery reports it instead).
+	unreadable, all := false, isNew || in.Kind != "" && in.Kind != oldKind
+	for _, f := range []struct {
+		field, v string
+		entered  bool
+	}{{"url", t.URL, all || strings.TrimSpace(in.URL) != ""}, {"bot_token", t.BotToken, all || strings.TrimSpace(in.BotToken) != ""}, {"secret", t.Secret, all || strings.TrimSpace(in.Secret) != ""}} {
+		if !f.entered {
+			continue
+		}
 		if err := secretfile.Check(f.v); err != nil {
 			add(f.field, "invalid", err.Error())
 			unreadable = true
 		}
 	}
 	if !unreadable && alerts.ValidKind(c.Kind) {
-		resolved, _ := alerts.ResolveTarget(t) // the references were just checked
-		if err := alerts.CheckTarget(c.Kind, resolved); err != nil {
-			field := "url"
-			if c.Kind == "telegram" {
-				field = "bot_token"
+		// a kept reference whose file has gone (ResolveTarget fails) leaves nothing new to check
+		if resolved, rerr := alerts.ResolveTarget(t); rerr == nil {
+			if err := alerts.CheckTarget(c.Kind, resolved); err != nil {
+				field := "url"
+				if c.Kind == "telegram" {
+					field = "bot_token"
+				}
+				add(field, "invalid", err.Error())
 			}
-			add(field, "invalid", err.Error())
 		}
 	}
 	if len(errs) > 0 {
