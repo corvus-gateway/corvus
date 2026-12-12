@@ -258,11 +258,11 @@ Corvus sets or clears these request headers before forwarding to your service:
 
 | Header | Behavior | Notes |
 | --- | --- | --- |
-| `Host` | Set | The domain the visitor asked for. |
+| `Host` | Set | The domain the visitor asked for, with the port if the visitor's URL had one (for example `example.com:8443`). |
 | `X-Real-IP` | Set | The verified visitor IP address. |
 | `X-Forwarded-For` | **Replaced** | Set to the single verified visitor IP address; Corvus does not append to any value the visitor sent. |
 | `X-Forwarded-Proto` | Set | `http` or `https`, as the visitor connected. |
-| `X-Forwarded-Host` | Set | The domain the visitor asked for. |
+| `X-Forwarded-Host` | Set | The same value as `Host`. |
 | `X-Corvus-User` | Set or cleared | Carries only the signed-in user of the [login page](../security/login-page.md#pass-the-user-name-to-the-app); any other value is removed. |
 | `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket support** enabled, for any upgrade except HTTP/2 (h2c); otherwise `Connection` is cleared. |
 | `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent (except hosts that forward to the Corvus console). |

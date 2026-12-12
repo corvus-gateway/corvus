@@ -148,6 +148,18 @@ http {
         ""      "";
     }
 
+    # The host the client asked for, port included. $host drops the port, which broke
+    # Origin-vs-Host checks on non-standard ports: the self-proxied admin console
+    # answered 403 csrf, and any app behind the gateway doing the same comparison
+    # rejected the request (#887). Only a numeric port is taken from the raw Host
+    # header; the name itself stays nginx's validated, lowercased $host, so a client
+    # cannot slip anything else into the Host and X-Forwarded-Host an upstream sees.
+    # Requests without a port (or without a Host header) get $host as before.
+    map $http_host $corvus_host {
+        default                                 $host;
+        "~:(?<corvus_host_port>[0-9]{1,5})$"    $host:$corvus_host_port;
+    }
+
     # Upstream responses must not steer nginx internally (X-Accel-* headers), except
     # X-Accel-Buffering: no, which streaming apps send to turn response buffering off.
     proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Limit-Rate X-Accel-Charset;
