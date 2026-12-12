@@ -84,12 +84,12 @@ curl -s -H 'X-Middleware-Subrequest: middleware:middleware:middleware' "$G/echo"
 
 echo "[forwarded Host]"
 # The upstream sees the name nginx validated (lowercased) plus the visitor's port, for
-# every domain of the host, not only the first (#887).
+# every domain of the host, not only the first (#887). whoami ends lines with CRLF.
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$HOST1 -d "{\"domains\":[\"$H\",\"alias.corvus.test\"],\"forward_host\":\"demo\",\"forward_port\":80}")" 200 "second domain on the test host"
-out=$(curl -s -H 'Host: ALIAS.corvus.test:8081' "$G/host-echo")
+out=$(curl -s -H 'Host: ALIAS.corvus.test:8081' "$G/host-echo" | tr -d '\r')
 echo "$out" | grep -Fx 'Host: alias.corvus.test:8081' >/dev/null && ok "Host keeps the second domain and the port" || bad "Host not forwarded as alias.corvus.test:8081: $(echo "$out" | grep -i '^Host:')"
 echo "$out" | grep -Fx 'X-Forwarded-Host: alias.corvus.test:8081' >/dev/null && ok "X-Forwarded-Host matches Host" || bad "X-Forwarded-Host: $(echo "$out" | grep -i '^X-Forwarded-Host:')"
-out=$(curl -s -H 'Host: alias.corvus.test' "$G/host-echo")
+out=$(curl -s -H 'Host: alias.corvus.test' "$G/host-echo" | tr -d '\r')
 echo "$out" | grep -Fx 'Host: alias.corvus.test' >/dev/null && ok "Host without a port stays the bare name" || bad "Host without a port: $(echo "$out" | grep -i '^Host:')"
 put_host '' >/dev/null
 
