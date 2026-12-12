@@ -17,11 +17,13 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
   [numbers and scope](docs/assurance/test-coverage.md)) and extend the integration suite (`deploy/dev/itest.sh`) to more gateway scenarios.
 - **Help for contributors.** Smaller console fixes, tests and docs collected in issues labelled
   [`good first issue`](https://github.com/corvus-gateway/corvus/labels/good%20first%20issue), with
-  quick reviews. More than 20 people have had pull requests merged since November 2026.
+  quick reviews. More than 40 people have had pull requests merged since November 2026.
 
 ## Next
 
-- **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh).
+- **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh). Started:
+  contributors have fixed wording in several languages; the rest is tracked in
+  [#93](https://github.com/corvus-gateway/corvus/issues/93).
 - **Migration from Nginx Proxy Manager:** cover more of the settings people bring over, based on
   reports from real migrations.
 
@@ -32,6 +34,18 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 ## Done recently
 
+- **Self-hosted apps behind Corvus:** Headscale and other upgrade protocols on WebSocket hosts
+  (1.10.13), gRPC services ([guide](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)),
+  and guides for Home Assistant and Cloudflare Tunnel.
+- **HTTPS backends** can have their certificate verified, with an optional trusted CA (1.10.9).
+- **Secrets from files** such as Docker secrets for the database, Redis and setup token (1.10.9);
+  DNS provider credentials, the SSO client secret and alert channel secrets follow in the next
+  release.
+- **Accessibility:** an automated axe-core check of the console and gateway pages, with 222 issues
+  fixed (1.10.9).
+- **Supply chain:** images on Docker Hub as well as GHCR, a signed source archive and reproducible
+  builds (1.10.9), and the [OpenSSF Best Practices](https://www.bestpractices.dev/projects/16315)
+  passing badge.
 - **Login page** in front of any proxy host: one PIN, or sign-in users in groups with optional
   two-step verification (1.10.0).
 - **Release integrity:** signed container images, and an SBOM, SLSA Build Level 3 provenance and
