@@ -19,5 +19,5 @@ separate matter (Dependabot); this is about the functions, commands and directiv
 
 | Use | Why it stays | Plan |
 |---|---|---|
-| `document.execCommand("copy")` in `web/src/lib/utils.ts` | It is only the fallback after `navigator.clipboard.writeText` fails. The Clipboard API exists only in secure contexts; a console opened over plain HTTP on a LAN address (`CORVUS_ADMIN_TLS=0`) has no other way to copy. | Remove when browsers remove it or when the console is no longer reachable over plain HTTP. |
+| `document.execCommand("copy")` in `web/src/lib/clipboard.ts` | It is only the fallback after `navigator.clipboard.writeText` fails. The Clipboard API exists only in secure contexts; a console opened over plain HTTP on a LAN address (`CORVUS_ADMIN_TLS=0`) has no other way to copy. | Remove when browsers remove it or when the console is no longer reachable over plain HTTP. |
 | lego `hetzner.Config.APIKey` in `control/internal/acme/providers.go` | The token of Hetzner's legacy DNS Console, which certificates imported from Nginx Proxy Manager (`dns_hetzner_api_token`) use. The current interface, a Hetzner Cloud token (`dns_hetzner_cloud_token`, lego `APIToken`), is supported and is the one the console offers first. | Remove together with lego once Hetzner turns the legacy API off. |

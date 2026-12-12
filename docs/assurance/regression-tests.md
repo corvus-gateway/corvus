@@ -6,37 +6,47 @@ least half of the bugs fixed in the last six months.
 
 Audit date: 2026-12-02. The first commit of the repository is from 2026-11-03, so the audit
 covers the whole history (about 250 commits, 250 merged pull requests, releases 1.0.0 to 1.10.8).
+Updated on 2026-12-12 with the bug fixes of releases 1.10.9 to 1.10.13 (`git log v1.10.8..v1.10.13`
+and the release notes), counted by the same rules.
 
 ## Result
 
 | | |
 |---|---:|
-| Bug-fix pull requests merged since 2026-11-03 | 54 |
-| … with an automated regression test in the test suite today | 41 |
-| Share | **76%** |
-| … of which the test was written during this audit | 3 (#154, #168 in part, #272) |
-| Share before the audit | 38 of 54 (70%) |
+| Bug-fix pull requests merged since 2026-11-03 (releases 1.0.0 to 1.10.13) | 100 |
+| … with an automated regression test in the test suite today | 72 |
+| Share | **72%** |
+| … of which the test was written during the 2026-12-02 audit | 3 (#154, #168 in part, #272) |
+| Share at the audit, releases 1.0.0 to 1.10.8 | 41 of 54 (76%); 38 of 54 (70%) before the audit |
+| Share of the releases 1.10.9 to 1.10.13 alone | 31 of 46 (67%) |
 
 ## How the list was made
 
 - **Source:** every merged pull request (GitHub API), read together with the release notes
   ("Fixes", "Security", "Hardening" sections) and the six published security advisories.
 - **What counts as a bug fix:** a pull request whose purpose is to correct wrong behaviour
-  of the gateway, the control plane or the console, including security fixes. A pull
-  request that fixes several bugs is one row.
+  of the gateway, the control plane or the console, including security fixes and wrong
+  wording in the console (as #324). A pull request that fixes several bugs is one row.
 - **Not counted:** new features and changed defaults (for example #115, #131, #204, #218,
-  #270, #461), refactoring and clean-up (#477 to #491), documentation, dependency and
-  base-image updates, and fixes to the build, CI or the tests themselves (#45, #85, #366).
+  #270, #461; since 1.10.9 #537, #571, the read-only views #575, #601, #602 and #607, and
+  the Headscale upgrade support in #873), new hints, warnings and more detailed error messages
+  (for example #683, #690, #709, #738, #744, #791, #792, #800, #846, #865, #866), delete
+  dialogs that list what still uses a record (#713, #736, #786), translations of new
+  strings (#617, #619, #745), refactoring and clean-up (#477 to #491), documentation,
+  dependency and base-image updates (also the Go update for six advisories in #871), and
+  fixes to the build, CI or the tests themselves (#45, #85, #366, #606, #714, #828).
   Leaving these out lowers the share: most of them came with tests.
 - **What counts as a regression test:** an automated test in the repository today that
   exercises the corrected behaviour: a Go test, a gateway Lua test (`gateway/test/`), a
-  console test (`web/tests/`) or a check in the integration suite (`deploy/dev/itest.sh`).
+  console test (`web/tests/`), a console end-to-end test (`web/e2e/tests/`, since 1.10.9) or a
+  check in the integration suite (`deploy/dev/itest.sh`).
   All of them run in CI on every pull request. A test that merely touches the same code
   does not count; a fix with no test is listed as "no" with the reason.
 - **Limits of this count:** some pull requests bundle many fixes (#125, #127, #188, #220).
   They count as one row and as tested because they added tests for their fixes, but not
   every individual fix inside them has a test of its own. Console (React) fixes have the
-  weakest record: 8 of the 13 rows without a test are console-only changes.
+  weakest record: 23 of the 28 rows without a test are console-only changes, most of them
+  display, wording and accessibility fixes.
 
 ## Security advisories
 
@@ -111,6 +121,52 @@ Go test paths are relative to `control/internal/` unless they start with another
 | [#474](https://github.com/corvus-gateway/corvus/pull/474) | 2026-12-02 | Advanced config: one tokenizer for the root location and top-level directive checks | yes | `validate` TestAdvancedStatements; `compiler` TestTopLevelDirectiveTokens, TestHasRootLocationCases, TestNestedLocationInLocationSnippet |
 | [#475](https://github.com/corvus-gateway/corvus/pull/475) | 2026-12-02 | SSO and alerts: one shared outbound dial guard | yes | `netcfg/ranges_test.go` TestBlockedDialAddr; `sso` TestCovDialGuard |
 | [#476](https://github.com/corvus-gateway/corvus/pull/476) | 2026-12-02 | Console: an empty role is read-only, and the Traffic page no longer reads out the language code | yes | `web/tests/roleCaps.test.mjs` (empty role is read-only) |
+| [#531](https://github.com/corvus-gateway/corvus/pull/531) | 2026-12-03 | Console: show exact timestamps on hover | no | none (console fix) |
+| [#540](https://github.com/corvus-gateway/corvus/pull/540) | 2026-12-03 | Console: accessibility fixes, end-to-end suite with axe-core | yes | `web/e2e/tests/` (axe-core check of every screen and the gateway pages, keyboard paths, focus return), `web/tests/radio.test.mjs`, `chart.test.mjs` — the suite was added with the fixes |
+| [#551](https://github.com/corvus-gateway/corvus/pull/551) | 2026-12-03 | Console: translate the chip remove button's screen reader label | no | none (console fix) |
+| [#552](https://github.com/corvus-gateway/corvus/pull/552) | 2026-12-03 | Bans: show the Make permanent spinner only on the ban being changed | no | none (console fix) |
+| [#553](https://github.com/corvus-gateway/corvus/pull/553) | 2026-12-03 | Console: say what the Bans, Rate limits and Certificates search boxes search | no | none (console fix) |
+| [#570](https://github.com/corvus-gateway/corvus/pull/570) | 2026-12-03 | Console: menus, dialogs and the code boxes keep focus where the user is | yes | `web/e2e/tests/20-proxy-hosts.spec.ts` (focus back in the field after Keep editing), `60-shell.spec.ts` (code boxes cleared, focus on the first box) — the menu reopening fix has no test of its own |
+| [#554](https://github.com/corvus-gateway/corvus/pull/554) | 2026-12-04 | Console: make a disabled TagInput look read-only | no | none (console fix) |
+| [#574](https://github.com/corvus-gateway/corvus/pull/574) | 2026-12-04 | Console: copying keeps focus where the user is | yes | `web/tests/clipboard.test.mjs` (fallback without touching focus or selection) |
+| [#592](https://github.com/corvus-gateway/corvus/pull/592) | 2026-12-04 | Console: label the sso_unlinked and reset_local audit verbs | yes | `web/tests/auditLabels.test.mjs` (a label for every audit action the server writes, added in #603) |
+| [#598](https://github.com/corvus-gateway/corvus/pull/598) | 2026-12-05 | Console: identify row action menus by record name | yes | `web/tests/rowMenuLabels.test.mjs` (RowMenu requires a record label, no generic fallback; added in #682) |
+| [#599](https://github.com/corvus-gateway/corvus/pull/599) | 2026-12-05 | Managed rules: report oversized uploads | yes | `api/zz_hosts_settings_test.go` TestZZHManagedRules (oversized bundle answers 413 too_large) |
+| [#608](https://github.com/corvus-gateway/corvus/pull/608) | 2026-12-05 | Login page: refuse dot segments with path parameters under paths without sign-in | yes | `gateway/test/login_test.lua` (dot segment with path parameter refused) |
+| [#609](https://github.com/corvus-gateway/corvus/pull/609) | 2026-12-05 | Body inspection: read JSON values with lone surrogate escapes | yes | `gateway/test/body_test.lua` (lone UTF-16 surrogates) |
+| [#610](https://github.com/corvus-gateway/corvus/pull/610) | 2026-12-05 | Access queue: keep the cookie-check redirect on the same host | yes | `gateway/test/waitroom_access_test.lua` (cookie check redirects to a path on this host only) |
+| [#611](https://github.com/corvus-gateway/corvus/pull/611) | 2026-12-05 | Security rules: match Unicode regular expressions the way they were validated | yes | `gateway/test/rules_test.lua` (`\p{Han}`, `\x{4e2d}`, Hangul class) |
+| [#612](https://github.com/corvus-gateway/corvus/pull/612) | 2026-12-05 | Sign-in users: save users and groups in one transaction and drop repeated IDs | yes | `api/signin_test.go` TestSigninRepeatedIDsAPI; `store/signin_test.go` TestSigninSaveIsAtomic |
+| [#613](https://github.com/corvus-gateway/corvus/pull/613) | 2026-12-05 | Proxy hosts: keep protections with an own location /, let advanced timeouts win | yes | `compiler/rootlocation_test.go` TestRootLocationKeepsProtections; `compiler/limits_test.go` (advanced timeouts) |
+| [#614](https://github.com/corvus-gateway/corvus/pull/614) | 2026-12-05 | ACME, console certificate: wait out long DNS propagation and pick up new CORVUS_ADMIN_HOSTS | yes | `acme/propagation_test.go` TestDNSPropagationTimeout (order timeout covers the wait); `certs/zz_cov_certs_test.go` TestCovEnsureSelfSigned (host added later) |
+| [#615](https://github.com/corvus-gateway/corvus/pull/615) | 2026-12-05 | Alerts, auto bans: count host alerts and scanner re-bans from complete data | yes | `traffic/eventcounts_test.go` TestEventCountsSurviveDisplayRing, TestIPCountsKeepCountingWhenMinuteFull; `autoban` TestScannerRebannedAfterBanEnds, TestWindowAtMostOneHour; `alerts/window_test.go` |
+| [#616](https://github.com/corvus-gateway/corvus/pull/616) | 2026-12-05 | Console: keep unsaved edits on reloads and ask before closing changed forms | yes | `web/tests/formSync.test.mjs`; `web/e2e/tests/30-security.spec.ts` (refreshing the Cloudflare list keeps unsaved edits) |
+| [#620](https://github.com/corvus-gateway/corvus/pull/620) | 2026-12-06 | Translations: Spanish console addresses the user as usted throughout | no | none (wording in the Spanish console) |
+| [#644](https://github.com/corvus-gateway/corvus/pull/644) | 2026-12-06 | Active alerts: plain links instead of a button inside a link | no | none (console fix) |
+| [#661](https://github.com/corvus-gateway/corvus/pull/661) | 2026-12-07 | Managed rules: say when a downloaded bundle is larger than 8 MB | yes | `sigs/zz_cov_sigs_test.go` TestGetBundleSizeLimit |
+| [#682](https://github.com/corvus-gateway/corvus/pull/682) | 2026-12-07 | Name the record on Streams, Redirection hosts and Access queue Actions buttons | yes | `web/tests/rowMenuLabels.test.mjs` |
+| [#684](https://github.com/corvus-gateway/corvus/pull/684) | 2026-12-07 | Streams: show danger badge with tooltip for failed TLS certificates | yes | `web/tests/streams.test.mjs` (streamCertBadge) |
+| [#685](https://github.com/corvus-gateway/corvus/pull/685) | 2026-12-07 | Console: prevent accidental dismissal of one-time secret dialogs | yes | `web/tests/dialogDismiss.test.mjs` |
+| [#687](https://github.com/corvus-gateway/corvus/pull/687) | 2026-12-07 | Sign-in: translate invalid email or password and other sign-in failures | yes | `web/tests/signinErrors.test.mjs` |
+| [#692](https://github.com/corvus-gateway/corvus/pull/692) | 2026-12-07 | Fix deploy message Enter key, View files spinner and translated author label | yes | `web/tests/deployAuthor.test.mjs` |
+| [#693](https://github.com/corvus-gateway/corvus/pull/693) | 2026-12-07 | Console: show a copy failure toast on token, password, recovery code and SSO copy buttons | yes | `web/tests/copyFeedback.test.mjs` |
+| [#739](https://github.com/corvus-gateway/corvus/pull/739) | 2026-12-07 | Users and Account: submit password reset and two-step verification disable modals on Enter | yes | `web/tests/modalEnterSubmit.test.mjs` |
+| [#740](https://github.com/corvus-gateway/corvus/pull/740) | 2026-12-07 | Dashboard: show card load errors instead of empty states | yes | `web/tests/dashboardCardErrors.test.mjs` |
+| [#753](https://github.com/corvus-gateway/corvus/pull/753) | 2026-12-07 | i18n: translate the hardcoded console words in three places | no | none (console fix) |
+| [#754](https://github.com/corvus-gateway/corvus/pull/754) | 2026-12-07 | i18n: translate the MFA and setup error messages | yes | `web/tests/signinErrors.test.mjs` (two-step and setup messages) |
+| [#755](https://github.com/corvus-gateway/corvus/pull/755) | 2026-12-07 | Audit log: show the category filter in words, not internal names | no | none (console fix) |
+| [#784](https://github.com/corvus-gateway/corvus/pull/784) | 2026-12-08 | Traffic: show the export spinner only on the clicked button | no | none (console fix) |
+| [#797](https://github.com/corvus-gateway/corvus/pull/797) | 2026-12-08 | Dashboard: name the target of each View all link | no | none (console fix) |
+| [#799](https://github.com/corvus-gateway/corvus/pull/799) | 2026-12-08 | Console: keep dialogs open when Escape belongs to an IME composition | yes | `web/tests/dialogDismiss.test.mjs` (IME composition) |
+| [#826](https://github.com/corvus-gateway/corvus/pull/826) | 2026-12-09 | Chinese console: full-width punctuation and one access-queue term | no | none (wording in the Chinese console) |
+| [#829](https://github.com/corvus-gateway/corvus/pull/829) | 2026-12-09 | Command line: handle help and version before starting Corvus | yes | `cmd/corvus-control/command_test.go` TestCommand, TestUsageListsCommands |
+| [#830](https://github.com/corvus-gateway/corvus/pull/830) | 2026-12-09 | Console: use the console locale for decimals everywhere | yes | `web/tests/units.test.mjs` (locale-aware decimal marks) |
+| [#843](https://github.com/corvus-gateway/corvus/pull/843) | 2026-12-10 | Console: use the two-step verification term in the SSO sign-in note | no | none (wording in the console) |
+| [#844](https://github.com/corvus-gateway/corvus/pull/844) | 2026-12-10 | Console: use sign in terminology on the sign-in screen | no | none (wording in the console) |
+| [#845](https://github.com/corvus-gateway/corvus/pull/845) | 2026-12-10 | Audit log: say which entry each Details button belongs to | yes | `web/tests/auditDetailsLabel.test.mjs` |
+| [#868](https://github.com/corvus-gateway/corvus/pull/868) | 2026-12-10 | Chinese console: use 两步验证 in the SSO two-step note | no | none (wording in the Chinese console) |
+| [#870](https://github.com/corvus-gateway/corvus/pull/870) | 2026-12-10 | Startup: stop with a clear message when only one of CORVUS_ADMIN_CERT and CORVUS_ADMIN_KEY is set | yes | `cmd/corvus-control/admincert_test.go` TestAdminCertPaths, TestAdminCertPathsWarnings |
+| [#873](https://github.com/corvus-gateway/corvus/pull/873) | 2026-12-11 | Security hardening: cross-site sign-in, Secure console cookies behind a proxy | yes | `gateway/test/rules_request_test.lua` (sign-in from another site or a sibling subdomain refused, Referrer-Policy); `api/realip_test.go` TestSecureCookieBehindTrustedProxy — the non-WebSocket upgrades in the same PR are a new feature |
 
 ## Tests written during this audit
 

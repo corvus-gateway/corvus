@@ -94,7 +94,7 @@ Corvus 콘솔 자체로 전달하는 호스트(`https`, 포트 9443)는 따로 �
 콘솔의 자체 서명 인증서만 신뢰합니다.
 
 !!! note "이 설정이 생기기 전의 호스트"
-    Corvus 1.10 이하에서 만든 호스트와 [NPM에서 가져온](../getting-started/migrate-npm.md) 호스트는
+    Corvus 1.10.8 이하에서 만든 호스트와 [NPM에서 가져온](../getting-started/migrate-npm.md) 호스트는
     예전과 똑같이 동작합니다. 검증이 **꺼짐**으로 저장되고 폼에 그대로 표시됩니다. 게이트웨이가 확인할
     수 있는 인증서를 백엔드가 갖고 있다면 호스트마다 켜세요. 호스트의 고급 설정에 있는
     `proxy_ssl_trusted_certificate` 같은 지시어는 건드리지 않습니다.

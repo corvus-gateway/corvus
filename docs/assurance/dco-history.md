@@ -5,10 +5,11 @@ in December 2026 ([CONTRIBUTING.md](../../CONTRIBUTING.md#developer-certificate-
 then on the `dco` check requires a `Signed-off-by` line on every commit of a pull request.
 
 Adopting the policy does not cover what was merged earlier. This page lists the contributions
-merged before the check existed (history up to `886ccbe`, 3 December 2026) and whether their
-authors have confirmed them. It is a record for the project, not a criticism of anyone: no
-sign-off was asked for at the time. History is not rewritten and nobody's sign-off is added for
-them.
+merged without a sign-off: those merged before the check existed (`41980b0`, #533,
+3 December 2026), and twelve opened around that time and merged after it without one. It
+also says whether their authors have confirmed them. It is a record for the project, not a
+criticism of anyone: no sign-off was asked for when most of this work was written. History is
+not rewritten and nobody's sign-off is added for them.
 
 ## How a past contribution is confirmed
 
@@ -36,6 +37,21 @@ Counted on 3 December 2026 from `git log` on `main` and the original commits of 
 - The maintainer's own commits (185 of 253) were made without sign-off, except two; the
   maintainer confirms them with the same statement on the issue.
 
+Completed on 12 December 2026, with the same method, for every pull request from an outside
+contributor merged after `886ccbe`: 21 more were merged without a sign-off.
+
+- 9 were merged on 3 December after `886ccbe` but before the `dco` check was added: #523 and
+  #525 (@badrisatyam1-ctrl), #531 (@ashishkzen1), #541 (@PRAZPC) and #548 to #552
+  (@jakalijey).
+- 12 by @jakalijey were merged after the check was added, without a sign-off: #545 to #547,
+  #553, #554 and #556 to #562. All but two were opened before the check; #561 and #562 were
+  opened within an hour after it.
+- Every other pull request from an outside contributor merged since then carries the
+  author's `Signed-off-by` on each of the author's commits.
+
+With these, 73 pull requests from 24 outside contributors are listed, and 68 of them, from 22
+contributors, wait for confirmation.
+
 All of these contributions are non-trivial in the sense of the badge criterion or close to it
 (tests, documentation, console features of 5 to 180 lines); none is treated as too small to need
 confirmation.
@@ -46,8 +62,8 @@ confirmation.
 | [@abedinm](https://github.com/abedinm) | [#464](https://github.com/corvus-gateway/corvus/pull/464) (`886ccbe`), [#451](https://github.com/corvus-gateway/corvus/pull/451) (`61b54f8`), [#454](https://github.com/corvus-gateway/corvus/pull/454) (`b03b914`), [#455](https://github.com/corvus-gateway/corvus/pull/455) (`edb48a1`), [#456](https://github.com/corvus-gateway/corvus/pull/456) (`bda8992`), [#460](https://github.com/corvus-gateway/corvus/pull/460) (`ce35b3d`), [#461](https://github.com/corvus-gateway/corvus/pull/461) (`41b7e3c`), [#462](https://github.com/corvus-gateway/corvus/pull/462) (`ad4bd5c`), [#463](https://github.com/corvus-gateway/corvus/pull/463) (`ac572d2`), [#465](https://github.com/corvus-gateway/corvus/pull/465) (`8485aa2`), [#472](https://github.com/corvus-gateway/corvus/pull/472) (`7db3700`), [#473](https://github.com/corvus-gateway/corvus/pull/473) (`8d2ec47`) | — |
 | [@abhicodes-007](https://github.com/abhicodes-007) | [#363](https://github.com/corvus-gateway/corvus/pull/363) (`a204f0f`) | — |
 | [@aivansoria](https://github.com/aivansoria) | [#349](https://github.com/corvus-gateway/corvus/pull/349) (`9e386c2`), [#381](https://github.com/corvus-gateway/corvus/pull/381) (`9c01d4f`), [#387](https://github.com/corvus-gateway/corvus/pull/387) (`6024982`) | — |
-| [@ashishkzen1](https://github.com/ashishkzen1) | [#419](https://github.com/corvus-gateway/corvus/pull/419) (`6fd98ae`) | — |
-| [@badrisatyam1-ctrl](https://github.com/badrisatyam1-ctrl) | [#406](https://github.com/corvus-gateway/corvus/pull/406) (`250fd6c`) | — |
+| [@ashishkzen1](https://github.com/ashishkzen1) | [#419](https://github.com/corvus-gateway/corvus/pull/419) (`6fd98ae`), [#531](https://github.com/corvus-gateway/corvus/pull/531) (`54c2f61`) | — |
+| [@badrisatyam1-ctrl](https://github.com/badrisatyam1-ctrl) | [#406](https://github.com/corvus-gateway/corvus/pull/406) (`250fd6c`), [#523](https://github.com/corvus-gateway/corvus/pull/523) (`9117933`), [#525](https://github.com/corvus-gateway/corvus/pull/525) (`04a05ae`) | — |
 | [@Beehtrix](https://github.com/Beehtrix) | [#408](https://github.com/corvus-gateway/corvus/pull/408) (`e9f3b5e`), [#409](https://github.com/corvus-gateway/corvus/pull/409) (`c719259`) | — |
 | [@bekmurod2510](https://github.com/bekmurod2510) | [#390](https://github.com/corvus-gateway/corvus/pull/390) (`bdedac5`) | — |
 | [@cloudgpuapp](https://github.com/cloudgpuapp) | [#382](https://github.com/corvus-gateway/corvus/pull/382) (`182683c`) | — |
@@ -55,10 +71,12 @@ confirmation.
 | [@Dio77799](https://github.com/Dio77799) | [#452](https://github.com/corvus-gateway/corvus/pull/452) (`6736b33`) | — |
 | [@Hung1510](https://github.com/Hung1510) | [#337](https://github.com/corvus-gateway/corvus/pull/337) (`26dcc51`), [#338](https://github.com/corvus-gateway/corvus/pull/338) (`f922ca8`) | — |
 | [@isyanpcr](https://github.com/isyanpcr) | [#369](https://github.com/corvus-gateway/corvus/pull/369) (`2ee49cd`) | — |
+| [@jakalijey](https://github.com/jakalijey) | [#545](https://github.com/corvus-gateway/corvus/pull/545) (`28822c2`), [#546](https://github.com/corvus-gateway/corvus/pull/546) (`97ddb06`), [#547](https://github.com/corvus-gateway/corvus/pull/547) (`ecf0fce`), [#548](https://github.com/corvus-gateway/corvus/pull/548) (`980f87a`), [#549](https://github.com/corvus-gateway/corvus/pull/549) (`404b7a2`), [#550](https://github.com/corvus-gateway/corvus/pull/550) (`45d5fb1`), [#551](https://github.com/corvus-gateway/corvus/pull/551) (`868127e`), [#552](https://github.com/corvus-gateway/corvus/pull/552) (`bb4fbc4`), [#553](https://github.com/corvus-gateway/corvus/pull/553) (`8b2f980`), [#554](https://github.com/corvus-gateway/corvus/pull/554) (`0fafabc`), [#556](https://github.com/corvus-gateway/corvus/pull/556) (`bf1ad8a`), [#557](https://github.com/corvus-gateway/corvus/pull/557) (`f8c67c5`), [#558](https://github.com/corvus-gateway/corvus/pull/558) (`14953f0`), [#559](https://github.com/corvus-gateway/corvus/pull/559) (`3ee613b`), [#560](https://github.com/corvus-gateway/corvus/pull/560) (`d0813f2`), [#561](https://github.com/corvus-gateway/corvus/pull/561) (`ff0dc74`), [#562](https://github.com/corvus-gateway/corvus/pull/562) (`720b1d9`) | — |
 | [@jeetsghosh09](https://github.com/jeetsghosh09) | [#383](https://github.com/corvus-gateway/corvus/pull/383) (`627346a`), [#384](https://github.com/corvus-gateway/corvus/pull/384) (`4d212a0`), [#385](https://github.com/corvus-gateway/corvus/pull/385) (`1a12d9c`) | — |
 | [@MentalOfCrow](https://github.com/MentalOfCrow) | [#427](https://github.com/corvus-gateway/corvus/pull/427) (`500d06b`) | — |
 | [@OoviyaManickam](https://github.com/OoviyaManickam) | [#364](https://github.com/corvus-gateway/corvus/pull/364) (`880f3dd`) | — |
 | [@pefalne](https://github.com/pefalne) | [#417](https://github.com/corvus-gateway/corvus/pull/417) (`15ba3ba`), [#422](https://github.com/corvus-gateway/corvus/pull/422) (`d95f0d3`) | — |
+| [@PRAZPC](https://github.com/PRAZPC) | [#541](https://github.com/corvus-gateway/corvus/pull/541) (`6474fdc`) | — |
 | [@RajGahoi](https://github.com/RajGahoi) | — | [#457](https://github.com/corvus-gateway/corvus/pull/457) (`78d4a77`), [#458](https://github.com/corvus-gateway/corvus/pull/458) (`4b3c90e`) |
 | [@rdxrahul12](https://github.com/rdxrahul12) | [#420](https://github.com/corvus-gateway/corvus/pull/420) (`7e07faf`), [#423](https://github.com/corvus-gateway/corvus/pull/423) (`d43fa53`) | [#424](https://github.com/corvus-gateway/corvus/pull/424) (`f73166f`) |
 | [@Robotcell](https://github.com/Robotcell) | [#378](https://github.com/corvus-gateway/corvus/pull/378) (`cab173f`), [#379](https://github.com/corvus-gateway/corvus/pull/379) (`c3bca42`), [#380](https://github.com/corvus-gateway/corvus/pull/380) (`d5c53b3`), [#429](https://github.com/corvus-gateway/corvus/pull/429) (`4fa7826`), [#430](https://github.com/corvus-gateway/corvus/pull/430) (`79be6a9`) | — |

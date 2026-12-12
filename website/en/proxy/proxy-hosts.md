@@ -94,7 +94,7 @@ A host that forwards to the Corvus console itself (`https`, port 9443) needs not
 trusts exactly the console's own self-signed certificate.
 
 !!! note "Hosts from before this setting"
-    Hosts created with Corvus 1.10 or earlier, and hosts [imported from NPM](../getting-started/migrate-npm.md),
+    Hosts created with Corvus 1.10.8 or earlier, and hosts [imported from NPM](../getting-started/migrate-npm.md),
     keep working as before: they have verification **off**, and the form shows it. Turn it on per
     host when the backend has a certificate the gateway can check. Directives such as
     `proxy_ssl_trusted_certificate` in a host's advanced configuration are left alone.

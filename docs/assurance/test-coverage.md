@@ -14,7 +14,7 @@ Everything the project writes that ends up in the released image, per language:
 |---|---|---|---|---|
 | Go | every package of the module: `control/` (control plane, including `control/cmd/corvus-control`) and `tools/` | `go test -cover` (Go toolchain, BSD-3-Clause) | statements | 80% of all statements, job `go` |
 | Lua | `gateway/lua/corvus/*.lua` (gateway modules) and `gateway/redis/*.lua` (the access-queue script run by Valkey) | [LuaCov](https://github.com/lunarmodules/luacov) 0.16.0 (MIT) on LuaJIT | executable lines | 80% of all lines, job `lua` |
-| TypeScript | `web/src/` (admin console) | <!-- web-coverage: tool, scope and gate are added by the console coverage change --> | | |
+| TypeScript | `web/src/` (admin console) | Istanbul through `vite-plugin-istanbul` (MIT), driven by the Playwright end-to-end suite ([test-coverage-web.md](test-coverage-web.md)) | statements | 80% of all statements, job `console-e2e` |
 
 Lua has no FLOSS tool that counts statements; LuaCov counts executable lines, and the
 gateway code is written one statement per line, so the two are the same thing in practice.
@@ -45,26 +45,28 @@ are not counted in these numbers; the percentages come from unit tests alone.
 
 ## Current numbers
 
-Measured on 2026-12-02 on the branch that added this file (commit history has the later
-values; CI prints the current ones in the job summary of every run).
+From the latest successful run of the ci workflow on `main` when this page was updated:
+[run 48763260750](https://github.com/corvus-gateway/corvus/actions/runs/48763260750), commit
+`fda4f58`, 2026-12-11 (job logs of the `go`, `lua` and `console-e2e` jobs). CI prints the
+current numbers in the job summary of every run.
 
 | Language | Covered | Notes |
 |---|---:|---|
-| Go, all packages | **88.2%** of 15,014 statements | control plane alone: 90.4% of 14,584; `tools/corvus-bundle` 92.4%, `tools/corvus-loadtest` 0% (load generator, run by hand against a test stack) |
-| Lua, all files | **98.0%** of 2,059 lines | lowest file: `gateway/redis/waitroom.lua` 90.0% |
-| TypeScript | <!-- web-coverage: number --> | |
+| Go, all packages | **88.5%** of 15,454 statements | control plane alone: 90.6% of 15,024; `tools/corvus-bundle` 92.4%, `tools/corvus-loadtest` 0% (load generator, run by hand against a test stack) |
+| Lua, all files | **97.2%** of 2,275 lines | lowest file: `gateway/lua/corvus/accesslog.lua` 90.7% |
+| TypeScript, all of `web/src` | **80.88%** of 5,283 statements | end-to-end suite, 82 tests; details in [test-coverage-web.md](test-coverage-web.md) |
 
 Go packages below 85%:
 
 | Package | Statements | Covered |
 |---|---:|---:|
 | `tools/corvus-loadtest` | 364 | 0.0% |
-| `control/cmd/corvus-control` | 412 | 29.6% |
+| `control/cmd/corvus-control` | 483 | 38.1% |
 | `control/internal/seal` | 32 | 78.1% |
-| `control/internal/signin` | 249 | 79.1% |
+| `control/internal/signin` | 249 | 80.3% |
 | `control/internal/feeds` | 245 | 81.6% |
 | `control/internal/recovery` | 48 | 83.3% |
-| `control/internal/backup` | 433 | 83.8% |
+| `control/internal/backup` | 433 | 84.5% |
 
 The other 26 packages are between 85% and 100%.
 
@@ -76,20 +78,20 @@ Lua per file:
 
 | File | Lines | Covered |
 |---|---:|---:|
-| `gateway/lua/corvus/accesslog.lua` | 65 | 100.0% |
-| `gateway/lua/corvus/body.lua` | 256 | 95.3% |
-| `gateway/lua/corvus/challenge.lua` | 136 | 100.0% |
-| `gateway/lua/corvus/crypto.lua` | 52 | 100.0% |
-| `gateway/lua/corvus/headers.lua` | 46 | 97.8% |
-| `gateway/lua/corvus/ipkey.lua` | 27 | 100.0% |
-| `gateway/lua/corvus/iplist.lua` | 101 | 100.0% |
-| `gateway/lua/corvus/login.lua` | 150 | 100.0% |
-| `gateway/lua/corvus/page.lua` | 33 | 100.0% |
-| `gateway/lua/corvus/rules.lua` | 716 | 98.3% |
+| `gateway/lua/corvus/accesslog.lua` | 75 | 90.7% |
+| `gateway/lua/corvus/body.lua` | 311 | 94.5% |
+| `gateway/lua/corvus/challenge.lua` | 163 | 98.2% |
+| `gateway/lua/corvus/crypto.lua` | 51 | 100.0% |
+| `gateway/lua/corvus/headers.lua` | 46 | 100.0% |
+| `gateway/lua/corvus/ipkey.lua` | 28 | 100.0% |
+| `gateway/lua/corvus/iplist.lua` | 104 | 100.0% |
+| `gateway/lua/corvus/login.lua` | 159 | 99.4% |
+| `gateway/lua/corvus/page.lua` | 33 | 97.0% |
+| `gateway/lua/corvus/rules.lua` | 774 | 97.7% |
 | `gateway/lua/corvus/ualist.lua` | 14 | 100.0% |
 | `gateway/lua/corvus/underattack.lua` | 22 | 100.0% |
-| `gateway/lua/corvus/waitroom.lua` | 341 | 97.9% |
-| `gateway/redis/waitroom.lua` | 100 | 90.0% |
+| `gateway/lua/corvus/waitroom.lua` | 398 | 98.0% |
+| `gateway/redis/waitroom.lua` | 97 | 91.8% |
 
 Before this measurement was added (2026-12-02): Go was gated on the control plane only
 (`-coverpkg=./control/...`), and the Lua tests had never been measured; they covered 60.3%
