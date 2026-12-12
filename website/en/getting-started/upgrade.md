@@ -12,6 +12,17 @@ docker compose up -d
 Settings, certificates and history in `./data` are kept. Database changes are applied automatically
 when the new version starts.
 
+## Which version am I running?
+
+Check it after `docker compose up -d`, in either of two places:
+
+- **The console:** the sidebar shows the version at its bottom, for example `v1.10.9`.
+- **The logs:** `docker compose logs corvus | grep "admin UI/API listening"` prints a line that ends with `version=1.10.9`.
+
+When a newer release is out, the sidebar shows an **Update** button with its version number. It opens the release notes and does not upgrade anything. Corvus asks GitHub for the latest release twice a day and sends nothing about your installation. To turn that check off, set `CORVUS_UPDATE_CHECK=false` (see [configuration](../reference/configuration.md)).
+
+After an upgrade, both places should show the version you pulled. With `latest`, that is the newest release.
+
 The live views (dashboard, traffic monitor, request log) also continue where they left off: Corvus
 saves the last hour when it stops and loads it back on start. After a crash or a stop of more than
 an hour, only the 5-minute statistics and events are kept.
