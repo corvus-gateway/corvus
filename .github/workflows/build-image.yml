@@ -82,6 +82,14 @@ jobs:
       - name: Smoke test (network_mode host, ports below 1024 without root, PUID/PGID)
         run: |
           mkdir -p data-host
+          # Something on the GitHub runner sometimes holds 80 or 443 for a while; wait for
+          # them (and show the holder) instead of failing the release on a busy port.
+          for _ in $(seq 1 30); do
+            busy=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )' || true)
+            [ -z "$busy" ] && break
+            echo "waiting for ports 80/443: $busy"
+            sleep 4
+          done
           docker run -d --name smoke-host --network host -v "$PWD/data-host:/data" -e CORVUS_REDIS_PORT=6390 -e PUID=1500 -e PGID=1500 corvus:smoke
           for _ in $(seq 1 60); do
             s=$(docker inspect -f '{{.State.Health.Status}}' smoke-host 2>/dev/null || true)
