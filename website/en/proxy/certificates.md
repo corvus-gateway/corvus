@@ -73,6 +73,29 @@ and how many certificates use each one. From the row menu:
 **Add credential** saves one in advance. Certificates from older versions and DNS certificates
 imported from Nginx Proxy Manager get saved credentials automatically, one per provider and token.
 
+#### Secrets from a file
+
+Instead of the token itself you can enter a reference to a file, for example
+`dns_cloudflare_api_token = file:/run/secrets/cloudflare_token`. Corvus stores only the reference
+and reads the file each time it orders or renews a certificate, so replacing the file rotates the
+token without changing anything in Corvus. Mount the file as a Docker secret:
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - cloudflare_token
+secrets:
+  cloudflare_token:
+    file: ./secrets/cloudflare_token   # only the token; readable by the container user (PUID)
+```
+
+The file must be inside `/run/secrets` (or the directory set in
+[`CORVUS_SECRETS_DIR`](../reference/configuration.md)). A file elsewhere, an empty one or one that
+cannot be read is refused when you save. The same works for the
+[SSO client secret](../operations/users.md#single-sign-on-oidc) and
+[alert channel secrets](../operations/alerts.md#1-add-a-channel).
+
 !!! tip "Testing"
     Turn on **Use the staging environment** while you experiment. It has no rate limits, but browsers
     don't trust its certificates.

@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,5 +174,71 @@ func TestLegacyCredentialsUnreadable(t *testing.T) {
 	}
 	if got, _ := s.Store.CertificateByID(ctx, c.ID); got.DNSCredentialID != nil || got.ACME.Credentials != sealed {
 		t.Fatalf("certificate changed: %+v", got)
+	}
+}
+
+// A credential value can name a secret file: the reference is stored, checked when
+// it is entered and read for every order, so replacing the file rotates the secret.
+func TestCredentialFileReference(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CORVUS_SECRETS_DIR", dir)
+	file := filepath.Join(dir, "duckdns")
+	if err := os.WriteFile(file, []byte("tok-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cred, err := ParseCredentials("duckdns", "dns_duckdns_token = file:"+file)
+	if err != nil || cred.Values["dns_duckdns_token"] != "file:"+file {
+		t.Fatalf("parse: %+v %v", cred, err)
+	}
+	for text, want := range map[string]string{
+		"dns_duckdns_token = file:" + filepath.Join(dir, "missing"): "dns_duckdns_token: the file " + filepath.Join(dir, "missing") + " cannot be read",
+		"dns_duckdns_token = file:/data/corvus.key":                 "secret files must be inside " + dir + " (CORVUS_SECRETS_DIR)",
+		"dns_duckdns_token = " + PlaceholderToken:                   "replace the example value",
+		"# dns_duckdns_token = file:" + file:                        "DuckDNS needs dns_duckdns_token",
+	} {
+		if _, err := ParseCredentials("duckdns", text); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%q: %v, want %q", text, err, want)
+		}
+	}
+
+	s := testService(t)
+	ctx := context.Background()
+	saved, err := SaveCredential(ctx, s.Store, s.Key, "", "duckdns", cred)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &store.Certificate{Name: "c", Kind: "acme", Domains: []string{"*.example.com"}, NotAfter: time.Now().Add(time.Hour),
+		ACME: store.ACMEInfo{Email: "a@example.com", Challenge: "dns-01", DNSProvider: "duckdns"}, DNSCredentialID: &saved.ID}
+	if err := s.Store.CreateCertificate(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"tok-1", "tok-2"} {
+		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p, got, err := s.dnsCredentials(ctx, c)
+		if err != nil || got.Values["dns_duckdns_token"] != want {
+			t.Fatalf("want %s: %+v %v", want, got, err)
+		}
+		if _, err := dnsProvider(p, got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the stored secret still holds the reference, not the file's content
+	if open, _ := OpenCredential(s.Key, saved); open.Values["dns_duckdns_token"] != "file:"+file {
+		t.Fatalf("stored: %+v", open)
+	}
+	// a file removed later fails the order with a message naming it
+	_ = os.Remove(file)
+	if _, _, err := s.dnsCredentials(ctx, c); err == nil || !strings.Contains(err.Error(), file+" cannot be read") {
+		t.Fatalf("removed file: %v", err)
+	}
+	// older certificates with their own secret resolve references too (Cloudflare fields)
+	if err := os.WriteFile(file, []byte("cf-1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy, _ := s.Store.CertificateByID(ctx, legacyCert(t, s, "cloudflare", Credentials{APIToken: "file:" + file}))
+	if _, got, err := s.dnsCredentials(ctx, legacy); err != nil || got.APIToken != "cf-1" {
+		t.Fatalf("legacy: %+v %v", got, err)
 	}
 }

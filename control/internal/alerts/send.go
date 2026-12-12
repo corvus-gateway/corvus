@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"corvus/control/internal/netcfg"
+	"corvus/control/internal/secretfile"
 )
 
 // Target is the (sealed) destination configuration of a channel.
@@ -67,8 +68,30 @@ func CheckTarget(kind string, t Target) error {
 	return nil
 }
 
-// Hint returns a masked, display-safe representation of the target.
+// ResolveTarget returns t with its secrets read from their files where they are file
+// references (see secretfile): the URL (the token of a Slack, Mattermost, Discord or
+// Teams webhook is part of it), the Telegram bot token and the webhook signing secret.
+// The error names the field.
+func ResolveTarget(t Target) (Target, error) {
+	for _, f := range []struct {
+		name string
+		v    *string
+	}{{"url", &t.URL}, {"bot_token", &t.BotToken}, {"secret", &t.Secret}} {
+		v, err := secretfile.Resolve(*f.v)
+		if err != nil {
+			return Target{}, fmt.Errorf("%s: %w", f.name, err)
+		}
+		*f.v = v
+	}
+	return t, nil
+}
+
+// Hint returns a masked, display-safe representation of the target; a URL that is a
+// file reference is shown as such.
 func Hint(kind string, t Target) string {
+	if kind != "telegram" && secretfile.IsRef(t.URL) {
+		return t.URL
+	}
 	if kind == "telegram" {
 		return "chat " + t.ChatID
 	}

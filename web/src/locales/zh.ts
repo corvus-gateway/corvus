@@ -175,7 +175,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   trustedProxyHint: "输入负载均衡器或上游代理的 IP 网段。", realIpHeader: "真实 IP 请求头", realIpHeaderHint: "受信任代理用于传递客户端 IP 的请求头。",
   maskIps: "日志中隐藏 IP", maskIpsDesc: "在流量日志和导出数据中隐藏客户端 IP 的最后一段。",
   newCertOption: "申请新证书（Let's Encrypt）", certStatusPending: "签发中", certNone: "无", dnsChallenge: "使用 DNS 验证", dnsChallengeDesc: "通过 DNS TXT 记录验证域名。通配符域名必须使用。", dnsChallengeLocked: "包含通配符域名，必须使用 DNS 验证。",
-  dnsProvider: "DNS 服务商", dnsCredentials: "凭据", dnsCredentialsHint: "在服务商处创建具有 DNS 记录编辑权限的 API 令牌，然后替换示例值。所需项目见模板中的注释。用于续期，且不会再次显示。",
+  dnsProvider: "DNS 服务商", dnsCredentials: "凭据", dnsCredentialsHint: "在服务商处创建具有 DNS 记录编辑权限的 API 令牌，然后替换示例值。所需项目见模板中的注释。用于续期，且不会再次显示。也可以输入 file:/run/secrets/<名称> 代替值，每次使用时从挂载的密钥文件读取。",
   httpChallengeHint: "域名必须指向此服务器，且 80 端口必须可从互联网访问。", agreeTos: "我同意 Let's Encrypt 服务条款", autoRenewNote: "将在过期前 30 天自动续期。签发期间主机继续提供 HTTP 服务，完成后自动启用 HTTPS。",
   savedIssuing: "已保存 · 正在签发证书", sslCol: "SSL", sslLetsEncrypt: "Let's Encrypt", sslCustom: "自定义", sslNone: "无",
   customHeader: "自定义…", trustedProxyWarn: "受信任代理设置错误会导致客户端伪造 IP，从而绕过速率限制和访问控制。",

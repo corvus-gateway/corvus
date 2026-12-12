@@ -38,6 +38,20 @@ SSO 화면에 나오는 **Redirect URI**를 제공자에 등록하세요. 콘솔
 `CORVUS_ADMIN_TLS=false`로 두고 `CORVUS_ADMIN_TRUSTED_PROXIES`에 넣은 프록시(또는 Corvus 프록시
 호스트) 뒤에서 그 프록시가 `X-Forwarded-Proto: https`를 보내면 `https://` 주소가 됩니다.
 
+**클라이언트 시크릿**은 파일에서 읽게 할 수도 있습니다. Docker secret으로 마운트한 뒤
+`file:/run/secrets/oidc_client_secret`을 입력하세요. 로그인할 때마다 파일을 읽으므로 파일만 교체하면
+재시작 없이 시크릿이 바뀝니다([파일에서 비밀 값 읽기](../proxy/certificates.md#secrets-from-a-file)).
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - oidc_client_secret
+secrets:
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
+```
+
 사용자는 이메일 주소만이 아니라 로그인에 쓴 제공자 계정(issuer와 subject)에 연결됩니다.
 
 - 첫 SSO 로그인 때 자동으로 만들어진 사용자는 그 제공자 계정에 연결됩니다.

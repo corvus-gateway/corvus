@@ -37,6 +37,20 @@ Register the **Redirect URI** the SSO page shows at your provider. It is `https:
 console serves TLS, or when it runs with `CORVUS_ADMIN_TLS=false` behind a proxy listed in
 `CORVUS_ADMIN_TRUSTED_PROXIES` (or a Corvus proxy host) that sends `X-Forwarded-Proto: https`.
 
+The **Client secret** can also come from a file: mount it as a Docker secret and enter
+`file:/run/secrets/oidc_client_secret`. Corvus reads the file at every sign-in, so replacing it
+rotates the secret without a restart ([Secrets from a file](../proxy/certificates.md#secrets-from-a-file)).
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - oidc_client_secret
+secrets:
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
+```
+
 A user is bound to the provider account they sign in with (issuer and subject), not only to the
 e-mail address:
 

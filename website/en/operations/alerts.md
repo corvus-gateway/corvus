@@ -21,6 +21,21 @@ Open **Alerts → Channels → Add channel** and pick the type:
 | Telegram | Bot token from @BotFather, and the `chat_id` of the chat you invited the bot to |
 | Webhook | Any URL that accepts JSON `POST`. With a secret, requests carry an HMAC signature (`X-Corvus-Signature`) |
 
+The webhook URL, the Telegram bot token and the signing secret can also come from a file: mount it
+as a Docker secret and enter `file:/run/secrets/<name>` in the field. Corvus reads the file at every
+delivery, so replacing it takes effect without saving the channel again; a URL read from a file is
+checked like one typed in ([Secrets from a file](../proxy/certificates.md#secrets-from-a-file)).
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - slack_webhook
+secrets:
+  slack_webhook:
+    file: ./secrets/slack_webhook   # https://hooks.slack.com/services/…
+```
+
 ### Webhook format
 
 A webhook channel sends a `POST` with `Content-Type: application/json` and `User-Agent: corvus-alerts`.

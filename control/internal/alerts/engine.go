@@ -438,13 +438,28 @@ func humanDuration(d time.Duration, lang string) string {
 
 // ---------------------------------------------------------------- delivery
 
+// open returns the destination of a channel with its file references read (so a
+// replaced file is used from the next delivery on); a destination read from a file is
+// checked as one entered in the console.
 func (e *Engine) open(c store.AlertChannel) (Target, error) {
 	var t Target
 	raw, err := seal.Open(e.Key, c.Target)
 	if err != nil {
 		return t, err
 	}
-	return t, json.Unmarshal([]byte(raw), &t)
+	if err := json.Unmarshal([]byte(raw), &t); err != nil {
+		return t, err
+	}
+	r, err := ResolveTarget(t)
+	if err != nil {
+		return Target{}, err
+	}
+	if r != t {
+		if err := CheckTarget(c.Kind, r); err != nil {
+			return Target{}, err
+		}
+	}
+	return r, nil
 }
 
 // dispatch delivers m to every matching channel in parallel (with retries) and

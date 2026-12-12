@@ -70,6 +70,27 @@ Corvus가 DNS 업체에 TXT 레코드를 만듭니다. **와일드카드 인증�
 **인증 정보 추가**로 미리 저장해 둘 수도 있습니다. 이전 버전에서 만든 인증서와 Nginx Proxy
 Manager에서 가져온 DNS 인증서도 업체·토큰별로 하나씩 자동으로 저장된 인증 정보로 옮겨집니다.
 
+#### 파일에서 비밀 값 읽기 { #secrets-from-a-file }
+
+토큰 대신 파일 참조를 입력할 수도 있습니다. 예: `dns_cloudflare_api_token = file:/run/secrets/cloudflare_token`.
+Corvus는 참조만 저장하고 인증서를 발급하거나 갱신할 때마다 파일을 읽으므로, 파일만 교체하면 Corvus에서
+아무것도 바꾸지 않고 토큰을 교체할 수 있습니다. 파일은 Docker secret으로 마운트합니다.
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - cloudflare_token
+secrets:
+  cloudflare_token:
+    file: ./secrets/cloudflare_token   # 토큰만 넣고, 컨테이너 사용자(PUID)가 읽을 수 있게 둡니다
+```
+
+파일은 `/run/secrets`(또는 [`CORVUS_SECRETS_DIR`](../reference/configuration.md)에 지정한 디렉터리) 안에
+있어야 합니다. 다른 곳의 파일, 빈 파일, 읽을 수 없는 파일은 저장할 때 거부됩니다.
+[SSO 클라이언트 시크릿](../operations/users.md)과 [알림 채널의 비밀 값](../operations/alerts.md)도
+같은 방법으로 입력할 수 있습니다.
+
 !!! tip "테스트"
     이것저것 시험해 볼 때는 **테스트 환경(staging) 사용**을 켜세요. 발급 횟수 제한이 없지만,
     브라우저가 이 인증서를 신뢰하지 않습니다.

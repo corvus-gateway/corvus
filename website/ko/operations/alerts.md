@@ -21,6 +21,21 @@ Corvus는 문제와 공격을 감시하다가 팀 채팅으로 알려 줍니다.
 | Telegram | @BotFather에서 받은 봇 토큰, 그리고 봇을 초대한 채팅의 `chat_id` |
 | Webhook | JSON `POST`를 받는 아무 URL. 비밀 값을 설정하면 요청에 HMAC 서명(`X-Corvus-Signature`)이 붙습니다 |
 
+웹훅 URL, Telegram 봇 토큰, 서명용 비밀 값은 파일에서 읽게 할 수도 있습니다. Docker secret으로
+마운트한 뒤 입력란에 `file:/run/secrets/<이름>`을 넣으세요. 알림을 보낼 때마다 파일을 읽으므로 파일만
+교체하면 채널을 다시 저장하지 않아도 반영되며, 파일에서 읽은 URL도 직접 입력한 URL과 똑같이
+검사합니다([파일에서 비밀 값 읽기](../proxy/certificates.md#secrets-from-a-file)).
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - slack_webhook
+secrets:
+  slack_webhook:
+    file: ./secrets/slack_webhook   # https://hooks.slack.com/services/…
+```
+
 ### 웹훅 형식
 
 웹훅 채널은 `Content-Type: application/json`, `User-Agent: corvus-alerts`로 `POST`를 보냅니다.

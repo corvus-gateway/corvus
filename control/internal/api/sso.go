@@ -21,6 +21,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -35,6 +36,7 @@ import (
 	"corvus/control/internal/auth"
 	"corvus/control/internal/hints"
 	"corvus/control/internal/seal"
+	"corvus/control/internal/secretfile"
 	"corvus/control/internal/sso"
 	"corvus/control/internal/store"
 	"corvus/control/internal/validate"
@@ -306,6 +308,11 @@ func (s *Server) putSSOSettings(w http.ResponseWriter, r *http.Request) {
 			fail(w, validate.Errors{{Field: "client_secret", Code: "invalid", Message: "client secret is too long"}})
 			return
 		}
+		// a file reference is stored as entered and read at each sign-in
+		if err := secretfile.Check(strings.TrimSpace(in.ClientSecret)); err != nil {
+			fail(w, validate.Errors{{Field: "client_secret", Code: "invalid", Message: err.Error()}})
+			return
+		}
 		sealed, err := seal.Seal(s.DataKey, strings.TrimSpace(in.ClientSecret))
 		if err != nil {
 			fail(w, err)
@@ -357,10 +364,16 @@ func trimMsg(s string) string {
 
 // ------------------------------------------------------------------ sign-in flow
 
+// ssoOAuthConfig builds the OAuth client; the error is a message for the audit log.
+// A client secret that is a file reference is read here, so a replaced file is used
+// from the next sign-in on.
 func (s *Server) ssoOAuthConfig(c sso.Settings, p *oidc.Provider, redirectURI string) (*oauth2.Config, error) {
 	secret, err := seal.Open(s.DataKey, c.ClientSecret)
 	if err != nil {
-		return nil, err
+		return nil, errors.New("client secret cannot be decrypted")
+	}
+	if secret, err = secretfile.Resolve(secret); err != nil {
+		return nil, fmt.Errorf("client secret: %w", err)
 	}
 	return &oauth2.Config{ClientID: c.ClientID, ClientSecret: secret, Endpoint: p.Endpoint(), RedirectURL: redirectURI, Scopes: c.Scopes}, nil
 }
@@ -402,7 +415,7 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 	redirectURI := s.ssoRedirectURI(r)
 	oc, err := s.ssoOAuthConfig(c, p, redirectURI)
 	if err != nil {
-		s.ssoFail(w, r, "config", "", map[string]any{"error": "client secret cannot be decrypted"})
+		s.ssoFail(w, r, "config", "", map[string]any{"error": err.Error()})
 		return
 	}
 	state, nonce, bind, verifier := auth.RandomToken(24), auth.RandomToken(24), auth.RandomToken(32), oauth2.GenerateVerifier()
@@ -457,7 +470,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	oc, err := s.ssoOAuthConfig(c, p, f.redirectURI)
 	if err != nil {
-		s.ssoFail(w, r, "config", "", map[string]any{"error": "client secret cannot be decrypted"})
+		s.ssoFail(w, r, "config", "", map[string]any{"error": err.Error()})
 		return
 	}
 	cctx := sso.ClientContext(ctx, client)

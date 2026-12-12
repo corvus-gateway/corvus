@@ -15,6 +15,8 @@ import (
 	"github.com/go-acme/lego/v4/providers/dns/godaddy"
 	"github.com/go-acme/lego/v4/providers/dns/hetzner"
 	"github.com/go-acme/lego/v4/providers/dns/namecheap"
+
+	"corvus/control/internal/secretfile"
 )
 
 // Provider describes a supported DNS-01 provider and the credential template
@@ -148,7 +150,9 @@ func ProviderByID(id string) (*Provider, bool) {
 }
 
 // ParseCredentials reads certbot-style "key = value" credentials for a provider and
-// keeps the keys that provider uses.
+// keeps the keys that provider uses. A value can be a file reference
+// ("file:/run/secrets/name", see secretfile): the reference is kept and the file is
+// read each time a certificate is issued, here only checked.
 func ParseCredentials(provider, text string) (Credentials, error) {
 	p, ok := ProviderByID(provider)
 	if !ok {
@@ -171,6 +175,9 @@ func ParseCredentials(provider, text string) (Credentials, error) {
 		for _, k := range set {
 			if kv[k] == PlaceholderToken {
 				return Credentials{}, fmt.Errorf("replace the example value of %s with your %s credentials", k, p.Name)
+			}
+			if err := secretfile.Check(kv[k]); err != nil {
+				return Credentials{}, fmt.Errorf("%s: %w", k, err)
 			}
 			if kv[k] != "" {
 				values[k] = kv[k]

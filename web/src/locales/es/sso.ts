@@ -40,7 +40,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoClientId: "ID de cliente",
   ssoClientSecret: "Secreto de cliente",
   ssoSecretSet: "Guardado · déjelo vacío para conservarlo",
-  ssoSecretHint: "Se cifra con la clave de datos y no se vuelve a mostrar.",
+  ssoSecretHint: "Se cifra con la clave de datos y no se vuelve a mostrar. En lugar de un valor, file:/run/secrets/<nombre> lo lee de un archivo de secreto montado cada vez que se usa.",
   ssoClearSecret: "Eliminar el secreto guardado (cliente público, solo PKCE)",
   ssoScopes: "Ámbitos (scopes)",
   ssoScopesHint: "Por defecto openid email profile. openid siempre se incluye.",

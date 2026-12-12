@@ -226,7 +226,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
                 <IdField label={t("fUsername")}>{(id) => <Input id={id} value={f.username} onChange={(e) => set({ username: e.target.value })} placeholder="Corvus" />}</IdField>
                 <IdField label={t("fChannel")}>{(id) => <Input id={id} value={f.channel} onChange={(e) => set({ channel: e.target.value })} placeholder="town-square" />}</IdField>
               </div>)}
-              {f.kind === "webhook" && <IdField label={t("fSecret")}>{(id) => <Input id={id} type="password" autoComplete="off" className="font-mono" value={f.clear_secret ? "" : f.secret} disabled={f.clear_secret} onChange={(e) => set({ secret: e.target.value })} placeholder={isEdit && f.has_secret ? secretPh : undefined} />}</IdField>}
+              {f.kind === "webhook" && <IdField label={t("fSecret")} error={fieldErr(error, "secret")}>{(id) => <Input id={id} type="password" autoComplete="off" className="font-mono" value={f.clear_secret ? "" : f.secret} disabled={f.clear_secret} onChange={(e) => set({ secret: e.target.value })} placeholder={isEdit && f.has_secret ? secretPh : undefined} />}</IdField>}
               {f.kind === "webhook" && isEdit && f.has_secret && <SwitchRow label={t("clearSecret")} checked={f.clear_secret} onChange={(v) => set({ clear_secret: v, secret: "" })} />}
             </>)}
             <SwitchRow label={t("enabled")} checked={f.enabled} onChange={(v) => set({ enabled: v })} />

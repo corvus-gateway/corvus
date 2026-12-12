@@ -173,7 +173,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   trustedProxyHint: "ロードバランサーや上流プロキシの IP レンジを入力してください。", realIpHeader: "実 IP ヘッダー", realIpHeaderHint: "信頼済みプロキシがクライアント IP を渡すために使用するヘッダーです。",
   maskIps: "ログの IP をマスク", maskIpsDesc: "トラフィックログとエクスポートで、クライアント IP の最後のオクテットを隠します。",
   newCertOption: "新しい証明書をリクエスト（Let's Encrypt）", certStatusPending: "発行中", certNone: "なし", dnsChallenge: "DNS チャレンジを使用", dnsChallengeDesc: "DNS TXT レコードでドメインを検証します。ワイルドカードドメインでは必須です。", dnsChallengeLocked: "ワイルドカードドメインが含まれているため、DNS チャレンジが必須です。",
-  dnsProvider: "DNS プロバイダー", dnsCredentials: "認証情報", dnsCredentialsHint: "プロバイダーで DNS レコードを編集できる API トークンを作成し、例の値を置き換えてください。必要な項目はテンプレートのコメントに記載されています。更新に使用され、再表示されません。",
+  dnsProvider: "DNS プロバイダー", dnsCredentials: "認証情報", dnsCredentialsHint: "プロバイダーで DNS レコードを編集できる API トークンを作成し、例の値を置き換えてください。必要な項目はテンプレートのコメントに記載されています。更新に使用され、再表示されません。値の代わりに file:/run/secrets/<名前> と入力すると、使用のたびにマウントしたシークレットファイルから読み込みます。",
   httpChallengeHint: "ドメインがこのサーバーを指し、インターネットからポート 80 にアクセスできる必要があります。", agreeTos: "Let's Encrypt の利用規約に同意します", autoRenewNote: "有効期限の 30 日前に自動更新されます。発行中もホストは HTTP で応答を続け、完了後に自動的に HTTPS が有効になります。",
   savedIssuing: "保存しました · 証明書を発行中", sslCol: "SSL", sslLetsEncrypt: "Let's Encrypt", sslCustom: "カスタム", sslNone: "なし",
   customHeader: "カスタム…", trustedProxyWarn: "信頼済みプロキシの設定を誤ると、クライアントが IP を偽装してレート制限やアクセス制御を回避できてしまいます。",

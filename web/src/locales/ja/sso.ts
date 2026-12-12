@@ -40,7 +40,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoClientId: "クライアント ID",
   ssoClientSecret: "クライアントシークレット",
   ssoSecretSet: "保存済み · 空欄のままなら変更しません",
-  ssoSecretHint: "データキーで暗号化して保存し、再表示はしません。",
+  ssoSecretHint: "データキーで暗号化して保存し、再表示はしません。値の代わりに file:/run/secrets/<名前> と入力すると、使用のたびにマウントしたシークレットファイルから読み込みます。",
   ssoClearSecret: "保存済みシークレットを削除（パブリッククライアント、PKCE のみ）",
   ssoScopes: "スコープ",
   ssoScopesHint: "既定値は openid email profile。openid は常に含まれます。",

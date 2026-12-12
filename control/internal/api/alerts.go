@@ -10,6 +10,7 @@ import (
 	"corvus/control/internal/alerts"
 	"corvus/control/internal/hints"
 	"corvus/control/internal/seal"
+	"corvus/control/internal/secretfile"
 	"corvus/control/internal/store"
 	"corvus/control/internal/validate"
 )
@@ -119,12 +120,24 @@ func (s *Server) buildChannel(in channelInput, c *store.AlertChannel) error {
 	if c.Kind != "mattermost" {
 		t.Username, t.Channel = "", ""
 	}
-	if err := alerts.CheckTarget(c.Kind, t); err != nil && alerts.ValidKind(c.Kind) {
-		field := "url"
-		if c.Kind == "telegram" {
-			field = "bot_token"
+	// secrets can be file references (secretfile): the reference is stored and checked
+	// here, the destination it leads to is checked like one entered directly
+	unreadable := false
+	for _, f := range []struct{ field, v string }{{"url", t.URL}, {"bot_token", t.BotToken}, {"secret", t.Secret}} {
+		if err := secretfile.Check(f.v); err != nil {
+			add(f.field, "invalid", err.Error())
+			unreadable = true
 		}
-		add(field, "invalid", err.Error())
+	}
+	if !unreadable && alerts.ValidKind(c.Kind) {
+		resolved, _ := alerts.ResolveTarget(t) // the references were just checked
+		if err := alerts.CheckTarget(c.Kind, resolved); err != nil {
+			field := "url"
+			if c.Kind == "telegram" {
+				field = "bot_token"
+			}
+			add(field, "invalid", err.Error())
+		}
 	}
 	if len(errs) > 0 {
 		return errs

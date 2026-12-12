@@ -42,7 +42,7 @@ export const koSso = {
   ssoClientId: "클라이언트 ID",
   ssoClientSecret: "클라이언트 시크릿",
   ssoSecretSet: "저장됨 · 비워 두면 유지",
-  ssoSecretHint: "데이터 키로 암호화해 저장하며 다시 표시하지 않습니다.",
+  ssoSecretHint: "데이터 키로 암호화해 저장하며 다시 표시하지 않습니다. 값 대신 file:/run/secrets/<이름>을 입력하면 쓸 때마다 마운트된 시크릿 파일에서 읽어 옵니다.",
   ssoClearSecret: "저장된 시크릿 삭제(공개 클라이언트, PKCE만 사용)",
   ssoScopes: "스코프",
   ssoScopesHint: "기본값 openid email profile. openid는 항상 포함됩니다.",

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"corvus/control/internal/seal"
+	"corvus/control/internal/secretfile"
 	"corvus/control/internal/store"
 )
 
@@ -143,7 +144,8 @@ func (s *Service) AdoptLegacyCredentials(ctx context.Context) (int, error) {
 }
 
 // dnsCredentials returns the provider and secret a DNS-01 certificate is issued with:
-// its saved credential, or (older certificates not yet moved) its own secret.
+// its saved credential, or (older certificates not yet moved) its own secret. File
+// references are read now, so a replaced file is used from the next order on.
 func (s *Service) dnsCredentials(ctx context.Context, c *store.Certificate) (string, Credentials, error) {
 	if c.DNSCredentialID != nil {
 		saved, err := s.Store.DNSCredentialByID(ctx, *c.DNSCredentialID)
@@ -151,6 +153,10 @@ func (s *Service) dnsCredentials(ctx context.Context, c *store.Certificate) (str
 			return "", Credentials{}, fmt.Errorf("DNS credential: %w", err)
 		}
 		cred, err := OpenCredential(s.Key, saved)
+		if err != nil {
+			return "", Credentials{}, err
+		}
+		cred, err = cred.resolved()
 		return saved.Provider, cred, err
 	}
 	if c.ACME.Credentials == "" {
@@ -160,5 +166,28 @@ func (s *Service) dnsCredentials(ctx context.Context, c *store.Certificate) (str
 	if err != nil {
 		return "", Credentials{}, err
 	}
-	return c.ACME.DNSProvider, cred, nil
+	cred, err = cred.resolved()
+	return c.ACME.DNSProvider, cred, err
+}
+
+// resolved returns c with every file reference replaced by the file's content.
+func (c Credentials) resolved() (Credentials, error) {
+	var err error
+	resolve := func(v string) string {
+		if err == nil {
+			v, err = secretfile.Resolve(v)
+		}
+		return v
+	}
+	r := Credentials{APIToken: resolve(c.APIToken), Email: resolve(c.Email), APIKey: resolve(c.APIKey)}
+	if c.Values != nil {
+		r.Values = make(map[string]string, len(c.Values))
+		for k, v := range c.Values {
+			r.Values[k] = resolve(v)
+		}
+	}
+	if err != nil {
+		return Credentials{}, fmt.Errorf("DNS credential: %w", err)
+	}
+	return r, nil
 }

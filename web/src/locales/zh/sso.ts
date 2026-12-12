@@ -40,7 +40,7 @@ export const ssoStrings: Record<SsoKey, string> = {
   ssoClientId: "客户端 ID",
   ssoClientSecret: "客户端密钥",
   ssoSecretSet: "已保存 · 留空则保持不变",
-  ssoSecretHint: "使用数据密钥加密保存，之后不再显示。",
+  ssoSecretHint: "使用数据密钥加密保存，之后不再显示。也可以输入 file:/run/secrets/<名称> 代替值，每次使用时从挂载的密钥文件读取。",
   ssoClearSecret: "删除已保存的密钥（公共客户端，仅使用 PKCE）",
   ssoScopes: "作用域",
   ssoScopesHint: "默认 openid email profile。始终包含 openid。",
