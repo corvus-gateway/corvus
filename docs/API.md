@@ -662,10 +662,12 @@ attack blocking still apply. Unlike an allow security rule, nothing else is turn
 responses from the next evaluation on (within seconds of saving) and are in place from startup after a
 restart; 4xx already counted stay in the window.
 
-`bad_behaviour_exclude` takes the same entries, with the same checks and host matching, and leaves
-matching responses out of the bad-behaviour count only (in the gateway, by the proxy host that served the
-request and its decoded path); security detections, the scanner count, rate limits and attack blocking
-still apply. Use it for the same kind of client when `bad_behaviour` is on. The list is pushed to the
+`bad_behaviour_exclude` takes entries in the same format, with the same checks, and leaves matching
+responses out of the bad-behaviour count only; security detections, the scanner count, rate limits and
+attack blocking still apply. The gateway matches each entry against the domain the request names
+(`$host`) and its decoded path, not against the proxy host that served it: an entry for one domain of a
+host leaves the host's other domains (and, for a wildcard host, its other subdomains) counted, and a
+`*.suffix` entry covers every subdomain of `suffix`. Use it for the same kind of client when `bad_behaviour` is on. The list is pushed to the
 gateway with the ban list, so a change applies within seconds of saving.
 
 **Lists** (`/api/ip-lists`) are referenced from security rules as `list:<id>`. Fields: `name`,

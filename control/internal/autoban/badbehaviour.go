@@ -177,10 +177,10 @@ type badBehaviourConfig struct {
 }
 
 // gatewayConfig renders set for the gateway. Its Exclude holds Settings.BadBehaviourExclude
-// with each domain replaced by the name the gateway knows the request's proxy host by
-// ($corvus_host, see hostNames): "<name>" for a whole host, "<name>/<path prefix>"
-// otherwise. names maps the domains of the proxy hosts.
-func gatewayConfig(set Settings, names hostNames) badBehaviourConfig {
+// as written: the gateway matches each domain against the host the request names, so an
+// entry covers that domain (or, for "*.suffix", its subdomains) and not the other domains
+// of the proxy host serving it.
+func gatewayConfig(set Settings) badBehaviourConfig {
 	if !set.Enabled || !set.BadBehaviour {
 		return badBehaviourConfig{}
 	}
@@ -196,24 +196,17 @@ func gatewayConfig(set Settings, names hostNames) badBehaviourConfig {
 		Duration:  &set.DurationS,
 		// loopback is never banned (same as Evaluate)
 		Exempt:  EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, set.Exempt...)),
-		Exclude: gatewayExclude(set.BadBehaviourExclude, names),
+		Exclude: gatewayExclude(set.BadBehaviourExclude),
 	}
 }
 
-// gatewayExclude maps the domains of exclusion entries to the names their proxy hosts
-// are logged under, dropping duplicates; nil when there are none.
-func gatewayExclude(entries []string, names hostNames) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, e := range entries {
-		d, p := splitScanExclude(e)
-		e = names.logged(d) + p
-		if !seen[e] {
-			seen[e] = true
-			out = append(out, e)
-		}
+// gatewayExclude is the exclusion list sent to the gateway (already normalised by
+// Validate); nil when there are none.
+func gatewayExclude(entries []string) []string {
+	if len(entries) == 0 {
+		return nil
 	}
-	return out
+	return entries
 }
 
 // EncodeNets renders CIDRs as "<hex network bytes>/<prefix>" for the gateway's IP matcher

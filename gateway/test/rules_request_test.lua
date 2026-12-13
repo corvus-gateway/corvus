@@ -995,7 +995,8 @@ for i = 1, 3 do
 end
 eq(bans:get("2001:0db8:0005:0006"), "bb", "IPv6 clients are counted and banned by their /64")
 
--- #902: hosts and path prefixes left out of the count (bad_behaviour_exclude)
+-- #902: hosts and path prefixes left out of the count (bad_behaviour_exclude), matched
+-- against the host the request names ($host), not the proxy host's first domain
 JSON.BANS = {
   ips = {},
   removed = {},
@@ -1005,7 +1006,16 @@ JSON.BANS = {
     threshold = 3,
     window = 60,
     duration = 900,
-    exclude = { "app.example/api/", "app.example/auth", "Whole.Example", "both.example/x/", "both.example", 7, "" },
+    exclude = {
+      "app.example/api/",
+      "app.example/auth",
+      "Whole.Example",
+      "both.example/x/",
+      "both.example",
+      "*.wild.example/v1/",
+      7,
+      "",
+    },
   },
 }
 request({ method = "PUT", body = "BANS", headers = { x_corvus_status_key = STATUS_KEY } })
@@ -1014,17 +1024,23 @@ T.set_time(now + 3)
 for _ = 1, 5 do
   respond(401, { ip = "192.0.2.210", uri = "/api/states" })
   respond(401, { ip = "192.0.2.210", uri = "/authorize" })
-  respond(404, { ip = "192.0.2.210", uri = "/anything", vars = { corvus_host = "whole.example" } })
-  respond(404, { ip = "192.0.2.210", uri = "/anything", vars = { corvus_host = "WHOLE.example" } })
-  respond(404, { ip = "192.0.2.210", uri = "/y", vars = { corvus_host = "both.example" } })
+  respond(404, { ip = "192.0.2.210", uri = "/anything", host = "whole.example" })
+  respond(404, { ip = "192.0.2.210", uri = "/anything", host = "WHOLE.example" })
+  respond(404, { ip = "192.0.2.210", uri = "/y", host = "both.example" })
+  respond(404, { ip = "192.0.2.210", uri = "/v1/x", host = "a.wild.example" })
+  respond(404, { ip = "192.0.2.210", uri = "/v1/x", host = "b.a.wild.example" })
 end
 eq(bb:get("192.0.2.210|1"), nil, "excluded hosts and path prefixes are not counted, host in any case")
 eq(bans:get("192.0.2.210"), nil, "excluded responses do not ban")
 respond(401, { ip = "192.0.2.210", uri = "/ap" })
 respond(401, { ip = "192.0.2.210", uri = "/other/api/" })
 eq(bb:get("192.0.2.210|1"), 2, "other paths on the host still count")
-respond(404, { ip = "192.0.2.210", uri = "/api/", vars = { corvus_host = "other.example" } })
-eq(bans:get("192.0.2.210"), "bb", "the same path on another host still counts")
+respond(404, { ip = "192.0.2.211", uri = "/v1/x", host = "wild.example" })
+respond(404, { ip = "192.0.2.211", uri = "/v2/", host = "a.wild.example" })
+eq(bb:get("192.0.2.211|1"), 2, "a wildcard covers subdomains only, with its paths")
+-- another domain of the same proxy host ($corvus_host app.example) is not excluded
+respond(404, { ip = "192.0.2.210", uri = "/api/", host = "alias.example" })
+eq(bans:get("192.0.2.210"), "bb", "the same path on another domain of the host still counts")
 
 -- settings switched off
 JSON.BANS = { ips = {}, removed = {}, bb = { enabled = false } }

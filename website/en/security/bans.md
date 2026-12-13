@@ -72,8 +72,15 @@ With **Ban on bad behaviour immediately** on, the same clients can be banned by 
 few error responses: an app that keeps retrying an expired token gets `401` again and again, and its
 phone is then refused on every host behind the gateway, including the one where you would sign in
 again. List those places under **Hosts and paths left out of bad behaviour**. The field appears
-under the bad-behaviour settings and takes the same entries as the scanner exclusions above
-(`app.example.com` for a whole proxy host, `app.example.com/api/` for a path prefix, written decoded).
+under the bad-behaviour settings and takes entries in the same format as the scanner exclusions above
+(`ha.example.com` for a whole domain, `ha.example.com/api/` for a path prefix, written decoded).
+
+Unlike the scanner exclusions, an entry here covers only the domain you write, as the request names
+it, and not the proxy host behind it: if `ha.example.com` and `home.example.com` are domains of the
+same proxy host, or the host serves `*.example.com`, listing `ha.example.com` leaves
+`home.example.com` and every other subdomain counted. List each domain the app uses. A wildcard
+entry such as `*.example.com/api/` covers all subdomains of `example.com` (not `example.com`
+itself); use it only when you mean all of them.
 
 Responses that match are not counted as bad behaviour; every other check still applies to them:
 attack-pattern blocking, security rules, rate limits, detections toward automatic bans and the

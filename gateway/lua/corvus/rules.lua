@@ -1085,8 +1085,10 @@ local BB_V, BB_CFG = nil, nil -- per-worker compiled settings and their version
 local BB_AT = -1 -- when this worker last checked the version (ngx.now())
 
 -- Hosts and path prefixes whose responses are not counted (bad_behaviour_exclude), as
--- pushed: "<host>" or "<host>/<path prefix>", the host as $corvus_host. Compiled to
--- host (lower case) → true (the whole host) or a list of prefixes; nil when there are none.
+-- pushed: "<domain>" or "<domain>/<path prefix>", the domain as the admin wrote it and
+-- matched against the request's host ($host), "*.suffix" against its subdomains (see
+-- bb_excluded). Compiled to domain (lower case) → true (the whole domain) or a list of
+-- prefixes; nil when there are none.
 local function bb_exclude(list)
   if type(list) ~= "table" then return nil end
   local ex
@@ -1109,6 +1111,27 @@ local function bb_exclude(list)
     end
   end
   return ex
+end
+
+-- bb_excluded: whether the entries of ex (bb_exclude) cover a request for host h (lower
+-- case, as $host) and path uri: an entry for h itself or a wildcard "*.suffix" that h is
+-- a subdomain of, at any depth (as nginx matches server names). Only the domain the
+-- request names counts, never the other domains of the proxy host that served it.
+local function bb_excluded(ex, h, uri)
+  local e = ex[h]
+  local i = 0
+  while true do
+    if e == true then return true end
+    if e then
+      for j = 1, #e do
+        local p = e[j]
+        if sub(uri, 1, #p) == p then return true end
+      end
+    end
+    i = find(h, ".", i + 1, true)
+    if not i then return false end
+    e = ex["*" .. sub(h, i)]
+  end
 end
 
 -- Settings pushed by corvus-control; each worker looks for a new version at most once a
@@ -1178,16 +1201,7 @@ function _M.log(host_id, room)
   if sub(uri, 1, 28) == "/.well-known/acme-challenge/" or sub(uri, 1, 10) == "/__corvus/" then return end
   -- hosts and paths left out of the count (only looked up for a counted status code)
   local ex = cfg.exclude
-  if ex then
-    local e = ex[lower(ngx.var.corvus_host or "")]
-    if e == true then return end
-    if e then
-      for i = 1, #e do
-        local p = e[i]
-        if sub(uri, 1, #p) == p then return end
-      end
-    end
-  end
+  if ex and bb_excluded(ex, lower(ngx.var.host or ""), uri) then return end
   local bin = ngx.var.binary_remote_addr
   if not bin or ip_in(cfg.exempt, bin) then return end
   -- counted and banned per client key: an IPv6 host can switch addresses inside its /64

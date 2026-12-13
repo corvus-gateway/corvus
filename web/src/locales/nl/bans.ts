@@ -24,6 +24,8 @@ export const bansStrings: Record<BansKey, string> = {
   banBbThreshold: "Foutantwoorden",
   banBbWindow: "Binnen (seconden)",
   banBbCodes: "Statuscodes",
+  banBbExclude: "Hosts en paden die niet meetellen voor slecht gedrag",
+  banBbExcludeHint: "Antwoorden op deze hosts (of op paden die met het opgegeven voorvoegsel beginnen) tellen niet als slecht gedrag. Gebruik dit waar clients terecht veel foutantwoorden krijgen, zoals een app die een verlopen token steeds opnieuw probeert. Aanvalsblokkering, snelheidslimieten, beveiligingsdetecties en scannerdetectie blijven van kracht. Zelfde formaat als de scanneruitzonderingen: een domein, eventueel gevolgd door een gedecodeerd pad zonder %-escapes (bijv. ha.example.com/api/). Alleen verzoeken aan precies dat domein tellen, niet aan de andere domeinen van dezelfde proxyhost; *.example.com geldt voor de subdomeinen ervan.",
   banExempt: "Uitgezonderde netwerken",
   banExemptHint: "IP-adressen/CIDR's die nooit automatisch worden geblokkeerd (kantoor, monitoring …)",
   banNatWarn: "Waar veel gebruikers één openbaar IP-adres delen (bedrijfs- of provider-NAT), kunnen legitieme gebruikers samen worden geblokkeerd. Stel de drempel niet te laag in.",

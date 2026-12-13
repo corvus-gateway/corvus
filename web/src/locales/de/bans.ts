@@ -25,7 +25,7 @@ export const bansStrings: Record<BansKey, string> = {
   banBbWindow: "Innerhalb (Sekunden)",
   banBbCodes: "Statuscodes",
   banBbExclude: "Vom Fehlverhalten ausgenommene Hosts und Pfade",
-  banBbExcludeHint: "Antworten auf diesen Hosts (oder auf Pfaden, die mit dem angegebenen Präfix beginnen) zählen nicht als Fehlverhalten. Für Clients, die regulär viele Fehlerantworten erhalten, etwa eine App, die es mit abgelaufenem Token immer wieder versucht. Angriffsblockierung, Ratenbegrenzung, Sicherheitserkennung und Scanner-Erkennung bleiben aktiv. Gleiches Format wie bei der Scanner-Erkennung: eine Domain eines Proxy-Hosts, optional mit dekodiertem Pfad ohne %-Escapes (z. B. ha.example.com/api/).",
+  banBbExcludeHint: "Antworten auf diesen Hosts (oder auf Pfaden, die mit dem angegebenen Präfix beginnen) zählen nicht als Fehlverhalten. Für Clients, die regulär viele Fehlerantworten erhalten, etwa eine App, die es mit abgelaufenem Token immer wieder versucht. Angriffsblockierung, Ratenbegrenzung, Sicherheitserkennung und Scanner-Erkennung bleiben aktiv. Gleiches Format wie bei der Scanner-Erkennung: eine Domain, optional mit dekodiertem Pfad ohne %-Escapes (z. B. ha.example.com/api/). Es zählen nur Anfragen an genau diese Domain, nicht an die anderen Domains desselben Proxy-Hosts; *.example.com deckt deren Subdomains ab.",
   banExempt: "Ausgenommene Netze",
   banExemptHint: "IPs/CIDRs, die nie automatisch gesperrt werden (Büro, Monitoring …)",
   banNatWarn: "Wenn sich viele Nutzer eine öffentliche IP teilen (Firmen- oder Provider-NAT), können auch legitime Nutzer mitgesperrt werden. Setzen Sie den Schwellenwert nicht zu niedrig.",

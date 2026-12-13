@@ -25,7 +25,7 @@ export const bansStrings: Record<BansKey, string> = {
   banBbWindow: "Within (seconds)",
   banBbCodes: "Status codes",
   banBbExclude: "Hosts and paths left out of bad behaviour",
-  banBbExcludeHint: "Responses on these hosts (or on paths starting with the given prefix) are not counted as bad behaviour. Use it where clients legitimately get many error responses, like an app that keeps retrying an expired token. Attack blocking, rate limits, security detections and scanner detection still apply. Same format as the scanner exclusions: a proxy host domain (a subdomain covered by a wildcard domain works too), optionally followed by a decoded path without %-escapes (e.g. ha.example.com/api/).",
+  banBbExcludeHint: "Responses on these hosts (or on paths starting with the given prefix) are not counted as bad behaviour. Use it where clients legitimately get many error responses, like an app that keeps retrying an expired token. Attack blocking, rate limits, security detections and scanner detection still apply. Same format as the scanner exclusions: a domain, optionally followed by a decoded path without %-escapes (e.g. ha.example.com/api/). Only requests for that exact domain match, not the other domains of its proxy host; *.example.com matches its subdomains.",
   banExempt: "Exempt networks",
   banExemptHint: "IPs/CIDRs that are never banned automatically (office, monitoring …)",
   banNatWarn: "Where many users share one public IP (corporate or carrier NAT), legitimate users can be banned together. Don't set the threshold too low.",

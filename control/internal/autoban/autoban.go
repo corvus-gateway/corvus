@@ -46,7 +46,9 @@ type Settings struct {
 	BadBehaviourWindowS   int   `json:"bad_behaviour_window_s"`
 	// BadBehaviourExclude: hosts or path prefixes on a host (same format as ScanExclude)
 	// whose responses are not counted as bad behaviour, e.g. an app that keeps retrying
-	// an expired token. Every other check still applies to them.
+	// an expired token. Every other check still applies to them. Unlike ScanExclude, the
+	// gateway matches the domain the request names ("*.suffix": its subdomains), not the
+	// proxy host serving it, so other domains of the same host are still counted.
 	BadBehaviourExclude []string `json:"bad_behaviour_exclude"`
 }
 
@@ -369,16 +371,7 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 	if err != nil {
 		return false, err
 	}
-	set := Load(ctx, s.Store)
-	var names hostNames
-	if set.Enabled && set.BadBehaviour && len(set.BadBehaviourExclude) > 0 {
-		hosts, err := s.Store.ListProxyHosts(ctx)
-		if err != nil {
-			return false, err
-		}
-		names = loggedNames(hosts)
-	}
-	p := banPayload{IPs: map[string]int64{}, BB: gatewayConfig(set, names)}
+	p := banPayload{IPs: map[string]int64{}, BB: gatewayConfig(Load(ctx, s.Store))}
 	for _, b := range list {
 		var exp int64
 		if b.ExpiresAt != nil {

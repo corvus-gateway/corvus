@@ -17,7 +17,7 @@ import (
 // toward the scanner check (IncludeScans) or the "possible scanner" alert; everything
 // else (security detections, bad behaviour, rate limits, attack blocking) still applies
 // to them (bad behaviour has its own list, Settings.BadBehaviourExclude, in the same
-// format). The domain may be any domain of a proxy host, or a subdomain covered by a
+// format but matched by the domain the request names). The domain may be any domain of a proxy host, or a subdomain covered by a
 // host's wildcard domain ("api.example.org" on a host with "*.example.org"); requests
 // are matched by the proxy host that served them.
 
