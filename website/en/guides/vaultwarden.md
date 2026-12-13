@@ -20,11 +20,11 @@ Create a proxy host for your Vaultwarden domain:
 |---|---|
 | Scheme | `http` |
 | Host / IP | the Vaultwarden container name, for example `vaultwarden` (or its LAN IP if it runs on another machine) |
-| Port | `8022` (Vaultwarden's default; use the port it listens on inside its container) |
+| Port | `80` (the Vaultwarden container listens on 80; a non-Docker install listens on 8000 — use the port it listens on inside its container) |
 
 For the container setup, Corvus must share a Docker network with Vaultwarden: add
 that network to the `corvus` service, as in
-[Connect Corvus to your other containers](../getting-started/first-host.md).
+[Connect Corvus to your other containers](../getting-started/first-host.md#before-you-start).
 Use the container name and the port Vaultwarden listens on **inside** the
 container, not a published one.
 
@@ -43,18 +43,18 @@ DOMAIN=https://vault.example.com
 Vaultwarden uses it for invites and links. Corvus sets `X-Real-IP` to the verified
 visitor address, which is also Vaultwarden's default `IP_HEADER`, so Vaultwarden
 logs the real visitor rather than the Corvus container. See
-[What your service receives](../proxy/proxy-hosts.md).
+[What your service receives](../proxy/proxy-hosts.md#what-your-service-receives).
 If you changed `IP_HEADER` in Vaultwarden, set it back to `X-Real-IP`.
 
 **WebSocket support** is on for new hosts, so live sync (`/notifications/hub`)
 needs no extra location. With no upstream timeout set, idle connections stay open
 for 1 hour. Hosts imported from Nginx Proxy Manager keep NPM's setting, so check
-it on those. See [Forward target](../proxy/proxy-hosts.md).
+it on those. See [Forward target](../proxy/proxy-hosts.md#forward-target).
 
 ## 3. Keep /admin private with a security rule
 
 Vaultwarden's wiki recommends blocking `/admin` at the proxy. In Corvus, add a
-security rule on this host (under **Security → Rules**):
+security rule on this host (under **Security → Security rules**):
 
 | Field | Value |
 |---|---|
@@ -67,8 +67,8 @@ All conditions in one group must match (**and**), so the rule blocks `/admin`
 only from outside your trusted ranges. Put the **Block** rule **above** any
 **Allow** rule: rules are checked top to bottom and the first matching Block or
 Allow stops evaluation, so an earlier Allow would let the request through and
-skip later rules. See [Security rules](../security/rules.md) and
-the [Only my home network or VPN recipe](../security/rules.md).
+skip later rules. See [Security rules](../security/rules.md#common-recipes) and
+the [Only my home network or VPN recipe](../security/rules.md#common-recipes). That recipe notes a Docker-gateway trap: if the range you allow includes Docker's userland proxy address, everyone can reach `/admin`. Check the [PROXY protocol warning](../proxy/proxy-hosts.md#behind-a-tcp-tunnel-or-load-balancer-proxy-protocol) before allowing a range.
 
 Start with **Log** instead of **Block** if you want to verify who would be
 blocked first; Log records the match and continues. Check the
@@ -78,7 +78,7 @@ proxy can make it different from the LAN address you expect.
 
 ## 4. Slow down password guessing
 
-Attach a rate limit policy to the host under **Security → Rate limits**. Start a
+Create a rate limit policy under **Traffic → Rate limits**, then attach it to this host on the proxy host form under **Protection → Rate limit policy**. Start a
 new policy in **Observe mode**: nothing is blocked, but would-be blocks show in
 the Traffic monitor. Watch it for a few days, then turn enforcement on. See
 [Rate limits and bans](../security/bans.md).
@@ -88,8 +88,11 @@ Corvus **Login page** in front of the whole host. The browser extension, desktop
 app and mobile apps cannot solve a browser challenge or sign in to a login page,
 so they would be locked out. See
 [Challenge & under attack](../security/challenge.md) and
-[Login page](../security/login-page.md). To keep the host
+[Login page](../security/login-page.md#paths-without-sign-in). To keep the host
 to your own people, use the IP-based rule from section 3 instead.
+
+Vaultwarden attachments and Sends can exceed Corvus's default 100 MB upload
+limit. Set the host's **Maximum upload size** to about 525 MB if you use them.
 
 ## 5. Check that it worked
 
@@ -98,6 +101,6 @@ to your own people, use the IP-based rule from section 3 instead.
 - Sign in with the browser extension and the mobile app: they must not be asked
   to solve a challenge or sign in to a Corvus login page.
 - From outside your trusted ranges, open `/admin`: it should be blocked. From
-  inside, it should open.
+  inside, it should open; try again from mobile data to confirm the outside case.
 - In Vaultwarden's logs, your sign-in should show your real public IP, not the
   Corvus container's address.
