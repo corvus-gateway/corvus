@@ -20,7 +20,7 @@ Create a proxy host for your Vaultwarden domain:
 |---|---|
 | Scheme | `http` |
 | Host / IP | the Vaultwarden container name, for example `vaultwarden` (or its LAN IP if it runs on another machine) |
-| Port | `80` (the Vaultwarden container listens on 80; a non-Docker install listens on 8000 — use the port it listens on inside its container) |
+| Port | `80` for the official container (the port inside the container, not a published one); `8000` for an install without Docker |
 
 For the container setup, Corvus must share a Docker network with Vaultwarden: add
 that network to the `corvus` service, as in
@@ -53,8 +53,10 @@ it on those. See [Forward target](../proxy/proxy-hosts.md#forward-target).
 
 ## 3. Keep /admin private with a security rule
 
-Vaultwarden's wiki recommends blocking `/admin` at the proxy. In Corvus, add a
-security rule on this host (under **Security → Security rules**):
+The admin page exists only when `ADMIN_TOKEN` is set in Vaultwarden; if you don't
+need it, leave `ADMIN_TOKEN` unset. If you do use it, Vaultwarden's proxy examples
+show how to limit `/admin` at the proxy. In Corvus, add a security rule on this host
+(under **Security → Security rules**):
 
 | Field | Value |
 |---|---|
@@ -67,8 +69,14 @@ All conditions in one group must match (**and**), so the rule blocks `/admin`
 only from outside your trusted ranges. Put the **Block** rule **above** any
 **Allow** rule: rules are checked top to bottom and the first matching Block or
 Allow stops evaluation, so an earlier Allow would let the request through and
-skip later rules. See [Security rules](../security/rules.md#common-recipes) and
-the [Only my home network or VPN recipe](../security/rules.md#common-recipes). That recipe notes a Docker-gateway trap: if the range you allow includes Docker's userland proxy address, everyone can reach `/admin`. Check the [PROXY protocol warning](../proxy/proxy-hosts.md#behind-a-tcp-tunnel-or-load-balancer-proxy-protocol) before allowing a range.
+skip later rules. See the "Only my home network or VPN" recipe in
+[Security rules](../security/rules.md#common-recipes).
+
+Watch out for the Docker bridge gateway (for example `172.17.0.1` or `172.18.0.1`):
+if the range you allow includes it, everyone whose traffic arrives through Docker's
+userland proxy can reach `/admin`. Read the
+[Docker gateway warning](../proxy/proxy-hosts.md#behind-a-tcp-tunnel-or-load-balancer-proxy-protocol)
+before allowing a range.
 
 Start with **Log** instead of **Block** if you want to verify who would be
 blocked first; Log records the match and continues. Check the

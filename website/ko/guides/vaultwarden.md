@@ -19,10 +19,10 @@ Vaultwarden 도메인용 프록시 호스트를 만듭니다.
 |---|---|
 | 스킴 | `http` |
 | 호스트 / IP | Vaultwarden 컨테이너 이름(예: `vaultwarden`), 다른 머신에서 실행 중이면 LAN IP |
-| 포트 | `80` (Vaultwarden 컨테이너는 80에서 수신; Docker 없이 설치하면 8000 — 컨테이너 내부에서 듣는 포트) |
+| 포트 | 공식 컨테이너는 `80`(공개 포트가 아닌 컨테이너 내부 포트), Docker 없이 설치했다면 `8000` |
 
 컨테이너를 쓰는 경우 Corvus와 Vaultwarden이 같은 Docker 네트워크를 공유해야 합니다.
-[다른 컨테이너에 Corvus 연결하기](../getting-started/first-host.md)처럼
+[Corvus를 다른 컨테이너와 연결하기](../getting-started/first-host.md#before-you-start)처럼
 `corvus` 서비스에 그 네트워크를 추가하세요. 컨테이너 이름과 컨테이너 **내부** 포트를
 쓰고, 공개(published) 포트는 쓰지 마세요.
 
@@ -40,18 +40,20 @@ DOMAIN=https://vault.example.com
 Vaultwarden은 이를 초대와 링크에 사용합니다. Corvus는 `X-Real-IP`를 확인된 방문자
 주소로 설정하는데, 이것은 Vaultwarden의 기본 `IP_HEADER`와 같으므로 Vaultwarden은
 Corvus 컨테이너가 아닌 실제 방문자를 기록합니다.
-[서비스가 받는 값](../proxy/proxy-hosts.md)을 참고하세요.
+[서비스가 받는 헤더](../proxy/proxy-hosts.md#what-your-service-receives)을 참고하세요.
 Vaultwarden에서 `IP_HEADER`를 바꿨다면 `X-Real-IP`로 되돌리세요.
 
 **WebSocket 지원**은 새 호스트에 켜져 있으므로 실시간 동기화(`/notifications/hub`)에
-추가 location이 필요 없습니다. 상류 시간 초과를 설정하지 않으면 유휴 연결은 1시간 동안
+추가 사용자 지정 위치가 필요 없습니다. **업스트림 타임아웃**을 설정하지 않으면 유휴 연결은 1시간 동안
 유지됩니다. Nginx Proxy Manager에서 가져온 호스트는 NPM 설정을 유지하므로 확인하세요.
-[전달 대상](../proxy/proxy-hosts.md)을 참고하세요.
+[전달 대상](../proxy/proxy-hosts.md#forward-target)을 참고하세요.
 
 ## 3. 보안 규칙으로 /admin 비공개 유지
 
-Vaultwarden 위키는 `/admin`을 프록시에서 차단할 것을 권장합니다. Corvus에서는 이
-호스트에 (**보안 → 보안 규칙**에서) 보안 규칙을 추가하세요.
+관리 페이지는 Vaultwarden에 `ADMIN_TOKEN`을 설정했을 때만 열립니다. 필요 없다면
+`ADMIN_TOKEN`을 설정하지 마세요. 쓴다면 Vaultwarden의 프록시 예시처럼 `/admin`을
+프록시에서 제한하는 편이 좋습니다. Corvus에서는 이 호스트에 (**보안 → 보안 규칙**에서)
+보안 규칙을 추가하세요.
 
 | 항목 | 값 |
 |---|---|
@@ -64,8 +66,14 @@ Vaultwarden 위키는 `/admin`을 프록시에서 차단할 것을 권장합니�
 밖에서만 `/admin`을 차단합니다. **차단** 규칙은 **허용** 규칙 **위**에 두세요.
 규칙은 위에서 아래로 검사하고 처음 일치하는 차단 또는 허용에서 평가가 멈추므로,
 앞에 허용 규칙이 있으면 요청을 통과시키고 뒤 규칙을 건너뜁니다.
-[보안 규칙](../security/rules.md)과
-[집 네트워크나 VPN에서만 허용](../security/rules.md)을 참고하세요. 이 레시피는 Docker 게이트웨이 함정을 알립니다. 허용한 대역에 Docker userland 프록시 주소가 포함되면 누구나 `/admin`에 접근할 수 있습니다. 대역을 허용하기 전에 [PROXY protocol 경고](../proxy/proxy-hosts.md)를 확인하세요.
+[보안 규칙](../security/rules.md#common-recipes)의 "집 네트워크나 VPN에서만 허용" 예를
+참고하세요.
+
+Docker 브리지 게이트웨이(예: `172.17.0.1`, `172.18.0.1`)를 조심하세요. 허용한 대역에
+이 주소가 들어가면 Docker userland 프록시를 거쳐 들어오는 누구나 `/admin`에 접근할 수
+있습니다. 대역을 허용하기 전에
+[Docker 게이트웨이 경고](../proxy/proxy-hosts.md#behind-a-tcp-tunnel-or-load-balancer-proxy-protocol)를
+확인하세요.
 
 먼저 차단 대상을 확인하고 싶다면 **차단** 대신 **로그**로 시작하세요. 로그는
 일치를 기록한 뒤 계속 진행합니다. [트래픽 관제](../operations/traffic.md)에서
@@ -74,7 +82,7 @@ Corvus가 실제로 보는 주소를 확인하세요. NAT 루프백, IPv6 또는
 
 ## 4. 비밀번호 추측 속도 늦추기
 
-**트래픽 관제 → Rate Limit 정책**에서 정책을 만든 뒤 프록시 호스트 양식의 **보호 → Rate Limit 정책**에서 이 호스트에 연결하세요. 새 정책은
+**트래픽 → Rate Limit 정책**에서 정책을 만든 뒤 프록시 호스트 양식의 **보호 → Rate Limit 정책**에서 이 호스트에 연결하세요. 새 정책은
 **관찰 모드**로 시작하세요. 아무것도 차단하지 않고 차단 대상만 트래픽 관제에
 기록됩니다. 며칠 지켜본 뒤 적용을 켜세요. [속도 제한과 차단](../security/bans.md)을
 참고하세요.
