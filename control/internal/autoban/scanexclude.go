@@ -16,7 +16,8 @@ import (
 // ("app.example.com/api/auth/"). 4xx responses of matching requests are not counted
 // toward the scanner check (IncludeScans) or the "possible scanner" alert; everything
 // else (security detections, bad behaviour, rate limits, attack blocking) still applies
-// to them. The domain may be any domain of a proxy host, or a subdomain covered by a
+// to them (bad behaviour has its own list, Settings.BadBehaviourExclude, in the same
+// format). The domain may be any domain of a proxy host, or a subdomain covered by a
 // host's wildcard domain ("api.example.org" on a host with "*.example.org"); requests
 // are matched by the proxy host that served them.
 
@@ -36,6 +37,12 @@ func splitScanExclude(e string) (domain, prefix string) {
 // normalizeScanExclude trims, lower-cases the domain, drops empty and duplicate entries
 // and checks them. A prefix of "/" is the whole host.
 func normalizeScanExclude(in []string) ([]string, error) {
+	return normalizeExclude(in, "scanner exclusion")
+}
+
+// normalizeExclude normalises a list of "host" / "host/path-prefix" entries (scanner and
+// bad-behaviour exclusions); what names an entry in errors.
+func normalizeExclude(in []string, what string) ([]string, error) {
 	out := []string{}
 	seen := map[string]bool{}
 	for _, raw := range in {
@@ -47,21 +54,21 @@ func normalizeScanExclude(in []string) ([]string, error) {
 		d, p := splitScanExclude(e)
 		d = strings.ToLower(d)
 		if !validate.Domain(d) {
-			return nil, fmt.Errorf("scanner exclusion %q: %q is not a domain name", raw, d)
+			return nil, fmt.Errorf("%s %q: %q is not a domain name", what, raw, d)
 		}
 		if p == "/" {
 			p = ""
 		}
 		if len(p) > maxScanExcludePath {
-			return nil, fmt.Errorf("scanner exclusion %q: path is longer than %d characters", raw, maxScanExcludePath)
+			return nil, fmt.Errorf("%s %q: path is longer than %d characters", what, raw, maxScanExcludePath)
 		}
 		for _, r := range p {
 			if r <= ' ' || r == 0x7f || r == '?' || r == '#' {
-				return nil, fmt.Errorf("scanner exclusion %q: path must be a path prefix without spaces, query or fragment", raw)
+				return nil, fmt.Errorf("%s %q: path must be a path prefix without spaces, query or fragment", what, raw)
 			}
 			if r == '%' {
 				// logged paths are decoded, so a percent-encoded prefix could never match
-				return nil, fmt.Errorf("scanner exclusion %q: write the path decoded, without %%-escapes", raw)
+				return nil, fmt.Errorf("%s %q: write the path decoded, without %%-escapes", what, raw)
 			}
 		}
 		e = d + p
@@ -72,7 +79,7 @@ func normalizeScanExclude(in []string) ([]string, error) {
 		out = append(out, e)
 	}
 	if len(out) > MaxScanExclude {
-		return nil, fmt.Errorf("at most %d scanner exclusions", MaxScanExclude)
+		return nil, fmt.Errorf("at most %d %ss", MaxScanExclude, what)
 	}
 	return out, nil
 }

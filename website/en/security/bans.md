@@ -23,6 +23,7 @@ ban and unban by hand. Bans apply to all proxy and redirection hosts, not to the
 | **Also ban suspected scanners** | Off | Also ban IPs that get many 4xx responses in a short time (path scanning) |
 | **Hosts and paths left out of scanner detection** | – | 4xx responses on these hosts or path prefixes don't count toward the scanner check (see [below](#leave-hosts-or-paths-out-of-scanner-detection)) |
 | **Ban on bad behaviour immediately** | Off | The gateway counts error responses (e.g. 404) per IP **and site** and bans as soon as the threshold is reached, without waiting for the next check |
+| **Hosts and paths left out of bad behaviour** | – | Responses on these hosts or path prefixes don't count as bad behaviour (shown with **Ban on bad behaviour immediately** on, see [below](#leave-hosts-or-paths-out-of-bad-behaviour)) |
 | **Exempt networks** | – | IPs/CIDRs that are never banned automatically: office, monitoring, your own servers |
 
 An automatic ban covers an IPv4 address, or for IPv6 the client's whole `/64` network (shown as
@@ -54,15 +55,30 @@ without the query string, so `/api/auth` would also cover `/api/authors`; end it
 a path segment. Write the path decoded (`/café/`, not `/caf%C3%A9/`): request paths are compared
 after decoding, so entries with `%` are refused.
 
-Only the scanner count skips these responses (also for the
+This list only takes these responses out of the scanner count (also for the
 [suspected scanner alert](../operations/alerts.md)). Attack-pattern blocking, security rules, rate
 limits, detections toward automatic bans and **Ban on bad behaviour immediately** still apply to
 them. That is the difference from an **Allow** [security rule](rules.md), which turns those off for
 the requests it matches: don't use an Allow rule just to stop scanner bans. If the same clients are
-banned by bad behaviour, raise its threshold or take `401` out of its status codes.
+banned by bad behaviour, list them under **Hosts and paths left out of bad behaviour** as well (see
+below).
 
 A change applies to responses from a few seconds after saving; 4xx responses already counted stay in
 the window until it passes. To let a client that was already banned back in, **Unban** it.
+
+#### Leave hosts or paths out of bad behaviour { #leave-hosts-or-paths-out-of-bad-behaviour }
+
+With **Ban on bad behaviour immediately** on, the same clients can be banned by the gateway after a
+few error responses: an app that keeps retrying an expired token gets `401` again and again, and its
+phone is then refused on every host behind the gateway, including the one where you would sign in
+again. List those places under **Hosts and paths left out of bad behaviour**. The field appears
+under the bad-behaviour settings and takes the same entries as the scanner exclusions above
+(`app.example.com` for a whole proxy host, `app.example.com/api/` for a path prefix, written decoded).
+
+Responses that match are not counted as bad behaviour; every other check still applies to them:
+attack-pattern blocking, security rules, rate limits, detections toward automatic bans and the
+scanner count. Other paths on the same host still count. A change reaches the gateway a few seconds
+after saving; responses already counted stay in its window until it passes.
 
 ### Manual bans
 

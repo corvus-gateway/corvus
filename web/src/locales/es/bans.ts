@@ -24,6 +24,8 @@ export const bansStrings: Record<BansKey, string> = {
   banBbThreshold: "Respuestas de error",
   banBbWindow: "En (segundos)",
   banBbCodes: "Códigos de estado",
+  banBbExclude: "Hosts y rutas excluidos del mal comportamiento",
+  banBbExcludeHint: "Las respuestas en estos hosts (o en rutas que empiezan por el prefijo indicado) no cuentan como mal comportamiento. Úselo donde los clientes reciben muchas respuestas de error de forma legítima, como una app que reintenta una y otra vez con un token caducado. El bloqueo de ataques, los límites de tasa, las detecciones de seguridad y la detección de escáneres siguen aplicándose. Mismo formato que las exclusiones de escáneres: un dominio de un host proxy y, opcionalmente, una ruta decodificada sin escapes % (p. ej., ha.example.com/api/).",
   banExempt: "Redes exentas",
   banExemptHint: "IP/CIDR que nunca se bloquean automáticamente (oficina, monitorización…)",
   banNatWarn: "Si muchos usuarios comparten una IP pública (NAT corporativo o del operador), pueden bloquearse también usuarios legítimos. No fije un umbral demasiado bajo.",

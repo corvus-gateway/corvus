@@ -24,6 +24,8 @@ export const bansStrings: Record<BansKey, string> = {
   banBbThreshold: "Réponses d'erreur",
   banBbWindow: "En (secondes)",
   banBbCodes: "Codes de statut",
+  banBbExclude: "Hôtes et chemins exclus du mauvais comportement",
+  banBbExcludeHint: "Les réponses sur ces hôtes (ou sur les chemins commençant par le préfixe indiqué) ne comptent pas comme mauvais comportement. Pour les clients qui reçoivent légitimement beaucoup de réponses d’erreur, comme une application qui réessaie sans cesse avec un jeton expiré. Le blocage des attaques, les limites de débit, les détections de sécurité et la détection de scanners restent actifs. Même format que les exclusions de scanners : un domaine d’un hôte proxy, éventuellement suivi d’un chemin décodé sans échappements % (ex. ha.example.com/api/).",
   banExempt: "Réseaux exemptés",
   banExemptHint: "IP/CIDR jamais bannis automatiquement (bureau, supervision…)",
   banNatWarn: "Lorsque de nombreux utilisateurs partagent une même IP publique (NAT d'entreprise ou d'opérateur), des utilisateurs légitimes peuvent être bannis en même temps. Ne fixez pas un seuil trop bas.",

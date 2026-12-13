@@ -19,7 +19,7 @@ import { sortBans, type BanSort } from "../lib/banSort";
 
 interface IPBan { id: number; ip: string; reason: string; source: "auto" | "manual"; offenses: number; created_at: string; expires_at: string | null }
 interface AutoBan { enabled: boolean; threshold: number; window_s: number; duration_s: number; max_duration_s: number; permanent_after: number; include_scans: boolean; scan_threshold: number; scan_exclude?: string[]; exempt: string[];
-  bad_behaviour: boolean; bad_behaviour_codes: number[]; bad_behaviour_threshold: number; bad_behaviour_window_s: number; }
+  bad_behaviour: boolean; bad_behaviour_codes: number[]; bad_behaviour_threshold: number; bad_behaviour_window_s: number; bad_behaviour_exclude?: string[]; }
 
 const DURATIONS: { v: number; k: "dur15m" | "dur1h" | "dur24h" | "dur7d" | "durForever" }[] = [
   { v: 900, k: "dur15m" }, { v: 3600, k: "dur1h" }, { v: 86400, k: "dur24h" }, { v: 7 * 86400, k: "dur7d" }, { v: 0, k: "durForever" },
@@ -119,6 +119,12 @@ export default function Bans() {
                               onChange={(v) => setS({ ...s, bad_behaviour_codes: [...new Set(v.map((x) => Number(x.trim())))].filter((n) => n >= 400 && n <= 599) })} placeholder="404, 403" disabled={!can} />
                           </Field>
                         </div>
+                      )}
+                      {s.bad_behaviour && (
+                        <Field label={t("banBbExclude")} hint={t("banBbExcludeHint")}>
+                          <TagInput label={t("banBbExclude")} value={s.bad_behaviour_exclude ?? []} validate={isScanExclude}
+                            onChange={(v) => setS({ ...s, bad_behaviour_exclude: [...new Set(v.map((x) => normalizeScanExclude(x) ?? x.trim()))] })} placeholder="ha.example.com/api/" disabled={!can} />
+                        </Field>
                       )}
                       <Field label={t("banExempt")} hint={t("banExemptHint")} error={fieldErr(saveSettings.error, "autoban")}>
                         <TagInput label={t("banExempt")} value={s.exempt} onChange={(v) => setS({ ...s, exempt: v })} placeholder="203.0.113.0/24, 10.0.0.0/8" disabled={!can} />

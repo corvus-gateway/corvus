@@ -24,6 +24,8 @@ export const bansStrings: Record<BansKey, string> = {
   banBbThreshold: "错误响应数",
   banBbWindow: "时间窗口（秒）",
   banBbCodes: "状态码",
+  banBbExclude: "不计入不良行为的主机和路径",
+  banBbExcludeHint: "这些主机（或以指定前缀开头的路径）上的响应不计为不良行为。适用于正常情况下会收到大量错误响应的客户端，例如一直用过期令牌重试的应用。攻击拦截、速率限制、安全检测和扫描器检测仍然生效。格式与扫描器排除相同：填写代理主机的域名，可选加上未经 % 转义的解码路径（例如 ha.example.com/api/）。",
   banExempt: "豁免网络",
   banExemptHint: "永不自动封禁的 IP/CIDR（办公室、监控服务器等）",
   banNatWarn: "在多个用户共用一个公网 IP 的环境（企业或运营商 NAT）中，正常用户可能被一并封禁。请勿将阈值设得过低。",

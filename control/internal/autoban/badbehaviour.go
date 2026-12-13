@@ -170,12 +170,17 @@ type badBehaviourConfig struct {
 	Codes     []int    `json:"codes,omitempty"`
 	Duration  *int     `json:"duration,omitempty"`
 	Enabled   bool     `json:"enabled"`
+	Exclude   []string `json:"exclude,omitempty"`
 	Exempt    []string `json:"exempt,omitempty"`
 	Threshold *int     `json:"threshold,omitempty"`
 	Window    *int     `json:"window,omitempty"`
 }
 
-func gatewayConfig(set Settings) badBehaviourConfig {
+// gatewayConfig renders set for the gateway. Its Exclude holds Settings.BadBehaviourExclude
+// with each domain replaced by the name the gateway knows the request's proxy host by
+// ($corvus_host, see hostNames): "<name>" for a whole host, "<name>/<path prefix>"
+// otherwise. names maps the domains of the proxy hosts.
+func gatewayConfig(set Settings, names hostNames) badBehaviourConfig {
 	if !set.Enabled || !set.BadBehaviour {
 		return badBehaviourConfig{}
 	}
@@ -190,8 +195,25 @@ func gatewayConfig(set Settings) badBehaviourConfig {
 		Window:    &set.BadBehaviourWindowS,
 		Duration:  &set.DurationS,
 		// loopback is never banned (same as Evaluate)
-		Exempt: EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, set.Exempt...)),
+		Exempt:  EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, set.Exempt...)),
+		Exclude: gatewayExclude(set.BadBehaviourExclude, names),
 	}
+}
+
+// gatewayExclude maps the domains of exclusion entries to the names their proxy hosts
+// are logged under, dropping duplicates; nil when there are none.
+func gatewayExclude(entries []string, names hostNames) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, e := range entries {
+		d, p := splitScanExclude(e)
+		e = names.logged(d) + p
+		if !seen[e] {
+			seen[e] = true
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // EncodeNets renders CIDRs as "<hex network bytes>/<prefix>" for the gateway's IP matcher

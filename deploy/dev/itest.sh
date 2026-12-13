@@ -320,9 +320,13 @@ chk "$(code "$G/after-unban")" 200 "automatic ban lifted"
 echo "[bad behaviour]"
 # the demo origin answers 200 everywhere: a rule answering 404 stands in for missing paths
 BBR=$(rule "$(cond itest-bb-404 block ',"status_code":404' '{"field":"http.path","operator":"starts_with","value":["/itest-bb-missing"]}')")
-chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/autoban -d '{"enabled":true,"threshold":20,"window_s":600,"duration_s":120,"include_scans":false,"scan_threshold":200,"exempt":[],"bad_behaviour":true,"bad_behaviour_codes":[404],"bad_behaviour_threshold":5,"bad_behaviour_window_s":60}')" 200 "bad behaviour: five 404s in 60 s"
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/autoban -d '{"enabled":true,"threshold":20,"window_s":600,"duration_s":120,"include_scans":false,"scan_threshold":200,"exempt":[],"bad_behaviour":true,"bad_behaviour_codes":[404],"bad_behaviour_threshold":5,"bad_behaviour_window_s":60,"bad_behaviour_exclude":["'"$H"'/itest-bb-missing/excluded/"]}')" 200 "bad behaviour: five 404s in 60 s"
 sleep 3
 chk "$(code "$G/bb-before")" 200 "client allowed before misbehaving"
+# #902: responses on an excluded path prefix are not counted
+codes=$(for i in 1 2 3 4 5 6 7; do code "$G/itest-bb-missing/excluded/$i"; echo; done | tr '\n' ' ')
+chk "$codes" "404 404 404 404 404 404 404 " "404s on an excluded path are not counted as bad behaviour"
+chk "$(code "$G/bb-excluded-after")" 200 "client still allowed after 404s on the excluded path"
 codes=$(for i in 1 2 3 4 5 6; do code "$G/itest-bb-missing/$i"; echo; done | tr '\n' ' ')
 chk "$codes" "404 404 404 404 404 403 " "request after five 404s refused immediately"
 chk "$(code "$G/bb-after")" 403 "banned by the gateway without waiting for corvus-control"
