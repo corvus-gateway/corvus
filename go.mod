@@ -34,6 +34,7 @@ require (
 	github.com/nrdcg/desec v0.11.1 // indirect
 	github.com/peterhellberg/link v1.2.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/transip/gotransip/v6 v6.26.2 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/net v0.64.0 // indirect

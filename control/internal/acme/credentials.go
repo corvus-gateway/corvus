@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"corvus/control/internal/seal"
 	"corvus/control/internal/secretfile"
@@ -156,7 +157,7 @@ func (s *Service) dnsCredentials(ctx context.Context, c *store.Certificate) (str
 		if err != nil {
 			return "", Credentials{}, err
 		}
-		cred, err = cred.resolved()
+		cred, err = cred.resolved(keyFilesOf(saved.Provider))
 		return saved.Provider, cred, err
 	}
 	if c.ACME.Credentials == "" {
@@ -166,12 +167,13 @@ func (s *Service) dnsCredentials(ctx context.Context, c *store.Certificate) (str
 	if err != nil {
 		return "", Credentials{}, err
 	}
-	cred, err = cred.resolved()
+	cred, err = cred.resolved(keyFilesOf(c.ACME.DNSProvider))
 	return c.ACME.DNSProvider, cred, err
 }
 
-// resolved returns c with every file reference replaced by the file's content.
-func (c Credentials) resolved() (Credentials, error) {
+// resolved returns c with every file reference replaced by the file's content, except
+// those of the keys in keep: key files are passed to lego by path (see dnsProvider).
+func (c Credentials) resolved(keep []string) (Credentials, error) {
 	var err error
 	resolve := func(v string) string {
 		if err == nil {
@@ -183,6 +185,10 @@ func (c Credentials) resolved() (Credentials, error) {
 	if c.Values != nil {
 		r.Values = make(map[string]string, len(c.Values))
 		for k, v := range c.Values {
+			if slices.Contains(keep, k) {
+				r.Values[k] = v
+				continue
+			}
 			r.Values[k] = resolve(v)
 		}
 	}

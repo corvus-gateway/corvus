@@ -39,6 +39,11 @@ func failsWith(t *testing.T, v, want string) {
 	if Check(v) == nil {
 		t.Fatalf("%s: Check accepts what Resolve refuses", v)
 	}
+	if IsRef(v) {
+		if p, _, err := ResolveFile(v); err == nil {
+			t.Fatalf("%s: ResolveFile accepts what Resolve refuses (%s)", v, p)
+		}
+	}
 }
 
 func TestPlainValue(t *testing.T) {
@@ -184,5 +189,25 @@ func TestOwnSecretRefused(t *testing.T) {
 	write(t, other, "https://hooks.example/x")
 	if v, err := Resolve(Prefix + other); err != nil || v != "https://hooks.example/x" {
 		t.Fatalf("other secret: %q %v", v, err)
+	}
+}
+
+// ResolveFile returns the real path behind a reference (a link inside the directory
+// is followed) and the content, and refuses plain values.
+func TestResolveFile(t *testing.T) {
+	dir := secretsDir(t)
+	write(t, filepath.Join(dir, "key"), "KEY\n")
+	if err := os.Symlink(filepath.Join(dir, "key"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	real, _ := filepath.EvalSymlinks(filepath.Join(dir, "key"))
+	for _, name := range []string{"key", "link"} {
+		p, content, err := ResolveFile("file:" + filepath.Join(dir, name))
+		if err != nil || p != real || content != "KEY" {
+			t.Fatalf("%s: got %q %q %v", name, p, content, err)
+		}
+	}
+	if _, _, err := ResolveFile("KEY"); err == nil {
+		t.Fatal("a plain value is not a file reference")
 	}
 }

@@ -58,6 +58,17 @@ func Resolve(v string) (string, error) {
 	if !IsRef(v) {
 		return v, nil
 	}
+	_, content, err := read(strings.TrimSpace(strings.TrimPrefix(v, Prefix)))
+	return content, err
+}
+
+// ResolveFile checks the file reference v as Resolve does and returns the real path of
+// the file (symbolic links followed, inside the secrets directory) and its content, for
+// a library that takes a key file path rather than the key.
+func ResolveFile(v string) (path, content string, err error) {
+	if !IsRef(v) {
+		return "", "", errors.New("not a file reference")
+	}
 	return read(strings.TrimSpace(strings.TrimPrefix(v, Prefix)))
 }
 
@@ -68,52 +79,52 @@ func Check(v string) error {
 	return err
 }
 
-func read(path string) (string, error) {
+func read(path string) (target, content string, err error) {
 	dir := Dir()
 	if !filepath.IsAbs(path) {
-		return "", fmt.Errorf("a secret file must be given with its full path, such as %s%s", Prefix, filepath.Join(dir, "name"))
+		return "", "", fmt.Errorf("a secret file must be given with its full path, such as %s%s", Prefix, filepath.Join(dir, "name"))
 	}
 	path = filepath.Clean(path)
 	outside := fmt.Errorf("secret files must be inside %s (CORVUS_SECRETS_DIR)", dir)
 	if !inside(path, dir) {
-		return "", outside
+		return "", "", outside
 	}
 	// a symbolic link must not lead out of the directory; the directory itself may be
 	// one (as the temporary directory is on some systems), so the resolved paths are compared
-	target, err := filepath.EvalSymlinks(path)
+	target, err = filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", unreadable(path, err)
+		return "", "", unreadable(path, err)
 	}
 	if d, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = d
 	}
 	if !inside(target, dir) {
-		return "", outside
+		return "", "", outside
 	}
 	f, err := os.Open(target)
 	if err != nil {
-		return "", unreadable(path, err)
+		return "", "", unreadable(path, err)
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err != nil {
-		return "", unreadable(path, err)
+		return "", "", unreadable(path, err)
 	} else if !st.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a file", path)
+		return "", "", fmt.Errorf("%s is not a file", path)
 	} else if ownSecret(st) {
-		return "", fmt.Errorf("%s holds one of Corvus's own settings and cannot be used as a console secret", path)
+		return "", "", fmt.Errorf("%s holds one of Corvus's own settings and cannot be used as a console secret", path)
 	}
 	b, err := io.ReadAll(io.LimitReader(f, MaxSize+1))
 	if err != nil {
-		return "", unreadable(path, err)
+		return "", "", unreadable(path, err)
 	}
 	if len(b) > MaxSize {
-		return "", fmt.Errorf("the file %s is larger than %d KiB", path, MaxSize>>10)
+		return "", "", fmt.Errorf("the file %s is larger than %d KiB", path, MaxSize>>10)
 	}
 	v := strings.TrimSpace(string(b))
 	if v == "" {
-		return "", fmt.Errorf("the file %s is empty", path)
+		return "", "", fmt.Errorf("the file %s is empty", path)
 	}
-	return v, nil
+	return target, v, nil
 }
 
 // ownSecret reports whether st is the file of one of Corvus's own start-up secrets.

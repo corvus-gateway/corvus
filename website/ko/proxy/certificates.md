@@ -41,10 +41,36 @@ Corvus가 DNS 업체에 TXT 레코드를 만듭니다. **와일드카드 인증�
 | **GoDaddy** | `dns_godaddy_key` + `dns_godaddy_secret` | OTE(테스트) 키가 아닌 운영 키 |
 | **Hetzner** | `dns_hetzner_cloud_token` (Hetzner Cloud, 읽기/쓰기), 또는 구형 DNS Console `dns_hetzner_api_token` | |
 | **Namecheap** | `dns_namecheap_username` + `dns_namecheap_api_key` | 서버의 공인 IP를 Namecheap 화이트리스트에 등록해야 함 |
+| **TransIP** | `dns_transip_username`(계정 이름) + `dns_transip_key`(API 개인 키), 또는 `dns_transip_key_file` | 아래 [TransIP](#transip) 참고 |
 
 레코드를 만든 뒤 Corvus는 도메인의 권한 네임서버가 그 레코드를 돌려줄 때까지 기다렸다가 Let's Encrypt에
 확인을 요청합니다. 최대 10분까지 기다리며, 반영이 더 오래 걸릴 수 있는 Gandi와 Namecheap은 각각 최대
 20분과 1시간까지 기다립니다. 대부분은 1~2분 안에 반영되며, 그동안 인증서는 **발급 중**으로 표시됩니다.
+
+#### TransIP { #transip }
+
+TransIP는 토큰 대신 개인 키로 로그인합니다. TransIP 제어판의 **Account → API**에서 API를 켜고 키
+쌍을 만든 다음(*Only accept IP addresses from the whitelist*는 끄거나 서버의 공인 IP를 추가),
+계정 이름 아래에 키를 붙여 넣으세요. 키는 여러 줄이어도 됩니다.
+
+```ini
+dns_transip_username = myaccount
+dns_transip_key = -----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...
+-----END PRIVATE KEY-----
+```
+
+예전 형식(`BEGIN RSA PRIVATE KEY`)의 키는 저장할 때 변환됩니다. Corvus는 인증서를 발급하거나 갱신할
+때 데이터 디렉터리의 `run/acme-keys`에 Corvus 사용자만 읽을 수 있는 새 파일로 키를 쓰고, TransIP
+클라이언트가 읽고 나면 바로 지웁니다.
+
+키를 파일로 둘 수도 있습니다([파일에서 비밀 값 읽기](#secrets-from-a-file) 참고):
+`dns_transip_key = file:/run/secrets/transip.key`. 이때 Corvus는 그 파일을 TransIP 클라이언트에
+그대로 넘기므로 키가 `BEGIN PRIVATE KEY` 형식이어야 합니다(예전 형식은
+`openssl pkcs8 -topk8 -nocrypt -in old.key -out transip.key`로 변환). certbot TransIP 플러그인의 키
+이름인 `dns_transip_key_file`에는 파일 경로를 적으며, 같은 방식으로 읽으므로 이것도 `/run/secrets`
+안을 가리켜야 합니다. Nginx Proxy Manager에서 가져온 TransIP 인증서는 보통 NPM 컨테이너 안의 파일을
+가리키므로 자동 갱신 없이 가져오고, 가져오기 결과에 경고로 표시됩니다.
 
 #### 저장된 DNS 인증 정보 { #saved-dns-credentials }
 

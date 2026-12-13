@@ -560,8 +560,13 @@ func run() error {
 		}
 	}
 
+	// DNS provider keys entered as text (TransIP) exist here only while an order starts
+	acmeKeyDir := filepath.Join(dataDir, "run", "acme-keys")
+	if err := acme.PrepareKeyDir(acmeKeyDir, true); err != nil {
+		return err
+	}
 	acmeSvc := &acme.Service{Store: st, Key: dataKey, CertDir: paths.CertDir, Directory: env("CORVUS_ACME_DIRECTORY", ""),
-		DirectorySuffix: env("CORVUS_ACME_DIRECTORY_SUFFIX", ""),
+		DirectorySuffix: env("CORVUS_ACME_DIRECTORY_SUFFIX", ""), KeyDir: acmeKeyDir,
 		OnIssued: func(ctx context.Context) {
 			if err := dep.Refresh(ctx, "certificate issued/renewed"); err != nil {
 				slog.Error("redeploy after certificate issuance failed", "err", err)

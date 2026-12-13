@@ -128,7 +128,7 @@ func TestRenewalUsesSavedCredential(t *testing.T) {
 		if err != nil || p != "cloudflare" || cred.APIToken != "new" {
 			t.Fatalf("certificate %d: %s %+v %v", id, p, cred, err)
 		}
-		if _, err := dnsProvider(p, cred); err != nil {
+		if _, err := dnsProvider(p, cred, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -220,7 +220,7 @@ func TestCredentialFileReference(t *testing.T) {
 		if err != nil || got.Values["dns_duckdns_token"] != want {
 			t.Fatalf("want %s: %+v %v", want, got, err)
 		}
-		if _, err := dnsProvider(p, got); err != nil {
+		if _, err := dnsProvider(p, got, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

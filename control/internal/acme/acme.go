@@ -54,6 +54,9 @@ type Service struct {
 	// DirectorySuffix limits the override to certificates whose domains all end with it
 	// (e.g. ".corvus.test" → test CA for test domains, Let's Encrypt for real ones).
 	DirectorySuffix string
+	// KeyDir is a private directory (0700) for DNS provider keys that lego reads from a
+	// file (TransIP); a key entered as text exists there only while the provider is built.
+	KeyDir string
 	// OnIssued re-deploys the gateway so new files are loaded. Completions in a burst
 	// (an import, a renewal round) are combined into one call, DeployDelay (default
 	// 30 s) after the last of them, but no later than DeployMaxDelay (default 2 min)
@@ -541,7 +544,7 @@ func (s *Service) obtain(ctx context.Context, c *store.Certificate) obtained {
 			return r
 		}
 		r.cred = dc
-		p, err := dnsProvider(provider, dc)
+		p, err := dnsProvider(provider, dc, s.KeyDir)
 		if err != nil {
 			r.err = err
 			return r

@@ -3,6 +3,8 @@ package acme
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/go-acme/lego/v4/providers/dns/godaddy"
 	"github.com/go-acme/lego/v4/providers/dns/hetzner"
 	"github.com/go-acme/lego/v4/providers/dns/namecheap"
+	"github.com/go-acme/lego/v4/providers/dns/transip"
 
 	"corvus/control/internal/secretfile"
 )
@@ -25,8 +28,9 @@ import (
 //
 // Only lego providers that need no extra Go modules are included; providers
 // with large SDKs (Route 53, Azure, Google Cloud) or extra modules (IONOS) are
-// intentionally left out. deSEC is the one exception: its client
-// (github.com/nrdcg/desec) is small, pure Go and kept by lego's maintainer (#864).
+// intentionally left out. deSEC and TransIP are the exceptions: their clients
+// (github.com/nrdcg/desec, github.com/transip/gotransip) are small and pure Go with no
+// further dependencies (#864, #901).
 type Provider struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -34,7 +38,10 @@ type Provider struct {
 
 	// oneOf lists alternative required key sets; any complete set is accepted.
 	oneOf [][]string
-	build func(v map[string]string) (challenge.Provider, error)
+	// keyFiles are keys holding a private key that lego reads from a file (see keyfile.go);
+	// build gets them as a file path.
+	keyFiles []string
+	build    func(v map[string]string) (challenge.Provider, error)
 }
 
 // PlaceholderToken is the example value in the templates; it is rejected so a
@@ -137,6 +144,22 @@ var Providers = []Provider{
 			atLeast(&cfg.PropagationTimeout)
 			return namecheap.NewDNSProviderConfig(cfg)
 		}},
+	{ID: "transip", Name: "TransIP",
+		Template: "# TransIP account name and API private key (control panel · Account · API)\n" +
+			"# or the key from a file: dns_transip_key=file:/run/secrets/transip.key\n" +
+			"dns_transip_username=\ndns_transip_key=" + PlaceholderKey,
+		// dns_transip_key_file is certbot-dns-transip's key (a path); it is taken as a file reference
+		oneOf:    [][]string{{"dns_transip_username", "dns_transip_key"}, {"dns_transip_username", "dns_transip_key_file"}},
+		keyFiles: []string{"dns_transip_key", "dns_transip_key_file"},
+		build: func(v map[string]string) (challenge.Provider, error) {
+			cfg := transip.NewDefaultConfig()
+			cfg.AccountName, cfg.PrivateKeyPath = v["dns_transip_username"], v["dns_transip_key"]
+			if cfg.PrivateKeyPath == "" {
+				cfg.PrivateKeyPath = v["dns_transip_key_file"]
+			}
+			atLeast(&cfg.PropagationTimeout)
+			return transip.NewDNSProviderConfig(cfg)
+		}},
 }
 
 // ProviderByID returns the provider with the given id.
@@ -152,15 +175,17 @@ func ProviderByID(id string) (*Provider, bool) {
 // ParseCredentials reads certbot-style "key = value" credentials for a provider and
 // keeps the keys that provider uses. A value can be a file reference
 // ("file:/run/secrets/name", see secretfile): the reference is kept and the file is
-// read each time a certificate is issued, here only checked.
+// read each time a certificate is issued, here only checked. A PEM private key may
+// span several lines: the value runs on to its END line.
 func ParseCredentials(provider, text string) (Credentials, error) {
 	p, ok := ProviderByID(provider)
 	if !ok {
 		return Credentials{}, errors.New("unsupported DNS provider")
 	}
 	kv := map[string]string{}
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
+	lines := strings.Split(text, "\n")
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
 			continue
 		}
@@ -168,13 +193,27 @@ func ParseCredentials(provider, text string) (Credentials, error) {
 		if !ok {
 			return Credentials{}, errors.New("each line must be key = value")
 		}
-		kv[strings.TrimSpace(k)] = strings.Trim(strings.TrimSpace(v), `"'`)
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if strings.HasPrefix(v, "-----BEGIN ") {
+			for !strings.Contains(v, "-----END ") && i+1 < len(lines) {
+				i++
+				v += "\n" + strings.Trim(strings.TrimSpace(lines[i]), `"'`)
+			}
+		}
+		kv[strings.TrimSpace(k)] = v
 	}
 	values := map[string]string{}
 	for _, set := range p.oneOf {
 		for _, k := range set {
-			if kv[k] == PlaceholderToken {
+			if kv[k] == PlaceholderToken || kv[k] == PlaceholderKey {
 				return Credentials{}, fmt.Errorf("replace the example value of %s with your %s credentials", k, p.Name)
+			}
+			if kv[k] != "" && slices.Contains(p.keyFiles, k) {
+				v, err := parseKey(k, kv[k])
+				if err != nil {
+					return Credentials{}, fmt.Errorf("%s: %w", k, err)
+				}
+				kv[k] = v
 			}
 			if err := secretfile.Check(kv[k]); err != nil {
 				return Credentials{}, fmt.Errorf("%s: %w", k, err)
@@ -212,11 +251,36 @@ func (c Credentials) values() map[string]string {
 	return map[string]string{"dns_cloudflare_api_token": c.APIToken, "dns_cloudflare_email": c.Email, "dns_cloudflare_api_key": c.APIKey}
 }
 
-// dnsProvider builds the lego DNS-01 provider for stored credentials.
-func dnsProvider(provider string, c Credentials) (challenge.Provider, error) {
+// keyFilesOf returns the provider's key file keys (nil for an unknown provider).
+func keyFilesOf(provider string) []string {
+	if p, ok := ProviderByID(provider); ok {
+		return p.keyFiles
+	}
+	return nil
+}
+
+// dnsProvider builds the lego DNS-01 provider for stored credentials. A private key
+// entered as text is written to a new file in keyDir for the time it takes to build
+// the provider (see keyFile).
+func dnsProvider(provider string, c Credentials, keyDir string) (challenge.Provider, error) {
 	p, ok := ProviderByID(provider)
 	if !ok {
 		return nil, fmt.Errorf("DNS provider %q is not supported", provider)
 	}
-	return p.build(c.values())
+	v := c.values()
+	if len(p.keyFiles) > 0 {
+		v = maps.Clone(v)
+		for _, k := range p.keyFiles {
+			if v[k] == "" {
+				continue
+			}
+			path, remove, err := keyFile(v[k], keyDir)
+			if err != nil {
+				return nil, fmt.Errorf("DNS credential %s: %w", k, err)
+			}
+			defer remove()
+			v[k] = path
+		}
+	}
+	return p.build(v)
 }

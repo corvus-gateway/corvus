@@ -43,6 +43,7 @@ func TestProviders(t *testing.T) {
 		"hetzner":      "dns_hetzner_api_token = legacy", // NPM's certbot-dns-hetzner key
 		"namecheap":    "dns_namecheap_username = u\ndns_namecheap_api_key = k",
 		"desec":        "dns_desec_token = t\ndns_desec_endpoint = https://desec.io/api/v1/", // NPM's certbot-dns-desec keys
+		"transip":      "dns_transip_username = acct\ndns_transip_key = " + testKeyPEM(t, false),
 	}
 	for _, p := range Providers {
 		if _, err := ParseCredentials(p.ID, p.Template); err == nil {
@@ -68,15 +69,15 @@ func TestProviders(t *testing.T) {
 		if p.ID == "namecheap" {
 			continue // building it looks up the public IP over the network
 		}
-		if _, err := dnsProvider(p.ID, c); err != nil {
+		if _, err := dnsProvider(p.ID, c, t.TempDir()); err != nil {
 			t.Errorf("%s: build: %v", p.ID, err)
 		}
 	}
 	// stored Cloudflare credentials (named fields) still build
-	if _, err := dnsProvider("cloudflare", Credentials{APIToken: "t"}); err != nil {
+	if _, err := dnsProvider("cloudflare", Credentials{APIToken: "t"}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dnsProvider("route53", Credentials{}); err == nil {
+	if _, err := dnsProvider("route53", Credentials{}, ""); err == nil {
 		t.Fatal("unknown provider accepted")
 	}
 }

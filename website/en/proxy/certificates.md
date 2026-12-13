@@ -43,11 +43,39 @@ The credentials box takes `key = value` lines (lines starting with `#` or `;` ar
 | **GoDaddy** | `dns_godaddy_key` + `dns_godaddy_secret` | Production key, not an OTE (test) key |
 | **Hetzner** | `dns_hetzner_cloud_token` (Hetzner Cloud, read & write), or legacy DNS Console `dns_hetzner_api_token` | |
 | **Namecheap** | `dns_namecheap_username` + `dns_namecheap_api_key` | The server's public IP must be whitelisted at Namecheap |
+| **TransIP** | `dns_transip_username` (account name) + `dns_transip_key` (API private key), or `dns_transip_key_file` | See [TransIP](#transip) below |
 
 After creating the record, Corvus waits until the domain's authoritative name servers return it
 before Let's Encrypt checks it, for up to 10 minutes (Gandi and Namecheap, whose updates can take
 longer: up to 20 minutes and 1 hour). Most records appear within a minute or two; until then the
 certificate shows **Issuing**.
+
+#### TransIP
+
+TransIP signs in with a private key instead of a token. In the TransIP control panel, open
+**Account → API**, turn the API on and generate a key pair (leave *Only accept IP addresses from the
+whitelist* off, or add the server's public IP), then paste the key below the account name. The key
+may span several lines:
+
+```ini
+dns_transip_username = myaccount
+dns_transip_key = -----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...
+-----END PRIVATE KEY-----
+```
+
+Keys in the older `BEGIN RSA PRIVATE KEY` form are converted when you save. When Corvus orders or
+renews a certificate it writes the key to a new file only the Corvus user can read, in
+`run/acme-keys` in the data directory, and deletes it as soon as the TransIP client has read it.
+
+You can also keep the key in a file (see [Secrets from a file](#secrets-from-a-file)):
+`dns_transip_key = file:/run/secrets/transip.key`. Corvus then passes that file to the TransIP
+client directly; it must hold the key in the `BEGIN PRIVATE KEY` form
+(`openssl pkcs8 -topk8 -nocrypt -in old.key -out transip.key` converts an older one).
+`dns_transip_key_file`, the key name of certbot's TransIP plugin, takes the file's path and is read
+the same way, so it too must point into `/run/secrets`. A TransIP certificate imported from Nginx
+Proxy Manager usually refers to a file inside NPM's container, so it is imported without automatic
+renewal and the import lists it with a warning.
 
 #### Saved DNS credentials
 
