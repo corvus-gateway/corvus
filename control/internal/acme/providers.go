@@ -176,7 +176,8 @@ func ProviderByID(id string) (*Provider, bool) {
 // keeps the keys that provider uses. A value can be a file reference
 // ("file:/run/secrets/name", see secretfile): the reference is kept and the file is
 // read each time a certificate is issued, here only checked. A PEM private key may
-// span several lines: the value runs on to its END line.
+// span several lines, starting after the = or on the next line: the value runs on
+// to its END line.
 func ParseCredentials(provider, text string) (Credentials, error) {
 	p, ok := ProviderByID(provider)
 	if !ok {
@@ -194,6 +195,18 @@ func ParseCredentials(provider, text string) (Credentials, error) {
 			return Credentials{}, errors.New("each line must be key = value")
 		}
 		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if v == "" { // the PEM key may start on the next line
+			for j := i + 1; j < len(lines); j++ {
+				next := strings.Trim(strings.TrimSpace(lines[j]), `"'`)
+				if next == "" {
+					continue
+				}
+				if strings.HasPrefix(next, "-----BEGIN ") {
+					i, v = j, next
+				}
+				break
+			}
+		}
 		if strings.HasPrefix(v, "-----BEGIN ") {
 			for !strings.Contains(v, "-----END ") && i+1 < len(lines) {
 				i++

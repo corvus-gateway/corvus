@@ -76,6 +76,8 @@ func TestTransIPKeyText(t *testing.T) {
 		"quoted":     `"` + strings.TrimSpace(want) + `"`,
 		"CRLF":       strings.ReplaceAll(want, "\n", "\r\n"),
 		"PKCS #1":    testKeyPEM(t, true),
+		"next line":  "\n" + want,
+		"blank line": " \n\n" + want,
 	} {
 		text := "# TransIP\ndns_transip_username = acct\ndns_transip_key = " + key + "\nunrelated = x"
 		c, err := ParseCredentials("transip", text)
@@ -89,6 +91,13 @@ func TestTransIPKeyText(t *testing.T) {
 	// the key may come before the account name
 	if _, err := ParseCredentials("transip", "dns_transip_key="+want+"dns_transip_username=acct"); err != nil {
 		t.Fatal(err)
+	}
+	// an empty value followed by something other than a key stays empty
+	if _, err := ParseCredentials("transip", "dns_transip_key =\ndns_transip_username = acct"); err == nil || !strings.Contains(err.Error(), "TransIP needs") {
+		t.Fatalf("empty key: %v", err)
+	}
+	if _, err := ParseCredentials("transip", "dns_transip_username = acct\ndns_transip_key =\nMIIEv..."); err == nil || !strings.Contains(err.Error(), "key = value") {
+		t.Fatalf("key body without BEGIN line: %v", err)
 	}
 }
 
