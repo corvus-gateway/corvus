@@ -40,6 +40,7 @@ nav:
       - 트래픽 폭주와 DDoS: guides/ddos.md
       - Nginx Proxy Manager용 WAF: guides/waf-for-npm.md
       - Corvus 뒤의 Home Assistant: guides/home-assistant.md
+      - Corvus 뒤의 Vaultwarden: guides/vaultwarden.md
       - Cloudflare Tunnel 뒤의 Corvus: guides/cloudflare-tunnel.md
   - 비교:
       - 개요: compare/index.md
