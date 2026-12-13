@@ -21,12 +21,12 @@ Immich는 셀프 호스팅 사진·동영상 라이브러리이며, FAQ에서 Co
 | 포트 | `2283` |
 
 Corvus와 Immich가 같은 Docker 네트워크를 공유해야 합니다.
-[다른 컨테이너에 Corvus 연결하기](../getting-started/first-host.md)처럼
+[Corvus를 다른 컨테이너와 연결하기](../getting-started/first-host.md#before-you-start)처럼
 `corvus` 서비스에 그 네트워크를 추가하세요. 컨테이너 이름과 컨테이너 내부 포트를 쓰고,
 공개 포트는 쓰지 마세요. Immich는 다른 호스트 아래 경로가 아니라 자체 (서브)도메인을
 쓰세요. 도메인 루트에서 제공해야 합니다.
 
-Let's Encrypt 인증서를 받고 **HTTPS로 강제 이동**를 켜세요. 사진 라이브러리는 개인 정보가 담깁니다.
+Let's Encrypt 인증서를 받고 **HTTPS로 강제 이동**을 켜세요. 사진 라이브러리는 개인 정보가 담깁니다.
 호스트에 인증서가 없다면 [인증서](../proxy/certificates.md)를 참고하세요.
 
 ## 2. Immich가 Corvus를 신뢰하게 하기
@@ -34,7 +34,7 @@ Let's Encrypt 인증서를 받고 **HTTPS로 강제 이동**를 켜세요. 사�
 Immich는 `IMMICH_TRUSTED_PROXIES`에 나열된 프록시에서만 `X-Forwarded-For`와 다른
 전달 헤더를 신뢰합니다. Corvus는 `X-Forwarded-For`를 확인된 방문자 IP 하나로
 바꾸고 `X-Real-IP`도 같은 주소로 설정하므로, Immich는 Corvus 컨테이너가 아닌 실제
-방문자를 봅니다. [서비스가 받는 값](../proxy/proxy-hosts.md)을
+방문자를 봅니다. [서비스가 받는 헤더](../proxy/proxy-hosts.md#what-your-service-receives)을
 참고하세요.
 
 Corvus가 연결하는 주소를 Immich 환경 변수에 추가하세요. 주소는 설정에 따라 다릅니다.
@@ -63,18 +63,21 @@ Corvus의 기본 **최대 업로드 크기**는 100MB입니다. 휴대폰 동영
 검사하지 않은 것으로 기록됩니다. 켜두세요.
 
 Cloudflare가 Corvus 앞에 있다면 Cloudflare 자체 업로드 제한이 먼저 적용되어
-큰 업로드가 Corvus에 닿기 전에 실패할 수 있습니다.
+큰 업로드가 Corvus에 닿기 전에 실패할 수 있습니다. Free와 Pro 요금제에서는 요청 하나에
+최대 100MB까지만 받고, Cloudflare Tunnel을 거쳐도 마찬가지라서 그보다 큰 동영상은
+Cloudflare에서 413으로 실패합니다. 큰 동영상은 LAN이나 VPN으로 올리거나, 이 호스트는
+Cloudflare를 거치지 않게 하세요.
 [Cloudflare 요금제별 한도](https://developers.cloudflare.com/fundamentals/manageable-resources/plan-limits/)와
 [Cloudflare Tunnel 뒤의 Corvus](cloudflare-tunnel.md)를 참고하세요.
 
 ## 4. 시간 초과와 WebSocket
 
 Immich의 Nginx 예제는 긴 업로드를 위해 read/send 시간 초과를 600초로 설정합니다.
-**WebSocket 지원**이 켜져 있고(새 호스트 기본값) **업스트림 타임아웃**가 비어 있으면
+**WebSocket 지원**이 켜져 있고(새 호스트 기본값) **업스트림 타임아웃**이 비어 있으면
 Corvus는 이미 1시간을 기다리므로 바꿀 것이 없습니다. Nginx Proxy Manager에서 가져온
 호스트는 NPM의 WebSocket 설정을 유지하므로, 꺼져 있으면 60초로 돌아갈 수 있습니다.
 WebSocket을 켜세요(Immich가 실시간 업데이트에 사용합니다). 또는 **업스트림 타임아웃**을
-600초 이상으로 설정하세요. 작은 값으로는 긴 업로드가 여전히 끊깁니다. [전달 대상](../proxy/proxy-hosts.md)을 참고하세요.
+600초 이상으로 설정하세요. 작은 값으로는 긴 업로드가 여전히 끊깁니다. [전달 대상](../proxy/proxy-hosts.md#forward-target)을 참고하세요.
 
 ## 5. 호스트 전체에 켜지 말 것
 

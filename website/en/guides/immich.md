@@ -68,7 +68,10 @@ upload size** to `0` (no limit) or to a few GB — Immich's own Nginx example us
 size limit pass through and are recorded as not inspected. Leave it on.
 
 If Cloudflare is in front of Corvus, Cloudflare's own upload limit applies
-first, so a large upload can fail before it reaches Corvus. Check the
+first, so a large upload can fail before it reaches Corvus. On the Free and Pro
+plans Cloudflare accepts at most 100 MB per request, also through a Cloudflare
+Tunnel, so a bigger video fails there with 413. Upload large videos over your LAN
+or VPN, or don't route this host through Cloudflare. Check the
 [Cloudflare per-plan limits](https://developers.cloudflare.com/fundamentals/manageable-resources/plan-limits/)
 and see [Corvus behind a Cloudflare Tunnel](cloudflare-tunnel.md).
 
