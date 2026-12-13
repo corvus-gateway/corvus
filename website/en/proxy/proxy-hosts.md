@@ -200,7 +200,7 @@ answers with a page itself: no forward host is needed, and **Check connection** 
   carry `Cache-Control: no-store`, so browsers and CDNs do not keep the page once the host forwards
   again. No `Retry-After` header is sent.
 - **Title** and **Message** (built-in templates): leave them empty for the default text, which the
-  page shows in the visitor's browser language (the 8 console languages). Your own text is shown as
+  page shows in the visitor's browser language (the 9 console languages). Your own text is shown as
   entered, as plain text: HTML is escaped, line breaks are kept. The built-in pages also show the
   host name and look like the gateway's [block and error pages](../operations/pages.md), in light
   and dark.

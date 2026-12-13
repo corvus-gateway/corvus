@@ -123,7 +123,7 @@ to `/__corvus/login` and back to the page after signing in. Every other request,
 call from JavaScript, gets `401` with `{"error":"login_required"}`. Single-page apps that call their
 API in the background therefore need a reload to show the login page when the session runs out.
 
-The login page is shown in the visitor's browser language (the 8 console languages), in light and
+The login page is shown in the visitor's browser language (the 9 console languages), in light and
 dark, and works without JavaScript.
 
 ![The login page in front of a proxy host](../img/gateway-login.png){ .shot }
