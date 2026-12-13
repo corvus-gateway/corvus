@@ -59,6 +59,7 @@ server you already run.
   [Blocking bots and scanners](guides/block-bots.md) · [Traffic floods and DDoS](guides/ddos.md) ·
   [A WAF for Nginx Proxy Manager](guides/waf-for-npm.md) ·
   [Home Assistant behind Corvus](guides/home-assistant.md) · [Vaultwarden behind Corvus](guides/vaultwarden.md) ·
+  [Immich behind Corvus](guides/immich.md) ·
   [Corvus behind a Cloudflare Tunnel](guides/cloudflare-tunnel.md)
 - **Compare:** [Corvus and other reverse proxies and WAFs](compare/index.md): Nginx Proxy Manager,
   NPMplus, Caddy, Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, and when Corvus is the

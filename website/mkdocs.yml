@@ -125,6 +125,7 @@ nav:
       - A WAF for Nginx Proxy Manager: guides/waf-for-npm.md
       - Home Assistant behind Corvus: guides/home-assistant.md
       - Vaultwarden behind Corvus: guides/vaultwarden.md
+      - Immich behind Corvus: guides/immich.md
       - Corvus behind a Cloudflare Tunnel: guides/cloudflare-tunnel.md
   - Compare:
       - Overview: compare/index.md
