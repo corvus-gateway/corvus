@@ -1,5 +1,5 @@
 ---
-description: "Frequently asked questions about Corvus AWPG: what it is, license and cost, how it compares to Nginx Proxy Manager, the WAF and auto-bans, DDoS, requirements, migration and what it does not do."
+description: "Frequently asked questions about Corvus AWPG: what it is, license and cost, how it compares to Nginx Proxy Manager, the WAF and auto-bans, DDoS, requirements, migration, backups, password recovery, the API and what it does not do."
 faq: true
 ---
 
@@ -132,6 +132,30 @@ See [Corvus behind a Cloudflare Tunnel](guides/cloudflare-tunnel.md) for the ful
 Yes, with a DNS challenge. Saved DNS credentials are supported for Cloudflare, deSEC, DigitalOcean, DuckDNS,
 Gandi, GoDaddy, Hetzner, Namecheap and TransIP. You can also upload your own certificates. See
 [Certificates](proxy/certificates.md).
+
+### I forgot the admin password. How do I get back in?
+
+Another administrator can reset your password under **Users**. If you are the only administrator,
+run `docker compose exec corvus corvus-control reset-admin` on the server: it prints a new password,
+ends your sessions and deletes the API tokens you created. Add `--disable-mfa` if you also lost
+two-step verification. See
+[Troubleshooting](reference/troubleshooting.md#i-forgot-the-password-or-lost-two-step-verification).
+
+### How do I back up Corvus?
+
+Everything is in `./data`, and `secrets/` is the part you must not lose: it holds the keys that
+decrypt MFA secrets and DNS tokens. Administrators download a backup under **Data retention →
+Backup & restore**, signed in with a browser (API tokens can't download backups). With PostgreSQL,
+also back up the database with `pg_dump`. See [Backup & restore](operations/backup.md) and
+[Move Corvus to a new server](operations/backup.md#move-to-a-new-server).
+
+### Can I manage Corvus from scripts?
+
+Yes. The console is a client of a JSON HTTP API, and scripts call the same API with an API token.
+A token has a role (viewer, operator or admin) and never more than its creator's role. It can't
+manage users, tokens or backups, which need a browser session. A viewer token is enough to scrape
+`/metrics` with Prometheus. See [HTTP API](reference/api.md),
+[API tokens](operations/users.md#api-tokens) and [Prometheus](operations/traffic.md#prometheus).
 
 ## What Corvus does not do
 
