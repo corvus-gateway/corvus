@@ -31,6 +31,32 @@ local function write(name, s)
   return p
 end
 
+-- cache start-over: after CACHE_MAX distinct keys the cache is emptied, so the
+-- first path is read again. Different spellings of one file are distinct keys.
+-- This must run first, while the module cache is still empty.
+local name3 = "corvus_page_test_3.html"
+local p3 = write(name3, "old")
+eq(page.load(p3), "old", "first path cached as old")
+write(name3, "new")
+for i = 1, 511 do
+  page.load(dir .. string.rep("/.", i) .. "/" .. name3)
+end
+eq(page.load(p3), "old", "still cached before the 512th entry")
+page.load(dir .. string.rep("/.", 512) .. "/" .. name3)
+eq(page.load(p3), "new", "cache starts over after 512 files")
+os.remove(p3)
+
+-- unreadable file: a directory opens but read() fails, with the reason in the error
+local body, err = page.load(dir)
+eq(body, nil, "a directory path has no body")
+eq(err ~= nil and err:find("cannot read", 1, true) ~= nil and err:find(dir, 1, true) ~= nil, true,
+  "read error names the path")
+eq(err:find("Is a directory", 1, true) ~= nil, true, "read error includes the reason")
+reset()
+page.serve(dir, 200)
+eq(sent.exit, 500, "unreadable file answers 500")
+eq(sent.body, nil, "no body for an unreadable file")
+
 -- render: the marker is replaced (every occurrence), the host HTML-escaped
 eq(
   page.render("<p>{{HOST}}</p><title>{{HOST}}</title>", "a.example.com"),

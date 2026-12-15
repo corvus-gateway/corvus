@@ -29,9 +29,10 @@ function _M.load(path)
   if body then return body end
   local f, err = io.open(path, "rb")
   if not f then return nil, err end
-  body = f:read("*a")
+  local read_err
+  body, read_err = f:read("*a")
   f:close()
-  if not body then return nil, "cannot read " .. path end
+  if not body then return nil, "cannot read " .. path .. ": " .. tostring(read_err) end
   if cached >= CACHE_MAX then
     cache, cached = {}, 0
   end
