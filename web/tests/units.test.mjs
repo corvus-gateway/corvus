@@ -104,6 +104,11 @@ describe("fmtNum", () => {
     assert.equal(fmtNum(-25000), "-25,000");
   });
 
+  it("groups thousands with the console language's separators", () => {
+    assert.equal(fmtNum(100000, 0, "de-DE"), "100.000");
+    assert.equal(fmtNum(100000, 0, "fr-FR"), "100 000");
+  });
+
   it("uses the locale it is given", () => {
     assert.equal(fmtNum(12345, 0, "de-DE"), "12.345");
   });

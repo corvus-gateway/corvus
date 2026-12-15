@@ -148,9 +148,9 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2"><span className="truncate font-mono text-sm font-medium">{r.name}</span>{!r.available && <Badge tone="warn">{t("unavailable")}</Badge>}</div>
                       <dl className="mt-1.5 grid grid-cols-3 gap-2 text-xs">
-                        <div><dt className="text-fg-subtle">{t("activeLabel")}</dt><dd className="num font-semibold text-fg">{r.available ? r.active : "–"}</dd></div>
-                        <div><dt className="text-fg-subtle">{t("waitingLabel")}</dt><dd className={cn("num font-semibold", r.waiting > 0 ? "text-warn" : "text-fg")}>{r.available ? r.waiting : "–"}</dd></div>
-                        <div><dt className="text-fg-subtle">{t("capacityLabel")}</dt><dd className="num font-semibold text-fg">{r.capacity}</dd></div>
+                        <div><dt className="text-fg-subtle">{t("activeLabel")}</dt><dd className="num font-semibold text-fg">{r.available ? fmtNum(r.active) : "–"}</dd></div>
+                        <div><dt className="text-fg-subtle">{t("waitingLabel")}</dt><dd className={cn("num font-semibold", r.waiting > 0 ? "text-warn" : "text-fg")}>{r.available ? fmtNum(r.waiting) : "–"}</dd></div>
+                        <div><dt className="text-fg-subtle">{t("capacityLabel")}</dt><dd className="num font-semibold text-fg">{fmtNum(r.capacity)}</dd></div>
                       </dl>
                     </div>
                   </li>

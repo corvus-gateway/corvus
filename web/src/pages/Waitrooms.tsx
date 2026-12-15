@@ -11,7 +11,7 @@ import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../compone
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { useI18n } from "../i18n";
-import { cn } from "../lib/utils";
+import { cn, fmtNum } from "../lib/utils";
 
 type Form = Omit<Waitroom, "id" | "created_at" | "updated_at" | "live">;
 const blank: Form = { name: "", enabled: true, capacity: 500, active_ttl: 120, grant_ttl: 30, queue_ttl: 300, refresh: 15, admit_rate: 0, fail_mode: "open", max_queue: 100000, max_new_per_ip: 60, bind_ip: false };
@@ -95,9 +95,9 @@ export default function Waitrooms() {
                 <div className="mt-4 flex items-center gap-4">
                   <RadialGauge size={84} stroke={8} value={ok ? live!.active : 0} max={w.capacity} sublabel={ok ? t("occupancy") : undefined} label={ok ? undefined : "–"} />
                   <dl className="grid flex-1 grid-cols-3 gap-2 text-xs">
-                    <div><dt className="text-fg-subtle">{t("activeLabel")}</dt><dd className="num mt-0.5 text-lg font-semibold">{ok ? live!.active : "–"}</dd></div>
-                    <div><dt className="text-fg-subtle">{t("waitingLabel")}</dt><dd className={cn("num mt-0.5 text-lg font-semibold", ok && live!.waiting > 0 && "text-warn")}>{ok ? live!.waiting : "–"}</dd></div>
-                    <div><dt className="text-fg-subtle">{t("capacityLabel")}</dt><dd className="num mt-0.5 text-lg font-semibold">{w.capacity}</dd></div>
+                    <div><dt className="text-fg-subtle">{t("activeLabel")}</dt><dd className="num mt-0.5 text-lg font-semibold">{ok ? fmtNum(live!.active) : "–"}</dd></div>
+                    <div><dt className="text-fg-subtle">{t("waitingLabel")}</dt><dd className={cn("num mt-0.5 text-lg font-semibold", ok && live!.waiting > 0 && "text-warn")}>{ok ? fmtNum(live!.waiting) : "–"}</dd></div>
+                    <div><dt className="text-fg-subtle">{t("capacityLabel")}</dt><dd className="num mt-0.5 text-lg font-semibold">{fmtNum(w.capacity)}</dd></div>
                   </dl>
                 </div>
                 {live && !ok && <p className="mt-2 text-xs text-warn">{t("liveUnavailable")}</p>}
