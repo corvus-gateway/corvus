@@ -1,4 +1,4 @@
-import { useState, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
 import { Check, Copy, type LucideIcon } from "lucide-react";
 import { cn, copyText } from "../../lib/utils";
 import { useI18n } from "../../i18n";
@@ -61,13 +61,24 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 export function TableSkeleton({ rows = 5, cols = 5 }: { rows?: number; cols?: number }) {
+  const { t } = useI18n();
+  // Screen readers announce a change inside a live region that is already on the page, not
+  // text that arrives together with the region. Put the text in shortly after mounting.
+  const [announce, setAnnounce] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setAnnounce(true), 200);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
-    <div role="status" aria-busy="true" className="divide-y divide-line">
-      {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className="flex items-center gap-6 px-4 py-3.5">
-          {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className={cn("h-3.5", c === 0 ? "w-40" : "w-20 flex-1")} />)}
-        </div>
-      ))}
+    <div role="status">
+      <span className="sr-only">{announce ? t("loadingData") : ""}</span>
+      <div className="divide-y divide-line">
+        {Array.from({ length: rows }, (_, r) => (
+          <div key={r} className="flex items-center gap-6 px-4 py-3.5">
+            {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className={cn("h-3.5", c === 0 ? "w-40" : "w-20 flex-1")} />)}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
