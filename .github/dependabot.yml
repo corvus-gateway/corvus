@@ -36,6 +36,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      codeql:
+        patterns: ["github/codeql-action/*"]
   - package-ecosystem: pip          # documentation site build only (hash-pinned)
     directory: /website
     schedule: { interval: weekly }
