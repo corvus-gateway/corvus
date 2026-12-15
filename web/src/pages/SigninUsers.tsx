@@ -14,7 +14,7 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
 import { useCan } from "../lib/rbac";
-import { sortSigninUsers, type SigninUserSort } from "../lib/signinUserSort";
+import { sortSigninUsers, sortSigninGroups, type SigninUserSort, type SigninGroupSort } from "../lib/signinUserSort";
 import { toggleSort } from "../lib/sort";
 import { copyText, fmtDateTime, genPassword, relTime } from "../lib/utils";
 
@@ -46,6 +46,13 @@ export default function SigninUsers() {
   const groupOptions = useMemo(() => (groups.data ?? []).map((g) => ({ value: String(g.id), label: g.name })), [groups.data]);
   const userOptions = useMemo(() => (users.data ?? []).map((u) => ({ value: String(u.id), label: u.username })), [users.data]);
   const [sort, setSort] = useState<SigninUserSort | null>(null);
+  const [groupSort, setGroupSort] = useState<SigninGroupSort | null>(null);
+  const onGroupSort = (key: SigninGroupSort["key"]) => setGroupSort((cur) => toggleSort(cur, key));
+  const groupRows = useMemo(() => {
+    const rows = [...(groups.data ?? [])];
+    if (groupSort) rows.sort((a, b) => sortSigninGroups(a, b, groupSort));
+    return rows;
+  }, [groups.data, groupSort]);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     const matched = (users.data ?? []).filter((u) => !s || `${u.username} ${u.note}`.toLowerCase().includes(s));
@@ -140,9 +147,9 @@ export default function SigninUsers() {
             <EmptyState icon={UsersRound} title={t("siNoGroups")} description={t("siNoGroupsDesc")} action={addGroup} />
           ) : (
             <Table>
-              <THead><tr><Th>{t("siGroupName")}</Th><Th>{t("siMembers")}</Th><Th className="hidden sm:table-cell">{t("navHosts")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
+              <THead><tr><SortTh label={t("siGroupName")} k="name" sort={groupSort} onSort={onGroupSort} /><SortTh label={t("siMembers")} k="members" sort={groupSort} onSort={onGroupSort} /><SortTh label={t("navHosts")} k="hosts" sort={groupSort} onSort={onGroupSort} className="hidden sm:table-cell" /><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th></tr></THead>
               <tbody>
-                {groups.data.map((g) => (
+                {groupRows.map((g) => (
                   <Tr key={g.id}>
                     <Td className="font-medium">{g.name}</Td>
                     <Td className="text-fg-muted">
