@@ -97,8 +97,8 @@ export default function SsoPage() {
                     {([["authorization", "ssoEpAuthorization", disc.authorization_endpoint], ["token", "ssoEpToken", disc.token_endpoint],
                       ["jwks", "ssoEpJwks", disc.jwks_uri], ["userinfo", "ssoEpUserinfo", disc.userinfo_endpoint]] as const)
                       .filter(([, , v]) => !!v).map(([k, key, v]) => (
-                      <div key={k} className="flex gap-3 px-3 py-2"><dt className="w-40 shrink-0 text-fg-muted">{t(key)}</dt><dd className="min-w-0 break-all font-mono text-fg">{v}</dd></div>
-                    ))}
+                        <div key={k} className="flex gap-3 px-3 py-2"><dt className="w-40 shrink-0 text-fg-muted">{t(key)}</dt><dd className="min-w-0 break-all font-mono text-fg">{v}</dd></div>
+                      ))}
                   </dl>
                 )}
                 <Field label={t("ssoClientId")} error={err("client_id")} required htmlFor="sso-client">
