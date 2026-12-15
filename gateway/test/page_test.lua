@@ -49,8 +49,7 @@ os.remove(p3)
 -- unreadable file: a directory opens but read() fails, with the reason in the error
 local body, err = page.load(dir)
 eq(body, nil, "a directory path has no body")
-eq(err ~= nil and err:find("cannot read", 1, true) ~= nil and err:find(dir, 1, true) ~= nil, true,
-  "read error names the path")
+eq(err ~= nil and err:find("cannot read", 1, true) ~= nil and err:find(dir, 1, true) ~= nil, true, "read error names the path")
 eq(err:find("Is a directory", 1, true) ~= nil, true, "read error includes the reason")
 reset()
 page.serve(dir, 200)
