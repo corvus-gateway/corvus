@@ -471,18 +471,22 @@ func run() error {
 		return err
 	}
 
+	loopbackMode := env("CORVUS_LOOPBACK", "host")
+	hostGateway := ""
+	if loopbackMode != "container" {
+		hostGateway = compiler.HostGateway(env("CORVUS_HOSTS_FILE", "/etc/hosts"), "/proc/net/dev", "/proc/net/route")
+	}
+
 	comp := &compiler.Compiler{P: paths, Lists: &ipset.Dir{Path: paths.ListDir()}, Bundle: rulesSvc.Bundle, Cloudflare: func(ctx context.Context, s *store.Store) []string {
 		cf := netcfg.Cloudflare(ctx, s)
 		return append(append([]string{}, cf.IPv4...), cf.IPv6...)
 	}, Hosts: func() map[string]string { return compiler.StaticHosts(env("CORVUS_HOSTS_FILE", "/etc/hosts")) },
 		// 127.0.0.1/localhost forward hosts mean the Docker host (as with NPM in host mode);
 		// CORVUS_LOOPBACK=container keeps them pointing at the container itself.
-		HostGateway: func() string {
-			if env("CORVUS_LOOPBACK", "host") == "container" {
-				return ""
-			}
-			return compiler.HostGateway(env("CORVUS_HOSTS_FILE", "/etc/hosts"), "/proc/net/dev", "/proc/net/route")
-		}}
+		HostGateway: func() string { return hostGateway }}
+	slog.Info("gateway network", networkLogFields(paths.Resolver, loopbackMode, hostGateway,
+		embeddedRedis, net.JoinHostPort(redisHost, redisPort))...)
+
 	var runner gateway.Runner = gateway.Noop{}
 	var or *gateway.OpenResty
 	// Per-start key with which the gateway marks requests it proxies to the console;
