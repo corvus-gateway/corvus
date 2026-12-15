@@ -203,6 +203,20 @@ eq(init_err(policy_path):find("invalid waiting room name", 1, true) ~= nil, true
 POLICY = { waitrooms = { shop = { fail = "maybe" } } }
 eq(init_err(policy_path):find("fail must be open|closed", 1, true) ~= nil, true, "fail policy is checked")
 
+-- A malformed Redis port must stop start-up with a message naming the setting.
+-- Use a valid policy here so a good port can be checked to start cleanly.
+POLICY = { waitrooms = { shop = { capacity = 1 } } }
+for _, bad in ipairs({ "abc", "6379x", "0x18EB", "6379.5", "1e3", "0", "70000", "" }) do
+  ENV.CORVUS_REDIS_PORT = bad
+  local err = init_err(policy_path)
+  eq(err ~= nil and err:find("CORVUS_REDIS_PORT must be a port number", 1, true) ~= nil, true,
+    "redis port refused: " .. bad)
+  eq(err ~= nil and err:find(bad, 1, true) ~= nil, true,
+    "redis port error names the value: " .. bad)
+end
+ENV.CORVUS_REDIS_PORT = "6379"
+eq(init_err(policy_path), nil, "a valid redis port starts")
+
 POLICY = {
   waitrooms = {
     shop = { capacity = 1, refresh = 15, max_new_per_ip = 3 },

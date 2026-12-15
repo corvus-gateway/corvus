@@ -65,7 +65,14 @@ function _M.init(policy_path)
   DEBUG_KEY = os.getenv("CORVUS_DEBUG_KEY")
   if DEBUG_KEY == "" then DEBUG_KEY = nil end
   REDIS_HOST = os.getenv("CORVUS_REDIS_HOST") or "redis"
-  REDIS_PORT = tonumber(os.getenv("CORVUS_REDIS_PORT") or "6379")
+  local raw_port = os.getenv("CORVUS_REDIS_PORT") or "6379"
+  if not raw_port:match("^%d+$") then
+    error(("corvus: CORVUS_REDIS_PORT must be a port number (1-65535), got %q"):format(raw_port))
+  end
+  REDIS_PORT = tonumber(raw_port)
+  if not REDIS_PORT or REDIS_PORT < 1 or REDIS_PORT > 65535 then
+    error(("corvus: CORVUS_REDIS_PORT must be a port number (1-65535), got %q"):format(raw_port))
+  end
   REDIS_USER = os.getenv("CORVUS_REDIS_USER") or "corvus"
   REDIS_PASS = os.getenv("CORVUS_REDIS_PASSWORD")
   if REDIS_PASS == "" then REDIS_PASS = nil end
