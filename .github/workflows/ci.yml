@@ -166,6 +166,8 @@ jobs:
           echo "${ACTIONLINT_SHA256}  /tmp/actionlint.tar.gz" | sha256sum -c -
           tar -xzf /tmp/actionlint.tar.gz -C /tmp
           /tmp/actionlint -shellcheck=/tmp/shellcheck/shellcheck
+      - name: Install files (compose, Portainer template, settings)
+        run: sh .github/scripts/check-install-files.sh
       - name: DCO check script (regression test)
         run: sh .github/scripts/dco-check-test.sh
 
