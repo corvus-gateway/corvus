@@ -24,7 +24,10 @@ _G.ngx = {
       return true
     end,
   },
-  log = function(level) logged = logged + 1; log_levels[#log_levels + 1] = level end,
+  log = function(level)
+    logged = logged + 1
+    log_levels[#log_levels + 1] = level
+  end,
   NOTICE = 6,
   ERR = 4,
 }
@@ -187,7 +190,10 @@ al4.init("/data/run/corvus-access.sock")
 local timer_fail = true
 ngx.timer.every = function(_, fn)
   tick = fn
-  if timer_fail then timer_fail = false; return nil, "too many pending timers" end
+  if timer_fail then
+    timer_fail = false
+    return nil, "too many pending timers"
+  end
   return true
 end
 logged, log_levels = 0, {}
@@ -199,7 +205,8 @@ tick(false) -- flush fails to deliver -> NOTICE, same minute
 eq(logged, 2, "dropped records are noted even after a timer failure")
 eq(log_levels[1], ngx.ERR, "first message is the timer error")
 eq(log_levels[2], ngx.NOTICE, "second message is the dropped-records notice")
-al4.record(); tick(false)
+al4.record()
+tick(false)
 eq(logged, 2, "each message still at most once a minute")
 sock_err = nil
 
