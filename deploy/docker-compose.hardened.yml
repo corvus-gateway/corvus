@@ -1,6 +1,7 @@
 # Corvus AWPG — hardened install
 #   docker compose -f docker-compose.hardened.yml up -d
 #   docker compose -f docker-compose.hardened.yml logs corvus | grep setup_token
+#   open https://<server>:9443
 #
 # Upgrade:
 #   docker compose -f docker-compose.hardened.yml pull
@@ -40,8 +41,12 @@ services:
       # Optional: external Redis/Valkey instead of the embedded one (several gateways)
       # CORVUS_REDIS_HOST: redis
       # CORVUS_REDIS_PASSWORD: change-me
+      # Read these or the setup token from a file (e.g. a Docker secret) with CORVUS_DB_URL_FILE, CORVUS_REDIS_PASSWORD_FILE, CORVUS_SETUP_TOKEN_FILE: https://corvusgateway.org/docs/reference/configuration/
       # Optional: read-only NPM volumes for "Import from NPM" (mount below)
       CORVUS_IMPORT_DIR: /import
+      # One-time setup token (at least 12 characters); leave empty to print a random token in logs
+      CORVUS_SETUP_TOKEN: ${CORVUS_SETUP_TOKEN:-}
+      # More options (database, Redis, etc.): https://corvusgateway.org/docs/reference/configuration/
     volumes:
       - ./data:/data
       # - /path/to/npm/data:/import/npm/data:ro
