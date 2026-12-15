@@ -48,7 +48,7 @@ services:
 | `CORVUS_ACME_DIRECTORY` | ACME directory URL of another CA instead of Let's Encrypt, e.g. a private step-ca `https://ca.internal/acme/acme/directory` |
 | `LEGO_CA_CERTIFICATES` | PEM file(s) of a private CA the ACME client should trust (mount it into the container), e.g. `/data/ca.pem` |
 
-`CORVUS_UPDATE_CHECK` and `CORVUS_ADMIN_TLS` take `true`/`false` (or `1`/`0`), and any other value is ignored with a warning in the log at startup; `CORVUS_GEOIP` and `CORVUS_IPV6` take the words shown in their rows.
+`CORVUS_UPDATE_CHECK` and `CORVUS_ADMIN_TLS` take `true`/`false` (or `1`/`0`), and any other value is ignored with a warning in the log at startup; `CORVUS_GEOIP` and `CORVUS_IPV6` take the words shown in their rows and `CORVUS_LOOPBACK` takes `host` (default) or `container` (exactly, in lower case); any other value is ignored with a warning in the log at startup.
 
 ## Data directory
 

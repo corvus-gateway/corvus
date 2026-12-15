@@ -128,15 +128,53 @@ func defaultResolver(resolvConf string) string {
 //   - "off": IPv4 only.
 //
 // Docker bridge networks usually have IPv6 disabled; nginx then refuses to start if it
-// is told to listen on [::], so "auto" checks first.
+// is told to listen on [::], so "auto" checks first. Any other value also means "auto",
+// and is logged as a warning.
 func ipv6Settings(mode string, available func() bool) (listen, resolver bool) {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "on", "1", "true", "yes":
 		return true, true
 	case "off", "0", "false", "no":
 		return false, false
+	case "", "auto":
+	default:
+		warnUnknownWord("CORVUS_IPV6", strings.TrimSpace(mode), "auto",
+			"auto, on/1/true/yes or off/0/false/no")
 	}
 	return available(), false
+}
+
+// geoipDisabled reports whether CORVUS_GEOIP turns the country database downloads off.
+// Only "off" (any case) does; any value other than "on" or "off" keeps them on and is
+// logged as a warning.
+func geoipDisabled() bool {
+	raw := env("CORVUS_GEOIP", "on")
+	switch strings.ToLower(raw) {
+	case "off":
+		return true
+	case "on":
+	default:
+		warnUnknownWord("CORVUS_GEOIP", raw, "on", "on or off")
+	}
+	return false
+}
+
+// loopbackMode returns CORVUS_LOOPBACK: "host" (default) or "container". The value is
+// case-sensitive and only "container" changes anything; any other value keeps the
+// default behaviour and is logged as a warning.
+func loopbackMode() string {
+	raw := env("CORVUS_LOOPBACK", "host")
+	if raw != "host" && raw != "container" {
+		warnUnknownWord("CORVUS_LOOPBACK", raw, "host", "host or container")
+	}
+	return raw
+}
+
+// warnUnknownWord logs that a setting which takes words has a value Corvus does not
+// understand, in the same shape as the envBool warning.
+func warnUnknownWord(key, value, def, accepted string) {
+	slog.Warn("setting has a value Corvus does not understand; using the default",
+		"key", key, "value", value, "default", def, "accepted", accepted)
 }
 
 // ipv6Available reports whether an interface has an IPv6 address and an IPv6 socket
@@ -471,6 +509,8 @@ func run() error {
 		return err
 	}
 
+	// Read once here so an unknown value is logged once, not on every compile.
+	loopback := loopbackMode()
 	comp := &compiler.Compiler{P: paths, Lists: &ipset.Dir{Path: paths.ListDir()}, Bundle: rulesSvc.Bundle, Cloudflare: func(ctx context.Context, s *store.Store) []string {
 		cf := netcfg.Cloudflare(ctx, s)
 		return append(append([]string{}, cf.IPv4...), cf.IPv6...)
@@ -478,7 +518,7 @@ func run() error {
 		// 127.0.0.1/localhost forward hosts mean the Docker host (as with NPM in host mode);
 		// CORVUS_LOOPBACK=container keeps them pointing at the container itself.
 		HostGateway: func() string {
-			if env("CORVUS_LOOPBACK", "host") == "container" {
+			if loopback == "container" {
 				return ""
 			}
 			return compiler.HostGateway(env("CORVUS_HOSTS_FILE", "/etc/hosts"), "/proc/net/dev", "/proc/net/route")
@@ -489,7 +529,7 @@ func run() error {
 		// HostGateway is a closure so edits to the hosts file or a docker network
 		// connect are picked up on each compile; call it once here for the log.
 		slog.Info("gateway network", networkLogFields(paths.Resolver,
-			env("CORVUS_LOOPBACK", "host"), comp.HostGateway(),
+			loopback, comp.HostGateway(),
 			embeddedRedis, net.JoinHostPort(redisHost, redisPort))...)
 	}
 
@@ -597,7 +637,7 @@ func run() error {
 	// Country database for security rules (DB-IP Lite, monthly). CORVUS_GEOIP=off disables
 	// downloads; CORVUS_GEOIP_URL points at a mirror (air-gapped installs).
 	geo := &geoip.Service{Dir: filepath.Join(dataDir, "geoip"), URL: env("CORVUS_GEOIP_URL", ""),
-		Disabled: strings.EqualFold(env("CORVUS_GEOIP", "on"), "off"),
+		Disabled: geoipDisabled(),
 		OnUpdated: func(ctx context.Context) {
 			if err := dep.Refresh(ctx, "country database updated"); err != nil {
 				slog.Error("redeploy after country database update failed", "err", err)
