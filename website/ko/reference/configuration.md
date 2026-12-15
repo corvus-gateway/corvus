@@ -40,7 +40,7 @@ services:
 | `CORVUS_ADMIN_TLS=false` | 관리 콘솔을 HTTPS 대신 일반 HTTP로 엽니다. 앞단의 리버스 프록시가 TLS를 처리할 때 씁니다. 설정된 `CORVUS_ADMIN_CERT`와 `CORVUS_ADMIN_KEY` 값은 무시되며 시작 시 경고가 기록됩니다. 이때 세션 쿠키의 *Secure* 표시는 신뢰하는 프록시(Corvus 프록시 호스트나 `CORVUS_ADMIN_TRUSTED_PROXIES`에 넣은 프록시)가 `X-Forwarded-Proto: https`를 보낼 때만 붙으므로, 9443 포트는 그 프록시나 신뢰하는 네트워크에서만 접근할 수 있게 하세요 |
 | `CORVUS_ADMIN_TRUSTED_PROXIES` | 관리 콘솔 앞에 둔 리버스 프록시 중 `X-Forwarded-For`와 `X-Forwarded-Proto`를 믿을 주소. 예: `10.0.0.5,172.30.0.0/16`. Corvus 자체 프록시 호스트는 넣지 않아도 됩니다. 다른 사람이 접속해 올 수 없는 주소만 넣으세요 |
 | `CORVUS_ADMIN_ALLOW_ANY=1` | 관리 콘솔 접근 허용 목록 때문에 접속이 막혔을 때 쓰는 복구 스위치 |
-| `CORVUS_RESOLVER` | 전달 대상 호스트 이름을 조회할 DNS 서버. 기본값: Docker의 DNS, 호스트 네트워크에서는 `/etc/resolv.conf`의 첫 번째 `nameserver` |
+| `CORVUS_RESOLVER` | 전달 대상 호스트 이름을 조회할 DNS 서버. 기본값: Docker의 DNS, 호스트 네트워크에서는 `/etc/resolv.conf`의 첫 번째 `nameserver`. 시작 시 `gateway network` 로그에 사용 중인 DNS 서버가 표시됩니다 |
 | `CORVUS_LOOPBACK=container` | 전달 대상 `127.0.0.1`/`localhost`가 Docker 호스트 대신 컨테이너 자신을 가리키게 합니다 |
 | `CORVUS_IPV6` | `auto`(기본값): 시스템에 IPv6가 있으면 IPv6로도 수신 · `off`: IPv4만 · `on`: 항상 IPv6로 수신하고 전달 대상도 IPv6 주소로 조회 |
 | `PUID` / `PGID` | 컨테이너를 실행하고 `./data`를 소유할 사용자와 그룹(기본값 `10001`). 예: NAS 사용자 |

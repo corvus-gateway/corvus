@@ -1,57 +1,60 @@
 package main
 
 import (
-	"reflect"
+	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
 )
 
-func TestNetworkLogFields(t *testing.T) {
+func TestGatewayNetworkLogLine(t *testing.T) {
+	t.Setenv("CORVUS_REDIS_PASSWORD", "SENTINEL-MUST-NOT-APPEAR")
+	var out bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	slog.Info("gateway network", networkLogFields("127.0.0.11", "host", "172.17.0.1", true, "127.0.0.1:6379")...)
+
+	line := out.String()
+	if !strings.Contains(line, "level=INFO") || !strings.Contains(line, "msg=\"gateway network\"") {
+		t.Errorf("not an INFO gateway network line: %q", line)
+	}
+	for _, want := range []string{"resolver=127.0.0.11", "loopback=host", "host_address=172.17.0.1",
+		"access_queue_store=built-in", "redis_addr=127.0.0.1:6379"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("missing %q in %q", want, line)
+		}
+	}
+	if strings.Contains(line, "SENTINEL-MUST-NOT-APPEAR") {
+		t.Errorf("password leaked into the log line: %q", line)
+	}
+}
+
+func TestNetworkLogFieldsModes(t *testing.T) {
 	for _, tc := range []struct {
-		name                                   string
-		resolver, loopback, gateway, redisAddr string
-		embedded                               bool
-		wantStore, wantAddr, wantGateway       string
+		name                                           string
+		loopback, gateway, redisAddr                   string
+		embedded                                       bool
+		wantLoopback, wantGateway, wantStore, wantAddr string
 	}{
-		{"built-in resolver", "127.0.0.11", "host", "172.17.0.1", "127.0.0.1:6379", true, "built-in", "127.0.0.1:6379", "172.17.0.1"},
-		{"container loopback has no host address", "10.0.0.2", "container", "", "127.0.0.1:6380", true, "built-in", "127.0.0.1:6380", "none"},
-		{"external redis", "192.168.1.1", "host", "", "redis.internal:6379", false, "external", "redis.internal:6379", "none"},
+		{"built-in host mode", "host", "172.17.0.1", "127.0.0.1:6379", true, "host", "172.17.0.1", "built-in", "127.0.0.1:6379"},
+		{"container loopback", "container", "", "127.0.0.1:6379", true, "container", "none", "built-in", "127.0.0.1:6379"},
+		{"unknown loopback means host", "custom", "10.0.0.1", "redis.internal:6379", false, "host", "10.0.0.1", "external", "redis.internal:6379"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := networkLogFields(tc.resolver, tc.loopback, tc.gateway, tc.embedded, tc.redisAddr)
+			got := networkLogFields("r", tc.loopback, tc.gateway, tc.embedded, tc.redisAddr)
 			m := map[string]any{}
 			for i := 0; i+1 < len(got); i += 2 {
 				m[got[i].(string)] = got[i+1]
 			}
-			if m["resolver"] != tc.resolver || m["loopback"] != tc.loopback {
-				t.Errorf("resolver/loopback: got %v", m)
+			if m["loopback"] != tc.wantLoopback || m["host_address"] != tc.wantGateway ||
+				m["access_queue_store"] != tc.wantStore || m["redis_addr"] != tc.wantAddr {
+				t.Errorf("got %v", m)
 			}
-			if m["host_address"] != tc.wantGateway || m["access_queue_store"] != tc.wantStore || m["redis_addr"] != tc.wantAddr {
-				t.Errorf("addresses/store: got %v", m)
-			}
-			// No secret may appear, even if one were passed in as an address.
-			joined := ""
-			for _, v := range got {
-				joined += reflect.ValueOf(v).String()
-			}
-			if strings.Contains(strings.ToLower(joined), "password") {
-				t.Errorf("log fields mention a password: %q", joined)
+			if len(got) != 10 {
+				t.Errorf("want 5 key/value pairs, got %d", len(got))
 			}
 		})
-	}
-}
-
-func TestNetworkLogFieldsNoPasswordLeak(t *testing.T) {
-	// The helper signature has no credential argument at all; this test pins that
-	// the emitted keys are exactly the five documented ones.
-	got := networkLogFields("r", "host", "g", true, "127.0.0.1:6379")
-	if len(got) != 10 {
-		t.Fatalf("want 5 key/value pairs, got %d", len(got))
-	}
-	want := []string{"resolver", "loopback", "host_address", "access_queue_store", "redis_addr"}
-	for i, key := range want {
-		if got[i*2] != key {
-			t.Errorf("key %d = %v, want %s", i, got[i*2], key)
-		}
 	}
 }

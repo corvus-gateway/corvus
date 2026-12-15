@@ -41,7 +41,7 @@ services:
 | `CORVUS_ADMIN_TLS=false` | Serve the admin console over plain HTTP instead of HTTPS, for a reverse proxy in front of it that handles TLS. Custom `CORVUS_ADMIN_CERT` and `CORVUS_ADMIN_KEY` values are ignored with a startup warning. Session cookies are marked *Secure* only when a trusted proxy (a Corvus proxy host, or one listed in `CORVUS_ADMIN_TRUSTED_PROXIES`) sends `X-Forwarded-Proto: https`; keep port 9443 reachable only from that proxy or a trusted network |
 | `CORVUS_ADMIN_TRUSTED_PROXIES` | Reverse proxies in front of the admin console whose `X-Forwarded-For` and `X-Forwarded-Proto` are trusted, e.g. `10.0.0.5,172.30.0.0/16`. Corvus's own proxy hosts need no entry. Only list addresses that nobody else can connect from |
 | `CORVUS_ADMIN_ALLOW_ANY=1` | Recovery switch if you locked yourself out with the admin allowlist |
-| `CORVUS_RESOLVER` | DNS server for forward hosts. Default: Docker's DNS, or the first `nameserver` of `/etc/resolv.conf` with host networking |
+| `CORVUS_RESOLVER` | DNS server for forward hosts. Default: Docker's DNS, or the first `nameserver` of `/etc/resolv.conf` with host networking. The `gateway network` startup log line shows the resolver in use |
 | `CORVUS_LOOPBACK=container` | Make `127.0.0.1`/`localhost` forward hosts point at the container itself instead of the Docker host |
 | `CORVUS_IPV6` | `auto` (default): also listen on IPv6 when the system has it · `off`: IPv4 only · `on`: always listen on IPv6 and resolve forward hosts to IPv6 addresses too |
 | `PUID` / `PGID` | User and group the container runs as and that owns `./data` (default `10001`), e.g. your NAS user |
