@@ -5,6 +5,7 @@ local T = require("stub")
 local eq = T.eq
 
 local sent, timers, every, every_fails, logged = {}, 0, 0, 0, 0
+local log_levels = {}
 _G.ngx = {
   now = function() return 1762243516.123 end,
   var = {},
@@ -23,7 +24,7 @@ _G.ngx = {
       return true
     end,
   },
-  log = function() logged = logged + 1 end,
+  log = function(level) logged = logged + 1; log_levels[#log_levels + 1] = level end,
   NOTICE = 6,
   ERR = 4,
 }
@@ -176,5 +177,30 @@ al3.record()
 tick(false)
 eq(logged, 1, "at most once a minute")
 eq(#deliveries, 2, "nothing delivered while corvus-control is not listening")
+
+-- The two faults have separate once-a-minute limits: a timer failure in this
+-- minute must not silence a dropped-records notice in the same minute.
+package.loaded["corvus.accesslog"] = nil
+local al4 = require("corvus.accesslog")
+al4.init("/data/run/corvus-access.sock")
+-- this section's own timer stub: fail once, then succeed and keep tick
+local timer_fail = true
+ngx.timer.every = function(_, fn)
+  tick = fn
+  if timer_fail then timer_fail = false; return nil, "too many pending timers" end
+  return true
+end
+logged, log_levels = 0, {}
+al4.record() -- first record: ngx.timer.every fails once -> ERR
+eq(logged, 1, "timer failure logged")
+sock_err = "send"
+al4.record()
+tick(false) -- flush fails to deliver -> NOTICE, same minute
+eq(logged, 2, "dropped records are noted even after a timer failure")
+eq(log_levels[1], ngx.ERR, "first message is the timer error")
+eq(log_levels[2], ngx.NOTICE, "second message is the dropped-records notice")
+al4.record(); tick(false)
+eq(logged, 2, "each message still at most once a minute")
+sock_err = nil
 
 T.done("accesslog_test")

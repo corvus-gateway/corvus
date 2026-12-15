@@ -38,7 +38,7 @@ local MAX_REF, MAX_UTM = 256, 300 -- corvus-control keeps 200 and 100 (decoded; 
 local PATH -- unix datagram socket of corvus-control
 local buf, nbuf, size = {}, 0, 0
 local started = false
-local warned = 0
+local warned_send, warned_timer = 0, 0
 
 -- nginx escape=json: " \ and control characters
 local ESC = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ["\b"] = "\\b", ["\f"] = "\\f" }
@@ -65,8 +65,8 @@ local function send(_premature, lines)
   sock:close()
   if not ok then
     local now = ngx.now()
-    if now - warned > 60 then
-      warned = now
+    if now - warned_send > 60 then
+      warned_send = now
       ngx.log(ngx.NOTICE, "corvus access log: records dropped: ", err)
     end
   end
@@ -104,8 +104,8 @@ function _M.record()
       started = true
     else
       local now = ngx.now()
-      if now - warned > 60 then
-        warned = now
+      if now - warned_timer > 60 then
+        warned_timer = now
         ngx.log(ngx.ERR, "corvus access log: flush timer not started: ", err)
       end
     end
