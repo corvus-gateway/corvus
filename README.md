@@ -15,15 +15,14 @@
 
 Self-hosted reverse proxy with a built-in WAF: as easy as Nginx Proxy Manager, plus attack blocking, auto-bans, rate limits, a bot challenge and a waiting room. One container, Apache-2.0, every feature free.
 
+<a href="https://trendshift.io/repositories/388181"><img src="https://trendshift.io/api/badge/trendshift/repositories/388181/daily?language=Go" alt="Corvus on Trendshift: daily Go repository ranking" width="250" height="55"></a>
+<br>
+
 <a href="https://github.com/corvus-gateway/corvus/releases/latest"><img src="https://img.shields.io/github/v/release/corvus-gateway/corvus?label=version&color=2ea44f&style=for-the-badge" alt="Latest release"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=for-the-badge" alt="License: Apache-2.0"></a>
 <a href="https://github.com/corvus-gateway/corvus/pkgs/container/gateway"><img src="https://img.shields.io/badge/ghcr.io-corvus--gateway%2Fgateway-24292f.svg?style=for-the-badge&logo=docker&logoColor=white" alt="Container image: ghcr.io/corvus-gateway/gateway"></a>
 <a href="https://hub.docker.com/r/corvusgateway/gateway"><img src="https://img.shields.io/badge/docker.io-corvusgateway%2Fgateway-1d63ed.svg?style=for-the-badge&logo=docker&logoColor=white" alt="Container image: docker.io/corvusgateway/gateway"></a>
 <a href="https://github.com/corvus-gateway/corvus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/corvus-gateway/corvus/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI status"></a>
-
-<br><br>
-
-<a href="https://trendshift.io/repositories/388181"><img src="https://trendshift.io/api/badge/trendshift/repositories/388181/daily?language=Go" alt="Corvus on Trendshift: daily Go repository ranking" width="250" height="55"></a>
 
 <br><br>
 
