@@ -47,6 +47,8 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   themeSystem: "システム", themeLight: "ライト", themeDark: "ダーク", expandSidebar: "サイドバーを展開", collapseSidebar: "サイドバーを折りたたむ",
   saveAndDeploy: "保存してデプロイ", savedDeployed: "保存してデプロイしました", deletedDeployed: "削除してデプロイしました", versionN: "バージョン #{n}",
   confirmDelete: "この項目を削除しますか？変更は直ちにゲートウェイにデプロイされます。",
+  // from a11y.i18n.ts; the rest of that module is still missing here (#583)
+  notValid: "無効な値",
   // nav
   navGroupOverview: "概要", navGroupTraffic: "トラフィック", navGroupSecurity: "セキュリティ", navGroupSystem: "システム",
   navDashboard: "ダッシュボード", navHosts: "プロキシホスト", navRooms: "アクセスキュー", navTraffic: "トラフィック監視", navRateLimits: "レート制限",

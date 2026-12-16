@@ -46,6 +46,8 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   themeSystem: "Système", themeLight: "Clair", themeDark: "Sombre", expandSidebar: "Développer la barre latérale", collapseSidebar: "Réduire la barre latérale",
   saveAndDeploy: "Enregistrer et déployer", savedDeployed: "Enregistré et déployé", deletedDeployed: "Supprimé et déployé", versionN: "Version #{n}",
   confirmDelete: "Supprimer cet élément ? La modification est déployée immédiatement sur la passerelle.",
+  // from a11y.i18n.ts; the rest of that module is still missing here (#583)
+  notValid: "invalide",
   // nav
   navGroupOverview: "Vue d'ensemble", navGroupTraffic: "Trafic", navGroupSecurity: "Sécurité", navGroupSystem: "Système",
   navDashboard: "Tableau de bord", navHosts: "Hôtes proxy", navRooms: "Files d'accès", navTraffic: "Supervision du trafic", navRateLimits: "Limitation de débit",

@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useId, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
-import { ChevronDown, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Search, X } from "lucide-react";
 import { ApiError } from "../../api";
 import { nextRadioIndex } from "../../lib/tabs";
 import { cn } from "../../lib/utils";
@@ -154,6 +154,7 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
   const [draft, setDraft] = useState("");
   const aria = useFieldAria(invalid, { "aria-label": label });
   invalid = !!aria["aria-invalid"];
+  const chipId = useId();
   const sep = lineMode ? /\r?\n+/ : /[\s,;]+/;
   const commit = (raw: string) => {
     const parts = raw.split(sep).map((s) => s.trim()).filter(Boolean);
@@ -172,14 +173,23 @@ export function TagInput({ value, onChange, placeholder, invalid, label, validat
     <div aria-invalid={invalid || undefined}
       className={cn("flex min-h-9 flex-wrap items-center gap-1.5 rounded-[3px] border border-line border-b-line-strong bg-surface px-2 py-1.5 transition focus-within:border-b-brand focus-within:shadow-[inset_0_-1px_0_0_rgb(var(--brand))]",
         invalid && "border-danger", disabled && "cursor-not-allowed bg-surface-2")}>
-      {value.map((v) => (
-        <span key={v} className={cn("group inline-flex items-center gap-1 rounded-[3px] border border-line bg-surface-2 py-0.5 pl-2 pr-1 font-mono text-xs text-fg",
-          validate && !validate(v) && "border-danger/50 text-danger")}>
-          {renderChip ? renderChip(v) : v}
-          {!disabled && <button type="button" aria-label={t("removeItem", { name: v })} onClick={() => onChange(value.filter((x) => x !== v))}
-            className="grid h-4 w-4 place-items-center rounded text-fg-subtle hover:bg-surface-3 hover:text-fg"><X className="h-3 w-3" aria-hidden /></button>}
-        </span>
-      ))}
+      {value.map((v, i) => {
+        // Red alone is not enough (WCAG 1.4.1): an invalid chip also gets an icon and a spoken "not valid".
+        // The remove button points at that text too, so Tab-only screen reader users hear it.
+        // One string, not ", " + text: Narrator stops on a text node holding only the comma.
+        const bad = !!validate && !validate(v);
+        const badId = bad ? `${chipId}-bad-${i}` : undefined;
+        return (
+          <span key={v} className={cn("group inline-flex items-center gap-1 rounded-[3px] border border-line bg-surface-2 py-0.5 pl-2 pr-1 font-mono text-xs text-fg",
+            bad && "border-danger/50 text-danger")}>
+            {bad && <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />}
+            {renderChip ? renderChip(v) : v}
+            {bad && <span id={badId} className="sr-only">{`, ${t("notValid")}`}</span>}
+            {!disabled && <button type="button" aria-label={t("removeItem", { name: v })} aria-describedby={badId} onClick={() => onChange(value.filter((x) => x !== v))}
+              className="grid h-4 w-4 place-items-center rounded text-fg-subtle hover:bg-surface-3 hover:text-fg"><X className="h-3 w-3" aria-hidden /></button>}
+          </span>
+        );
+      })}
       <input aria-label={label} aria-invalid={aria["aria-invalid"]} aria-describedby={aria["aria-describedby"]} disabled={disabled} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => commit(draft)}
         onPaste={(e) => { const x = e.clipboardData.getData("text"); if ((lineMode ? /\n/ : /[\s,;]/).test(x)) { e.preventDefault(); commit(x); } }}
         placeholder={disabled || value.length ? "" : placeholder}

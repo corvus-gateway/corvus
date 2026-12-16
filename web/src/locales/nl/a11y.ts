@@ -5,6 +5,7 @@ export const a11yStrings: Record<A11yKey, string> = {
   chartSeries: "{name}: laatste {last}, hoogste {max}",
   chartKeysHint: "Gebruik de pijltoetsen links en rechts om de waarden te lezen.",
   removeItem: "{name} verwijderen",
+  notValid: "ongeldig",
   actionsFor: "Acties voor {name}",
   userMenuOf: "Gebruikersmenu: {name}",
   mfaQrAlt: "QR-code om te scannen met een authenticator-app",

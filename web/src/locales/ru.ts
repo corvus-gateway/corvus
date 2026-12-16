@@ -46,6 +46,8 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   themeSystem: "Системная", themeLight: "Светлая", themeDark: "Тёмная", expandSidebar: "Развернуть боковую панель", collapseSidebar: "Свернуть боковую панель",
   saveAndDeploy: "Сохранить и развернуть", savedDeployed: "Сохранено и развёрнуто", deletedDeployed: "Удалено и развёрнуто", versionN: "Версия #{n}",
   confirmDelete: "Удалить этот элемент? Изменение будет сразу развёрнуто на шлюзе.",
+  // from a11y.i18n.ts; the rest of that module is still missing here (#583)
+  notValid: "недопустимо",
   // nav
   navGroupOverview: "Обзор", navGroupTraffic: "Трафик", navGroupSecurity: "Безопасность", navGroupSystem: "Система",
   navDashboard: "Панель мониторинга", navHosts: "Прокси-хосты", navRooms: "Очереди доступа", navTraffic: "Мониторинг трафика", navRateLimits: "Ограничение запросов",
