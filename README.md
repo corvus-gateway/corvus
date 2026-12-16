@@ -23,6 +23,10 @@ Self-hosted reverse proxy with a built-in WAF: as easy as Nginx Proxy Manager, p
 
 <br><br>
 
+<a href="https://trendshift.io/repositories/388181"><img src="https://trendshift.io/api/badge/trendshift/repositories/388181/daily?language=Go" alt="Corvus on Trendshift: daily Go repository ranking" width="250" height="55"></a>
+
+<br><br>
+
 <img src="assets/demo/corvus-demo.gif" alt="Corvus console: live traffic, attacks blocked by default, IP bans and an access queue" width="900">
 
 <a href="#quick-setup"><b>Quick Setup (5 minutes)</b></a> · <a href="https://corvusgateway.org/docs/">Documentation</a> · <a href="https://youtu.be/wtd2yBssBUk">2-minute video</a> · <a href="#screenshots">Screenshots</a>
