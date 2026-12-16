@@ -10,7 +10,7 @@ export const streamsStrings: Record<StreamKey, string> = {
   noStreamsDesc: "Voeg een stream toe om een TCP- of UDP-dienst door te sturen die geen HTTP spreekt.",
   searchStreams: "Poorten of hosts zoeken",
   incomingPort: "Inkomende poort",
-  incomingPortHint: "De poort waarop de gatewaycontainer luistert. In een Docker-bridgenetwerk moet u hem ook publiceren onder ports in compose (bijv. \"5432:5432\").",
+  incomingPortHint: "De poort waarop de gatewaycontainer luistert. In een Docker-bridgenetwerk moet je hem ook publiceren onder ports in compose (bijv. \"5432:5432\").",
   streamProtocol: "Protocol",
   streamProtocolHint: "TCP, UDP of beide.",
   secStreamSource: "Luisteren",

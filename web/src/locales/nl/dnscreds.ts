@@ -3,7 +3,7 @@ import type { DnsCredsKey } from "../dnscreds.i18n";
 export const dnsCredsStrings: Record<DnsCredsKey, string> = {
   dnsCredsTitle: "DNS-inloggegevens",
   dnsCredsDesc: "API-tokens van DNS-providers voor DNS-01-certificaten. Eenmaal opgeslagen worden ze gedeeld door certificaten en hun vernieuwingen. Geheimen worden versleuteld opgeslagen en nooit meer getoond.",
-  dnsCredsEmpty: "Nog geen opgeslagen inloggegevens. Inloggegevens die u invoert bij het aanvragen van een DNS-01-certificaat, worden hier opgeslagen.",
+  dnsCredsEmpty: "Nog geen opgeslagen inloggegevens. Inloggegevens die je invoert bij het aanvragen van een DNS-01-certificaat, worden hier opgeslagen.",
   dnsCredAdd: "Inloggegevens toevoegen",
   dnsCredAddDesc: "Sla een DNS-provider en API-token één keer op en kies ze daarna gewoon bij het aanvragen van DNS-01-certificaten.",
   dnsCredUsedBy: "Certificaten",

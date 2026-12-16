@@ -28,7 +28,7 @@ export const listFeedsStrings: Record<ListFeedsKey, string> = {
   listUaItemsDesc: "Eén per regel. Een verzoek komt overeen als de User-Agent een item bevat, ongeacht hoofdletters (geen wildcards of reguliere expressies, elk 3-256 bytes).",
   listUaInvalid: "{n} ongeldig(e) item(s) (3-256 bytes, geen besturingstekens)",
   listAddPreset: "Toevoegen vanuit voorinstelling",
-  listPresetNote: "Een voorinstelling vult alleen de naam, de URL en de soort in. Er wordt pas iets opgehaald als u opslaat.",
+  listPresetNote: "Een voorinstelling vult alleen de naam, de URL en de soort in. Er wordt pas iets opgehaald als je opslaat.",
   presetTor: "Tor-exitnodes",
   presetTorDesc: "Actuele IP-adressen van Tor-exitnodes, gepubliceerd door het Tor Project.",
   presetBadBots: "User-Agents van kwaadaardige bots",

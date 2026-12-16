@@ -27,7 +27,7 @@ Zelf gehoste reverse proxy met ingebouwde WAF: net zo eenvoudig als Nginx Proxy 
 
 <a href="#snel-aan-de-slag"><b>Snel aan de slag (5 minuten)</b></a> · <a href="https://corvusgateway.org/docs/">Documentatie</a> · <a href="https://youtu.be/wtd2yBssBUk">Video van 2 minuten (Engels)</a> · <a href="#screenshots">Screenshots</a>
 
-Bespaart Corvus u het vastschroeven van een WAF aan uw reverse proxy? Een ster op GitHub helpt andere selfhosters het te vinden.
+Bespaart Corvus je het vastschroeven van een WAF aan je reverse proxy? Een ster op GitHub helpt andere selfhosters het te vinden.
 
 </div>
 
@@ -75,8 +75,8 @@ Kleine teams eindigen meestal met een reverse proxy voor TLS, een aparte WAF die
 afgesteld, en geen idee wat er gebeurt als een lancering of een aanval binnenkomt. Corvus brengt
 dat samen in één pakket met veilige standaardinstellingen: basisdetectie van aanvallen werkt zodra
 een host is toegevoegd, zonder één regel te schrijven, en elke geavanceerde optie blijft optioneel.
-Het doel is een gateway die u in vijf minuten installeert en die u ook nog vertrouwt op de dag dat
-uw verkeer tien keer zo hoog wordt.
+Het doel is een gateway die je in vijf minuten installeert en die je ook nog vertrouwt op de dag dat
+je verkeer tien keer zo hoog wordt.
 
 Corvus is geen fork van Nginx Proxy Manager. Het is een nieuwe implementatie (OpenResty-dataplane,
 Go-controlplane, React-console) die een **bestaande NPM-installatie kan importeren**.
@@ -86,15 +86,15 @@ Go-controlplane, React-console) die een **bestaande NPM-installatie kan importer
 **Proxy & TLS**
 - Proxyhosts met wildcards, WebSocket en andere upgrades (bijv. Headscale), HTTP/2, afgedwongen HTTPS en eigen Nginx-snippets (ook voor [gRPC-diensten](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
 - Meerdere backends per proxyhost: verzoeken worden round-robin verdeeld, een falende backend wordt 30 seconden overgeslagen (passieve failover)
-- Pagina's zonder backend: een proxyhost kan een 'binnenkort'-, onderhouds- of geparkeerde pagina (of uw eigen HTML) tonen met de status die u kiest, inclusief alle bescherming; eigen locaties blijven doorsturen (bijv. `/api` tijdens onderhoud)
-- Notities bij hosts en streams, zodat u weet waar elk ervan voor dient (doorzoekbaar)
-- Verbinding controleren: test het doel van een host vanaf de gateway voordat u opslaat (DNS, poort, firewall, TLS), en zie in de hostlijst waarom bezoekers een 502/504 kregen
-- HTTPS-backends: het certificaat van de backend wordt gecontroleerd (standaard aan voor nieuwe hosts), met een optionele certificaatnaam en uw eigen vertrouwde CA
+- Pagina's zonder backend: een proxyhost kan een 'binnenkort'-, onderhouds- of geparkeerde pagina (of je eigen HTML) tonen met de status die je kiest, inclusief alle bescherming; eigen locaties blijven doorsturen (bijv. `/api` tijdens onderhoud)
+- Notities bij hosts en streams, zodat je weet waar elk ervan voor dient (doorzoekbaar)
+- Verbinding controleren: test het doel van een host vanaf de gateway voordat je opslaat (DNS, poort, firewall, TLS), en zie in de hostlijst waarom bezoekers een 502/504 kregen
+- HTTPS-backends: het certificaat van de backend wordt gecontroleerd (standaard aan voor nieuwe hosts), met een optionele certificaatnaam en je eigen vertrouwde CA
 - Eigen locaties: stuur paden (bijv. `/api`) naar een eigen upstream, met de bescherming van de host
 - Doorverwijzingshosts: stuur domeinen door naar een ander domein (301/302/303/307/308, optioneel met behoud van het pad), met dezelfde TLS en bescherming
-- Gratis Let's Encrypt-certificaten (HTTP-01, of DNS-01 via Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, TransIP, met opgeslagen, herbruikbare inloggegevens per provider) met automatische verlenging, of upload uw eigen certificaat (en vervang het ter plekke wanneer het verlengd is)
+- Gratis Let's Encrypt-certificaten (HTTP-01, of DNS-01 via Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, TransIP, met opgeslagen, herbruikbare inloggegevens per provider) met automatische verlenging, of upload je eigen certificaat (en vervang het ter plekke wanneer het verlengd is)
 - Streams: stuur TCP/UDP-poorten (databases, SSH, MQTT, gameservers) door naar een andere host, voor TCP optioneel met TLS-terminatie en PROXY protocol (inkomend en uitgaand)
-- Onbekende hostnamen krijgen een 404-pagina, een gesloten verbinding of een doorverwijzing: u kiest
+- Onbekende hostnamen krijgen een 404-pagina, een gesloten verbinding of een doorverwijzing: jij kiest
 - Echt client-IP achter Cloudflare, vertrouwde proxy's of het PROXY protocol (FRP, HAProxy, load balancers); optionele wachtwoordbeveiliging per host
 - Voorinstellingen voor beveiligingsheaders per host (basis / strikt: nosniff, frame- en referrer-policy, CSP in report-only, cookievlaggen HttpOnly/SameSite/Secure), zonder te overschrijven wat de applicatie al stuurt
 - Gzip-compressie van tekstantwoorden (standaard aan), en per host een limiet voor uploadgrootte en een upstream-time-out
@@ -171,7 +171,7 @@ services:
 Dat is de hele installatie: gateway, beheerconsole en opslag voor de wachtrij draaien in deze ene
 container. Zie de [documentatie](https://corvusgateway.org/docs/) voor opties.
 
-3. Start uw stack met
+3. Start je stack met
 
 ```bash
 docker compose up -d
@@ -183,12 +183,12 @@ docker compose up -d
 docker compose logs corvus | grep setup_token
 ```
 
-5. Meld u aan bij de beheerconsole op `https://<your-server>:9443`, voer het token in en maak de
-   eerste beheerder aan. De console gebruikt een zelfondertekend certificaat totdat u een eigen
+5. Meld je aan bij de beheerconsole op `https://<your-server>:9443`, voer het token in en maak de
+   eerste beheerder aan. De console gebruikt een zelfondertekend certificaat totdat je een eigen
    certificaat instelt.
 
 > [!TIP]
-> Laat de DNS van uw domein naar de server wijzen, voeg een proxyhost toe en vraag in hetzelfde
+> Laat de DNS van je domein naar de server wijzen, voeg een proxyhost toe en vraag in hetzelfde
 > formulier een Let's Encrypt-certificaat aan.
 
 ### Bijwerken
@@ -254,7 +254,7 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 | `deploy/` | Dockerfile, gecontroleerde OpenResty-build, Compose-bestanden, integratietests |
 | `tools/` | Hulpmiddelen voor belastingtests en het ondertekenen van regelbundels |
 
-Vragen, foutmeldingen, ideeën en bijdragen: zie [waar kunt u terecht](https://corvusgateway.org/docs/community/) en de [handleiding voor bijdragers](https://corvusgateway.org/docs/contributing/) (Engels).
+Vragen, foutmeldingen, ideeën en bijdragen: zie [waar kun je terecht](https://corvusgateway.org/docs/community/) en de [handleiding voor bijdragers](https://corvusgateway.org/docs/contributing/) (Engels).
 
 ## Beveiliging
 

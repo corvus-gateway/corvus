@@ -12,7 +12,7 @@ export const connCheckStrings: Record<ConnCheckKey, string> = {
   ccTimeoutTitle: "Geen antwoord (time-out)",
   ccTimeoutHint: "Binnen 5 seconden antwoordde niets. Meestal laat een firewall op de doelserver verbindingen van de gatewayserver vallen: sta de gatewayserver daar toe. Het adres kan ook onjuist zijn, of de server staat uit.",
   ccUnreachableTitle: "Netwerk onbereikbaar",
-  ccUnreachableHint: "Er is geen route van de gateway naar dit adres. Controleer het IP-adres. Ligt het in een Docker-netwerkbereik (zoals 172.17–172.31.x.x), dan overlapt een Docker-subnet met uw LAN: wijzig het subnet van het Docker-netwerk.",
+  ccUnreachableHint: "Er is geen route van de gateway naar dit adres. Controleer het IP-adres. Ligt het in een Docker-netwerkbereik (zoals 172.17–172.31.x.x), dan overlapt een Docker-subnet met je LAN: wijzig het subnet van het Docker-netwerk.",
   ccTlsTitle: "TLS-handshake mislukt",
   ccTlsHint: "De poort accepteert verbindingen, maar spreekt geen HTTPS. Zet het schema op http, of voer de HTTPS-poort van de dienst in.",
   ccOtherTitle: "Verbinding mislukt",

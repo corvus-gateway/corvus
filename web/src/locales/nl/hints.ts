@@ -1,9 +1,9 @@
 import type { HintKey } from "../hints.i18n";
 
 export const hintsStrings: Record<HintKey, string> = {
-  hintHowToFix: "Zo lost u het op",
+  hintHowToFix: "Zo los je het op",
   hintAcmeRateLimited: "De snelheidslimiet van Let's Encrypt is bereikt. Probeer dezelfde domeinen niet steeds opnieuw en wacht tot het tijdstip dat in de foutmelding staat.",
-  hintDnsServfail: "De nameservers van het domein antwoorden SERVFAIL/REFUSED voor _acme-challenge. Controleer DNSSEC en de NS-delegatie bij uw DNS-provider.",
+  hintDnsServfail: "De nameservers van het domein antwoorden SERVFAIL/REFUSED voor _acme-challenge. Controleer DNSSEC en de NS-delegatie bij je DNS-provider.",
   hintDnsPropagation: "Het TXT-record _acme-challenge heeft niet op tijd alle nameservers bereikt. Probeer het later opnieuw en controleer of de NS-records van het domein naar de provider van de DNS-inloggegevens wijzen.",
   hintDnsCredential: "De DNS-provider weigerde het TXT-record aan te maken. Controleer de rechten van het API-token (DNS bewerken voor deze zone) en de zonenaam.",
   hintDnsLookup: "De gezaghebbende nameservers van het domein zijn niet gevonden. Controleer of het domein geregistreerd en gedelegeerd is en of de Corvus-server DNS-namen kan opzoeken.",
@@ -14,7 +14,7 @@ export const hintsStrings: Record<HintKey, string> = {
   hintAcmePort80: "Let's Encrypt kon deze server niet bereiken op poort 80. Controleer de firewall, de port forwarding en de A/AAAA-records van het domein, of gebruik DNS-01.",
   hintAcmeWrongServer: "De HTTP-01-controle kwam uit bij een andere server dan Corvus. Controleer de A/AAAA-records van het domein en eventuele proxy's of CDN's ervoor.",
   hintAcmeCaUnreachable: "De Corvus-server kon Let's Encrypt niet bereiken. Controleer de uitgaande internettoegang, DNS en proxy-instellingen van de server.",
-  hintDeployPortInUse: "De gateway heeft de nieuwe configuratie niet toegepast, meestal omdat een ander programma al een poort gebruikt. Controleer de poorten van uw streams.",
+  hintDeployPortInUse: "De gateway heeft de nieuwe configuratie niet toegepast, meestal omdat een ander programma al een poort gebruikt. Controleer de poorten van je streams.",
   hintDeployAdvanced: "De geavanceerde configuratie van een host bevat een directive die nginx niet accepteert. Corrigeer de geavanceerde configuratie van de host die in de uitvoer wordt genoemd.",
   hintNetDns: "De hostnaam kon niet worden omgezet. Controleer het adres op typfouten en de DNS-instellingen van de Corvus-server.",
   hintNetRefused: "De bestemming weigerde de verbinding. Controleer de host en poort en of de dienst draait.",

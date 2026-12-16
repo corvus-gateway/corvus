@@ -2,7 +2,7 @@ import type { BansKey } from "../bans.i18n";
 
 export const bansStrings: Record<BansKey, string> = {
   navBans: "IP-blokkades",
-  bansDesc: "Blokkeert IP-adressen die steeds weer beveiligingsdetecties veroorzaken automatisch voor een beperkte tijd. U kunt ook handmatig blokkeren en deblokkeren. Geldt niet voor de beheerconsole (9443).",
+  bansDesc: "Blokkeert IP-adressen die steeds weer beveiligingsdetecties veroorzaken automatisch voor een beperkte tijd. Je kunt ook handmatig blokkeren en deblokkeren. Geldt niet voor de beheerconsole (9443).",
   autoBanTitle: "Automatische blokkades",
   autoBanEnable: "Automatische blokkades inschakelen",
   autoBanEnableDesc: "Blokkeert IP-adressen waarvan de detecties door aanvalspatronen, beveiligingsregels en body-inspectie (ook alleen-loggen) de drempel overschrijden. Herhaalde overtreders krijgen telkens de dubbele duur (tot de langste blokkade hieronder).",
@@ -49,7 +49,7 @@ export const bansStrings: Record<BansKey, string> = {
   dur15m: "15 minuten", dur1h: "1 uur", dur24h: "24 uur", dur7d: "7 dagen", durForever: "Tot verwijderd",
   bannedOk: "IP-adres geblokkeerd", unbannedOk: "IP-adres gedeblokkeerd", savedOk: "Opgeslagen",
   adminAllow: "Toegestane netwerken voor de beheerconsole",
-  adminAllowHint: "Leeg laten om toegang vanaf overal toe te staan. Indien ingevuld is de beheerconsole alleen vanuit deze netwerken bereikbaar; opslaan wordt geweigerd als uw huidige adres er niet bij hoort. Hebt u uzelf buitengesloten, stel dan de omgevingsvariabele CORVUS_ADMIN_ALLOW_ANY=1 in.",
+  adminAllowHint: "Leeg laten om toegang vanaf overal toe te staan. Indien ingevuld is de beheerconsole alleen vanuit deze netwerken bereikbaar; opslaan wordt geweigerd als je huidige adres er niet bij hoort. Heb je jezelf buitengesloten, stel dan de omgevingsvariabele CORVUS_ADMIN_ALLOW_ANY=1 in.",
   evExploitDetected: "Aanvalspatroon gedetecteerd", evBlockedRule: "Geblokkeerd door beveiligingsregel", evRuleLogged: "Beveiligingsregel getroffen (log)",
   evBlockedBody: "Geblokkeerd door body-inspectie", evBodyDetected: "Detectie door body-inspectie", evBanned: "Verzoek van geblokkeerd IP-adres", evRateLimitDryRun: "Snelheidslimiet (proefdraaien)",
 };

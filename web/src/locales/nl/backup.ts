@@ -16,7 +16,7 @@ export const backupStrings: Record<BackupKey, string> = {
   restoreNoDb: "Deze back-up bevat geen database (PostgreSQL): herstel de database met pg_restore.",
   restoreVersionDiffers: "De back-up is gemaakt met Corvus {v} (dit is {cur}). De database wordt bij het starten zo nodig gemigreerd.",
   restoreConfirm: "Herstellen bij volgende herstart",
-  restoreConfirmWarn: "Alle huidige instellingen, certificaten en geheimen worden vervangen door de back-up. Wijzigingen die u tot de herstart maakt, gaan verloren.",
+  restoreConfirmWarn: "Alle huidige instellingen, certificaten en geheimen worden vervangen door de back-up. Wijzigingen die je tot de herstart maakt, gaan verloren.",
   restoreCancel: "Herstel annuleren", restoreStaged: "Herstel ingepland", restoreDiscarded: "Herstel geannuleerd",
   restorePending: "Herstel klaar — herstart de container om af te ronden",
   restorePendingDesc: "Voer dit uit in de map met docker-compose.yml. Tot die tijd draait Corvus door met de huidige configuratie.",

@@ -60,7 +60,7 @@ var pageTexts = map[string]map[string][3]string{
 		"fr": {"Maintenance", "Site en maintenance", "Ce site est en cours de maintenance et sera bientôt de retour. Merci de votre patience."},
 		"de": {"Wartung", "Wartungsarbeiten", "Diese Website wird gerade gewartet und ist in Kürze wieder erreichbar. Vielen Dank für Ihre Geduld."},
 		"es": {"Mantenimiento", "En mantenimiento", "Este sitio está en mantenimiento y volverá a estar disponible en breve. Gracias por su paciencia."},
-		"nl": {"Onderhoud", "Tijdelijk in onderhoud", "Deze website is tijdelijk in onderhoud en is binnenkort weer bereikbaar. Bedankt voor uw geduld."},
+		"nl": {"Onderhoud", "Tijdelijk in onderhoud", "Deze website is tijdelijk in onderhoud en is binnenkort weer bereikbaar. Bedankt voor je geduld."},
 	},
 }
 

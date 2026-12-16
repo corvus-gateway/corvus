@@ -2,7 +2,7 @@ import type { SigninKey } from "../signin.i18n";
 
 export const signinStrings: Record<SigninKey, string> = {
   navSigninUsers: "Aanmeldgebruikers",
-  siDesc: "Beheer wie langs de aanmeldpagina van uw proxyhosts mag. Deze gebruikers staan los van de beheerdersaccounts van de console.",
+  siDesc: "Beheer wie langs de aanmeldpagina van je proxyhosts mag. Deze gebruikers staan los van de beheerdersaccounts van de console.",
   siUsersTitle: "Gebruikers",
   siAddUser: "Gebruiker toevoegen",
   siEditUser: "Gebruiker bewerken",
