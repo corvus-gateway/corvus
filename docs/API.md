@@ -80,14 +80,20 @@ TOKEN=cvs_...
 API=https://corvus.example.com:9443/api
 
 # list proxy hosts
-curl -s -H "Authorization: Bearer $TOKEN" $API/proxy-hosts
+curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" $API/proxy-hosts
 
 # create a proxy host with a Let's Encrypt certificate
-curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"domains":["app.example.com"],"forward_scheme":"http","forward_host":"app","forward_port":8080,
+       "websocket":true,"block_exploits":true,
        "ssl_forced":true,"certificate_request":{"email":"admin@example.com"}}' \
   $API/proxy-hosts
 ```
+
+`corvus-console.pem` is a copy of the console's self-signed certificate
+(`docker compose cp corvus:/data/certs/default/fullchain.pem ./corvus-console.pem`). It covers only
+`localhost`, `127.0.0.1` and the names in `CORVUS_ADMIN_HOSTS`. A Python version of this example and
+the details are in the user guide: <https://corvusgateway.org/docs/reference/api/>.
 
 ## Endpoints
 
@@ -185,6 +191,8 @@ Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forwar
 (`off`, `log`, `block`; default `log`), `body_max_kb` (KiB, 16-8192, default 1024), `security_headers`, `under_attack`, `under_attack_config`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
 `content`, `page`, `notes`, `login`, `backend_tls`, `enabled`.
+`websocket` and `block_exploits` are `false` when omitted, unlike in the console, which starts a new
+host with both on; send them explicitly. `http2`, `enabled` and `gzip` default to `true` when omitted.
 `under_attack`, `under_attack_config`, `locations`, `extra_targets`, `content`, `page`, `notes`,
 `login` and `backend_tls` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
 `"extra_targets": []` all extra backends).

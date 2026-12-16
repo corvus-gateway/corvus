@@ -8,23 +8,103 @@ The admin console is a client of a JSON API, so everything you can do in the con
 automated. The API is served on the admin port under `/api/`.
 
 1. Create a token on the **API tokens** page (choose the smallest role that works).
-2. Send it as a Bearer token:
+2. Send it as a Bearer token. On a fresh install the console's certificate is self-signed, so the
+   examples trust it with a copy of the certificate file; see
+   [Trusting the console certificate](#console-certificate).
 
-```bash
-TOKEN=cvs_...
-API=https://corvus.example.com:9443/api
+=== "curl"
 
-# list proxy hosts
-curl -s -H "Authorization: Bearer $TOKEN" $API/proxy-hosts
+    ```bash
+    TOKEN=cvs_...
+    API=https://corvus.example.com:9443/api
 
-# create a proxy host with a Let's Encrypt certificate
-curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"domains":["app.example.com"],"forward_scheme":"http","forward_host":"app","forward_port":8080,
-       "ssl_forced":true,"certificate_request":{"email":"admin@example.com"}}' \
-  $API/proxy-hosts
-```
+    # list proxy hosts
+    curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" $API/proxy-hosts
+
+    # create a proxy host with a Let's Encrypt certificate
+    curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+      -d '{"domains":["app.example.com"],"forward_scheme":"http","forward_host":"app","forward_port":8080,
+           "websocket":true,"block_exploits":true,
+           "ssl_forced":true,"certificate_request":{"email":"admin@example.com"}}' \
+      $API/proxy-hosts
+    ```
+
+=== "Python"
+
+    Uses only the standard library. Run it with the token in `CORVUS_TOKEN`.
+
+    ```python
+    import json, os, ssl, urllib.error, urllib.request
+
+    API = "https://corvus.example.com:9443/api"
+    TOKEN = os.environ["CORVUS_TOKEN"]
+    # trust the console's certificate; verification stays on
+    ctx = ssl.create_default_context(cafile="corvus-console.pem")
+
+    host = {
+        "domains": ["app.example.com"],
+        "forward_scheme": "http",
+        "forward_host": "app",
+        "forward_port": 8080,
+        "websocket": True,
+        "block_exploits": True,
+        "ssl_forced": True,
+        "certificate_request": {"email": "admin@example.com"},
+    }
+    req = urllib.request.Request(
+        API + "/proxy-hosts",
+        data=json.dumps(host).encode(),
+        headers={"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, context=ctx) as resp:
+            body = json.load(resp)
+        print("created proxy host", body["proxy_host"]["id"], "in version", body["version"]["id"])
+    except urllib.error.HTTPError as e:
+        err = json.load(e)
+        print(e.code, err["error"], err["message"])
+        for f in err.get("fields") or []:
+            print(f"  {f['field']}: {f['code']}: {f['message']}")
+    ```
+
+    On a `422` the script prints each entry of `fields`, for example
+    `domains: duplicate: app.example.com is already used by proxy host #1`.
+
+Both examples send `"websocket": true` and `"block_exploits": true`. The console turns both on for a
+new host, but the API treats a missing `websocket` or `block_exploits` as `false`, so a host created
+without them has no exploit blocking. `http2`, `enabled` and `gzip` are on when left out.
 
 Every change goes through the same validation, test and versioned deployment as in the console.
+
+## Trusting the console certificate { #console-certificate }
+
+Until you give the console a certificate of your own, it uses a self-signed one, and a client that
+checks certificates stops with an error such as
+`curl: (60) SSL certificate OpenSSL verify result: self-signed certificate (18)`.
+Don't turn the check off (`curl -k`, `ssl.CERT_NONE`). Trust that certificate instead:
+
+1. Copy it out of the container. On the host it is `./data/certs/default/fullchain.pem`, but that
+   folder belongs to the container's user, so copy it with Docker from the folder with your
+   `docker-compose.yml`:
+
+    ```bash
+    docker compose cp corvus:/data/certs/default/fullchain.pem ./corvus-console.pem
+    ```
+
+2. Give the file to the client: `--cacert corvus-console.pem` for curl,
+   `ssl.create_default_context(cafile="corvus-console.pem")` in Python. The certificate and the host
+   name are still checked.
+
+The certificate covers only `localhost`, `127.0.0.1` and the names in `CORVUS_ADMIN_HOSTS`. On the
+server itself, use `API=https://localhost:9443/api`. To call the API as `corvus.example.com`, add
+that name to `CORVUS_ADMIN_HOSTS` first; otherwise the client reports that the name does not match
+the certificate. When you add a name, Corvus creates a new certificate with a new key at the next
+start (see [Configuration](configuration.md)), so copy the file again: the old copy no longer
+works, not even for `localhost`.
+
+If the console uses a certificate from a public certificate authority, leave out `--cacert` and
+`cafile`.
 
 **Full reference:** [docs/API.md](https://github.com/corvus-gateway/corvus/blob/main/docs/API.md),
 with every endpoint, field, error code and the Prometheus metrics.
