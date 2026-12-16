@@ -11,8 +11,15 @@ for f in deploy/docker-compose.yml deploy/docker-compose.hardened.yml; do
 done
 
 template=portainer-template.json
-jq -e 'has("type") and has("title") and has("image") and has("ports") and has("volumes") and has("env")' \
-  "$template" >/dev/null || fail "$template: missing one of type/title/image/ports/volumes/env"
+jq -e '
+  (.type | type) == "number"
+  and (.title | type) == "string" and .title != ""
+  and (.image | type) == "string" and .image != ""
+  and (.ports | type) == "array" and all(.ports[]; type == "string")
+  and (.volumes | type) == "array" and all(.volumes[]; type == "object")
+  and (.env | type) == "array" and all(.env[];
+    type == "object" and (.name | type) == "string" and (.name | test("^[A-Z][A-Z0-9_]*$")))
+' "$template" >/dev/null || fail "$template: type/title/image/ports/volumes/env missing or wrong type (env names must be UPPER_CASE identifiers)"
 
 tpl_image=$(jq -r '.image' "$template")
 compose_image=$(docker compose -f deploy/docker-compose.yml config --format json | jq -r '.services.corvus.image')
@@ -29,6 +36,6 @@ names=$(
 for name in $names; do
   case "$name" in
     PUID|PGID) grep -q "$name" deploy/entrypoint.sh || fail "deploy/entrypoint.sh: $name not read" ;;
-    CORVUS_*) grep -rq "\"$name\"" control/cmd/corvus-control --include='*.go' || fail "$name: not read by corvus-control" ;;
+    CORVUS_*) grep -rq "\"$name\"" control/cmd/corvus-control --include='*.go' --exclude='*_test.go' || fail "$name: not read by corvus-control" ;;
   esac
 done
