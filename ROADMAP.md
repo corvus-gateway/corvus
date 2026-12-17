@@ -38,9 +38,10 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
   (1.10.13), gRPC services ([guide](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)),
   and guides for Home Assistant and Cloudflare Tunnel.
 - **HTTPS backends** can have their certificate verified, with an optional trusted CA (1.10.9).
-- **Secrets from files** such as Docker secrets for the database, Redis and setup token (1.10.9);
-  DNS provider credentials, the SSO client secret and alert channel secrets follow in the next
-  release.
+- **Secrets from files** such as Docker secrets for the database, Redis and setup token (1.10.9),
+  and for DNS provider credentials, the SSO client secret and alert channel secrets, which are read
+  again on each use so they can be rotated without a restart (1.10.14,
+  [guide](https://corvusgateway.org/docs/proxy/certificates/#secrets-from-a-file)).
 - **Accessibility:** an automated axe-core check of the console and gateway pages, with 222 issues
   fixed (1.10.9).
 - **Supply chain:** images on Docker Hub as well as GHCR, a signed source archive and reproducible
