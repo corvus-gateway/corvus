@@ -95,6 +95,16 @@ func TestAcceptingWorkers(t *testing.T) {
 	if len(ws) != len(want) || ws[0] != want[0] || ws[1] != want[1] {
 		t.Fatalf("accepting workers = %+v, want %+v", ws, want)
 	}
+	// a child forked a moment ago still shows the master's title: a worker of a reload
+	// in progress, not yet titled
+	p.set(48, "openresty", 'R', master, 400, "nginx: master process /usr/local/openresty/bin/openresty")
+	ws, err = acceptingWorkers(p.root, master)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ws) != 3 || ws[2] != (procWorker{48, "400"}) {
+		t.Fatalf("accepting workers with a fresh fork = %+v", ws)
+	}
 	if _, err := acceptingWorkers(filepath.Join(p.root, "missing"), master); err == nil {
 		t.Fatal("an unreadable procfs must be reported")
 	}

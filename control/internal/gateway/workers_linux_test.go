@@ -3,6 +3,7 @@
 package gateway
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,5 +88,58 @@ func TestReloadNotesOldWorkers(t *testing.T) {
 	o.mu.Unlock()
 	if len(ws) != 0 {
 		t.Fatalf("noted workers without procfs = %+v", ws)
+	}
+}
+
+// A reload nobody waited for (Refresh) may not have started its workers yet when the
+// next one is requested: the next Reload first waits until the workers noted by the
+// previous one shut down (the master has started the new ones by then), so those are
+// noted too. After WaitActive it does not wait.
+func TestReloadAfterUnwaitedReload(t *testing.T) {
+	defer func(d time.Duration) { workerPoll = d }(workerPoll)
+	workerPoll = time.Millisecond
+	dir := t.TempDir()
+	o := &OpenResty{Bin: writeScript(t, dir, "openresty", fakeOpenResty), CurrentConf: "/etc/corvus/current/nginx.conf"}
+	p := newFakeProc(t)
+	o.procRoot = p.root
+	if err := o.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer o.Stop(5 * time.Second)
+	waitFor(t, func() bool { b, _ := os.ReadFile(filepath.Join(dir, "args")); return len(b) > 0 })
+	pid := o.cmd.Process.Pid
+	p.set(pid+1, "openresty", 'S', pid, 300, "nginx: worker process")
+	if err := o.Reload(); err != nil { // not waited for
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		// the master starts the new generation, then tells the old one to shut down
+		p.set(pid+2, "openresty", 'S', pid, 400, "nginx: worker process")
+		time.Sleep(50 * time.Millisecond)
+		p.title(pid+1, "nginx: worker process is shutting down")
+	}()
+	start := time.Now()
+	if err := o.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(start) < 150*time.Millisecond {
+		t.Fatal("did not wait for the previous reload")
+	}
+	o.mu.Lock()
+	ws := o.oldWorkers
+	o.mu.Unlock()
+	if len(ws) != 1 || ws[0] != (procWorker{pid + 2, "400"}) {
+		t.Fatalf("noted workers = %+v", ws)
+	}
+
+	// once WaitActive ran for it, the next reload goes ahead at once
+	_ = o.WaitActive(context.Background(), "v1", time.Millisecond) // no StatusURL: returns at once
+	start = time.Now()
+	if err := o.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("waited although the previous reload was waited for")
 	}
 }

@@ -84,8 +84,10 @@ const shuttingDown = "worker process is shutting down"
 func gone(state byte) bool { return state == 'Z' || state == 'X' || state == 'x' }
 
 // acceptingWorkers lists the worker processes of master that still accept connections:
-// children titled "worker process" that are not shutting down. Cache manager and loader
-// processes accept none and are left out. An error means procfs cannot be read.
+// children titled "worker process" that are not shutting down. A child still showing the
+// master's title was just forked and has not set its own yet (a worker of a reload in
+// progress): it counts too. Cache manager and loader processes accept none and are left
+// out. An error means procfs cannot be read.
 func acceptingWorkers(root string, master int) ([]procWorker, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -102,7 +104,8 @@ func acceptingWorkers(root string, master int) ([]procWorker, error) {
 			continue // exited meanwhile, or not a child of the master
 		}
 		title, err := readTitle(root, pid)
-		if err != nil || !strings.Contains(title, "worker process") || strings.Contains(title, shuttingDown) {
+		if err != nil || strings.Contains(title, shuttingDown) ||
+			!strings.Contains(title, "worker process") && !strings.Contains(title, "master process") {
 			continue
 		}
 		out = append(out, procWorker{pid: pid, start: st.start})
