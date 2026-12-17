@@ -457,7 +457,8 @@ func (d *Deployer) activate(dirName string) error {
 		}
 		return fmt.Errorf("reload failed: %w", err)
 	}
-	// Reload is asynchronous; report success only once the new version serves traffic.
+	// Reload is asynchronous; report success only once the new version serves traffic
+	// and the workers of the previous one accept no more connections.
 	if w, ok := d.Runner.(interface {
 		WaitActive(ctx context.Context, name string, timeout time.Duration) error
 	}); ok {

@@ -587,7 +587,9 @@ TL=$(c -X POST $A/api/ip-lists -d "{\"name\":\"itest-admins\",\"items\":[\"$ip\"
 TR=$(c -X POST $A/api/security-rules/from-template -d "{\"template_id\":\"wp2shell\",\"action\":\"block\",\"scope\":\"all\",\"exempt_list_id\":$TL}" | js "d['rule']['id']")
 chk "$(c $A/api/security-rules | js "[r['expression']['groups'][0][1]['value'] for r in d if r['id']==$TR][0]")" "['list:$TL']" "template exemption bound to the IP list"
 chk "$(code "$G/wp-json/batch/v1")" 200 "exempt admin network passes the virtual patch"
-c -o /dev/null -X PUT $A/api/ip-lists/$TL -d '{"name":"itest-admins","items":["10.9.9.9"]}'
+# the response comes once the gateway serves the new list and no worker of the previous
+# configuration accepts connections any more (#978): the next request is checked at once
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/ip-lists/$TL -d '{"name":"itest-admins","items":["10.9.9.9"]}')" 200 "exemption list changed and deployed"
 chk "$(code "$G/wp-json/batch/v1")" 403 "virtual patch blocks everyone else"
 chk "$(code "$G/?rest_route=%2Fbatch%2Fv1")" 403 "virtual patch covers the rest_route variant"
 c -o /dev/null -X DELETE $A/api/security-rules/$TR; c -o /dev/null -X DELETE $A/api/ip-lists/$TL
