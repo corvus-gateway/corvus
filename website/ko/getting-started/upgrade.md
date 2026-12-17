@@ -36,7 +36,7 @@ docker compose up -d
 사용하세요.
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.10.14'
+    image: 'ghcr.io/corvus-gateway/gateway:1.10.16'
 ```
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
