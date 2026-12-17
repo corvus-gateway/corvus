@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
-import { ApiError, NetworkError, api, apiFetch, getText } from "../src/api.ts";
+import { ApiError, NetworkError, api, apiFetch, getText, postForm } from "../src/api.ts";
 
 // #781: when the server does not answer at all, fetch rejects with the browser's own TypeError
 // ("Failed to fetch", "Load failed", ...). The API client must turn that into a NetworkError, so
@@ -34,6 +34,11 @@ describe("server that does not answer", () => {
     await assert.rejects(getText("/api/audit/export"), isNetworkError);
   });
 
+  it("postForm (backup upload) rejects with a NetworkError", async () => {
+    unreachable();
+    await assert.rejects(postForm("/api/backup/restore", new FormData()), isNetworkError);
+  });
+
   it("a cancelled request is passed on as an AbortError, not a NetworkError", async () => {
     globalThis.fetch = () => Promise.reject(new DOMException("The operation was aborted.", "AbortError"));
     await assert.rejects(apiFetch("/api/status"), (e) => e instanceof DOMException && e.name === "AbortError" && !(e instanceof NetworkError));
@@ -49,9 +54,9 @@ describe("server that does not answer", () => {
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("console text for a NetworkError", () => {
-  it("the backup upload goes through apiFetch", () => {
+  it("the backup upload goes through postForm (apiFetch)", () => {
     const src = read("../src/components/BackupCard.tsx");
-    assert.match(src, /await apiFetch\("\/api\/backup\/restore"/);
+    assert.match(src, /postForm<RestoreStatus>\("\/api\/backup\/restore"/);
     assert.doesNotMatch(src, /(?<![\w.])fetch\(/);
   });
 

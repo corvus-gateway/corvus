@@ -46,6 +46,15 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   }
 }
 
+/** The ApiError for a failed answer. A 401 means the session ended meanwhile (expired, signed out
+ *  in another tab): App.tsx listens for corvus:unauthorized and shows the sign-in form. The login
+ *  call itself answers 401 for a wrong password, which the login form shows on its own. Every
+ *  request of the console goes through here, so none of them can miss the event. */
+export function apiError(status: number, body: ErrorBody | null | undefined, path: string): ApiError {
+  if (status === 401 && !path.startsWith("/api/auth/login")) window.dispatchEvent(new Event("corvus:unauthorized"));
+  return new ApiError(status, body);
+}
+
 /** True when an endpoint is not (yet) implemented by the connected backend. */
 export const isMissing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501);
 
@@ -66,11 +75,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       data = { message: text.slice(0, 200) };
     }
   }
-  if (!res.ok) {
-    const err = new ApiError(res.status, data as ErrorBody | null);
-    if (res.status === 401 && !path.startsWith("/api/auth/login")) window.dispatchEvent(new Event("corvus:unauthorized"));
-    throw err;
-  }
+  if (!res.ok) throw apiError(res.status, data as ErrorBody | null, path);
   return data as T;
 }
 
@@ -81,10 +86,18 @@ export async function getText(path: string): Promise<string> {
   if (!res.ok) {
     let b: ErrorBody | null = null;
     try { b = JSON.parse(text); } catch { /* not json */ }
-    if (res.status === 401) window.dispatchEvent(new Event("corvus:unauthorized")); // signed out meanwhile
-    throw new ApiError(res.status, b);
+    throw apiError(res.status, b, path);
   }
   return text;
+}
+
+/** Multipart POST (file upload) with the console's CSRF header; api below only sends JSON. */
+export async function postForm<T>(path: string, form: FormData): Promise<T> {
+  const res = await apiFetch(path, { method: "POST", body: form, credentials: "same-origin", headers: { "X-Corvus-Request": "1", Accept: "application/json" } });
+  let data: unknown = null;
+  try { data = await res.json(); } catch { /* empty or not JSON */ }
+  if (!res.ok) throw apiError(res.status, data as ErrorBody | null, path);
+  return data as T;
 }
 
 export const api = {

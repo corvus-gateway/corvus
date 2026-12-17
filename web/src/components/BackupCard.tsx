@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, DatabaseBackup, Download, RotateCcw, Upload, X } from "lucide-react";
-import { type ErrorBody, api, apiFetch, ApiError } from "../api";
+import { api, postForm } from "../api";
 import { ErrorBox, useSubmit } from "./common";
 import { Button } from "./ui/button";
 import { Callout, Card, CardHeader, CodeBlock } from "./ui/display";
@@ -13,15 +13,11 @@ import { fmtBytes, fmtDateTime, fmtNum } from "../lib/utils";
 interface Summary { version: string; created_at: string; db_engine: string; has_db: boolean; files: number; bytes: number; secrets: number; certs: number }
 interface RestoreStatus { state: "" | "uploaded" | "pending"; summary?: Summary; current_engine: string; current_version: string; restart_command?: string }
 
-/** Multipart upload with the console's CSRF header (api.ts only sends JSON). */
-async function uploadBackup(file: File): Promise<RestoreStatus> {
+/** Multipart upload; postForm also sends the sign-in page when the session expired meanwhile. */
+function uploadBackup(file: File): Promise<RestoreStatus> {
   const fd = new FormData();
   fd.append("file", file);
-  const res = await apiFetch("/api/backup/restore", { method: "POST", body: fd, credentials: "same-origin", headers: { "X-Corvus-Request": "1", Accept: "application/json" } });
-  let data: unknown = null;
-  try { data = await res.json(); } catch { /* empty or not JSON */ }
-  if (!res.ok) throw new ApiError(res.status, data as ErrorBody | null);
-  return data as RestoreStatus;
+  return postForm<RestoreStatus>("/api/backup/restore", fd);
 }
 
 /** Backup download and staged restore (admin only; shown on the data retention page). */
