@@ -13,7 +13,7 @@ import { fmtBytes, fmtDateTime, fmtNum } from "../lib/utils";
 interface Summary { version: string; created_at: string; db_engine: string; has_db: boolean; files: number; bytes: number; secrets: number; certs: number }
 interface RestoreStatus { state: "" | "uploaded" | "pending"; summary?: Summary; current_engine: string; current_version: string; restart_command?: string }
 
-/** Multipart upload; postForm also sends the sign-in page when the session expired meanwhile. */
+/** Multipart upload; on a 401 (session expired meanwhile) postForm shows the sign-in page. */
 function uploadBackup(file: File): Promise<RestoreStatus> {
   const fd = new FormData();
   fd.append("file", file);
