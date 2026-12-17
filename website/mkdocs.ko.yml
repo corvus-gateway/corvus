@@ -43,6 +43,7 @@ nav:
       - Corvus 뒤의 Vaultwarden: guides/vaultwarden.md
       - Corvus 뒤의 Immich: guides/immich.md
       - Corvus 뒤의 n8n: guides/n8n.md
+      - Corvus 뒤의 Paperless-ngx: guides/paperless-ngx.md
       - Cloudflare Tunnel 뒤의 Corvus: guides/cloudflare-tunnel.md
   - 비교:
       - 개요: compare/index.md
