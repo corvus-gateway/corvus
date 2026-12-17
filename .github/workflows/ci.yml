@@ -168,6 +168,8 @@ jobs:
           /tmp/actionlint -shellcheck=/tmp/shellcheck/shellcheck
       - name: Install files (compose, Portainer template, settings)
         run: sh .github/scripts/check-install-files.sh
+      - name: Install-file check script (regression test)
+        run: sh .github/scripts/check-install-files-test.sh
       - name: DCO check script (regression test)
         run: sh .github/scripts/dco-check-test.sh
 
