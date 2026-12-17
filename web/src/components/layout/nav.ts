@@ -1,3 +1,4 @@
+import type { TFn } from "../../i18n";
 import {
   Activity, Archive, ArrowLeftRight, Ban, Bell, Cable, FileInput, FileWarning, Fingerprint, Gauge, Globe, KeySquare, LayoutDashboard, ListChecks, LogIn, ShieldBan, Network, ScrollText, ShieldCheck, Signpost, UserCog, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
@@ -46,3 +47,9 @@ export const groups: NavGroup[] = [
 
 export const flat = groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
 export const findNav = (pathname: string) => flat.find((i) => (i.to === "/" ? pathname === "/" : pathname.startsWith(i.to)));
+
+/** Browser tab title for a route: the translated page name, or the bare product name. */
+export function pageTitle(pathname: string, t: TFn): string {
+  const cur = findNav(pathname);
+  return cur ? `${t(cur.label)} · Corvus AWPG` : "Corvus AWPG";
+}

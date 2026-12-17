@@ -5,7 +5,7 @@ import { ArrowUpCircle, ChevronsLeft, ChevronsRight, Languages, LogOut, Menu as 
 import { api } from "../../api";
 import { useApp } from "../../lib/app";
 import { LANGS, LANG_NAMES, isLang, useI18n } from "../../i18n";
-import { groups } from "./nav";
+import { groups, pageTitle } from "./nav";
 import { roleKey, useCan } from "../../lib/rbac";
 import { useTheme, type ThemeMode } from "../../lib/theme";
 import { cn } from "../../lib/utils";
@@ -106,6 +106,7 @@ export function Shell() {
     return () => document.documentElement.classList.remove("corvus-app-shell");
   }, []);
   const loc = useLocation();
+  useEffect(() => { document.title = pageTitle(loc.pathname, t); }, [loc.pathname, t]);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     setDrawer(false);
