@@ -128,8 +128,8 @@ Two parts of Uptime Kuma have to keep working without a session, because the cli
 call them cannot sign in:
 
 1. Edit the proxy host and open **Protection**.
-2. Set **Require sign-in** to **Login page** and choose **One PIN or password** or
-   **Sign-in users**.
+2. Set **Require sign-in** to **Login page** and **Sign-in method** to **One PIN or password**
+   or **Sign-in users**.
 3. Under **Paths without sign-in**, add:
    - `/api/push/` for push monitors. The push URL Uptime Kuma shows for a monitor lives
      there, and any script that reports to it is a non-browser client.
@@ -180,8 +180,9 @@ dashboard itself loads. None of that is secret once a page is public, but it is 
 in a gate you put there on purpose.
 
 The simpler arrangement is a second proxy host for the public pages with no **Login page**:
-`status.example.com` → `uptime-kuma:3001`, next to the dashboard on its own name behind the
-Login page. It needs no exempted path for the status page at all. It does not protect the
+`public-status.example.com` → `uptime-kuma:3001`, next to the dashboard on
+`status.example.com` behind the Login page. It needs no exempted path for the status page at
+all. It does not protect the
 dashboard: the second host forwards to the same `uptime-kuma:3001`, so every route the
 dashboard uses is reachable through the public hostname too. Measured on the same instance,
 through the host without a Login page:
@@ -208,7 +209,8 @@ treats them as hostile.
 
 - An HTTP(s) or keyword check of a host with **Under attack mode** on, or of a path a
   **Challenge** rule matches, receives the challenge page instead of your app. Uptime Kuma
-  reports the monitor as down, or as up with the wrong content for a keyword check.
+  reports the monitor as down: the challenge page is served with `403`, which fails HTTP(s)
+  and keyword checks alike.
   Non-browser clients cannot pass a challenge; see
   [Challenge & under attack](../security/challenge.md).
 - A check of a path that does not exist gets a `404`, and a keyword check of a page that
