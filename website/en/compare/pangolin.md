@@ -1,5 +1,5 @@
 ---
-description: "Corvus vs Pangolin: Pangolin exposes services through WireGuard tunnels without open ports and adds SSO in front of apps; Corvus is a reverse proxy with a WAF, bans and a waiting room for servers with a public IP. When to pick which, and using both."
+description: "Corvus vs Pangolin: Pangolin exposes services through WireGuard tunnels without open ports and adds SSO in front of apps; Corvus is a reverse proxy with a WAF, bans and a waiting room for public servers, whether directly or behind a tunnel. When to pick which, and using both."
 title: Corvus vs Pangolin
 keywords: [Pangolin alternative, Pangolin vs Corvus, Cloudflare Tunnel alternative, self-hosted tunnel, zero trust reverse proxy, WAF]
 mentions:
@@ -29,7 +29,7 @@ Corvus about **protecting** public web traffic.
   [WAF](../security/index.md), [automatic bans](../security/bans.md),
   [rate limits](../security/bans.md#rate-limits), a [browser challenge](../security/challenge.md),
   a [waiting room](../access-queue.md).
-- Your server has a public IP and ports 80 and 443.
+- Your server is public, directly or behind a tunnel such as [Cloudflare Tunnel](../guides/cloudflare-tunnel.md), and you want to stop attacks on it.
 
 ## Using both
 
@@ -41,7 +41,7 @@ so Corvus sees the real visitor IP.
 
 | | Pangolin | Corvus |
 |---|---|---|
-| Needs a public IP / open ports | No (tunnel) | Yes |
+| Needs a public IP / open ports | No (tunnel) | Yes, or a tunnel in front ([Cloudflare Tunnel](../guides/cloudflare-tunnel.md), Pangolin) |
 | Login screen in front of apps (PIN, users) | ✅ | ✅ [login page](../security/login-page.md) |
 | SSO and roles in front of apps | ✅ | ❌ (console only) |
 | WAF | ❌ | ✅ |
