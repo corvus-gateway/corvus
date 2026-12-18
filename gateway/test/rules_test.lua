@@ -126,6 +126,13 @@ eq(logged, 2, "logged again after a minute")
 -- ---------------------------------------------------------------- normalised fields
 -- Virtual patches must see what the application sees: http.query stays the raw query,
 -- the new fields are decoded and normalised (corvus/args.lua).
+-- body conditions read the body within the client's body budget (corvus/limiter.lua):
+-- without the shared dict there is no budget
+ngx.shared = {}
+ngx.now = ngx.time
+ngx.req = { http_version = function() return 1.1 end }
+package.loaded["corvus.ipkey"].remote = function() return "192.0.2.1", "\192\0\2\1" end
+package.loaded["corvus.ipkey"].client = function(ip) return ip end
 local function req(f, o, vars, name)
   local c = compile({ f = f, op = o.op, n = name, ci = o.ci, v = o.v })
   c.on_error = o.action ~= "allow" and o.action ~= "log"

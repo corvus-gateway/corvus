@@ -350,10 +350,12 @@ local CFG = {
     ["10"] = { rules = { 10, 8 }, body = "log" },
     ["11"] = { rules = { 11 }, body = "off" },
     ["12"] = { rules = { 8 }, body = "block", oversize = "block", oversize_pass = { "/upload" } },
+    -- a body-state condition and no body inspection (budget for rule body fields)
+    ["14"] = { rules = { 9 }, body = "off" },
     ["18"] = { rules = { 3 }, exploits = true, under_attack = { on = true, mode = "cookie" } },
     r9 = { rules = { 5 } },
     ["20"] = {
-      rules = { 19, 20, 21, 2, 7 },
+      rules = { 12, 13, 14, 2, 7 }, -- rules 19, 20, 21
       exploits = true,
       body = "block",
       body_max = 4096,
@@ -1366,6 +1368,9 @@ eq(ngx.status, 429, "over the body budget: refused before the body is read")
 request({ uri = "/comment", method = "POST", ip = "192.0.2.152", headers = { content_length = "4096" } })
 rules.rewrite(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "429:", "a rule's body condition does not read the body over the budget")
+request({ uri = "/comment", method = "POST", ip = "192.0.2.152", headers = { content_length = "4096" } })
+rules.rewrite(14)
+eq(ngx.status .. ":" .. ngx.var.corvus_rule, "429:", "a body-state condition does not read the body over the budget")
 request({ uri = "/upload", method = "POST", ip = "192.0.2.152", headers = { content_length = "20000000" } })
 rules.rewrite(7)
 eq(out.exit, nil, "a body above the host's limit is not read: no cost")

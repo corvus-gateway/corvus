@@ -918,12 +918,6 @@ function _M.inspect_headers(skip)
   return nil
 end
 
-function _M.inspect(max, skip)
-  local sig = inspect(max, skip)
-  if sig and skip and skip[sig] then return nil end
-  return sig
-end
-
 -- set_signatures replaces the signature list with the active rule bundle's
 -- ({id, pattern, options}); invalid patterns are skipped, an empty result keeps the
 -- built-in list.

@@ -646,6 +646,17 @@ eq(inspect('{"a":"EVIL"}', "application/json", { first = true }), nil, "skipped 
 eq(inspect('{"a":"EVIL BAD"}', "application/json", { first = true }), "second", "other signatures still match")
 eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { ["unsupported-charset"] = true }), nil, "skipped uninspected result")
 eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { first = true }), "unsupported-charset", "other results kept")
+-- a skipped multipart anomaly does not end the inspection early
+eq(inspect(mp("XX", { field }, false), MP .. "XX"), "multipart-anomaly", "malformed multipart")
+eq(
+  inspect(mp("XX", { field }, false), MP .. "XX", { ["multipart-anomaly"] = true }),
+  "first",
+  "skipped anomaly: the signatures still run"
+)
+-- request headers and cookies: the same skip list
+HDR = { ["user-agent"] = "EVIL BAD" }
+eq(body.inspect_headers({ first = true }), "header:second", "skipped signature in a header")
+eq(body.inspect_headers({ first = true, second = true }), nil, "all signatures skipped in headers")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
 T.done("body_test")
