@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./nl/consolehost";
 import { challengeStrings } from "./nl/challenge";
 import { underAttackStrings } from "./nl/underattack";
 import { signinStrings } from "./nl/signin";
+import { inspectionStrings } from "./nl/inspection";
 import { backendTlsStrings } from "./nl/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
@@ -350,6 +351,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...backendTlsStrings,
   ...consoleStrings,
   ...a11yStrings,
@@ -358,7 +360,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
 export const nlRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP-adres", "ip.country": "Land", "http.host": "Host", "http.path": "Pad", "http.path_normalized": "Pad (genormaliseerd)", "http.query": "Querystring", "http.query_decoded": "Querystring (gedecodeerd)", "http.query_arg": "Query-argument", "http.body_arg": "Body-argument",
-    "http.method": "Methode", "http.user_agent": "User-agent", "http.user_agent_list": "User-agentlijst", "http.referer": "Referer", "http.header": "Request-header", "http.body": "Request-body", "http.scheme": "Schema",
+    "http.method": "Methode", "http.user_agent": "User-agent", "http.user_agent_list": "User-agentlijst", "http.referer": "Referer", "http.header": "Request-header", "http.body": "Request-body", "http.scheme": "Schema", "http.body_state": "Inspectiestatus van de request-body",
   },
   op: {
     in: "is een van", not_in: "is geen van", eq: "is gelijk aan", ne: "is niet gelijk aan", contains: "bevat", not_contains: "bevat niet",

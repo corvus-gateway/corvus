@@ -287,6 +287,29 @@ func (s *Store) migrate(ctx context.Context) error {
 	return nil
 }
 
+// oversizeOrPass: the stored oversize setting ("" from callers that do not set it is the
+// behaviour from before the setting existed).
+func oversizeOrPass(v string) string {
+	if v == "" {
+		return BodyOversizePass
+	}
+	return v
+}
+
+func pathsJSON(p []string) string {
+	if p == nil {
+		return "[]"
+	}
+	return toJSON(p)
+}
+
+func exemptJSON(e []ExploitExemption) string {
+	if e == nil {
+		return "[]"
+	}
+	return toJSON(e)
+}
+
 func now() time.Time { return time.Now().UTC().Truncate(time.Second) }
 
 func b2i(b bool) int {
@@ -647,24 +670,33 @@ type ProxyHost struct {
 	ForwardPort   int      `json:"forward_port"`
 	// ExtraTargets are further backends served round-robin together with ForwardHost/
 	// ForwardPort (the first target); empty = a single target. Same scheme for all.
-	ExtraTargets   []Target  `json:"extra_targets"`
-	Websocket      bool      `json:"websocket"`
-	CertificateID  *int64    `json:"certificate_id"`
-	SSLForced      bool      `json:"ssl_forced"`
-	HTTP2          bool      `json:"http2"`
-	WaitroomID     *int64    `json:"waitroom_id"`
-	WaitroomPath   string    `json:"waitroom_path"`
-	AdvancedConfig string    `json:"advanced_config"`
-	Enabled        bool      `json:"enabled"`
-	ClientIP       string    `json:"client_ip"` // direct | cloudflare | trusted_proxies
-	RateLimitID    *int64    `json:"rate_limit_id"`
-	AccessListID   *int64    `json:"access_list_id"`
-	BlockExploits  bool      `json:"block_exploits"`
-	BodyInspection string    `json:"body_inspection"` // off | log | block
-	BodyMaxKB      int       `json:"body_max_kb"`
-	BasicAuthUsers []string  `json:"basic_auth_users,omitempty"` // read-only, filled by the API
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ExtraTargets   []Target `json:"extra_targets"`
+	Websocket      bool     `json:"websocket"`
+	CertificateID  *int64   `json:"certificate_id"`
+	SSLForced      bool     `json:"ssl_forced"`
+	HTTP2          bool     `json:"http2"`
+	WaitroomID     *int64   `json:"waitroom_id"`
+	WaitroomPath   string   `json:"waitroom_path"`
+	AdvancedConfig string   `json:"advanced_config"`
+	Enabled        bool     `json:"enabled"`
+	ClientIP       string   `json:"client_ip"` // direct | cloudflare | trusted_proxies
+	RateLimitID    *int64   `json:"rate_limit_id"`
+	AccessListID   *int64   `json:"access_list_id"`
+	BlockExploits  bool     `json:"block_exploits"`
+	BodyInspection string   `json:"body_inspection"` // off | log | block
+	BodyMaxKB      int      `json:"body_max_kb"`
+	// BodyOversize: what happens to a request body above BodyMaxKB, which is not
+	// inspected (BodyOversizePass, BodyOversizeBlock). Block applies only while body
+	// inspection is in block mode; paths under BodyOversizePassPaths (upload endpoints)
+	// let such bodies pass. Hosts from before the setting have pass (migration 0038).
+	BodyOversize          string   `json:"body_oversize"`
+	BodyOversizePassPaths []string `json:"body_oversize_pass"`
+	// ExploitExempt: attack-pattern categories ("block exploits") not blocked on this
+	// host, everywhere or under a path prefix.
+	ExploitExempt  []ExploitExemption `json:"exploit_exempt"`
+	BasicAuthUsers []string           `json:"basic_auth_users,omitempty"` // read-only, filled by the API
+	CreatedAt      time.Time          `json:"created_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
 
 	SecurityHeaders string `json:"security_headers"` // off | basic | strict
 
@@ -692,6 +724,19 @@ type ProxyHost struct {
 	// BackendTLS: how the certificate of an HTTPS backend is checked (host, pool and
 	// custom locations alike).
 	BackendTLS BackendTLS `json:"backend_tls"`
+}
+
+// What a proxy host does with request bodies above its inspection limit.
+const (
+	BodyOversizePass  = "pass"
+	BodyOversizeBlock = "block"
+)
+
+// ExploitExemption switches one attack-pattern category off for a proxy host: under the
+// path prefix Path, or everywhere when Path is empty.
+type ExploitExemption struct {
+	Category string `json:"category"`
+	Path     string `json:"path"`
 }
 
 // Content modes of a proxy host.
@@ -784,15 +829,15 @@ type UnderAttackConfig struct {
 	DurationS  int      `json:"duration_s"`
 }
 
-const phCols = `id, domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, created_at, updated_at`
+const phCols = `id, domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, body_oversize, body_oversize_pass, exploit_exempt, created_at, updated_at`
 
 func scanProxyHost(row interface{ Scan(...any) error }) (*ProxyHost, error) {
 	h := &ProxyHost{}
-	var domains, uaCfg, locs, extra, page, login, btls string
+	var domains, uaCfg, locs, extra, page, login, btls, oversizePass, exempt string
 	var ws, ssl, h2, enabled, blockExploits, gzip int
 	var cert, waitroomID, rl, accessListID, maxUploadMB, upstreamTimeout sql.NullInt64
 	if err := row.Scan(&h.ID, &domains, &h.ForwardScheme, &h.ForwardHost, &h.ForwardPort, &ws, &cert, &ssl, &h2, &waitroomID, &h.WaitroomPath, &h.AdvancedConfig, &enabled,
-		&h.ClientIP, &rl, &accessListID, &blockExploits, &h.BodyInspection, &h.BodyMaxKB, &h.SecurityHeaders, &h.UnderAttack, &uaCfg, &maxUploadMB, &upstreamTimeout, &gzip, &locs, &extra, &h.Content, &page, &h.Notes, &login, &btls, &h.CreatedAt, &h.UpdatedAt); err != nil {
+		&h.ClientIP, &rl, &accessListID, &blockExploits, &h.BodyInspection, &h.BodyMaxKB, &h.SecurityHeaders, &h.UnderAttack, &uaCfg, &maxUploadMB, &upstreamTimeout, &gzip, &locs, &extra, &h.Content, &page, &h.Notes, &login, &btls, &h.BodyOversize, &oversizePass, &exempt, &h.CreatedAt, &h.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -812,6 +857,14 @@ func scanProxyHost(row interface{ Scan(...any) error }) (*ProxyHost, error) {
 	h.Page.HTMLBytes = len(h.Page.HTML)
 	h.Login = loginFromJSON(login)
 	_ = json.Unmarshal([]byte(btls), &h.BackendTLS)
+	_ = json.Unmarshal([]byte(oversizePass), &h.BodyOversizePassPaths)
+	if h.BodyOversizePassPaths == nil {
+		h.BodyOversizePassPaths = []string{}
+	}
+	_ = json.Unmarshal([]byte(exempt), &h.ExploitExempt)
+	if h.ExploitExempt == nil {
+		h.ExploitExempt = []ExploitExemption{}
+	}
 	h.Websocket, h.SSLForced, h.HTTP2, h.Enabled = ws == 1, ssl == 1, h2 == 1, enabled == 1
 	if cert.Valid {
 		h.CertificateID = &cert.Int64
@@ -884,10 +937,10 @@ func (s *Store) SaveProxyHost(ctx context.Context, h *ProxyHost) error {
 	page := toJSON(stored)
 	login := loginToJSON(h.Login)
 	if h.ID == 0 {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO proxy_hosts(domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		res, err := s.q.ExecContext(ctx, `INSERT INTO proxy_hosts(domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, body_oversize, body_oversize_pass, exploit_exempt, created_at, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			toJSON(h.Domains), h.ForwardScheme, h.ForwardHost, h.ForwardPort, b2i(h.Websocket), h.CertificateID, b2i(h.SSLForced), b2i(h.HTTP2),
-			h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), t, t)
+			h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), oversizeOrPass(h.BodyOversize), pathsJSON(h.BodyOversizePassPaths), exemptJSON(h.ExploitExempt), t, t)
 		if err != nil {
 			return err
 		}
@@ -895,9 +948,9 @@ func (s *Store) SaveProxyHost(ctx context.Context, h *ProxyHost) error {
 		h.CreatedAt, h.UpdatedAt = t, t
 		return nil
 	}
-	res, err := s.q.ExecContext(ctx, `UPDATE proxy_hosts SET domains=?, forward_scheme=?, forward_host=?, forward_port=?, websocket=?, certificate_id=?, ssl_forced=?, http2=?, waitroom_id=?, waitroom_path=?, advanced_config=?, enabled=?, client_ip=?, rate_limit_id=?, access_list_id=?, block_exploits=?, body_inspection=?, body_max_kb=?, security_headers=?, under_attack=?, under_attack_config=?, max_upload_mb=?, upstream_timeout_s=?, gzip=?, locations=?, extra_targets=?, content=?, page=?, notes=?, login=?, backend_tls=?, updated_at=? WHERE id=?`,
+	res, err := s.q.ExecContext(ctx, `UPDATE proxy_hosts SET domains=?, forward_scheme=?, forward_host=?, forward_port=?, websocket=?, certificate_id=?, ssl_forced=?, http2=?, waitroom_id=?, waitroom_path=?, advanced_config=?, enabled=?, client_ip=?, rate_limit_id=?, access_list_id=?, block_exploits=?, body_inspection=?, body_max_kb=?, security_headers=?, under_attack=?, under_attack_config=?, max_upload_mb=?, upstream_timeout_s=?, gzip=?, locations=?, extra_targets=?, content=?, page=?, notes=?, login=?, backend_tls=?, body_oversize=?, body_oversize_pass=?, exploit_exempt=?, updated_at=? WHERE id=?`,
 		toJSON(h.Domains), h.ForwardScheme, h.ForwardHost, h.ForwardPort, b2i(h.Websocket), h.CertificateID, b2i(h.SSLForced), b2i(h.HTTP2),
-		h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), t, h.ID)
+		h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), oversizeOrPass(h.BodyOversize), pathsJSON(h.BodyOversizePassPaths), exemptJSON(h.ExploitExempt), t, h.ID)
 	if err != nil {
 		return err
 	}

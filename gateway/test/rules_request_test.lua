@@ -24,12 +24,14 @@ package.loaded["cjson.safe"] = {
 }
 
 -- body inspection is tested in body_test.lua: here it answers what the test sets
-local BODY = { sig = nil, text = nil }
+local BODY = { sig = nil, text = nil, too_large = false, header = nil, state = nil }
 local signatures
 package.loaded["corvus.body"] = {
-  UNINSPECTED = { encoded = true, unreadable = true },
-  inspect = function() return BODY.sig end,
+  UNINSPECTED = { encoded = true, unreadable = true, ["items-overflow"] = true, ["regex-error"] = true },
+  inspect = function() return BODY.sig, BODY.too_large end,
+  inspect_headers = function() return BODY.header end,
   text = function() return BODY.text end,
+  state = function() return BODY.state or (BODY.text and "complete" or "none") end,
   set_signatures = function(l) signatures = l end,
 }
 local recorded = 0
@@ -114,6 +116,9 @@ ngx.http_time = function(t) return "time:" .. t end
 ngx.escape_uri = function(s)
   return (s:gsub("[^%w/._~-]", function(c) return ("%%%02X"):format(c:byte()) end))
 end
+ngx.unescape_uri = function(s)
+  return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
 local clock_frac = 0.25
 ngx.now = function() return ngx.time() + clock_frac end
 ngx.location = {}
@@ -154,6 +159,7 @@ local function request(o)
     args = o.args,
     request_id = "rid-1",
     corvus_rule = "",
+    corvus_body = "",
     corvus_exploit = o.exploit or "",
     corvus_host = "app.example",
     status = o.status,
@@ -289,6 +295,16 @@ local CFG = {
       action = "block",
       groups = { { cond("http.path", "matches", { "(" }) }, { cond("http.body", "contains", { "evil" }) } },
     },
+    -- 9: log bodies above the limit
+    { id = 9, action = "log", groups = { { cond("http.body_state", "in", { "too_large" }) } } },
+    -- 10: allow requests whose body lacks "evil" (from /trusted)
+    {
+      id = 10,
+      action = "allow",
+      groups = { { cond("http.path", "starts_with", { "/trusted" }), cond("http.body", "not_contains", { "evil" }) } },
+    },
+    -- 11: challenge bodies that do not contain "token"
+    { id = 11, action = "challenge", groups = { { cond("http.body", "not_contains", { "token" }) } } },
   },
   hosts = {
     ["1"] = { rules = { 1, 2, 3, 4, 5, 6, 7, 8 }, cf = true, exploits = true, body = "block", body_max = 4096 },
@@ -298,6 +314,18 @@ local CFG = {
     ["5"] = { rules = { 3, 6 }, login = { mode = "pin", hours = 24 } },
     ["6"] = { rules = {}, login = { mode = "users", pass_user = true, exclude = { "/public/" } } },
     ["7"] = { rules = {}, body = "log" },
+    -- refuses bodies above the limit except under /upload; exploit exemptions
+    ["8"] = {
+      rules = { 9 },
+      exploits = true,
+      body = "block",
+      oversize = "block",
+      oversize_pass = { "/upload" },
+      exploit_exempt = { { c = "sqli", p = "/search" }, { c = "xss" } },
+    },
+    ["10"] = { rules = { 10, 8 }, body = "log" },
+    ["11"] = { rules = { 11 }, body = "off" },
+    ["12"] = { rules = { 8 }, body = "block", oversize = "block", oversize_pass = { "/upload" } },
     r9 = { rules = { 5 } },
   },
   body_signatures = { { "x", "y", "jo" } },
@@ -463,6 +491,121 @@ request({ uri = "/comment", method = "POST" })
 rules.rewrite(1)
 eq(ngx.var.corvus_rule .. ":" .. ngx.status, "8:block:403", "http.body condition (second group of the rule)")
 BODY.text = nil
+
+-- ---------------------------------------------------------------- rewrite: bodies above the limit
+BODY.sig, BODY.too_large, BODY.state = nil, true, "too_large"
+request({ uri = "/upload" })
+rules.rewrite(1)
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_body,
+  "nil:skip:too_large",
+  "host from before the setting: passes, logged as skipped"
+)
+request({ uri = "/api/import", method = "POST" })
+rules.rewrite(8)
+eq(ngx.status .. ":" .. ngx.var.corvus_body, "413:too-large:block", "oversize block: refused")
+eq(ngx.var.corvus_rule, "9:log", "http.body_state condition")
+request({ uri = "/upload/photo.jpg", method = "POST" })
+rules.rewrite(8)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:skip:too_large", "upload path lets it pass")
+request({ uri = "/upload/photo.jpg", request_uri = "/upload%2Fphoto.jpg", method = "POST" })
+rules.rewrite(8)
+eq(ngx.status, 413, "encoded separators in the raw path: not an upload path")
+BODY.sig = "items-overflow"
+request({ uri = "/upload/photo.jpg", method = "POST" })
+rules.rewrite(8)
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_body,
+  "nil:skip:too_large",
+  "upload path: only the start was read, not refused for it"
+)
+BODY.sig = "log4shell"
+request({ uri = "/upload/photo.jpg", method = "POST" })
+rules.rewrite(8)
+eq(ngx.status .. ":" .. ngx.var.corvus_body, "403:log4shell:block", "upload path: a signature in the start of the body")
+BODY.sig = nil
+request({ uri = "/upload", method = "POST" })
+rules.rewrite(7)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:skip:too_large", "log-only host: logged as skipped")
+-- http.body conditions of block rules: a body that is refused for its size could not
+-- be matched, which counts as a match; on a host that lets it pass, only what was read
+request({ uri = "/api/import", method = "POST" })
+rules.rewrite(12)
+eq(ngx.var.corvus_rule .. ":" .. ngx.status, "8:block:403", "block rule: unmatched body above the limit")
+request({ uri = "/upload/photo.jpg", method = "POST" })
+rules.rewrite(12)
+eq(ngx.var.corvus_rule .. ":" .. tostring(out.exit), ":nil", "block rule: upload path, body not read, no match")
+request({ uri = "/upload/photo.jpg", method = "POST" })
+rules.rewrite(1)
+eq(ngx.var.corvus_rule .. ":" .. tostring(out.exit), "4:log:nil", "block rule: host from before the setting, no match")
+BODY.too_large, BODY.state = false, nil
+
+-- ---------------------------------------------------------------- rewrite: bodies that cannot be inspected
+-- (compressed on a host that only logs or does not inspect, unsupported charset ...)
+BODY.state, BODY.text = "uninspectable", nil
+request({ uri = "/comment", method = "POST" })
+rules.rewrite(10)
+eq(ngx.var.corvus_rule .. ":" .. ngx.status, "8:block:403", "allow rule does not hold, block rule does")
+request({ uri = "/trusted/x", method = "POST" })
+rules.rewrite(10)
+eq(ngx.var.corvus_rule .. ":" .. ngx.status, "8:block:403", "not_contains of an allow rule does not hold either")
+request({ uri = "/x", method = "POST" })
+rules.rewrite(11)
+eq(ngx.var.corvus_rule, "11:challenge", "not_contains of a challenge rule holds")
+BODY.text = "a token here"
+request({ uri = "/x", method = "POST" })
+rules.rewrite(11)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule, "nil:", "what was read decides not_contains")
+BODY.text = "an evil start"
+request({ uri = "/trusted/x", method = "POST" })
+rules.rewrite(10)
+eq(ngx.var.corvus_rule, "8:block", "what was read decides contains")
+BODY.state, BODY.text = nil, "fine"
+request({ uri = "/trusted/x", method = "POST" })
+rules.rewrite(10)
+eq(ngx.var.corvus_rule .. ":" .. tostring(out.exit), "10:allow:nil", "complete body: allow rule holds")
+BODY.text = nil
+
+-- ---------------------------------------------------------------- rewrite: headers
+BODY.header = "header:log4shell"
+request({ uri = "/" })
+rules.rewrite(1)
+eq(ngx.status .. ":" .. ngx.var.corvus_body, "403:header:log4shell:block", "signature in a request header")
+request({ uri = "/" })
+rules.rewrite(7)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:header:log4shell:log", "log-only host records it")
+BODY.header = "regex-error"
+request({ uri = "/" })
+rules.rewrite(7)
+eq(ngx.var.corvus_body, "skip:regex-error", "header signature not evaluated: log-only host")
+BODY.header = nil
+
+-- ---------------------------------------------------------------- rewrite: decoded attack patterns
+request({ uri = "/item", request_uri = "/item?id=1%20union%09select%201" })
+rules.rewrite(1)
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:sqli", "found in the decoded query, recorded for the log")
+request({ uri = "/search", request_uri = "/search?q=1%20union%09select%201" })
+rules.rewrite(8)
+eq(
+  tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d),
+  "nil:exempt:sqli",
+  "exempt category under the path: passes, logged as exempt"
+)
+request({ uri = "/search", request_uri = "/search?q=1%20union%20select%201&f=..%252f..%252fetc", exploit = "sqli" })
+rules.rewrite(8)
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:traversal", "an exempt map match does not hide another category")
+request({ uri = "/item", request_uri = "/item?q=1%20union%09select%201" })
+rules.rewrite(8)
+eq(ngx.status, 403, "exempt category outside its path")
+request({ uri = "/x", exploit = "xss" })
+rules.rewrite(8)
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:exempt:xss", "category exempted everywhere (map match)")
+request({ uri = "/x", exploit = "lfi" })
+rules.rewrite(8)
+eq(ngx.status, 403, "other categories still blocked")
+request({ uri = "/search", request_uri = "/search?q=information_schema" })
+rules.rewrite(1)
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:nil", "ordinary search")
 
 -- ---------------------------------------------------------------- rewrite: bans
 

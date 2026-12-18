@@ -15,8 +15,8 @@
       "description": "Craft CMS object instantiation (CVE-2025-32432)" },
     { "id": "php-upload-progress", "pattern": "^php_session_upload_progress$", "options": "joim",
       "description": "PHP session upload-progress field (php2shell vector, CVE-2026-109618/109619)" },
-    { "id": "log4shell", "pattern": "\\$\\{(?:jndi|lower:|upper:|env:|sys:|\\$\\{)", "options": "joim",
-      "description": "Log4Shell-style lookups" },
+    { "id": "log4shell", "pattern": "\\$\\{(?:jndi|lower:|upper:|env:|sys:|java:|ctx:|main:|date:|k8s:|docker:|base64:|::-|\\$\\{)|\\$\\{[^}${\\s\\x60'\"]{1,32}\\$\\{", "options": "joim",
+      "description": "Log4Shell-style lookups, nested lookups included" },
     { "id": "java-deser", "pattern": "(?:^|[^A-Za-z0-9+/])rO0AB[A-Za-z0-9+/]{8}|\\xac\\xed\\x00\\x05", "options": "jom",
       "description": "Java serialized objects" }
   ],

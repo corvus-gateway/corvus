@@ -27,6 +27,7 @@ import { koChallenge } from "./challenge.i18n";
 import { koUnderAttack } from "./underattack.i18n";
 import { koSignin } from "./signin.i18n";
 import { koBackendTls } from "./backendtls.i18n";
+import { koInspection } from "./inspection.i18n";
 import { koSecurity } from "./security";
 import { koUsers } from "./users";
 import { koAlerts } from "./alerts";
@@ -108,7 +109,7 @@ export const ko = {
   secProtection: "보호", rateLimitPolicy: "Rate Limit 정책", noneUnlimited: "없음 (제한 없음)", accessList: "Basic 인증", nonePublic: "없음 (인증 안 함)",
   blockExploits: "알려진 공격 경로 차단", blockExploitsDesc: "SQL 인젝션·경로 순회·스캐너 패턴 등 알려진 공격성 요청을 차단합니다.",
   basicAuthProtect: "비밀번호 보호", basicAuthProtectDesc: "사이트에 접속할 때 아이디·비밀번호를 묻습니다(HTTP Basic 인증). 자체 로그인이 없는 내부 도구나 스테이징 사이트에 적합합니다. 특정 IP만 비밀번호 없이 들어오게 하려면 보안 규칙의 허용 동작에서 \"Basic 인증도 건너뛰기\"를 쓰세요.", basicAuthBadge: "비밀번호 보호",
-  bodyInspection: "요청 본문 검사", bodyInspectionDesc: "JSON·폼·multipart 요청 본문에서 알려진 공격 페이로드(React2Shell, PHP 객체 주입, 프로토타입 오염 등)를 검사합니다. 업로드 파일 내용은 검사하지 않으며, 허용 규칙에 해당하는 요청은 건너뜁니다.", bodyOff: "끄기", bodyLog: "기록만", bodyBlock: "차단", bodyMaxKb: "검사 크기 한도(KiB)", bodyMaxKbHint: "이보다 큰 본문은 통과시키고 \"미검사\"로 기록합니다.", bodyEventPrefix: "본문 검사",
+  bodyInspection: "요청 본문 검사", bodyInspectionDesc: "요청 헤더·쿠키와 JSON·폼·multipart·XML 요청 본문에서 알려진 공격 페이로드(Log4Shell, React2Shell, PHP 객체 주입, 프로토타입 오염 등)를 검사합니다. 업로드 파일은 앞부분만 일부 시그니처로 검사하며, 허용 규칙에 해당하는 요청은 건너뜁니다.", bodyOff: "끄기", bodyLog: "기록만", bodyBlock: "차단", bodyMaxKb: "검사 크기 한도(KiB)", bodyMaxKbHint: "이보다 큰 본문은 검사하지 않습니다. 차단 모드에서는 아래 설정에 따라 거부하거나 통과시키고, 기록만 모드에서는 통과시키고 \"미검사\"로 기록합니다.", bodyEventPrefix: "본문 검사",
   secWaitroom: "접속 대기열", waitroom: "접속 대기열", noneNoWaiting: "사용 안 함", waitroomPath: "접속 대기열 적용 경로",
   waitroomPathHint: "이 경로 아래 모든 요청(페이지·이미지·API)이 입장권을 요구합니다.",
   secAdvanced: "고급", advanced: "고급 nginx 설정", advancedHint: "server 블록 안에 그대로 삽입됩니다. `location / {}`를 정의하면 기본 location을 대체합니다. 호스트의 Rate Limit, 비밀번호 보호, 접속 대기열은 여기서 정의한 location에도 적용됩니다.",
@@ -251,6 +252,7 @@ export const ko = {
   ...koUnderAttack,
   ...koSignin,
   ...koBackendTls,
+  ...koInspection,
   ...koConsole,
   ...koA11y,
 } as const;

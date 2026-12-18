@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "Bodies boven de limiet",
+  bodyOversizeDesc: "Bodies groter dan de inspectielimiet kunnen niet worden geïnspecteerd. Geweigerde bodies krijgen een 413. Voeg hieronder de paden toe die grote uploads ontvangen om ze door te laten.",
+  bodyOversizeBlock: "Weigeren",
+  bodyOversizePass: "Doorlaten (niet geïnspecteerd)",
+  bodyOversizePassWarn: "Bodies boven de limiet bereiken de backend zonder inspectie. Wie een payload opvult tot voorbij de limiet, omzeilt body-inspectie en body-regels.",
+  bodyOversizePaths: "Paden die grotere bodies accepteren",
+  bodyOversizePathsHint: "Verzoeken onder deze padprefixen mogen bodies boven de limiet sturen; ze worden zonder inspectie doorgelaten (bijvoorbeeld bestandsuploads). Bijv. /upload, /api/files",
+  exploitExempt: "Uitzonderingen op aanvalspatronen",
+  exploitExemptHint: "Worden gewone verzoeken als aanvalspatroon geblokkeerd, schakel die categorie dan uit voor de hele host of alleen onder een pad. Treffers worden nog steeds gelogd.",
+  exploitExemptAdd: "Uitzondering toevoegen",
+  exploitExemptPath: "Pad (leeg = hele host)",
+  exploitExemptCategory: "Categorie",
+  exCat_traversal: "Path traversal",
+  exCat_dotfile: "Verborgen bestanden (.env, .git)",
+  exCat_scanner: "Scannerpaden",
+  exCat_sqli: "SQL-injectie",
+  exCat_xss: "XSS",
+  exCat_lfi: "Lokale bestandsinclusie",
+  "exCat_php-cgi": "PHP-CGI-argumenten",
+  "exCat_php-code": "PHP-code",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none: geen body · complete: volledig geïnspecteerd · too_large: boven de inspectielimiet · uninspectable: gecomprimeerd, niet-ondersteunde tekenset, misvormde multipart en dergelijke",
+};

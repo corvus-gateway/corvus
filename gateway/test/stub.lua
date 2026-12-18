@@ -157,11 +157,33 @@ local function encode_base64(s)
   return table.concat(out)
 end
 
+-- ngx.decode_base64: nil for input that is not padded base64
+local function decode_base64(s)
+  if #s % 4 ~= 0 or s:find("[^%w+/=]") or s:find("=[^=]") then return nil end
+  local out = {}
+  for i = 1, #s, 4 do
+    local n, pad = 0, 0
+    for j = i, i + 3 do
+      local c = s:sub(j, j)
+      if c == "=" then
+        pad = pad + 1
+        n = lshift(n, 6)
+      else
+        n = lshift(n, 6) + (B64:find(c, 1, true) - 1)
+      end
+    end
+    local t = char(rshift(n, 16), band(rshift(n, 8), 255), band(n, 255))
+    out[#out + 1] = t:sub(1, 3 - pad)
+  end
+  return table.concat(out)
+end
+
 local now = 1700000000
 ngx = {
   WARN = 5,
   ERR = 4,
   encode_base64 = encode_base64,
+  decode_base64 = decode_base64,
   time = function() return now end,
   log = function() end,
   var = {},

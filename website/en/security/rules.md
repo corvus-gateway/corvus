@@ -36,6 +36,7 @@ All conditions in a group must match (**and**); any one group may match (**or**)
 | Request header, Referer, User-Agent | User-Agent *contains* `curl` |
 | User-Agent list | a [User-Agent list](ip-lists.md#user-agent-lists) such as bad bots |
 | Request body | body *contains* a string (needs body inspection on the host) |
+| Request body inspection state | **is in** `too_large` (above the host's inspection limit), `uninspectable` (compressed, unreadable, an unsupported charset, malformed multipart, invalid JSON), `complete` or `none` (no body) |
 
 Text conditions support *equals*, *contains*, *starts with*, *ends with* and regular expressions,
 with an **Ignore case** option. Regular expressions use RE2 syntax (no backreferences or lookaround) and
@@ -43,6 +44,13 @@ may contain Unicode, such as `[가-힣]` or `\p{Han}`. A pattern with non-ASCII 
 classes, or `\x` or octal escapes can't be checked against a value that isn't valid UTF-8, so for
 that request a Block or Challenge rule acts as if the condition held, and an Allow or Log rule as
 if it didn't.
+
+**Request body** conditions follow the same rule when the body can't be inspected completely
+(compressed, an unsupported charset, malformed multipart, invalid JSON, or above the inspection limit
+on a host that refuses such bodies): unless the part that was read already decides it, a Block or
+Challenge rule acts as if the condition held, and an Allow or Log rule as if it didn't. On a host that
+lets bodies above the limit through, a body condition only sees what was read (nothing when the body
+was announced larger than the limit).
 
 ### How request values are read { #request-values }
 

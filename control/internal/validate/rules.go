@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -68,6 +69,8 @@ var RuleFields = map[string]struct{ set, str, exists bool }{
 	"http.referer":         {str: true, exists: true},
 	"http.header":          {str: true, exists: true},
 	"http.body":            {str: true},
+	// How completely the request body could be inspected (BodyStates).
+	"http.body_state": {set: true},
 }
 
 // ArgName returns the argument name PHP registers for a request argument name, in lower
@@ -92,6 +95,11 @@ func ArgName(n string) string {
 	}
 	return strings.ToLower(n)
 }
+
+// BodyStates are the values of the "http.body_state" field (gateway corvus/body.lua):
+// no body, inspected completely, above the host's inspection limit, or not inspectable
+// (compressed, unreadable, unsupported charset, malformed multipart, invalid JSON).
+var BodyStates = []string{"none", "complete", "too_large", "uninspectable"}
 
 // bodyOps: request bodies are matched as normalised text (see gateway corvus/body.lua).
 var bodyOps = map[string]bool{"contains": true, "not_contains": true, "matches": true, "not_matches": true}
@@ -327,6 +335,13 @@ func condition(c *store.Condition, listKind func(int64) string) error {
 			vals[i] = strings.ToLower(v)
 			if vals[i] != "http" && vals[i] != "https" {
 				return fmt.Errorf("scheme must be http or https")
+			}
+		}
+	case "http.body_state":
+		for i, v := range vals {
+			vals[i] = strings.ToLower(v)
+			if !slices.Contains(BodyStates, vals[i]) {
+				return fmt.Errorf("body state must be one of %s", strings.Join(BodyStates, ", "))
 			}
 		}
 	}

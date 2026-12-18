@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "Bodies above the limit",
+  bodyOversizeDesc: "Bodies larger than the inspection limit cannot be inspected. Refused bodies get a 413. Add the paths that receive large uploads below to let them through.",
+  bodyOversizeBlock: "Refuse",
+  bodyOversizePass: "Let through (uninspected)",
+  bodyOversizePassWarn: "Bodies above the limit reach the backend without inspection. Padding a payload past the limit bypasses body inspection and body rules.",
+  bodyOversizePaths: "Paths that accept larger bodies",
+  bodyOversizePathsHint: "Requests under these path prefixes may send bodies above the limit; they pass uninspected (file uploads, for example). E.g. /upload, /api/files",
+  exploitExempt: "Attack-pattern exemptions",
+  exploitExemptHint: "When ordinary requests are blocked as an attack pattern, switch that category off for the whole host or only under a path. Matches are recorded as exempt:<category> and do not count toward automatic bans or security alerts.",
+  exploitExemptAdd: "Add exemption",
+  exploitExemptPath: "Path (empty = whole host)",
+  exploitExemptCategory: "Category",
+  exCat_traversal: "Path traversal",
+  exCat_dotfile: "Hidden files (.env, .git)",
+  exCat_scanner: "Scanner paths",
+  exCat_sqli: "SQL injection",
+  exCat_xss: "XSS",
+  exCat_lfi: "Local file inclusion",
+  "exCat_php-cgi": "PHP-CGI arguments",
+  "exCat_php-code": "PHP code",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none: no body · complete: fully inspected · too_large: above the inspection limit · uninspectable: compressed, unsupported charset, malformed multipart and the like",
+};

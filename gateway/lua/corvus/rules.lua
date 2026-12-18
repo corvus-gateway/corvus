@@ -9,8 +9,11 @@
 --   challenge → serve the challenge page (corvus/challenge.lua) and stop, unless the
 --           request carries a valid challenge pass: then continue with later rules
 -- After the rules, hosts with "block exploits" refuse requests that match the
--- attack-pattern map ($corvus_exploit), body inspection runs, and hosts in "under
--- attack" mode challenge every remaining visitor without a pass (corvus/underattack.lua).
+-- attack-pattern map ($corvus_exploit) or the decoded request target
+-- (corvus/exploits.lua), unless the host exempts the category for the path; body
+-- inspection runs (request headers and cookies first, then the body), and hosts in
+-- "under attack" mode challenge every remaining visitor without a pass
+-- (corvus/underattack.lua).
 -- Precedence: bans → block / allow / challenge rules → exploit and body blocking →
 -- under-attack challenge → login page (corvus/login.lua; skipped by allow rules with
 -- "skip Basic auth") → (later phases) rate limiting, Basic auth, access queue.
@@ -20,6 +23,7 @@
 local cjson = require("cjson.safe")
 local body = require("corvus.body")
 local reqargs = require("corvus.args")
+local exploits = require("corvus.exploits")
 local ualist = require("corvus.ualist")
 local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
@@ -329,6 +333,12 @@ function _M.init(path)
       exploits = h.exploits and true or false,
       body = h.body or "off",
       body_max = tonumber(h.body_max) or 1048576,
+      -- bodies above body_max: "block" refuses them (body inspection in block mode),
+      -- except under the oversize_pass path prefixes; "pass" (also when absent, as
+      -- before the setting existed) lets them through uninspected
+      oversize = h.oversize == "block" and "block" or "pass",
+      oversize_pass = type(h.oversize_pass) == "table" and h.oversize_pass or {},
+      exploit_exempt = exploits.compile(h.exploit_exempt),
       under_attack = under_attack,
       under_attack_rule = under_attack and { id = underattack.RULE, ch = under_attack.ch } or nil,
       login = login.settings(h.login),
@@ -429,6 +439,8 @@ local function field(ctx, c, host)
     v = ngx.var[c.var]
   elseif f == "http.body" then
     v = body.text(host.body_max) -- normalised (see corvus/body.lua)
+  elseif f == "http.body_state" then
+    v = body.state(host.body_max) -- none | complete | too_large | uninspectable
   end
   ctx[key] = (v == nil) and false or v
   return v
@@ -449,9 +461,48 @@ local function regex_error(c, err)
   )
 end
 
-local test_value -- forward
+-- oversize_refused: a body above the host's limit is refused here (body inspection in
+-- block mode with oversize "block", and the path is not one of the upload paths that let
+-- large bodies pass). Paths are checked as the login page's excluded paths are.
+local function oversize_refused(host)
+  if host.body ~= "block" or host.oversize ~= "block" then return false end
+  return not login.excluded(ngx.var.uri, ngx.var.request_uri, host.oversize_pass)
+end
+
+-- body_incomplete: the body cannot be inspected completely, and the host does not let
+-- such a body pass: compressed, unreadable, unsupported charset, malformed multipart,
+-- refused JSON or a normalisation limit; or above the limit where oversize_refused.
+-- A body above the limit on a host that lets it pass is matched as far as it was read
+-- (not at all when it was not read), as before the setting existed.
+local function body_incomplete(ctx, host)
+  local st = ctx.corvus_body_state
+  if st == nil then
+    st = body.state(host.body_max)
+    ctx.corvus_body_state = st
+  end
+  if st == "uninspectable" then return true end
+  return st == "too_large" and oversize_refused(host)
+end
+
+local test_value, test_cond -- forward
 
 local function test(ctx, c, host)
+  if c.f == "http.body" and body_incomplete(ctx, host) then
+    -- The body was not inspected completely: as for a regex that cannot be evaluated,
+    -- the outcome is unknown unless the inspected part already decides it (a match for
+    -- contains/matches, a match for not_contains/not_matches). Fail closed: block and
+    -- challenge rules treat the condition as holding, allow and log rules do not.
+    if field(ctx, c, host) ~= nil then
+      local r = test_cond(ctx, c, host)
+      if r == (c.op == "contains" or c.op == "matches") then return r end
+    end
+    return c.on_error == true
+  end
+  return test_cond(ctx, c, host)
+end
+
+-- test_cond: the condition c against the request, without the incomplete-body handling.
+test_cond = function(ctx, c, host)
   local op = c.op
   local v = field(ctx, c, host)
   if op == "exists" then return v ~= nil and v ~= "" end
@@ -723,18 +774,53 @@ function _M.rewrite(host_id)
       end
     end
   end
-  if host.exploits and ngx.var.corvus_exploit ~= "" then
-    -- the block page itself: a bare 403 would go through the host's error_page, which
-    -- a rate limit policy answering 403 maps to its "rate limited" response
-    return deny(403)
+  if host.exploits then
+    -- The raw-request map ($corvus_exploit) first; then the decoded request target, also
+    -- when the map's category is exempt (the map names only its first match). What the
+    -- access log shows ($corvus_exploit_log) is $corvus_exploit unless set here in
+    -- $corvus_exploit_d: a category only the decoded check found, or "exempt:<category>"
+    -- for a request that passed only because of an exemption (not a detection: it does
+    -- not count toward automatic bans or security alerts).
+    local raw_uri = ngx.var.request_uri
+    local ex = host.exploit_exempt
+    local exempt = ex and function(c) return exploits.exempt(ex, c, uri, raw_uri, login.excluded) end
+    local cat = ngx.var.corvus_exploit
+    if cat ~= "" and not (exempt and exempt(cat)) then
+      -- the block page itself: a bare 403 would go through the host's error_page, which
+      -- a rate limit policy answering 403 maps to its "rate limited" response
+      return deny(403)
+    end
+    local found, skipped = exploits.check(raw_uri, exempt or nil)
+    if found then
+      ngx.var.corvus_exploit_d = found
+      return deny(403)
+    end
+    if cat ~= "" or skipped then ngx.var.corvus_exploit_d = "exempt:" .. (cat ~= "" and cat or skipped) end
   end
-  -- Request body inspection (virtual patching for body-borne exploits).
+  -- Request header and body inspection (virtual patching for request-borne exploits).
   if host.body ~= "off" then
-    local sig = body.inspect(host.body_max)
+    local sig, too_large = body.inspect_headers(), false
+    if not sig then
+      sig, too_large = body.inspect(host.body_max)
+    end
+    if too_large then
+      -- Above the host's size limit: not read, or only its start inspected. A signature
+      -- in that start counts; otherwise hosts in block mode with oversize "block" refuse
+      -- the body (413), except under their upload paths, and the others let it pass
+      -- (logged as skipped), as before the setting existed.
+      local refuse = oversize_refused(host)
+      if sig and not refuse and (body.UNINSPECTED[sig] or sig == "multipart-anomaly") then sig = nil end
+      if not sig then
+        if refuse then
+          ngx.var.corvus_body = "too-large:block"
+          return deny(413)
+        end
+        sig = "skip:too_large"
+      end
+    end
     -- A body that was read but cannot be inspected completely (compressed, unreadable,
     -- cut short by a normalisation limit, unsupported charset): hosts in block mode
     -- refuse it, hosts that only log record it as not inspected (it is not a detection).
-    -- Bodies above the host's size limit are not read and pass (logged as skipped).
     if sig and body.UNINSPECTED[sig] and host.body ~= "block" then sig = "skip:" .. sig end
     if sig then
       if sub(sig, 1, 5) == "skip:" then

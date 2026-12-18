@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "Corps au-delà de la limite",
+  bodyOversizeDesc: "Les corps plus grands que la limite d'inspection ne peuvent pas être inspectés. Les corps refusés reçoivent un 413. Ajoutez ci-dessous les chemins qui reçoivent de gros envois pour les laisser passer.",
+  bodyOversizeBlock: "Refuser",
+  bodyOversizePass: "Laisser passer (non inspecté)",
+  bodyOversizePassWarn: "Les corps au-delà de la limite atteignent le backend sans inspection. Rembourrer une charge utile au-delà de la limite contourne l'inspection du corps et les règles sur le corps.",
+  bodyOversizePaths: "Chemins acceptant des corps plus grands",
+  bodyOversizePathsHint: "Les requêtes sous ces préfixes de chemin peuvent envoyer des corps au-delà de la limite ; ils passent sans inspection (envois de fichiers, par exemple). Ex. : /upload, /api/files",
+  exploitExempt: "Exceptions aux motifs d'attaque",
+  exploitExemptHint: "Lorsque des requêtes ordinaires sont bloquées comme motif d'attaque, désactivez cette catégorie pour tout l'hôte ou seulement sous un chemin. Les correspondances restent journalisées.",
+  exploitExemptAdd: "Ajouter une exception",
+  exploitExemptPath: "Chemin (vide = tout l'hôte)",
+  exploitExemptCategory: "Catégorie",
+  exCat_traversal: "Traversée de chemin",
+  exCat_dotfile: "Fichiers cachés (.env, .git)",
+  exCat_scanner: "Chemins de scanners",
+  exCat_sqli: "Injection SQL",
+  exCat_xss: "XSS",
+  exCat_lfi: "Inclusion de fichier local",
+  "exCat_php-cgi": "Arguments PHP-CGI",
+  "exCat_php-code": "Code PHP",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none : pas de corps · complete : entièrement inspecté · too_large : au-delà de la limite · uninspectable : compressé, jeu de caractères non pris en charge, multipart mal formé, etc.",
+};

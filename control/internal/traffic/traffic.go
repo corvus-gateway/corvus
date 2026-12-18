@@ -29,7 +29,7 @@ type Record struct {
 	RT float64 `json:"rt"` // request time (s)
 	IP string  `json:"ip"` // client address (after real-IP processing)
 	WR string  `json:"wr"` // access queue decision
-	X  string  `json:"x"`  // exploit rule matched (detect-only unless the host blocks)
+	X  string  `json:"x"`  // exploit rule matched (detect-only unless the host blocks); "exempt:<category>" when the host exempts it
 	RL string  `json:"rl"` // $limit_req_status
 	UA string  `json:"ua"`
 	R  string  `json:"r"`  // security rule match "<id>:<action>" ($corvus_rule; challenge, challenge_pass, challenge_fail for challenges)
@@ -349,6 +349,10 @@ func (c *Collector) Ingest(msg []byte) {
 	}
 }
 
+// ExploitExemptPrefix starts the exploit field of a request that matched an attack-pattern
+// category its proxy host exempts for the path.
+const ExploitExemptPrefix = "exempt:"
+
 // classify returns whether the gateway blocked the request and every notable
 // event kind it represents (a request can, e.g., match an exploit rule and a
 // dry-run rate limit at the same time).
@@ -393,7 +397,9 @@ func classify(r *Record) (blocked bool, kinds []string) {
 	if k, ok := loginKind(r.R); ok {
 		kinds = append(kinds, k)
 	}
-	if r.X != "" {
+	// "exempt:<category>": the request matched an attack pattern the host exempts for
+	// its path (gateway corvus/rules.lua). Logged with the request, but not a detection.
+	if r.X != "" && !strings.HasPrefix(r.X, ExploitExemptPrefix) {
 		if r.S == 403 {
 			blocked = true
 			kinds = append(kinds, "blocked_exploit")

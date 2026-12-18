@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "Cuerpos por encima del límite",
+  bodyOversizeDesc: "Los cuerpos más grandes que el límite de inspección no se pueden inspeccionar. Los rechazados reciben un 413. Añade abajo las rutas que reciben subidas grandes para dejarlas pasar.",
+  bodyOversizeBlock: "Rechazar",
+  bodyOversizePass: "Dejar pasar (sin inspeccionar)",
+  bodyOversizePassWarn: "Los cuerpos por encima del límite llegan al backend sin inspeccionar. Rellenar una carga útil más allá del límite evita la inspección del cuerpo y las reglas de cuerpo.",
+  bodyOversizePaths: "Rutas que aceptan cuerpos más grandes",
+  bodyOversizePathsHint: "Las solicitudes bajo estos prefijos de ruta pueden enviar cuerpos por encima del límite; pasan sin inspeccionar (subidas de archivos, por ejemplo). Ej.: /upload, /api/files",
+  exploitExempt: "Excepciones de patrones de ataque",
+  exploitExemptHint: "Si solicitudes normales se bloquean como patrón de ataque, desactiva esa categoría en todo el host o solo bajo una ruta. Las coincidencias se siguen registrando.",
+  exploitExemptAdd: "Añadir excepción",
+  exploitExemptPath: "Ruta (vacía = todo el host)",
+  exploitExemptCategory: "Categoría",
+  exCat_traversal: "Recorrido de rutas",
+  exCat_dotfile: "Archivos ocultos (.env, .git)",
+  exCat_scanner: "Rutas de escáneres",
+  exCat_sqli: "Inyección SQL",
+  exCat_xss: "XSS",
+  exCat_lfi: "Inclusión de archivos locales",
+  "exCat_php-cgi": "Argumentos PHP-CGI",
+  "exCat_php-code": "Código PHP",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none: sin cuerpo · complete: inspeccionado por completo · too_large: por encima del límite · uninspectable: comprimido, juego de caracteres no admitido, multipart mal formado y similares",
+};

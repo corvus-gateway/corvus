@@ -124,6 +124,10 @@ export interface User {
 export type LoginResult = User | { mfa_required: true; mfa_token: string };
 
 export type ClientIPMode = "direct" | "cloudflare" | "trusted_proxies";
+export type BodyOversize = "pass" | "block";
+export type ExploitCategory = "traversal" | "dotfile" | "scanner" | "sqli" | "xss" | "lfi" | "php-cgi" | "php-code" | "log4shell";
+/** path "" = the whole host. */
+export interface ExploitExemption { category: ExploitCategory; path: string }
 
 export interface ProxyHost {
   id: number; domains: string[]; forward_scheme: string; forward_host: string; forward_port: number;
@@ -131,6 +135,12 @@ export interface ProxyHost {
   waitroom_id: number | null; waitroom_path: string; advanced_config: string; enabled: boolean;
   client_ip?: ClientIPMode; rate_limit_id?: number | null; access_list_id?: number | null; block_exploits?: boolean;
   body_inspection?: "off" | "log" | "block"; body_max_kb?: number;
+  /** Bodies above body_max_kb: refused (with body inspection in block mode) or let through. */
+  body_oversize?: BodyOversize;
+  /** Path prefixes (uploads) where bodies above the limit pass even when refused elsewhere. */
+  body_oversize_pass?: string[];
+  /** Attack-pattern categories ("block exploits") not blocked, everywhere or under a path. */
+  exploit_exempt?: ExploitExemption[];
   security_headers?: SecurityHeaders;
   /** null = global default (100 MB), 0 = unlimited. */
   max_upload_mb?: number | null;
@@ -316,7 +326,7 @@ export interface AccessList {
 export type RuleField =
   | "ip.src" | "ip.country" | "http.host" | "http.path" | "http.path_normalized" | "http.query" | "http.query_decoded"
   | "http.query_arg" | "http.body_arg" | "http.method"
-  | "http.user_agent" | "http.user_agent_list" | "http.referer" | "http.header" | "http.scheme" | "http.body";
+  | "http.user_agent" | "http.user_agent_list" | "http.referer" | "http.header" | "http.scheme" | "http.body" | "http.body_state";
 export type RuleOperator =
   | "in" | "not_in" | "eq" | "ne" | "contains" | "not_contains" | "starts_with" | "ends_with"
   | "matches" | "not_matches" | "exists" | "not_exists";
