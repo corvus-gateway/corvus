@@ -65,6 +65,11 @@ local function dict()
     if self:get(k) ~= nil then return false, "exists" end
     return self:set(k, v, ttl)
   end
+  -- safe_set never pushes out other entries: a full store refuses the write
+  function d:safe_set(k, v, ttl)
+    if self.full or self.no_room then return nil, "no memory" end
+    return self:set(k, v, ttl)
+  end
   function d:delete(k)
     self.data[k], self.exp[k] = nil, nil
   end
@@ -1038,6 +1043,24 @@ for i = 1, 3 do
   respond(404, { ip = "2001:db8:7:9::" .. i, bin = v6_78(9, i) })
 end
 eq(bans:get("2001:0db8:0007:0009"), "bb", "the neighbouring /64 still is")
+-- a full pending queue (a flood of local bans): the ban still holds until the next push
+bb_q.no_room, errors = true, 0
+for _ = 1, 3 do
+  respond(404, { ip = "192.0.2.230" })
+end
+eq(bans:get("192.0.2.230"), "bb", "pending queue full: banned locally all the same")
+eq(bb_q:get("p:192.0.2.230"), nil, "no record pushed out another")
+eq(errors, 1, "the missing record is logged")
+bb_q.no_room = nil
+-- a full ban store: local bans never push out the bans corvus-control pushed
+bans.no_room, errors = true, 0
+for _ = 1, 3 do
+  respond(404, { ip = "192.0.2.231" })
+end
+eq(bans:get("192.0.2.231"), nil, "ban store full: no local ban")
+eq(bans:get("192.0.2.66"), "0", "pushed bans kept")
+eq(errors, 1, "the missing ban is logged")
+bans.no_room = nil
 for _ = 1, 3 do
   respond(404, mapped("192.0.2.220"))
 end

@@ -372,6 +372,8 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 		return false, err
 	}
 	p := banPayload{IPs: map[string]int64{}, BB: gatewayConfig(Load(ctx, s.Store))}
+	list, omitted := capBans(list, MaxBanEntries)
+	s.tracker.NoteOmitted(now, omitted, MaxBanEntries)
 	for _, b := range list {
 		var exp int64
 		if b.ExpiresAt != nil {
@@ -423,6 +425,27 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 		}
 	}
 	return true, nil
+}
+
+// capBans keeps at most limit bans for the gateway: manual bans first, then the newest
+// (list is ordered newest first, as Store.ActiveBans returns it). Returns how many were
+// left out.
+func capBans(list []store.IPBan, limit int) ([]store.IPBan, int) {
+	if len(list) <= limit {
+		return list, 0
+	}
+	out := make([]store.IPBan, 0, limit)
+	for _, manual := range []bool{true, false} {
+		for _, b := range list {
+			if len(out) == limit {
+				break
+			}
+			if (b.Source == "manual") == manual {
+				out = append(out, b)
+			}
+		}
+	}
+	return out, len(list) - len(out)
 }
 
 func (s *Service) send(ctx context.Context, body []byte, entries int) error {
