@@ -112,7 +112,7 @@ local v6_prefix = ipkey.v6_prefix
 
 -- Client network used for optional token binding: IPv4 /24, IPv6 /48.
 local function client_net()
-  local ip = ngx.var.remote_addr or ""
+  local ip = ipkey.unmap(ngx.var.remote_addr or "")
   if ip:find(":", 1, true) then return v6_prefix(ip, 3) or ip end
   return ip:match("^(%d+%.%d+%.%d+)%.") or ip
 end

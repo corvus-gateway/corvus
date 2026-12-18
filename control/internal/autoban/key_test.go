@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -43,6 +45,36 @@ func TestBanKeys(t *testing.T) {
 	}
 	if exemptKey("2001:db8:1:3::/64", []*net.IPNet{ex}) || !exemptKey("127.0.0.1", nil) {
 		t.Error("exemptKey")
+	}
+}
+
+// TestGatewayKeyRoundTrip: for every address the gateway may report, the key
+// corvus-control pushes for its ban is the key the gateway looks up (ipkey.client;
+// gateway/test/ipkey_test.lua reads the same table). Manual bans of an IPv4-mapped
+// address are stored in IPv4 form too (api createBan uses net.IP.String).
+func TestGatewayKeyRoundTrip(t *testing.T) {
+	data, err := os.ReadFile("../../../gateway/test/testdata/clientkeys.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		addr, key, ok := strings.Cut(line, "\t")
+		if !ok || strings.HasPrefix(line, "#") {
+			continue
+		}
+		rows++
+		if got := GatewayKey(BanKey(addr)); got != key {
+			t.Errorf("automatic ban of %q pushed as %q, the gateway looks up %q", addr, got, key)
+		}
+		if ip := net.ParseIP(addr); ip.To4() != nil {
+			if got := GatewayKey(ip.String()); got != key {
+				t.Errorf("manual ban of %q pushed as %q, the gateway looks up %q", addr, got, key)
+			}
+		}
+	}
+	if rows < 5 {
+		t.Fatalf("round-trip table: %d rows", rows)
 	}
 }
 

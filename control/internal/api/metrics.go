@@ -123,6 +123,8 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 				p.sample("corvus_blocked_total", float64(hc.Blocked[k]), "host", hc.Host, "kind", k)
 			}
 		}
+		p.family("corvus_client_entries_evicted_total", "counter", "Per-client detection and request counts dropped to make room when their limit was reached (many different client addresses).")
+		p.sample("corvus_client_entries_evicted_total", float64(s.Traffic.EvictedClients()))
 		p.family("corvus_request_duration_seconds", "gauge", "Request latency quantiles per host over the last 5 minutes (histogram bucket upper bounds).")
 		for _, l := range s.Traffic.Latency(5*time.Minute, now) {
 			p.sample("corvus_request_duration_seconds", l.P50, "host", l.Host, "quantile", "0.5")

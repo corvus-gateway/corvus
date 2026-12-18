@@ -134,7 +134,6 @@ for _, m in ipairs({
   "corvus.challenge",
   "corvus.underattack",
   "corvus.accesslog",
-  "corvus.ipkey",
 }) do
   package.loaded[m] = {}
 end
@@ -154,6 +153,10 @@ eq(run(cin, v4("12.0.0.1")), false, "rule: neither")
 eq(run(cout, v4("10.1.2.3")), false, "rule not_in: listed")
 eq(run(cout, v4("12.0.0.1")), true, "rule not_in: not listed")
 eq(run(cin, hex("20010db8000100000000000000000005")), true, "rule: IPv6 list entry")
+-- IPv4-mapped IPv6 clients (dual-stack proxy) match the IPv4 entries
+eq(run(cin, hex("00000000000000000000ffff0a010203")), true, "rule: IPv4-mapped client, list file")
+eq(run(cin, hex("00000000000000000000ffffcb007109")), true, "rule: IPv4-mapped client, inline network")
+eq(run(cout, hex("00000000000000000000ffff0a010203")), false, "rule not_in: IPv4-mapped client listed")
 local ok, cerr = pcall(compile, { f = "ip.src", op = "in", v = {}, l = { { p = GOLDEN, h = string.rep("1", 64) } } })
 eq(ok, false, "a damaged list file rejects the configuration")
 eq(tostring(cerr):find("IP list file", 1, true) ~= nil, true, "rejection names the file")

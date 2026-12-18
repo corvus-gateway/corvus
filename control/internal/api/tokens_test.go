@@ -353,7 +353,7 @@ func TestMetricsEndpoint(t *testing.T) {
 		"corvus_requests_total": "counter", "corvus_blocked_total": "counter", "corvus_request_duration_seconds": "gauge",
 		"corvus_security_rule_hits_24h": "gauge", "corvus_access_queue_waiting": "gauge", "corvus_access_queue_active": "gauge",
 		"corvus_gateway_up": "gauge", "corvus_redis_up": "gauge", "corvus_certificate_expiry_seconds": "gauge",
-		"corvus_config_version": "gauge", "corvus_build_info": "gauge",
+		"corvus_config_version": "gauge", "corvus_build_info": "gauge", "corvus_client_entries_evicted_total": "counter",
 	} {
 		if types[name] != typ {
 			t.Errorf("family %s: type %q, want %q", name, types[name], typ)
@@ -392,6 +392,7 @@ func TestMetricsEndpoint(t *testing.T) {
 		{"corvus_security_rule_hits_24h", map[string]string{"rule_id": "7"}, "1"},
 		{"corvus_build_info", map[string]string{"version": "1.2.3-test"}, "1"},
 		{"corvus_gateway_up", nil, "0"},
+		{"corvus_client_entries_evicted_total", nil, "0"},
 		{"corvus_redis_up", nil, "0"},
 		{"corvus_config_version", nil, "0"},
 	}

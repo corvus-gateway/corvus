@@ -188,7 +188,14 @@ func (c *Collector) ReadSnapshot(r io.Reader, now time.Time) error {
 			m.hips[h] = set
 		}
 		for _, st := range sm.IPSt {
-			m.ipst[st.IP] = &ipStat{n: st.N, s4: st.S4, host: st.LastHost}
+			// older snapshots hold one entry per address: merge them per client key
+			k := restoredKey(st.IP)
+			if o := m.ipst[k]; o != nil {
+				o.n += st.N
+				o.s4 += st.S4
+				continue
+			}
+			m.ipst[k] = &ipStat{n: st.N, s4: st.S4, host: st.LastHost}
 		}
 		c.minutes[(sm.Start/60)%pathMinutes] = m
 	}

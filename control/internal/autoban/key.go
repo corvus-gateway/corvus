@@ -12,19 +12,10 @@ import (
 // Automatic bans cover an IPv4 address or a whole IPv6 /64: one IPv6 host can use any
 // address of its /64 (privacy addresses), so banning single addresses would not stop it.
 
-// BanKey returns what an automatic ban of ip covers: the IPv4 address itself, or the
-// IPv6 /64 written as a CIDR ("2001:db8:1:2::/64"). "" for an invalid address.
-func BanKey(ip string) string {
-	p := net.ParseIP(ip)
-	if p == nil {
-		return ""
-	}
-	if v4 := p.To4(); v4 != nil {
-		return v4.String()
-	}
-	n := net.IPNet{IP: p.Mask(net.CIDRMask(64, 128)), Mask: net.CIDRMask(64, 128)}
-	return n.String()
-}
+// BanKey returns what an automatic ban of ip covers: the IPv4 address itself (also for
+// an IPv4-mapped IPv6 address), or the IPv6 /64 written as a CIDR ("2001:db8:1:2::/64").
+// "" for an invalid address. It is the client key the traffic collector counts by.
+func BanKey(ip string) string { return traffic.ClientKey(ip) }
 
 // GatewayKey returns the gateway's ban-table key for a stored ban: the address as is,
 // or for an IPv6 /64 its first four groups in full ("2001:0db8:0001:0002"), the form the
@@ -82,43 +73,25 @@ func exemptKey(key string, nets []*net.IPNet) bool {
 	return false
 }
 
-// eventsByKey sums detections per ban key since t.
+// eventsByKey returns the detections per ban key since t (the collector counts them per
+// client key, which is the ban key; entries that are not a valid key are left out).
 func eventsByKey(c *traffic.Collector, since time.Time, kinds ...string) map[string]*traffic.SourceActivity {
-	out := map[string]*traffic.SourceActivity{}
-	for ip, a := range c.EventsByIP(since, kinds...) {
-		k := BanKey(ip)
-		if k == "" {
-			continue
-		}
-		o := out[k]
-		if o == nil {
-			o = &traffic.SourceActivity{Hosts: map[string]bool{}, Kinds: map[string]bool{}}
-			out[k] = o
-		}
-		o.Count += a.Count
-		for h := range a.Hosts {
-			o.Hosts[h] = true
-		}
-		for x := range a.Kinds {
-			o.Kinds[x] = true
+	out := c.EventsByIP(since, kinds...)
+	for k := range out {
+		if keyNet(k) == nil {
+			delete(out, k)
 		}
 	}
 	return out
 }
 
-// countsByKey sums requests and 4xx responses per ban key over the last d.
+// countsByKey returns the requests and 4xx responses per ban key over the last d.
 func countsByKey(c *traffic.Collector, d time.Duration, now time.Time) map[string]traffic.IPActivity {
-	out := map[string]traffic.IPActivity{}
-	for ip, a := range c.IPCounts(d, now) {
-		k := BanKey(ip)
-		if k == "" {
-			continue
+	out := c.IPCounts(d, now)
+	for k := range out {
+		if keyNet(k) == nil {
+			delete(out, k)
 		}
-		o := out[k]
-		o.Requests += a.Requests
-		o.S4xx += a.S4xx
-		o.Host = a.Host
-		out[k] = o
 	}
 	return out
 }

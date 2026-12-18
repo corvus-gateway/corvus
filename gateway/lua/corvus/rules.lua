@@ -92,7 +92,8 @@ local function v4num(bin)
 end
 
 local function ip_matcher(nets)
-  local m = { [4] = { lens = {}, sets = {}, masks = {} }, [16] = { lens = {}, sets = {} } }
+  -- p64: the /64s of IPv6 networks narrower than a /64 (see key_exempt)
+  local m = { [4] = { lens = {}, sets = {}, masks = {} }, [16] = { lens = {}, sets = {} }, p64 = {} }
   for _, n in ipairs(nets) do
     local hex, p = n:match("^(%x+)/(%d+)$")
     p = tonumber(p)
@@ -108,11 +109,13 @@ local function ip_matcher(nets)
       if #hex == 8 then
         set[band(v4num(unhex(hex)), fam.masks[p])] = true
       else
-        set[mask(unhex(hex), p)] = true
+        local net = mask(unhex(hex), p)
+        set[net] = true
+        if p > 64 then m.p64[sub(net, 1, 8)] = true end
       end
     end
   end
-  for _, fam in pairs(m) do
+  for _, fam in ipairs({ m[4], m[16] }) do
     table.sort(fam.lens, function(a, b) return a > b end)
   end
   return m
@@ -164,6 +167,15 @@ local function ip_in(m, bin)
     if sets[p][mask(bin, p)] then return true end
   end
   return false
+end
+
+-- key_exempt reports whether a client key (an IPv4 address, or the /64 of an IPv6
+-- address) overlaps a network of m: the address is inside one, or one lies inside the
+-- client's /64. Bans cover the whole /64, so an exempt IPv6 host must keep its /64 from
+-- being banned, as corvus-control's exempt check does.
+local function key_exempt(m, bin)
+  if ip_in(m, bin) then return true end
+  return #bin == 16 and m.p64[sub(bin, 1, 8)] == true
 end
 
 -- ------------------------------------------------------------------ country
@@ -353,7 +365,8 @@ local function field(ctx, c, host)
     return v
   end
   if f == "ip.src" then
-    v = ngx.var.binary_remote_addr
+    local _, bin = ipkey.remote()
+    v = bin
   elseif f == "ip.country" then
     -- Cloudflare's country header is trusted only when this host takes the client
     -- address from Cloudflare and real-IP processing actually replaced the peer address.
@@ -361,7 +374,10 @@ local function field(ctx, c, host)
       local h = ngx.var.http_cf_ipcountry
       if h and find(h, "^%u%u$") then v = h end
     end
-    if not v then v = geo_lookup(ngx.var.binary_remote_addr or "") end
+    if not v then
+      local _, bin = ipkey.remote()
+      v = geo_lookup(bin or "")
+    end
     if v then ngx.var.corvus_cc = v end
   elseif f == "http.host" then
     v = ngx.var.host
@@ -484,7 +500,7 @@ local function send_page(tpl, status, vars)
     elseif k == "HOST" then
       v = ngx.var.host
     elseif k == "IP" then
-      v = ngx.var.remote_addr
+      v = ipkey.remote()
     elseif k == "TIME" then
       v = ngx.http_time(ngx.time())
     end
@@ -615,7 +631,7 @@ function _M.rewrite(host_id)
   -- Banned client addresses (automatic or manual bans pushed by corvus-control).
   -- Certificate validation is never blocked.
   local bans = ngx.shared.corvus_bans
-  if bans and banned(bans, ngx.var.remote_addr) then
+  if bans and banned(bans, (ipkey.remote())) then
     if is_acme(ngx.var.uri) then return end
     ngx.var.corvus_ban = "1"
     return deny(403)
@@ -681,7 +697,8 @@ function _M.rewrite(host_id)
     local until_ = d and d:get("h:" .. tostring(host_id))
     local now = ngx.time()
     if underattack.active(host.under_attack, until_, now) then
-      local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
+      local ex = under_attack_exempt()
+      local _, bin = ipkey.remote()
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
       if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
         ngx.var.corvus_rule = underattack.TAG .. ":challenge"
@@ -917,6 +934,12 @@ function _M.status_key_ok()
   return ok
 end
 
+-- Settings and markers corvus-control and the gateway keep in shared memory (bad-behaviour
+-- settings, shared-memory epoch), apart from the records clients cause, so a flood of
+-- those can never push them out. A configuration rendered before corvus_ctl existed
+-- keeps them in corvus_bb_q.
+local function control_dict() return ngx.shared.corvus_ctl or ngx.shared.corvus_bb_q end
+
 -- Status-port handler: replace the ban list. Body:
 --   {"ips": {"<ip>": <expires unix | 0>}, "removed": ["<ip>", ...], "ack": {...}, "bb": {...}}
 -- "ips" is the full list. Each entry holds its expiry ("0" = permanent) and is only
@@ -926,6 +949,8 @@ end
 -- (get_keys locks the dict every request reads, so corvus-control asks for a sweep
 -- only every few minutes and after a gateway restart). Gateway-local bad-behaviour
 -- bans corvus-control has not recorded yet (pending record in corvus_bb_q) are kept.
+-- A ban the store has no room for (or one that pushed other entries out) is reported
+-- with status 507, so corvus-control shows the ban list as not synchronised.
 function _M.set_bans()
   if not _M.status_key_ok() then return end
   ngx.req.read_body()
@@ -944,15 +969,16 @@ function _M.set_bans()
   end
   local now = ngx.time()
   local q = ngx.shared.corvus_bb_q
-  if q then
-    -- bad-behaviour settings (applied by every worker on its next request)
-    if type(cfg.bb) == "table" then
-      local raw = cjson.encode(cfg.bb)
-      if raw and q:get("cfg") ~= raw then
-        q:set("cfg", raw)
-        q:incr("cfg_v", 1, 0)
-      end
+  -- bad-behaviour settings (applied by every worker on its next request)
+  local ctl = control_dict()
+  if ctl and type(cfg.bb) == "table" then
+    local raw = cjson.encode(cfg.bb)
+    if raw and ctl:get("cfg") ~= raw then
+      ctl:set("cfg", raw)
+      ctl:incr("cfg_v", 1, 0)
     end
+  end
+  if q then
     -- gateway bans corvus-control has processed: drop their pending records (and the
     -- local ban unless corvus-control keeps it: it is in "ips" then)
     if type(cfg.ack) == "table" then
@@ -968,14 +994,25 @@ function _M.set_bans()
     end
   end
   local function pending(k) return q and q:get("p:" .. k) end
-  local n = 0
+  local n, failed, evicted, why = 0, 0, 0, nil
   for ip, exp in pairs(cfg.ips) do
     exp = tonumber(exp) or 0
     local ttl = exp > 0 and (exp - now) or 0
     if exp == 0 or ttl > 0 then
       local v = exp == 0 and "0" or string.format("%d", exp)
       -- unchanged entries are not rewritten (a write locks the dict longer than a read)
-      if d:get(ip) == v or d:set(ip, v, ttl) then n = n + 1 end
+      if d:get(ip) == v then
+        n = n + 1
+      else
+        local ok, err, forcible = d:set(ip, v, ttl)
+        if ok then
+          n = n + 1
+        else
+          failed, why = failed + 1, err
+        end
+        -- the store was full: older entries (other bans) were pushed out to make room
+        if forcible then evicted = evicted + 1 end
+      end
     elseif not pending(ip) then
       d:delete(ip) -- already over
     end
@@ -990,7 +1027,53 @@ function _M.set_bans()
       if cfg.ips[k] == nil and not pending(k) then d:delete(k) end
     end
   end
+  if failed > 0 or evicted > 0 then
+    ngx.log(
+      ngx.ERR,
+      "corvus: ban store full: ",
+      failed,
+      " bans not stored (",
+      tostring(why),
+      "), ",
+      evicted,
+      " writes pushed out other entries; raise lua_shared_dict corvus_bans"
+    )
+    ngx.status = 507
+    ngx.say("ban store full: ", n, " of the bans stored, ", failed, " not stored, ", evicted, " writes pushed out other bans")
+    return
+  end
   ngx.say(n)
+end
+
+-- init_by_lua: load the ban list corvus-control last pushed (its seed file, written
+-- after every push that changed the list) when the shared memory is new, so a restarted
+-- gateway enforces bans before corvus-control's next push (it pushes the full list then,
+-- which also removes bans lifted in between). A reload keeps the shared memory, which is
+-- newer than the file: it is loaded once per shared memory only.
+function _M.seed_bans(path)
+  local d, ctl = ngx.shared.corvus_bans, ngx.shared.corvus_ctl
+  if not d or not ctl or not ctl:add("seeded", true) then return end
+  local data = read_file(path)
+  if not data then return end -- first start: nothing pushed yet
+  local cfg = cjson.decode(data)
+  if type(cfg) ~= "table" or type(cfg.ips) ~= "table" then
+    ngx.log(ngx.ERR, "corvus: ban list seed file ", path, " is unreadable, ignored")
+    return
+  end
+  local now, n, failed = ngx.time(), 0, 0
+  for ip, exp in pairs(cfg.ips) do
+    exp = tonumber(exp) or -1
+    if type(ip) == "string" and (exp == 0 or exp > now) then
+      local ok = d:safe_set(ip, exp == 0 and "0" or string.format("%d", exp), exp > 0 and (exp - now) or 0)
+      if ok then
+        n = n + 1
+      else
+        failed = failed + 1
+      end
+    end
+  end
+  if failed > 0 then ngx.log(ngx.ERR, "corvus: ban store full: ", failed, " bans of the seed file not stored") end
+  return n
 end
 
 -- Status-port handler: replace the automatic under-attack activations. Body:
@@ -1140,7 +1223,7 @@ local function bb_config()
   local now = ngx.now()
   if now - BB_AT < 1 then return BB_CFG end
   BB_AT = now
-  local q = ngx.shared.corvus_bb_q
+  local q = control_dict()
   if not q then return nil end
   local v = q:get("cfg_v")
   if not v then
@@ -1202,10 +1285,10 @@ function _M.log(host_id, room)
   -- hosts and paths left out of the count (only looked up for a counted status code)
   local ex = cfg.exclude
   if ex and bb_excluded(ex, lower(ngx.var.host or ""), uri) then return end
-  local bin = ngx.var.binary_remote_addr
-  if not bin or ip_in(cfg.exempt, bin) then return end
+  local addr, bin = ipkey.remote()
+  if not bin or key_exempt(cfg.exempt, bin) then return end
   -- counted and banned per client key: an IPv6 host can switch addresses inside its /64
-  local ip = ipkey.client(ngx.var.remote_addr)
+  local ip = ipkey.client(addr)
   local bans, d, q = ngx.shared.corvus_bans, ngx.shared.corvus_bb, ngx.shared.corvus_bb_q
   if not bans or not d or not q or bans:get(ip) then return end
 
@@ -1226,9 +1309,20 @@ function _M.log(host_id, room)
   d:delete(base)
   local id = tostring(ngx.now()) .. "-" .. tostring(math.random(1, 1000000000))
   local rec = cjson.encode({ id = id, ip = ip, host = ngx.var.corvus_host, counts = counts, window = cfg.window, t = ngx.time() })
-  -- pending record first: a concurrent ban-list push then keeps the local ban
-  q:set("p:" .. ip, rec, cfg.duration)
-  bans:set(ip, "bb", cfg.duration)
+  -- pending record first: a concurrent ban-list push then keeps the local ban. Both are
+  -- written only into free space (safe_set): a flood of local bans must never push out
+  -- other pending records or the bans corvus-control pushed.
+  local ok, err = q:safe_set("p:" .. ip, rec, cfg.duration)
+  if not ok then
+    -- without a record corvus-control never learns of it: the ban below lasts until the
+    -- next ban-list push
+    ngx.log(ngx.ERR, "corvus: bad behaviour ban ", ip, " not queued for corvus-control: ", tostring(err))
+  end
+  ok, err = bans:safe_set(ip, "bb", cfg.duration)
+  if not ok then
+    ngx.log(ngx.ERR, "corvus: bad behaviour ban ", ip, " not stored: ", tostring(err))
+    return
+  end
   ngx.log(ngx.WARN, "corvus: bad behaviour ban ", ip, " on ", ngx.var.corvus_host, " (", n, " responses in ", cfg.window, "s)")
 end
 
@@ -1238,14 +1332,17 @@ end
 function _M.bad_behaviour_hits()
   if not _M.status_key_ok() then return end
   local q = ngx.shared.corvus_bb_q
+  local ctl = control_dict()
   local out = {}
   local epoch = ""
-  if q then
-    epoch = q:get("epoch")
+  if ctl then
+    epoch = ctl:get("epoch")
     if not epoch then
-      q:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
-      epoch = q:get("epoch") or ""
+      ctl:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
+      epoch = ctl:get("epoch") or ""
     end
+  end
+  if q then
     for _, k in ipairs(q:get_keys(0)) do
       if sub(k, 1, 2) == "p:" then
         local v = q:get(k)

@@ -5,10 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -238,5 +243,149 @@ func TestSyncTooLarge(t *testing.T) {
 	tr.Record(time.Now(), 1, 1, errors.New("x"))
 	if tr.Status().ConsecutiveFailures != 1 {
 		t.Fatal("tracker")
+	}
+}
+
+// The gateway's ban store must hold every ban corvus-control pushes: a longer list makes
+// it push out entries at random (16m held about 130,000 while pushes allowed 300,000).
+func TestGatewayBanCapacity(t *testing.T) {
+	raw, err := os.ReadFile("../compiler/templates/nginx.conf.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := string(raw)
+	m := regexp.MustCompile(`lua_shared_dict corvus_bans (\d+)m;`).FindStringSubmatch(conf)
+	if m == nil {
+		t.Fatal("corvus_bans not found")
+	}
+	mb, _ := strconv.Atoi(m[1])
+	// measured with OpenResty: about 130 bytes per entry (16m: 130,239 entries)
+	if capacity := mb << 20 / 130; capacity < MaxBanEntries*5/4 {
+		t.Fatalf("corvus_bans %dm holds about %d bans, need %d plus room for local bans", mb, capacity, MaxBanEntries)
+	}
+	if !regexp.MustCompile(`lua_shared_dict corvus_ctl \d+m;`).MatchString(conf) {
+		t.Fatal("corvus_ctl (control keys apart from client records) missing")
+	}
+	m = regexp.MustCompile(`location = /bans \{[^}]*client_max_body_size (\d+)m;[^}]*client_body_buffer_size (\d+)m;`).FindStringSubmatch(conf)
+	if m == nil || m[1] != strconv.Itoa(MaxPushBytes>>20) || m[2] != m[1] {
+		t.Fatalf("/bans body limits %v, want %dm", m, MaxPushBytes>>20)
+	}
+	// the longest entries (IPv6 /64 with an expiry) fit MaxPushBytes
+	p := banPayload{IPs: map[string]int64{}}
+	for i := 0; i < MaxBanEntries; i++ {
+		p.IPs[fmt.Sprintf("2001:%04x:%04x:ffff", i>>16, i&0xffff)] = 1999999999
+	}
+	if b, _ := json.Marshal(p); len(b) > MaxPushBytes {
+		t.Fatalf("%d bans take %d bytes, more than %d", MaxBanEntries, len(b), MaxPushBytes)
+	}
+}
+
+// Over MaxBanEntries, manual bans and then the newest bans are pushed; the rest are
+// reported in the sync status.
+func TestCapBans(t *testing.T) {
+	list := []store.IPBan{ // newest first, as Store.ActiveBans returns them
+		{IP: "a", Source: "auto"}, {IP: "b", Source: "auto"}, {IP: "m", Source: "manual"}, {IP: "c", Source: "auto"},
+	}
+	got, omitted := capBans(list, 2)
+	if len(got) != 2 || got[0].IP != "m" || got[1].IP != "a" || omitted != 2 {
+		t.Fatalf("capBans = %v, %d", got, omitted)
+	}
+	if got, omitted := capBans(list, 4); len(got) != 4 || omitted != 0 {
+		t.Fatalf("under the limit: %v, %d", got, omitted)
+	}
+}
+
+func TestSyncCapsBanList(t *testing.T) {
+	s, _, st := setup(t)
+	ctx := context.Background()
+	logs := captureLog(t)
+	old := MaxBanEntries
+	MaxBanEntries = 2
+	defer func() { MaxBanEntries = old }()
+	g := &fakeGateway{}
+	gw := httptest.NewServer(g)
+	defer gw.Close()
+	s.PushURL = gw.URL + "/bans"
+	now := time.Now()
+	exp := now.Add(time.Hour)
+	for _, b := range []store.IPBan{
+		{IP: "192.0.2.1", Source: "auto"},
+		{IP: "192.0.2.2", Source: "manual"},
+		{IP: "192.0.2.3", Source: "auto"},
+		{IP: "192.0.2.4", Source: "auto"},
+	} {
+		b.Reason, b.Offenses, b.ExpiresAt = "t", 1, &exp
+		if err := st.UpsertBan(ctx, &b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.sync(ctx, now, true); err != nil {
+		t.Fatal(err)
+	}
+	ips, _ := g.last()["ips"].(map[string]any)
+	if _, ok := ips["192.0.2.2"]; !ok || len(ips) != 2 {
+		t.Fatalf("pushed %v, want 2 bans with the manual one", ips)
+	}
+	if ss := s.SyncStatus(); ss.Omitted != 2 || ss.Entries != 2 {
+		t.Fatalf("status: %+v", ss)
+	}
+	if !strings.Contains(logs.String(), "omitted=2") {
+		t.Fatalf("no warning:\n%s", logs)
+	}
+	MaxBanEntries = 10
+	if _, err := s.sync(ctx, now, true); err != nil {
+		t.Fatal(err)
+	}
+	if ss := s.SyncStatus(); ss.Omitted != 0 || ss.Entries != 4 {
+		t.Fatalf("status under the limit: %+v", ss)
+	}
+}
+
+// After a push that changed the list, the seed file holds it for a restarting gateway
+// (rules.lua seed_bans); unchanged pushes leave the file alone.
+func TestSyncWritesSeedFile(t *testing.T) {
+	s, _, st := setup(t)
+	ctx := context.Background()
+	g := &fakeGateway{}
+	gw := httptest.NewServer(g)
+	defer gw.Close()
+	s.PushURL = gw.URL + "/bans"
+	s.SeedFile = filepath.Join(t.TempDir(), "bans-seed.json")
+	now := time.Now()
+	if err := st.UpsertBan(ctx, &store.IPBan{IP: "2001:db8:1:2::/64", Reason: "t", Source: "auto", Offenses: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.sync(ctx, now, true); err != nil {
+		t.Fatal(err)
+	}
+	var seed struct {
+		IPs     map[string]int64 `json:"ips"`
+		Written int64            `json:"written"`
+	}
+	raw, err := os.ReadFile(s.SeedFile)
+	if err != nil || json.Unmarshal(raw, &seed) != nil {
+		t.Fatalf("seed file: %v %s", err, raw)
+	}
+	if v, ok := seed.IPs["2001:0db8:0001:0002"]; !ok || v != 0 || seed.Written != now.Unix() || len(seed.IPs) != 1 {
+		t.Fatalf("seed: %+v", seed)
+	}
+	// unchanged list: not rewritten
+	_ = os.Remove(s.SeedFile)
+	if _, err := s.sync(ctx, now.Add(time.Second), true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(s.SeedFile); !os.IsNotExist(err) {
+		t.Fatalf("unchanged list rewritten: %v", err)
+	}
+	// a failed push does not write it
+	if err := st.UpsertBan(ctx, &store.IPBan{IP: "192.0.2.9", Reason: "t", Source: "manual", Offenses: 1}); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	g.status = 503
+	g.mu.Unlock()
+	_, _ = s.sync(ctx, now.Add(2*time.Second), true)
+	if _, err := os.Stat(s.SeedFile); !os.IsNotExist(err) {
+		t.Fatalf("written after a failed push: %v", err)
 	}
 }

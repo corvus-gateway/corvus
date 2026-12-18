@@ -2,6 +2,7 @@ package traffic
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -62,17 +63,51 @@ func TestIPCountsKeepCountingWhenMinuteFull(t *testing.T) {
 	now := time.Now().Truncate(time.Minute).Add(30 * time.Second)
 	ts := float64(now.Unix())
 	c.Add(&Record{T: ts, H: "h", U: "/a", S: 404, IP: "203.0.113.7"})
-	for i := 0; i < ipCap; i++ {
-		c.Add(&Record{T: ts, H: "h", U: "/", S: 200, IP: fmt.Sprintf("2001:db8::%x", i)})
+	c.Add(&Record{T: ts, H: "h", U: "/a", S: 404, IP: "203.0.113.7"})
+	for i := 0; i < 2*ipCap; i++ {
+		c.Add(&Record{T: ts, H: "h", U: "/", S: 200, IP: fmt.Sprintf("2001:db8:%x:%x::1", i/65536, i%65536)})
 	}
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 4; i++ {
 		c.Add(&Record{T: ts, H: "h", U: "/b", S: 404, IP: "203.0.113.7"})
 	}
+	// a client that arrives after the minute filled is counted too
+	c.Add(&Record{T: ts, H: "h", U: "/c", S: 404, IP: "198.51.100.1"})
 	a := c.IPCounts(time.Minute, now)
 	if got := a["203.0.113.7"]; got.Requests != 6 || got.S4xx != 6 {
 		t.Fatalf("tracked client after the minute filled: %+v", got)
 	}
-	if len(a) != ipCap {
-		t.Fatalf("clients tracked: %d, want %d", len(a), ipCap)
+	if got := a["198.51.100.1"]; got.Requests != 1 || got.S4xx != 1 {
+		t.Fatalf("new client after the minute filled: %+v", got)
+	}
+	if len(a) > ipCap {
+		t.Fatalf("clients tracked: %d, limit %d", len(a), ipCap)
+	}
+	if c.EvictedClients() == 0 {
+		t.Fatal("evictions not counted")
+	}
+}
+
+// Request counts are kept per client key: the addresses of one IPv6 /64 add up, and an
+// IPv4-mapped address counts for its IPv4 address.
+func TestIPCountsPerClientKey(t *testing.T) {
+	c := New()
+	now := time.Now().Truncate(time.Minute).Add(30 * time.Second)
+	ts := float64(now.Unix())
+	for i := 0; i < 50; i++ {
+		c.Add(&Record{T: ts, H: "h", U: "/", S: 404, IP: fmt.Sprintf("2001:db8:1:2::%x", i)})
+	}
+	c.Add(&Record{T: ts, H: "h", U: "/", S: 404, IP: "::ffff:192.0.2.7"})
+	c.Add(&Record{T: ts, H: "h", U: "/", S: 404, IP: "192.0.2.7"})
+	a := c.IPCounts(time.Minute, now)
+	if got := a["2001:db8:1:2::/64"]; got.S4xx != 50 {
+		t.Fatalf("IPv6 /64: %+v", got)
+	}
+	if got := a["192.0.2.7"]; got.S4xx != 2 {
+		t.Fatalf("IPv4 with its mapped form: %+v (all: %v)", got, a)
+	}
+	for _, l := range c.Logs(LogQuery{Limit: 1000}) {
+		if strings.Contains(l.IP, "ffff") {
+			t.Fatalf("mapped address not shown in IPv4 form: %+v", l)
+		}
 	}
 }

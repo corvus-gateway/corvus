@@ -34,10 +34,28 @@ local function dict()
     if e and e ~= 0 and e <= ngx.time() then return nil end
     return self.data[k]
   end
+  -- d.cap: entries the store holds; a set beyond it pushes out another entry (forcible),
+  -- d.nomem: a set fails
   function d:set(k, v, ttl)
+    if self.nomem then return false, "no memory" end
+    local forcible = false
+    if self.cap and self.data[k] == nil then
+      local n, victim = 0, nil
+      for x in pairs(self.data) do
+        n, victim = n + 1, x
+      end
+      if n >= self.cap then
+        self.data[victim], self.exp[victim] = nil, nil
+        forcible = true
+      end
+    end
     self.sets = self.sets + 1
     self.data[k], self.exp[k] = v, (ttl and ttl > 0) and (ngx.time() + ttl) or 0
-    return true
+    return true, nil, forcible
+  end
+  function d:safe_set(k, v, ttl)
+    if self.nomem or self.cap then return nil, "no memory" end
+    return self:set(k, v, ttl)
   end
   function d:add(k, v, ttl)
     if self:get(k) ~= nil then return false, "exists" end
@@ -81,8 +99,8 @@ local rules = require("corvus.rules")
 
 local now = 1800000000
 T.set_time(now)
-local bans, q = dict(), dict()
-ngx.shared = { corvus_bans = bans, corvus_bb_q = q }
+local bans, q, ctl = dict(), dict(), dict()
+ngx.shared = { corvus_bans = bans, corvus_bb_q = q, corvus_ctl = ctl }
 
 local function push(cfg)
   body = "body" .. tostring(cfg)
@@ -166,13 +184,30 @@ end
 table.sort(keys)
 eq(table.concat(keys, " "), "192.0.2.99 203.0.113.5", "store after full push")
 
+-- bad-behaviour settings are kept apart from the pending records clients cause
+push({ ips = { ["203.0.113.5"] = 0 }, removed = {}, bb = { enabled = true } })
+eq(ctl:get("cfg") ~= nil and ctl:get("cfg_v") == 1, true, "settings stored in corvus_ctl")
+eq(q:get("cfg"), nil, "not in corvus_bb_q")
+
+-- a ban store too small for the list: reported (507), never a silent success
+local small = dict()
+small.cap = 2
+ngx.shared = { corvus_bans = small, corvus_bb_q = q, corvus_ctl = ctl }
+local said = push({ ips = { ["198.51.100.1"] = 0, ["198.51.100.2"] = 0, ["198.51.100.3"] = 0 }, removed = {} })
+eq(ngx.status, 507, "store full: status 507")
+eq(said:find("ban store full", 1, true) ~= nil, true, "store full: reported (" .. said .. ")")
+small.cap, small.nomem = nil, true
+said = push({ ips = { ["198.51.100.9"] = 0 }, removed = {} })
+eq(ngx.status .. ":" .. tostring(said:find("1 not stored", 1, true) ~= nil), "507:true", "failed write reported")
+ngx.shared = { corvus_bans = bans, corvus_bb_q = q, corvus_ctl = ctl }
+
 -- errors
 eq(push({}), "bad request", "missing ips")
 eq(ngx.status, 400, "bad request status")
 ngx.shared = { corvus_bb_q = q }
 eq(push({ ips = {} }), "no ban store", "missing shared dict")
 eq(ngx.status, 503, "no ban store status")
-ngx.shared = { corvus_bans = bans, corvus_bb_q = q }
+ngx.shared = { corvus_bans = bans, corvus_bb_q = q, corvus_ctl = ctl }
 
 -- pending bans with the shared-memory epoch
 out = nil
@@ -183,10 +218,40 @@ eq(epoch ~= nil, true, "epoch reported")
 T.set_time(now + 100)
 rules.bad_behaviour_hits()
 eq(out:match('"epoch":"([^"]+)"'), epoch, "epoch stable")
-ngx.shared = { corvus_bans = dict(), corvus_bb_q = dict() } -- restarted gateway
+eq(ctl:get("epoch"), epoch, "epoch kept in corvus_ctl")
+ngx.shared = { corvus_bans = dict(), corvus_bb_q = dict(), corvus_ctl = dict() } -- restarted gateway
 rules.bad_behaviour_hits()
 eq(out, '{"hits":[],"epoch":"' .. out:match('"epoch":"([^"]+)"') .. '"}', "empty list")
 eq(out:match('"epoch":"([^"]+)"') ~= epoch, true, "new shared memory, new epoch")
+
+-- Seed file: the list corvus-control last pushed, loaded into new shared memory at start
+do
+  local path = (os.getenv("TMPDIR") or "/tmp") .. "/corvus-bans-seed-" .. tostring(os.time()) .. ".json"
+  local f = assert(io.open(path, "wb"))
+  f:write("SEED")
+  f:close()
+  local t0 = ngx.time()
+  JSON.SEED = { ips = { ["192.0.2.1"] = 0, ["192.0.2.2"] = t0 + 60, ["192.0.2.3"] = t0 - 1, ["2001:0db8:0001:0002"] = t0 + 600 } }
+  local sd, sc = dict(), dict()
+  ngx.shared = { corvus_bans = sd, corvus_bb_q = dict(), corvus_ctl = sc }
+  eq(rules.seed_bans(path), 3, "seeded the active bans")
+  eq(sd:get("192.0.2.1") .. "|" .. sd:get("192.0.2.2"), "0|" .. (t0 + 60), "values as a push writes them")
+  eq(sd.exp["192.0.2.2"], t0 + 60, "expiry kept")
+  eq(sd:get("192.0.2.3"), nil, "ended ban not seeded")
+  eq(sd:get("2001:0db8:0001:0002"), tostring(t0 + 600), "IPv6 /64 key")
+  -- a reload runs init again: the shared memory is newer than the file
+  sd:delete("192.0.2.1")
+  eq(rules.seed_bans(path), nil, "not loaded twice into the same shared memory")
+  eq(sd:get("192.0.2.1"), nil, "store left alone")
+  -- new shared memory without a file (first start), or a damaged file
+  ngx.shared = { corvus_bans = dict(), corvus_bb_q = dict(), corvus_ctl = dict() }
+  eq(rules.seed_bans(path .. ".missing"), nil, "no file: nothing to load")
+  ngx.shared.corvus_ctl = dict()
+  JSON.SEED = nil
+  eq(rules.seed_bans(path), nil, "unreadable file ignored")
+  os.remove(path)
+  ngx.shared = { corvus_bans = bans, corvus_bb_q = q, corvus_ctl = ctl }
+end
 
 -- Internal endpoints require the per-start key, so they are not reachable through a
 -- proxied target pointing at the status port.

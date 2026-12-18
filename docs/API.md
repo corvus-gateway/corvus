@@ -480,8 +480,10 @@ directory returns `409` (`invalid_version_dir`).
 
 **Rate limit fields** (`/api/rate-limits`): `name` (1–64 characters of `A-Z a-z 0-9`, space, `_ . -`, unique; duplicate returns `422` with code `duplicate`), `requests_per_second` (1–100000), `burst` (0–100000), `max_connections` (0–100000), `status_code` (`429`, `503` or `403`; `0` defaults to `429`), `dry_run`, `exempt_cidrs`, `enabled` (omitted means `true`); read-only `hosts` (proxy hosts using the policy). `PUT /api/rate-limits/{id}` replaces the whole policy, and `DELETE` is refused with `409 conflict` while any proxy host references it.
 
-**Ban fields** (`POST /api/bans`): `ip` (one IPv4 or IPv6 address; a CIDR range, a loopback or an
-unspecified address returns `422`, and networks belong in security rules), `duration_s` (`0` means
+**Ban fields** (`POST /api/bans`): `ip` (one IPv4 or IPv6 address, or an IPv6 `/64` written as a CIDR
+such as `2001:db8:1:2::/64`, the form automatic bans and alerts use for IPv6 clients; an
+IPv4-mapped address is stored in IPv4 form; any other CIDR range, a loopback or an unspecified
+address returns `422`, and networks belong in security rules), `duration_s` (`0` means
 until removed, up to `31536000`, 365 days; anything outside returns `422`) and `reason` (optional, at
 most 200 characters with no control characters; when empty or invalid, `manual` is stored). Banning an
 IP that was banned before adds one to its `offenses`. A ban in a response carries `id`, `ip`,
@@ -971,6 +973,7 @@ format:
 | `corvus_gateway_up`, `corvus_redis_up` | Component health |
 | `corvus_requests_total` | Requests by host and status class |
 | `corvus_blocked_total` | Blocked requests by kind |
+| `corvus_client_entries_evicted_total` | Per-client detection and request counts dropped because their limit was reached |
 | `corvus_request_duration_seconds` | Request latency |
 | `corvus_security_rule_hits_24h` | Security rule matches in the last 24 hours, by `rule_id` |
 | `corvus_access_queue_waiting`, `corvus_access_queue_active` | Access queue counts |

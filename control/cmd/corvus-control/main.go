@@ -658,6 +658,7 @@ func run() error {
 		ban.PushURL = "http://127.0.0.1:9180/bans"
 		ban.HitsURL = "http://127.0.0.1:9180/bad-behaviour"
 		ban.StatusKey = statusKey
+		ban.SeedFile = filepath.Join(dataDir, "run", "bans-seed.json")
 	}
 	// "Under attack" mode, automatic activations pushed to the gateway's shared memory.
 	ua := &underattack.Service{Store: st, Traffic: tc}

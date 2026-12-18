@@ -27,6 +27,10 @@ func TestSecBans(t *testing.T) {
 		{map[string]any{"ip": "nope"}, "ip"},
 		{map[string]any{"ip": "127.0.0.1"}, "ip"},
 		{map[string]any{"ip": "::"}, "ip"},
+		{map[string]any{"ip": "2001:db8::/48"}, "ip"},
+		{map[string]any{"ip": "192.0.2.0/24"}, "ip"},
+		{map[string]any{"ip": "::/64"}, "ip"}, // holds ::1
+		{map[string]any{"ip": "::ffff:192.0.2.0/120"}, "ip"},
 		{map[string]any{"ip": "203.0.113.5", "duration_s": -1}, "duration_s"},
 		{map[string]any{"ip": "203.0.113.5", "duration_s": 366 * 86400}, "duration_s"},
 	} {
@@ -205,5 +209,27 @@ func TestSecAdminAllowValidation(t *testing.T) {
 	}
 	if l, err := checkAdminAllow(r, []string{"198.51.100.0/24", "203.0.113.9"}); err != nil || len(l) != 2 {
 		t.Fatalf("own address: %v %v", l, err)
+	}
+}
+
+// Alerts name IPv6 attack sources by their /64 (the unit automatic bans cover), and their
+// "ban" button sends that key: a manual ban accepts it, and an IPv4-mapped address.
+func TestManualBanKeys(t *testing.T) {
+	e := newFullEnv(t)
+	e.s.AutoBan = &autoban.Service{Store: e.s.Store, Traffic: e.s.Traffic}
+	e.h = e.s.Handler()
+	for in, want := range map[string]string{
+		"2001:db8:1:2::/64":       "2001:db8:1:2::/64",
+		"2001:db8:1:3:aaaa::1/64": "2001:db8:1:3::/64",
+		"::ffff:198.51.100.7":     "198.51.100.7",
+		"2001:db8::5":             "2001:db8::5",
+	} {
+		m := e.must(201, "POST", "/api/bans", map[string]any{"ip": in, "duration_s": 60})
+		if m["ip"] != want {
+			t.Errorf("ban %q stored as %v, want %q", in, m["ip"], want)
+		}
+		if got := autoban.GatewayKey(want); in == "2001:db8:1:2::/64" && got != "2001:0db8:0001:0002" {
+			t.Errorf("gateway key of %q: %q", want, got)
+		}
 	}
 }

@@ -124,6 +124,7 @@ IP 마스킹**을 켜면 트래픽 관제에서 내보낸 파일의 IP도 가려
 | `corvus_redis_up` | — | 캐시 DB(접속 대기열 상태) 연결 가능 여부 |
 | `corvus_requests_total` | `host`, `class` (`2xx`, `3xx`, `4xx`, `5xx`) | 게이트웨이가 처리한 요청 수 |
 | `corvus_blocked_total` | `host`, `kind` (`exploit`, `rule`, `body`, `rate_limit`) | 게이트웨이가 차단한 요청 수 |
+| `corvus_client_entries_evicted_total` | — | 한도에 도달해 자리를 비우려고 버린 클라이언트별 탐지·요청 집계 수([자동 차단](../security/bans.md#how-detections-are-counted) 참고) |
 | `corvus_request_duration_seconds` | `host`, `quantile` (`0.5`, `0.95`, `0.99`) | 최근 5분간 호스트별 요청 지연 시간 분위수 |
 | `corvus_security_rule_hits_24h` | `rule_id` | 최근 24시간 보안 규칙 일치 횟수 |
 | `corvus_access_queue_waiting` | `room` | 접속 대기열에서 대기 중인 방문자 수 |

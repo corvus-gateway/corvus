@@ -42,7 +42,7 @@ func TestSourceSlotsBounded(t *testing.T) {
 		c.countSource(old+int64(i%srcSlots)*srcStep, "blocked_rule", "a.example", fmt.Sprint("198.51.100.", i), 1)
 	}
 	c.countSource(old+5*srcStep, "blocked_rule", "a.example", "203.0.113.1", 1)
-	if c.srcN != srcTotalCap {
+	if c.srcN > srcTotalCap {
 		t.Fatalf("over the cap: %d", c.srcN)
 	}
 	// new events are still counted: the stale slots make room
@@ -57,5 +57,77 @@ func TestSourceSlotsBounded(t *testing.T) {
 	}
 	if n != c.srcN {
 		t.Fatalf("srcN %d, slots hold %d", c.srcN, n)
+	}
+}
+
+// A flood of new client addresses (an IPv6 attacker rotating /64s) must neither push out
+// a client that keeps attacking nor stop new clients from being counted: when the
+// limits are reached the clients with the fewest detections make room. The addresses
+// of one /64 count as one client.
+func TestSourceSlotsEvictFewestDetections(t *testing.T) {
+	c := &Collector{}
+	now := time.Now().Unix()
+	now -= now % srcStep
+	start := now - (srcSlots-2)*srcStep
+	for i := 0; i < 20; i++ {
+		c.countSource(start, "blocked_exploit", "a.example", "203.0.113.9", 1)
+	}
+	// one detection each from 300,000 /64s spread over the hour
+	for i := 0; i < 300000; i++ {
+		ts := start + int64(i%(srcSlots-2))*srcStep
+		c.countSource(ts, "blocked_rule", "a.example", fmt.Sprintf("2001:db8:%x:%x::1", i/65536, i%65536), 1)
+	}
+	if c.srcN > srcTotalCap {
+		t.Fatalf("over the cap: %d", c.srcN)
+	}
+	// a new attacker after the flood is counted, and its addresses of one /64 add up
+	for i := 0; i < 15; i++ {
+		c.countSource(now, "blocked_exploit", "a.example", fmt.Sprintf("2001:db8:ffff:1::%x", i+1), 1)
+	}
+	got := c.EventsByIP(time.Unix(start, 0), SourceKinds...)
+	if a := got["203.0.113.9"]; a == nil || a.Count != 20 {
+		t.Fatalf("attacker before the flood: %+v", a)
+	}
+	if a := got["2001:db8:ffff:1::/64"]; a == nil || a.Count != 15 {
+		t.Fatalf("attacker after the flood: %+v", a)
+	}
+	if c.EvictedClients() == 0 {
+		t.Fatal("evictions not counted")
+	}
+	n := 0
+	for i := range c.src {
+		n += len(c.src[i].ips)
+	}
+	if n != c.srcN {
+		t.Fatalf("srcN %d, slots hold %d", c.srcN, n)
+	}
+}
+
+func TestClientKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"192.0.2.7":            "192.0.2.7",
+		"::ffff:192.0.2.7":     "192.0.2.7",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
+		"2001:DB8:1:2::":       "2001:db8:1:2::/64",
+		"fe80::1%eth0":         "",
+		"nope":                 "",
+		"":                     "",
+	} {
+		if got := ClientKey(in); got != want {
+			t.Errorf("ClientKey(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"::ffff:192.0.2.7":        "192.0.2.7",
+		"0:0:0:0:0:ffff:c000:207": "192.0.2.7",
+		"::1":                     "::1",
+		"2001:db8::1":             "2001:db8::1",
+		"192.0.2.7":               "192.0.2.7",
+		"0.0.0.1":                 "0.0.0.1",
+		"":                        "",
+	} {
+		if got := clientAddr(in); got != want {
+			t.Errorf("clientAddr(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

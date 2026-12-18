@@ -1,0 +1,13 @@
+# Client addresses as the gateway sees them ($remote_addr) and the ban-table key both sides
+# must agree on: corvus-control stores a ban under autoban.BanKey and pushes
+# autoban.GatewayKey of it; the gateway looks it up under ipkey.client. Read by
+# gateway/test/ipkey_test.lua and control/internal/autoban/key_test.go.
+# address<TAB>key
+192.0.2.7	192.0.2.7
+::ffff:192.0.2.7	192.0.2.7
+::FFFF:192.0.2.7	192.0.2.7
+0:0:0:0:0:ffff:192.0.2.7	192.0.2.7
+::ffff:c000:207	192.0.2.7
+2001:db8:1:2:aaaa::1	2001:0db8:0001:0002
+2001:DB8:1:2:bbbb:cccc:dddd:eeee	2001:0db8:0001:0002
+::1	0000:0000:0000:0000
