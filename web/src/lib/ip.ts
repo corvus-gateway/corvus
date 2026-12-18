@@ -24,3 +24,12 @@ export function isIpOrCidr(raw: string): boolean {
   return Number(bits) <= (six ? 128 : 32);
 }
 export const isListRef = (v: string) => /^list:\d+$/.test(v);
+// Request-log search text for a client key of an alert: an IPv4 address as is, an IPv6
+// /64 key ("2001:db8:1:2::/64") as the start its addresses share in the log
+// ("2001:db8:1:2:"). A /64 whose third or fourth group is zero is searched by what
+// stays before "::" (wider than the /64).
+export function logQueryFor(key: string): string {
+  const m = /^([0-9a-fA-F:]+)::\/64$/.exec(key);
+  if (!m) return key;
+  return m[1].split(":").length === 4 ? m[1] + ":" : m[1];
+}

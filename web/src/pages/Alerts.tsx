@@ -17,6 +17,7 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { alertTitle } from "../lib/alerts";
 import { filterAlertHistory } from "../lib/alertHistory";
+import { logQueryFor } from "../lib/ip";
 import { channelBody, channelForm, type ChForm } from "../lib/alertChannels";
 import { useI18n, type Key, type TFn } from "../i18n";
 import { cn, fmtDateTime, relTime, toMs } from "../lib/utils";
@@ -106,7 +107,7 @@ function ActiveStrip({ items }: { items: AlertActive[] | null }) {
               <time className="text-fg-subtle" dateTime={new Date(toMs(a.since)).toISOString()} title={fmtDateTime(toMs(a.since), lang)}>{t("since", { t: relTime(new Date(toMs(a.since)).toISOString(), lang) })}</time>
               <span className="ml-auto flex flex-wrap gap-1.5">
                 {IP_RULES.has(a.rule) && <>
-                  <Link to={`/traffic?tab=logs&range=1h&q=${encodeURIComponent(a.key)}`} className={buttonClass("ghost", "sm")}><Search className="h-3.5 w-3.5" aria-hidden />{t("alViewLogs")}</Link>
+                  <Link to={`/traffic?tab=logs&range=1h&q=${encodeURIComponent(logQueryFor(a.key))}`} className={buttonClass("ghost", "sm")}><Search className="h-3.5 w-3.5" aria-hidden />{t("alViewLogs")}</Link>
                   {can && <Button size="sm" variant="danger" onClick={() => setBanning(a)}><Ban className="h-3.5 w-3.5" />{t("alBanIp")}</Button>}
                 </>}
                 {HOST_RULES.has(a.rule) && <Link to={`/traffic?host=${encodeURIComponent(a.key)}`} className={buttonClass("ghost", "sm")}><Activity className="h-3.5 w-3.5" aria-hidden />{t("alViewTraffic")}</Link>}

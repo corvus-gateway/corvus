@@ -106,9 +106,10 @@ after saving; responses already counted stay in its window until it passes.
 
 ### Manual bans
 
-**Ban IP** bans an address for 15 minutes up to **Until removed**. In the list, **Unban** lifts a ban
-and **Make permanent** keeps it forever. From an [alert](../operations/alerts.md) about a repeated
-attack source you can ban the IP for 24 hours with one click. Search the list by part of an IP
+**Ban IP** bans an address, or a whole IPv6 `/64` written as `2001:db8:1:2::/64`, for 15 minutes up
+to **Until removed**. In the list, **Unban** lifts a ban and **Make permanent** keeps it forever.
+From an [alert](../operations/alerts.md) about a repeated attack source you can ban the IP (for IPv6,
+its `/64`) for 24 hours with one click. Search the list by part of an IP
 address or reason, and copy an address with the button next to it.
 
 Bans don't apply to the admin console (port 9443). To limit who can reach the console, use

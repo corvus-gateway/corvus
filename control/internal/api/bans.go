@@ -36,13 +36,9 @@ func (s *Server) createBan(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	ip := net.ParseIP(strings.TrimSpace(in.IP))
-	if ip == nil {
-		fail(w, validate.Errors{{Field: "ip", Code: "invalid", Message: "a single IPv4 or IPv6 address is required (use security rules for networks)"}})
-		return
-	}
-	if ip.IsLoopback() || ip.IsUnspecified() {
-		fail(w, validate.Errors{{Field: "ip", Code: "invalid", Message: "this address cannot be banned"}})
+	key, ok, msg := manualBanKey(strings.TrimSpace(in.IP))
+	if !ok {
+		fail(w, validate.Errors{{Field: "ip", Code: "invalid", Message: msg}})
 		return
 	}
 	if in.DurationS < 0 || in.DurationS > 365*86400 {
@@ -53,7 +49,7 @@ func (s *Server) createBan(w http.ResponseWriter, r *http.Request) {
 	if !validate.DisplayName(reason, 200) {
 		reason = "manual"
 	}
-	b := &store.IPBan{IP: ip.String(), Reason: reason, Source: "manual", Offenses: 1, CreatedBy: userID(r)}
+	b := &store.IPBan{IP: key, Reason: reason, Source: "manual", Offenses: 1, CreatedBy: userID(r)}
 	if in.DurationS > 0 {
 		exp := time.Now().Add(time.Duration(in.DurationS) * time.Second).UTC().Truncate(time.Second)
 		b.ExpiresAt = &exp
@@ -70,6 +66,34 @@ func (s *Server) createBan(w http.ResponseWriter, r *http.Request) {
 		s.AutoBan.Trigger()
 	}
 	writeJSON(w, 201, b)
+}
+
+// manualBanKey returns what a manual ban of in covers: a single address (IPv4-mapped
+// addresses in IPv4 form), or an IPv6 /64 written as a CIDR ("2001:db8:1:2::/64"), the
+// form automatic bans and the attack-source alerts use for IPv6 clients.
+func manualBanKey(in string) (key string, ok bool, msg string) {
+	const need = "a single IPv4 or IPv6 address, or an IPv6 /64, is required (use security rules for networks)"
+	if strings.Contains(in, "/") {
+		ip, n, err := net.ParseCIDR(in)
+		if err != nil || ip.To4() != nil {
+			return "", false, need
+		}
+		if ones, bits := n.Mask.Size(); ones != 64 || bits != 128 {
+			return "", false, need
+		}
+		if n.Contains(net.IPv6loopback) {
+			return "", false, "this address cannot be banned"
+		}
+		return n.String(), true, ""
+	}
+	ip := net.ParseIP(in)
+	if ip == nil {
+		return "", false, need
+	}
+	if ip.IsLoopback() || ip.IsUnspecified() {
+		return "", false, "this address cannot be banned"
+	}
+	return ip.String(), true, ""
 }
 
 func (s *Server) deleteBan(w http.ResponseWriter, r *http.Request) {
