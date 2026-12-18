@@ -313,6 +313,10 @@ local CFG = {
       body_max = 4096,
       under_attack = { on = true, mode = "cookie" },
     },
+    -- under attack with a parent-domain pass cookie (11, 12), and without (13)
+    ["11"] = { rules = {}, under_attack = { on = true, mode = "cookie", cookie_domain = "Example.TEST" } },
+    ["12"] = { rules = { 5 }, under_attack = { on = true, mode = "cookie", cookie_domain = "example.test" } },
+    ["13"] = { rules = {}, under_attack = { on = true, mode = "cookie" } },
   },
   body_signatures = { { "x", "y", "jo" } },
 }
@@ -1224,6 +1228,39 @@ host10({ uri = "/", fetch = false, ip = "192.0.2.171", headers = { accept = "tex
 eq(out.headers["Content-Type"], "text/html; charset=utf-8", "older browser page load: the page")
 host10({ uri = "/", method = "OPTIONS", ip = "192.0.2.171" })
 eq(out.headers["Content-Type"], "application/json", "CORS preflight: JSON")
+
+-- parent-domain pass cookie: solved on one host, accepted by the others with the setting
+request({ uri = "/", host = "a.example.test", ip = "192.0.2.180" })
+rules.rewrite(11)
+local d_tok = out.body:match("^cookie|0|([^|]+)|")
+request({ uri = challenge.VERIFY_PATH, method = "POST", host = "a.example.test", ip = "192.0.2.180", post = { t = d_tok } })
+rules.challenge_verify(11)
+eq(out.exit, 303, "parent-domain host: challenge solved")
+local d_cookie = out.headers["Set-Cookie"]
+eq(d_cookie:match("^__corvus_chd=") ~= nil and d_cookie:find("; Domain=example.test; ", 1, true) ~= nil, true, "pass set for the parent domain")
+local d_pass = d_cookie:match("^__corvus_chd=([^;]+)")
+request({ uri = "/", host = "b.example.test", ip = "192.0.2.180", cookies = { __corvus_chd = d_pass } })
+rules.rewrite(12)
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_ban), "nil:nil", "another host with the setting accepts the pass")
+request({ uri = "/shop", host = "b.example.test", ip = "192.0.2.180", cookies = { __corvus_chd = d_pass } })
+rules.rewrite(12)
+eq(out.exit, nil, "the parent-domain pass satisfies a cookie challenge rule too")
+request({ uri = "/", host = "c.example.test", ip = "192.0.2.180", cookies = { __corvus_chd = d_pass } })
+rules.rewrite(13)
+eq(ngx.var.corvus_rule, "ua:challenge", "a host without the setting ignores the parent-domain cookie")
+request({ uri = "/", host = "b.example.test", ip = "192.0.2.181", cookies = { __corvus_chd = d_pass } })
+rules.rewrite(12)
+eq(ngx.var.corvus_rule, "ua:challenge", "the parent-domain pass stays bound to the client")
+request({ uri = "/", host = "a.example.test", ip = "192.0.2.180", cookies = { __corvus_ch = d_pass } })
+rules.rewrite(13)
+eq(ngx.var.corvus_rule, "ua:challenge", "a parent-domain pass is not a host pass")
+-- challenge rules of a host with the setting still set the host cookie
+request({ uri = "/shop", host = "b.example.test", ip = "192.0.2.182" })
+rules.rewrite(12)
+eq(ngx.var.corvus_rule, "5:challenge", "rule challenge on a parent-domain host")
+request({ uri = challenge.VERIFY_PATH, method = "POST", host = "b.example.test", ip = "192.0.2.182", post = { t = out.body:match("^cookie|0|([^|]+)|") } })
+rules.challenge_verify(12)
+eq(out.headers["Set-Cookie"]:match("^__corvus_ch=") ~= nil and not out.headers["Set-Cookie"]:find("Domain=", 1, true), true, "rule passes stay host cookies")
 
 for _, p in ipairs(files) do
   os.remove(p)

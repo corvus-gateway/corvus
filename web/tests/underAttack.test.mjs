@@ -19,6 +19,11 @@ describe("uaConfig", () => {
     assert.equal(UA_DEFAULTS.blocked_pct, 50);
   });
 
+  it("keeps the parent-domain cookie setting", () => {
+    assert.deepEqual(uaConfig({ cookie_domain: "example.com" }), { ...UA_DEFAULTS, cookie_domain: "example.com" });
+    assert.equal("cookie_domain" in uaConfig({ cookie_domain: "" }), false);
+  });
+
   it("returns a complete config unchanged", () => {
     const cfg = { mode: "cookie", difficulty: 24, ttl_s: 300, bind: "ip_ua", rps: 10, blocked_pct: 80, window_s: 60, duration_s: 120 };
     assert.deepEqual(uaConfig(cfg), cfg);

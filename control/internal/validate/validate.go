@@ -100,6 +100,7 @@ func ProxyHost(h *store.ProxyHost) error {
 		errs.add("upstream_timeout_s", "invalid", "upstream timeout must be 1-%d seconds", MaxUpstreamTimeoutS)
 	}
 	h.Domains = hostDomains(&errs, h.Domains)
+	underAttackCookieDomain(&errs, h)
 
 	h.ForwardScheme = strings.ToLower(strings.TrimSpace(h.ForwardScheme))
 	if h.ForwardScheme == "" {

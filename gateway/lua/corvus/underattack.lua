@@ -28,11 +28,12 @@ local _M = {}
 _M.RULE = 0 -- rule id inside challenge tokens
 _M.TAG = "ua" -- rule part of $corvus_rule
 
--- Host settings from rules.json ("under_attack": {on, mode, difficulty, ttl, bind}) →
--- { on = bool, ch = challenge settings } or nil when the mode is off.
+-- Host settings from rules.json ("under_attack": {on, mode, difficulty, ttl, bind,
+-- cookie_domain}) → { on = bool, ch = challenge settings, domain = parent domain of the
+-- pass cookie or nil } or nil when the mode is off.
 function _M.settings(c)
   if type(c) ~= "table" then return nil end
-  return { on = c.on == true, ch = challenge.settings(c) }
+  return { on = c.on == true, ch = challenge.settings(c), domain = challenge.cookie_domain(c.cookie_domain) }
 end
 
 -- Whether the mode is active: always for "on", for "auto" while the pushed activation

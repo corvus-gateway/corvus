@@ -1,6 +1,10 @@
 package validate
 
-import "corvus/control/internal/store"
+import (
+	"strings"
+
+	"corvus/control/internal/store"
+)
 
 // "Under attack" mode defaults (see store.UnderAttackConfig).
 const (
@@ -85,5 +89,29 @@ func underAttack(errs *Errors, h *store.ProxyHost) {
 	}
 	if c.DurationS < MinUnderAttackDuration || c.DurationS > MaxUnderAttackDuration {
 		errs.add("under_attack_config.duration_s", "invalid", "activation period must be %d-%d seconds", MinUnderAttackDuration, MaxUnderAttackDuration)
+	}
+}
+
+// underAttackCookieDomain normalises the optional parent domain of the under-attack pass
+// cookie: a DNS name of at least two labels that every name of the host equals or ends
+// in (a browser drops a cookie for any other domain, and the visitor would be
+// challenged again on every page).
+func underAttackCookieDomain(errs *Errors, h *store.ProxyHost) {
+	c := &h.UnderAttackConfig
+	d := strings.ToLower(strings.TrimSpace(c.CookieDomain))
+	c.CookieDomain = d
+	if d == "" {
+		return
+	}
+	if !Domain(d) || strings.HasPrefix(d, "*.") || !strings.Contains(d, ".") {
+		errs.add("under_attack_config.cookie_domain", "invalid", "cookie domain must be a domain name such as example.com")
+		return
+	}
+	for _, n := range h.Domains {
+		n = strings.TrimPrefix(n, "*.")
+		if n != d && !strings.HasSuffix(n, "."+d) {
+			errs.add("under_attack_config.cookie_domain", "domain", "%s is not under %s: the cookie domain must be a parent of every domain name of the host", n, d)
+			return
+		}
 	}
 }

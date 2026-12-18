@@ -784,6 +784,9 @@ type UnderAttackConfig struct {
 	BlockedPct *float64 `json:"blocked_pct"` // nil = default
 	WindowS    int      `json:"window_s"`
 	DurationS  int      `json:"duration_s"`
+	// CookieDomain (optional): parent domain of all the host's names ("example.com").
+	// The pass is then set for it, and every host with the same setting accepts it.
+	CookieDomain string `json:"cookie_domain,omitempty"`
 }
 
 const phCols = `id, domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, rate_limit_paths, created_at, updated_at`

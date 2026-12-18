@@ -56,3 +56,42 @@ func TestUnderAttackModes(t *testing.T) {
 		}
 	}
 }
+
+// The parent domain of the pass cookie must be a parent of every name of the host.
+func TestUnderAttackCookieDomain(t *testing.T) {
+	ok := map[string][]string{
+		" Example.COM ": {"a.example.com", "B.example.com"},
+		"example.com":   {"example.com", "*.example.com"},
+		"shop.example":  {"x.y.shop.example"},
+	}
+	for d, names := range ok {
+		h := validHost()
+		h.Domains, h.UnderAttack, h.UnderAttackConfig.CookieDomain = names, "on", d
+		if err := ProxyHost(&h); err != nil {
+			t.Errorf("%q for %v: %v", d, names, err)
+		}
+	}
+	h := validHost()
+	h.Domains, h.UnderAttackConfig.CookieDomain = []string{"a.example.com"}, " Example.com"
+	if err := ProxyHost(&h); err != nil || h.UnderAttackConfig.CookieDomain != "example.com" {
+		t.Fatalf("normalised: %q %v", h.UnderAttackConfig.CookieDomain, err)
+	}
+	bad := map[string][]string{
+		"com":             {"a.com"},
+		"other.com":       {"a.example.com"},
+		"ample.com":       {"a.example.com"},
+		"example.com":     {"a.example.com", "a.example.net"},
+		"*.example.com":   {"a.example.com"},
+		".example.com":    {"a.example.com"},
+		"example.com;x=1": {"a.example.com"},
+		"a.example.com":   {"example.com"},
+	}
+	for d, names := range bad {
+		h := validHost()
+		h.Domains, h.UnderAttackConfig.CookieDomain = names, d
+		err := ProxyHost(&h)
+		if fe, ok := err.(Errors); !ok || len(fe) != 1 || fe[0].Field != "under_attack_config.cookie_domain" {
+			t.Errorf("%q for %v: expected one cookie_domain error, got %v", d, names, err)
+		}
+	}
+}

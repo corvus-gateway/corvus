@@ -148,6 +148,7 @@ export const ko = {
   rlDelay: "바로 처리할 요청 수", rlDelayHint: "버스트 중 이 수만큼은 늦추지 않고 처리합니다(0이면 모두 늦춤).",
   rlPaths: "경로별 Rate Limit", rlPathsDesc: "이 경로로 시작하는 요청에 정책을 하나 더 적용합니다(대소문자 구분 없음). 위의 호스트 정책도 함께 적용됩니다. 한 호스트에 쓰는 정책들은 상태 코드와 관찰 모드가 같아야 합니다.",
   rlPath: "경로", rlChoosePolicy: "정책 선택", rlAddPath: "경로 추가", rlRemovePath: "{path} 경로 Rate Limit 삭제",
+  uaCookieDomain: "다른 호스트와 통과 공유(선택)", uaCookieDomainHint: "이 호스트의 모든 도메인 이름의 상위 도메인입니다(예: example.com). 여기서 통과한 방문자는 같은 설정을 쓰는 다른 호스트에서 다시 챌린지를 받지 않습니다. 비워 두면 이 호스트에서만 통과가 유지됩니다.",
   actSkip: "검사 건너뛰기", skipNone: "안 함", skipChallenge: "챌린지", skipChallengeDesc: "조건에 맞는 요청에는 공격 대응 모드 챌린지와 챌린지 규칙을 적용하지 않습니다. 챌린지를 풀 수 없는 API 경로나 웹훅에 사용하세요.",
   skipExploits: "공격 패턴 차단", skipExploitsDesc: "패턴에 걸린 요청을 차단하지 않고 탐지로도 기록하지 않습니다.", skipAllPatterns: "모든 패턴", skipSomeCategories: "일부 분류",
   skipBody: "본문 검사", skipBodyDesc: "요청 본문을 검사하지 않거나, 선택한 시그니처로는 검사하지 않습니다.", skipAllBody: "전체", skipSomeSignatures: "일부 시그니처",

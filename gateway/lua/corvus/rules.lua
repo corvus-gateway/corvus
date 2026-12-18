@@ -626,6 +626,9 @@ local function send_challenge(rule, ret)
   return send_page(CHALLENGE_PAGE, 403, challenge.page_vars(rule.id, rule.ch, ret))
 end
 
+-- Parent domain of the host's under-attack pass cookie, or nil.
+local function ua_domain(host) return host and host.under_attack and host.under_attack.domain or nil end
+
 local function challenge_rule(host, rid)
   if not host then return nil end
   if rid == underattack.RULE then return host.under_attack_rule end
@@ -750,7 +753,7 @@ function _M.rewrite(host_id)
     if underattack.active(host.under_attack, until_, now) then
       local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
-      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
+      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain)) == "challenge" then
         ua_challenge = true
         ngx.var.corvus_ban = "c"
       end
@@ -774,7 +777,7 @@ function _M.rewrite(host_id)
         end
       elseif a == "challenge" then
         -- the verify endpoint itself is never challenged (block rules still apply)
-        if uri ~= challenge.VERIFY_PATH and not skipped(ctx, "challenge") and not challenge.passed(ctx, rule.ch) then
+        if uri ~= challenge.VERIFY_PATH and not skipped(ctx, "challenge") and not challenge.passed(ctx, rule.ch, ua_domain(host)) then
           ngx.var.corvus_rule = rule.tag
           return send_challenge(rule, challenge.return_path())
         end
@@ -848,7 +851,9 @@ function _M.challenge_verify(host_id)
   local args = ngx.req.get_post_args(8)
   if type(args) ~= "table" then args = {} end
   local host = HOSTS[host_id]
-  local ok, rid, res = challenge.verify(args, function(id) return challenge_rule(host, id) ~= nil end)
+  local ok, rid, res = challenge.verify(args, function(id) return challenge_rule(host, id) ~= nil end, function(id)
+    if id == underattack.RULE then return ua_domain(host) end
+  end)
   local r = args.r
   if type(r) == "table" then r = r[1] end
   local ret = challenge.safe_return(r)

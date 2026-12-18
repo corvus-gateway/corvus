@@ -207,6 +207,8 @@ export type UnderAttackMode = "off" | "on" | "auto";
 export interface UnderAttackConfig {
   mode: "js" | "cookie"; difficulty: number; ttl_s: number; bind: "ip" | "ip_ua";
   rps: number; blocked_pct: number; window_s: number; duration_s: number;
+  /** Parent domain the pass cookie is set for (optional): shared by hosts with the same setting. */
+  cookie_domain?: string;
 }
 /** GET /api/under-attack */
 export interface UnderAttackStatus {

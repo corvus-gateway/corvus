@@ -97,6 +97,8 @@ type loginJSON struct {
 
 type underAttackJSON struct {
 	On bool `json:"on"`
+	// Parent domain of the pass cookie (optional, corvus/challenge.lua).
+	CookieDomain string `json:"cookie_domain,omitempty"`
 	challengeJSON
 }
 
@@ -212,7 +214,7 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		if h.UnderAttack == "on" || h.UnderAttack == "auto" {
 			uc := h.UnderAttackConfig
 			validate.UnderAttackDefaults(&uc)
-			hj.UnderAttack = &underAttackJSON{On: h.UnderAttack == "on",
+			hj.UnderAttack = &underAttackJSON{On: h.UnderAttack == "on", CookieDomain: uc.CookieDomain,
 				challengeJSON: challengeJSON{Mode: uc.Mode, Difficulty: uc.Difficulty, TTL: uc.TTL, Bind: uc.Bind}}
 		}
 		if h.Login.Enabled {

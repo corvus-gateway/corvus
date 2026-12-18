@@ -365,15 +365,19 @@ replaced:
 | `ttl_s` | `3600` | Pass lifetime (300–604800 s) |
 | `bind` | `ip` | Pass bound to the client IP (`ip`) or IP and User-Agent (`ip_ua`) |
 | `rps` | `200` | `auto`: activate above this many requests per second … |
-| `blocked_pct` | `50` | … or when at least this share (%) of the requests was blocked or rate-limited (`0` = not used; needs at least 50 requests in the window) |
+| `blocked_pct` | `50` | … or when at least this share (%) of the distinct clients (IPv4 address or IPv6 /64) had a request blocked or rate-limited (`0` = not used; needs at least 20 blocked clients and 50 counted requests in the window, and to turn on twice the host's average over the rest of the last hour; banned clients never count, and while active neither do clients without a pass) |
 | `window_s` | `30` | … measured over this window (10–600 s, complete 10-second intervals) |
 | `duration_s` | `900` | Activation period (60–86400 s) |
+| `cookie_domain` | – | Optional parent domain of every name of the host (`example.com`): the pass is set as the `__corvus_chd` cookie for it and accepted by every host with the same setting (`422` `domain` when a host name is not under it) |
 
 The challenge is the security-rule challenge (same page, `/__corvus/challenge/verify` endpoint and
 `__corvus_ch` pass cookie, virtual rule id `0`; rule log field `ua:challenge`, `ua:challenge_pass`,
 `ua:challenge_fail`, shown as `challenge_*` traffic events). Order of evaluation: IP bans → security
-rules (block, allow, challenge) → exploit and body blocking → under attack challenge → rate limiting,
-Basic auth and the access queue. Never challenged: requests an allow rule matched, certificate
+rules (block, allow, skip, challenge) → exploit blocking → under attack challenge → body blocking →
+login page → rate limiting, Basic auth and the access queue. Challenge pages and request bodies read
+for inspection have per-client budgets of their own (a client over them gets `429`
+`{"error":"rate_limited"}`). Never challenged: requests an allow rule or a skip rule with
+`challenge` matched, certificate
 validation (`/.well-known/acme-challenge/`), the gateway's own `/__corvus/` endpoints (challenge
 answers, access queue) and client addresses in the automatic-ban exemptions (`exempt` of
 `/api/settings/autoban`) and loopback.

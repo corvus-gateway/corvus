@@ -98,5 +98,20 @@ request rate stays above its threshold.
 When it turns on or off you get an [alert](../operations/alerts.md), and the dashboard shows a
 banner. **Deactivate now** ends an automatic activation early.
 
-Never challenged: requests an allow rule matched, certificate validation, and IPs in the
-automatic-ban exemptions.
+Never challenged: requests an allow rule matched, requests a
+[Skip checks → Challenge](rules.md#skip-checks) rule matched, certificate validation, and IPs in
+the automatic-ban exemptions.
+
+### Share the pass between hosts
+
+By default a pass is valid only on the host where the visitor solved the challenge, so a site
+spread over `www.example.com`, `shop.example.com` and `api.example.com` challenges a visitor once
+on each. To share it, enter the parent domain (`example.com`) in **Share the pass with sibling
+hosts** on every one of these hosts. The pass is then set as a cookie for `example.com` and
+accepted by all hosts with the same setting; it stays bound to the visitor's IP address (and
+browser, if chosen) as before. The parent domain must contain every name of the host. Hosts
+without the setting ignore the shared cookie, and passes from Challenge rules stay per host.
+
+Use the same challenge settings on these hosts: a pass lasts as long as the host that issued it
+says, and a pass from an easier challenge (a cookie check, or fewer bits) does not satisfy a
+harder one, so the visitor is challenged again there.

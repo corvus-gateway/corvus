@@ -27,6 +27,7 @@ func TestRenderUnderAttack(t *testing.T) {
 	off := mk("off.example.com", "off", store.UnderAttackConfig{})
 	on := mk("on.example.com", "on", store.UnderAttackConfig{Mode: "cookie", TTL: 600, Bind: "ip_ua"})
 	auto := mk("auto.example.com", "auto", store.UnderAttackConfig{}) // legacy/empty config
+	shared := mk("shop.example.com", "on", store.UnderAttackConfig{Mode: "cookie", CookieDomain: "example.com"})
 
 	dir := filepath.Join(t.TempDir(), "v1")
 	if err := c.Render(ctx, st, dir); err != nil {
@@ -45,6 +46,12 @@ func TestRenderUnderAttack(t *testing.T) {
 	}
 	if ua := rules.Hosts[key(auto)].UnderAttack; ua == nil || *ua != (underAttackJSON{On: false, challengeJSON: challengeJSON{Mode: "js", Difficulty: 16, TTL: 3600, Bind: "ip"}}) {
 		t.Errorf("auto host: %+v", ua)
+	}
+	if ua := rules.Hosts[key(shared)].UnderAttack; ua == nil || ua.CookieDomain != "example.com" {
+		t.Errorf("host with a parent-domain cookie: %+v", ua)
+	}
+	if raw := readFile(t, filepath.Join(dir, "rules.json")); strings.Count(raw, `"cookie_domain"`) != 1 {
+		t.Errorf("cookie_domain only for the host that sets it:\n%s", raw)
 	}
 	conf := readFile(t, filepath.Join(dir, "nginx.conf"))
 	// the status endpoints' handlers check the per-start key from the environment
