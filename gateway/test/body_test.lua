@@ -644,7 +644,11 @@ eq(headers({ ["user-agent"] = "x" }), "regex-error", "signature not evaluated on
 body.set_signatures({ { id = "first", pattern = "EVIL" }, { id = "second", pattern = "BAD" } })
 eq(inspect('{"a":"EVIL"}', "application/json", { first = true }), nil, "skipped signature")
 eq(inspect('{"a":"EVIL BAD"}', "application/json", { first = true }), "second", "other signatures still match")
-eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { ["unsupported-charset"] = true }), nil, "skipped uninspected result")
+eq(
+  inspect('{"a":"b"}', "application/json; charset=utf-16", { ["unsupported-charset"] = true }),
+  nil,
+  "skipped uninspected result"
+)
 eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { first = true }), "unsupported-charset", "other results kept")
 -- a skipped multipart anomaly does not end the inspection early
 eq(inspect(mp("XX", { field }, false), MP .. "XX"), "multipart-anomaly", "malformed multipart")

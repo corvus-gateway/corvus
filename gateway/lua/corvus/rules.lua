@@ -333,7 +333,9 @@ local function merge_skip(ctx, s)
       cur[kind] = true
     elseif v and cur[kind] ~= true then
       cur[kind] = cur[kind] or {}
-      for k in pairs(v) do cur[kind][k] = true end
+      for k in pairs(v) do
+        cur[kind][k] = true
+      end
     end
   end
 end
@@ -771,13 +773,23 @@ function _M.upstream_error(status) return send_page(ERROR_PAGE, status) end
 -- (every CHALLENGE_BB-th, see _M.log); JSON answers do not: a browser sends CORS
 -- preflights and cross-site fetches without the pass cookie, and it cannot solve them.
 local function send_challenge(rule, ret)
-  if not budget_exempt() and not limiter.take(ngx.shared.corvus_lim, limiter.CHALLENGE, ipkey.client(ngx.var.remote_addr), 1, ngx.now()) then
+  if
+    not budget_exempt()
+    and not limiter.take(ngx.shared.corvus_lim, limiter.CHALLENGE, ipkey.client(ngx.var.remote_addr), 1, ngx.now())
+  then
     return limiter.refuse()
   end
   ngx.ctx.corvus_no_bb = true
   ngx.header["X-Corvus-Challenge"] = rule.ch.name
   ngx.header["X-Robots-Tag"] = "noindex"
-  if not challenge.wants_page(ngx.req.get_method(), ngx.var.http_sec_fetch_mode, ngx.var.http_accept, ngx.var.http_x_requested_with) then
+  if
+    not challenge.wants_page(
+      ngx.req.get_method(),
+      ngx.var.http_sec_fetch_mode,
+      ngx.var.http_accept,
+      ngx.var.http_x_requested_with
+    )
+  then
     -- scripts and API clients cannot solve the page: a short JSON answer instead
     ngx.status = 403
     ngx.header["Content-Type"] = "application/json"
@@ -918,7 +930,10 @@ function _M.rewrite(host_id)
     if underattack.active(host.under_attack, until_, now) then
       local ex, bin = under_attack_exempt(), select(2, ipkey.remote())
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
-      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain)) == "challenge" then
+      if
+        underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain))
+        == "challenge"
+      then
         ua_challenge = true
         ngx.var.corvus_ban = "c"
       end
@@ -942,7 +957,11 @@ function _M.rewrite(host_id)
         end
       elseif a == "challenge" then
         -- the verify endpoint itself is never challenged (block rules still apply)
-        if uri ~= challenge.VERIFY_PATH and not skipped(ctx, "challenge") and not challenge.passed(ctx, rule.ch, ua_domain(host)) then
+        if
+          uri ~= challenge.VERIFY_PATH
+          and not skipped(ctx, "challenge")
+          and not challenge.passed(ctx, rule.ch, ua_domain(host))
+        then
           ngx.var.corvus_rule = rule.tag
           return send_challenge(rule, challenge.return_path())
         end
@@ -983,9 +1002,7 @@ function _M.rewrite(host_id)
       return deny(403)
     end
     local pass
-    if exempt or ctx.__skip then
-      pass = function(c) return skipped(ctx, "exploits", c) or (exempt ~= nil and exempt(c)) end
-    end
+    if exempt or ctx.__skip then pass = function(c) return skipped(ctx, "exploits", c) or (exempt ~= nil and exempt(c)) end end
     local found, passed = exploits.check(raw_uri, pass)
     if found then
       ngx.var.corvus_exploit_d = found

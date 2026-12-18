@@ -204,12 +204,28 @@ STATE = "uninspectable"
 BODY.args = function() return nil, "encoded" end
 eq(req("http.body_arg", batch, {}, "rest_route"), true, "uninspectable body: block rule holds")
 eq(req("http.body_arg", { op = "not_contains", v = { "x" } }, {}, "rest_route"), true, "uninspectable: block, negative")
-eq(req("http.body_arg", { op = "contains", v = { "/batch" }, action = "allow" }, {}, "rest_route"), false, "uninspectable: allow rule does not hold")
-eq(req("http.body_arg", { op = "not_exists", v = {}, action = "log" }, {}, "rest_route"), false, "uninspectable: log rule does not hold")
+eq(
+  req("http.body_arg", { op = "contains", v = { "/batch" }, action = "allow" }, {}, "rest_route"),
+  false,
+  "uninspectable: allow rule does not hold"
+)
+eq(
+  req("http.body_arg", { op = "not_exists", v = {}, action = "log" }, {}, "rest_route"),
+  false,
+  "uninspectable: log rule does not hold"
+)
 -- read in part (a normalisation limit): a value read decides an any-value condition
 BODY.args = function() return { rest_route = { "/batch/v1" } } end
-eq(req("http.body_arg", { op = "contains", v = { "/batch" }, action = "log" }, {}, "rest_route"), true, "value read decides a log rule")
-eq(req("http.body_arg", { op = "eq", v = { "/batch/v1" }, action = "allow" }, {}, "rest_route"), false, "allow needs every value: not decided")
+eq(
+  req("http.body_arg", { op = "contains", v = { "/batch" }, action = "log" }, {}, "rest_route"),
+  true,
+  "value read decides a log rule"
+)
+eq(
+  req("http.body_arg", { op = "eq", v = { "/batch/v1" }, action = "allow" }, {}, "rest_route"),
+  false,
+  "allow needs every value: not decided"
+)
 eq(req("http.body_arg", { op = "not_exists", v = {}, action = "log" }, {}, "other"), false, "absence is not decided")
 STATE = "complete"
 

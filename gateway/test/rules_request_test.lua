@@ -763,7 +763,11 @@ rules.rewrite(3)
 eq(ngx.var.corvus_ban, "c", "challenged client marked as unverified")
 request({ uri = "/search", exploit = "sqli" })
 rules.rewrite(18)
-eq(ngx.status .. ":" .. ngx.var.corvus_ban .. ":" .. ngx.var.corvus_rule, "403:c:", "attack pattern refused before the challenge: still marked")
+eq(
+  ngx.status .. ":" .. ngx.var.corvus_ban .. ":" .. ngx.var.corvus_rule,
+  "403:c:",
+  "attack pattern refused before the challenge: still marked"
+)
 request({ uri = "/", cookies = { __corvus_ch = ua_pass } })
 rules.rewrite(3)
 eq(tostring(ngx.var.corvus_ban), "nil", "client with a pass not marked")
@@ -1460,7 +1464,11 @@ for i = 1, 2 do
 end
 request({ uri = "/", ip = "192.0.2.150" })
 rules.rewrite(3)
-eq(ngx.status .. ":" .. out.body, '429:{"error":"rate_limited","message":"Too many requests"}', "over the challenge budget: short 429")
+eq(
+  ngx.status .. ":" .. out.body,
+  '429:{"error":"rate_limited","message":"Too many requests"}',
+  "over the challenge budget: short 429"
+)
 eq(tostring(ngx.ctx.corvus_no_bb), "nil", "the 429 counts as bad behaviour")
 request({ uri = "/", ip = "192.0.2.151" })
 rules.rewrite(3)
@@ -1527,7 +1535,7 @@ for _ = 1, 4 do
   challenged("192.0.2.160")
 end
 eq(bb:get("192.0.2.160|3"), nil, "a few unsolved challenges are not counted")
-local tok = challenged("192.0.2.160").body:match("^cookie|0|([^|]+)|")
+challenged("192.0.2.160")
 eq(bb:get("192.0.2.160|3"), 1, "the fifth unsolved challenge counts once")
 for _ = 1, 4 do
   challenged("192.0.2.160")
@@ -1538,7 +1546,7 @@ eq(bans:get("192.0.2.160"), "bb", "a client leaving challenges unsolved is banne
 for _ = 1, 4 do
   challenged("192.0.2.161")
 end
-tok = out.body:match("^cookie|0|([^|]+)|")
+local tok = out.body:match("^cookie|0|([^|]+)|")
 request({ uri = challenge.VERIFY_PATH, method = "POST", ip = "192.0.2.161", post = { t = tok } })
 rules.challenge_verify(3)
 eq(out.exit, 303, "challenge solved")
@@ -1556,7 +1564,11 @@ for _ = 1, 12 do
   ngx.var.status = tostring(ngx.status)
   rules.log(3)
 end
-eq(tostring(out.headers["Content-Type"]) .. ":" .. tostring(bb:get("192.0.2.162|3")) .. ":" .. tostring(bans:get("192.0.2.162")), "application/json:nil:nil", "JSON challenge answers do not count as bad behaviour")
+eq(
+  tostring(out.headers["Content-Type"]) .. ":" .. tostring(bb:get("192.0.2.162|3")) .. ":" .. tostring(bans:get("192.0.2.162")),
+  "application/json:nil:nil",
+  "JSON challenge answers do not count as bad behaviour"
+)
 
 -- ---------------------------------------------------------------- skip rules
 
@@ -1567,13 +1579,25 @@ local function host20(o)
   return out
 end
 host20({ uri = "/" })
-eq(ngx.status .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_ban, "403:ua:challenge:c", "skip host: other paths are challenged")
+eq(
+  ngx.status .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_ban,
+  "403:ua:challenge:c",
+  "skip host: other paths are challenged"
+)
 host20({ uri = "/api/orders" })
-eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_ban, "nil:19:skip:", "skip challenge: no under-attack challenge, not marked")
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_ban,
+  "nil:19:skip:",
+  "skip challenge: no under-attack challenge, not marked"
+)
 host20({ uri = "/pow" })
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule, "nil:19:skip", "skip challenge also covers later challenge rules")
 host20({ uri = "/api/search", exploit = "sqli" })
-eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_xskip), "nil:1", "skipped attack-pattern category: passes, not logged as a detection")
+eq(
+  tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_xskip),
+  "nil:1",
+  "skipped attack-pattern category: passes, not logged as a detection"
+)
 host20({ uri = "/api/search", exploit = "xss" })
 eq(ngx.status .. ":" .. tostring(ngx.var.corvus_xskip), "403:nil", "other categories are still blocked")
 host20({ uri = "/open/x", exploit = "traversal", ip = "203.0.113.7", cookies = { __corvus_ch = ua_pass } })
@@ -1582,20 +1606,32 @@ host20({ uri = "/api/x", headers = { user_agent = "BadBot" } })
 eq(out.exit, 444, "block rules after a skip rule still apply")
 BODY.sig, BODY.inspected = "react2shell", false
 host20({ uri = "/api/action", method = "POST" })
-eq(tostring(out.exit) .. ":" .. tostring(BODY.inspected) .. ":" .. tostring(BODY.skip and BODY.skip.react2shell), "nil:true:true", "skipped body signature: inspected without it")
+eq(
+  tostring(out.exit) .. ":" .. tostring(BODY.inspected) .. ":" .. tostring(BODY.skip and BODY.skip.react2shell),
+  "nil:true:true",
+  "skipped body signature: inspected without it"
+)
 BODY.sig = "log4shell"
 host20({ uri = "/api/action", method = "POST" })
 eq(ngx.status .. ":" .. ngx.var.corvus_body, "403:log4shell:block", "other body signatures still block")
 BODY.inspected = false
 host20({ uri = "/upload", method = "POST", ip = "203.0.113.7", cookies = { __corvus_ch = ua_pass } })
-eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule .. ":" .. tostring(BODY.inspected), "nil:20:skip:false", "skip body: no inspection")
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_rule .. ":" .. tostring(BODY.inspected),
+  "nil:20:skip:false",
+  "skip body: no inspection"
+)
 host20({ uri = "/upload", method = "POST" })
 eq(ngx.status .. ":" .. ngx.var.corvus_ban, "403:c", "skip body alone does not skip the under-attack challenge")
 BODY.sig, BODY.skip = nil, nil
 
 -- challenges for requests that are not page loads: JSON instead of the page
 host20({ uri = "/", fetch = "cors", ip = "192.0.2.171" })
-eq(ngx.status .. ":" .. out.body, '403:{"error":"challenge_required","message":"Open this page in a browser to continue"}', "fetch request: JSON challenge answer")
+eq(
+  ngx.status .. ":" .. out.body,
+  '403:{"error":"challenge_required","message":"Open this page in a browser to continue"}',
+  "fetch request: JSON challenge answer"
+)
 eq(out.headers["Content-Type"] .. ":" .. out.headers["X-Corvus-Challenge"], "application/json:cookie", "JSON answer headers")
 host20({ uri = "/", fetch = false, ip = "192.0.2.171" })
 eq(out.headers["Content-Type"], "application/json", "no Sec-Fetch-Mode, no Accept: JSON")
@@ -1612,7 +1648,11 @@ request({ uri = challenge.VERIFY_PATH, method = "POST", host = "a.example.test",
 rules.challenge_verify(21)
 eq(out.exit, 303, "parent-domain host: challenge solved")
 local d_cookie = out.headers["Set-Cookie"]
-eq(d_cookie:match("^__corvus_chd=") ~= nil and d_cookie:find("; Domain=example.test; ", 1, true) ~= nil, true, "pass set for the parent domain")
+eq(
+  d_cookie:match("^__corvus_chd=") ~= nil and d_cookie:find("; Domain=example.test; ", 1, true) ~= nil,
+  true,
+  "pass set for the parent domain"
+)
 local d_pass = d_cookie:match("^__corvus_chd=([^;]+)")
 request({ uri = "/", host = "b.example.test", ip = "192.0.2.180", cookies = { __corvus_chd = d_pass } })
 rules.rewrite(22)
@@ -1633,9 +1673,19 @@ eq(ngx.var.corvus_rule, "ua:challenge", "a parent-domain pass is not a host pass
 request({ uri = "/shop", host = "b.example.test", ip = "192.0.2.182" })
 rules.rewrite(22)
 eq(ngx.var.corvus_rule, "5:challenge", "rule challenge on a parent-domain host")
-request({ uri = challenge.VERIFY_PATH, method = "POST", host = "b.example.test", ip = "192.0.2.182", post = { t = out.body:match("^cookie|0|([^|]+)|") } })
+request({
+  uri = challenge.VERIFY_PATH,
+  method = "POST",
+  host = "b.example.test",
+  ip = "192.0.2.182",
+  post = { t = out.body:match("^cookie|0|([^|]+)|") },
+})
 rules.challenge_verify(22)
-eq(out.headers["Set-Cookie"]:match("^__corvus_ch=") ~= nil and not out.headers["Set-Cookie"]:find("Domain=", 1, true), true, "rule passes stay host cookies")
+eq(
+  out.headers["Set-Cookie"]:match("^__corvus_ch=") ~= nil and not out.headers["Set-Cookie"]:find("Domain=", 1, true),
+  true,
+  "rule passes stay host cookies"
+)
 
 for _, p in ipairs(files) do
   os.remove(p)

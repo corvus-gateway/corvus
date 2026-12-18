@@ -261,9 +261,7 @@ function _M.passed(ctx, s, domain) return _M.satisfies(_M.pass(ctx, domain), s) 
 function _M.wants_page(method, fetch_mode, accept, requested_with)
   if method == "OPTIONS" then return false end
   if type(requested_with) == "string" and lower(requested_with) == "xmlhttprequest" then return false end
-  if type(fetch_mode) == "string" and fetch_mode ~= "" then
-    return lower(fetch_mode) == "navigate"
-  end
+  if type(fetch_mode) == "string" and fetch_mode ~= "" then return lower(fetch_mode) == "navigate" end
   return type(accept) == "string" and find(lower(accept), "text/html", 1, true) ~= nil
 end
 

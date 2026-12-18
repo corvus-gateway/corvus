@@ -361,7 +361,18 @@ eq(ch.wants_page("GET", "", "TEXT/HTML", nil), true, "empty Sec-Fetch-Mode: Acce
 -- cookie_domain: lower-case DNS names with at least two labels
 eq(ch.cookie_domain("Example.COM"), "example.com", "parent domain lower-cased")
 eq(ch.cookie_domain("a-b.example.co.uk"), "a-b.example.co.uk", "longer name")
-for _, bad in ipairs({ "com", ".example.com", "example.com.", "ex ample.com", "a..b", "-a.com", "a.com;x=1", 1, nil, string.rep("a.", 130) .. "com" }) do
+for _, bad in ipairs({
+  "com",
+  ".example.com",
+  "example.com.",
+  "ex ample.com",
+  "a..b",
+  "-a.com",
+  "a.com;x=1",
+  1,
+  nil,
+  string.rep("a.", 130) .. "com",
+}) do
   eq(ch.cookie_domain(bad), nil, "rejected parent domain " .. tostring(bad))
 end
 

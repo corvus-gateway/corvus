@@ -62,8 +62,8 @@ function _M.unmap(ip)
   if not ip or not find(ip, ":", 1, true) then return ip end
   -- every spelling of a mapped address starts with "::" or a zero first group: other
   -- IPv6 addresses (most clients) skip the parsing below
-  local c = byte(ip, 1)
-  if c ~= 58 and c ~= 48 then return ip end -- ":" or "0"
+  local first = byte(ip, 1)
+  if first ~= 58 and first ~= 48 then return ip end -- ":" or "0"
   local head, dotted = match(ip, "^(.*:)(%d+%.%d+%.%d+%.%d+)$")
   if head then
     if _M.v6_prefix(head .. "0:0", 6) == "0000:0000:0000:0000:0000:ffff" then
