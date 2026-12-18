@@ -538,10 +538,12 @@ function _M.text(max)
   return text, nil, meta
 end
 
--- inspect(max): returns a signature id when the body matches, an id from UNINSPECTED
--- when the body was read but could not be inspected completely, "multipart-anomaly" for
--- a malformed multipart body, "skip:too_large" for a body above the limit, or nil.
-function _M.inspect(max)
+-- inspect(max, skip): returns a signature id when the body matches, an id from
+-- UNINSPECTED when the body was read but could not be inspected completely,
+-- "multipart-anomaly" for a malformed multipart body, "skip:too_large" for a body above
+-- the limit, or nil. skip (optional): set of ids left out (security rules with a skip
+-- action): those signatures are not matched and those results are not returned.
+local function inspect(max, skip)
   local text, err, meta = _M.text(max)
   if not text then
     if err == "encoded" or err == "unreadable" then return err end
@@ -551,11 +553,13 @@ function _M.inspect(max)
   local regex_err = false
   if text ~= "" then
     for _, s in ipairs(SIGNATURES) do
-      -- nil, nil, err when the match could not be completed (PCRE match limit): the
-      -- body was not checked against this signature, which is not "no match"
-      local from, _, rerr = re_find(text, s[2], s[3])
-      if from then return s[1] end
-      if rerr then regex_err = true end
+      if not (skip and skip[s[1]]) then
+        -- nil, nil, err when the match could not be completed (PCRE match limit): the
+        -- body was not checked against this signature, which is not "no match"
+        local from, _, rerr = re_find(text, s[2], s[3])
+        if from then return s[1] end
+        if rerr then regex_err = true end
+      end
     end
   end
   if meta and meta.charset then return "unsupported-charset" end
@@ -563,6 +567,12 @@ function _M.inspect(max)
   if meta and meta.unparsed then return "unparsed-json" end
   if regex_err then return "regex-error" end
   return nil
+end
+
+function _M.inspect(max, skip)
+  local sig = inspect(max, skip)
+  if sig and skip and skip[sig] then return nil end
+  return sig
 end
 
 -- set_signatures replaces the signature list with the active rule bundle's

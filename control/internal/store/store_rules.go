@@ -39,22 +39,25 @@ type SecurityRule struct {
 	SkipBasicAuth bool   `json:"skip_basic_auth"`
 	// Action "challenge": js (proof of work) | cookie, difficulty in leading zero bits
 	// (js, 12-24), pass cookie lifetime (300-604800 s) and binding (ip | ip_ua).
-	ChallengeMode       string     `json:"challenge_mode"`
-	ChallengeDifficulty int        `json:"challenge_difficulty"`
-	ChallengeTTL        int        `json:"challenge_ttl_s"`
-	ChallengeBind       string     `json:"challenge_bind"`
-	Scope               string     `json:"scope"`
-	HostIDs             []int64    `json:"host_ids"`
-	Expression          Expression `json:"expression"`
-	Hits24h             int64      `json:"hits_24h"`
-	LastHitAt           *time.Time `json:"last_hit_at"`
-	CreatedAt           time.Time  `json:"created_at"`
-	UpdatedAt           time.Time  `json:"updated_at"`
+	ChallengeMode       string `json:"challenge_mode"`
+	ChallengeDifficulty int    `json:"challenge_difficulty"`
+	ChallengeTTL        int    `json:"challenge_ttl_s"`
+	ChallengeBind       string `json:"challenge_bind"`
+	// Action "skip": the checks a matching request leaves out ("challenge", "exploits",
+	// "exploits:<category>", "body", "body:<signature>"); see validate.SecurityRule.
+	Skip       []string   `json:"skip"`
+	Scope      string     `json:"scope"`
+	HostIDs    []int64    `json:"host_ids"`
+	Expression Expression `json:"expression"`
+	Hits24h    int64      `json:"hits_24h"`
+	LastHitAt  *time.Time `json:"last_hit_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 func (s *Store) ListSecurityRules(ctx context.Context) ([]SecurityRule, error) {
 	rows, err := s.q.QueryContext(ctx, `SELECT id, name, description, enabled, position, action, status_code, skip_basic_auth,
-		challenge_mode, challenge_difficulty, challenge_ttl_s, challenge_bind, scope, expression, created_at, updated_at
+		challenge_mode, challenge_difficulty, challenge_ttl_s, challenge_bind, skip_features, scope, expression, created_at, updated_at
 		FROM security_rules ORDER BY position, id`)
 	if err != nil {
 		return nil, err
@@ -63,9 +66,9 @@ func (s *Store) ListSecurityRules(ctx context.Context) ([]SecurityRule, error) {
 	for rows.Next() {
 		var r SecurityRule
 		var en, skip int
-		var expr string
+		var expr, features string
 		if err := rows.Scan(&r.ID, &r.Name, &r.Description, &en, &r.Position, &r.Action, &r.StatusCode, &skip,
-			&r.ChallengeMode, &r.ChallengeDifficulty, &r.ChallengeTTL, &r.ChallengeBind, &r.Scope, &expr, &r.CreatedAt, &r.UpdatedAt); err != nil {
+			&r.ChallengeMode, &r.ChallengeDifficulty, &r.ChallengeTTL, &r.ChallengeBind, &features, &r.Scope, &expr, &r.CreatedAt, &r.UpdatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -73,6 +76,10 @@ func (s *Store) ListSecurityRules(ctx context.Context) ([]SecurityRule, error) {
 		_ = json.Unmarshal([]byte(expr), &r.Expression)
 		if r.Expression.Groups == nil {
 			r.Expression.Groups = [][]Condition{}
+		}
+		_ = json.Unmarshal([]byte(features), &r.Skip)
+		if r.Skip == nil {
+			r.Skip = []string{}
 		}
 		r.HostIDs = []int64{}
 		out = append(out, r)
@@ -142,6 +149,9 @@ func (s *Store) saveSecurityRule(ctx context.Context, r *SecurityRule) error {
 	if r.ChallengeBind == "" {
 		r.ChallengeBind = DefaultChallengeBind
 	}
+	if r.Skip == nil {
+		r.Skip = []string{}
+	}
 	t := now()
 	if r.ID == 0 {
 		var maxPos int
@@ -150,9 +160,9 @@ func (s *Store) saveSecurityRule(ctx context.Context, r *SecurityRule) error {
 		}
 		r.Position = maxPos + 1
 		res, err := s.q.ExecContext(ctx, `INSERT INTO security_rules(name, description, enabled, position, action, status_code, skip_basic_auth,
-			challenge_mode, challenge_difficulty, challenge_ttl_s, challenge_bind, scope, expression, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, r.Name, r.Description, b2i(r.Enabled), r.Position, r.Action, r.StatusCode, b2i(r.SkipBasicAuth),
-			r.ChallengeMode, r.ChallengeDifficulty, r.ChallengeTTL, r.ChallengeBind, r.Scope, toJSON(r.Expression), t, t)
+			challenge_mode, challenge_difficulty, challenge_ttl_s, challenge_bind, skip_features, scope, expression, created_at, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, r.Name, r.Description, b2i(r.Enabled), r.Position, r.Action, r.StatusCode, b2i(r.SkipBasicAuth),
+			r.ChallengeMode, r.ChallengeDifficulty, r.ChallengeTTL, r.ChallengeBind, toJSON(r.Skip), r.Scope, toJSON(r.Expression), t, t)
 		if err != nil {
 			return err
 		}
@@ -160,9 +170,9 @@ func (s *Store) saveSecurityRule(ctx context.Context, r *SecurityRule) error {
 		r.CreatedAt = t
 	} else {
 		res, err := s.q.ExecContext(ctx, `UPDATE security_rules SET name=?, description=?, enabled=?, action=?, status_code=?, skip_basic_auth=?,
-			challenge_mode=?, challenge_difficulty=?, challenge_ttl_s=?, challenge_bind=?, scope=?, expression=?, updated_at=? WHERE id=?`,
+			challenge_mode=?, challenge_difficulty=?, challenge_ttl_s=?, challenge_bind=?, skip_features=?, scope=?, expression=?, updated_at=? WHERE id=?`,
 			r.Name, r.Description, b2i(r.Enabled), r.Action, r.StatusCode, b2i(r.SkipBasicAuth),
-			r.ChallengeMode, r.ChallengeDifficulty, r.ChallengeTTL, r.ChallengeBind, r.Scope, toJSON(r.Expression), t, r.ID)
+			r.ChallengeMode, r.ChallengeDifficulty, r.ChallengeTTL, r.ChallengeBind, toJSON(r.Skip), r.Scope, toJSON(r.Expression), t, r.ID)
 		if err != nil {
 			return err
 		}

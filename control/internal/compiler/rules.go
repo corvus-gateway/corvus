@@ -44,6 +44,8 @@ type ruleJSON struct {
 	Groups   [][]condJSON `json:"groups"`
 	// Only for action "challenge" (gateway corvus/challenge.lua).
 	Challenge *challengeJSON `json:"challenge,omitempty"`
+	// Only for action "skip": the checks a matching request leaves out.
+	Skip []string `json:"skip,omitempty"`
 }
 
 type challengeJSON struct {
@@ -173,6 +175,9 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		rj := ruleJSON{ID: rc.ID, Action: rc.Action, Status: rc.StatusCode, SkipAuth: rc.SkipBasicAuth}
 		if rc.Action == "challenge" {
 			rj.Challenge = &challengeJSON{Mode: rc.ChallengeMode, Difficulty: rc.ChallengeDifficulty, TTL: rc.ChallengeTTL, Bind: rc.ChallengeBind}
+		}
+		if rc.Action == "skip" {
+			rj.Skip = rc.Skip
 		}
 		for _, g := range rc.Expression.Groups {
 			var cg []condJSON

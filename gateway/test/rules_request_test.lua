@@ -28,7 +28,12 @@ local BODY = { sig = nil, text = nil }
 local signatures
 package.loaded["corvus.body"] = {
   UNINSPECTED = { encoded = true, unreadable = true },
-  inspect = function() return BODY.sig end,
+  inspect = function(_, skip)
+    BODY.inspected = true
+    BODY.skip = skip
+    if skip and BODY.sig and skip[BODY.sig] then return nil end
+    return BODY.sig
+  end,
   text = function() return BODY.text end,
   set_signatures = function(l) signatures = l end,
 }
@@ -120,7 +125,8 @@ end
 
 -- One request. o: method, uri, request_uri, ip, bin (binary address; from ip when IPv4),
 -- host, scheme, args, headers (name → value, as $http_ variables), cookies, post, query,
--- body (raw request body), vars (other variables).
+-- body (raw request body), vars (other variables), fetch (Sec-Fetch-Mode, default
+-- "navigate"; false: none).
 local out
 local function request(o)
   out = { headers = {}, body = nil, exit = nil, redirect = nil, req_set = {}, req_cleared = {}, said = nil }
@@ -143,6 +149,8 @@ local function request(o)
     corvus_exploit = o.exploit or "",
     corvus_host = "app.example",
     status = o.status,
+    -- a page load unless the test says otherwise (fetch = "cors" | false: no header)
+    http_sec_fetch_mode = o.fetch == nil and "navigate" or o.fetch or nil,
   }
   for k, v in pairs(o.headers or {}) do
     ngx.var["http_" .. k] = v
@@ -276,6 +284,17 @@ local CFG = {
       action = "block",
       groups = { { cond("http.path", "matches", { "(" }) }, { cond("http.body", "contains", { "evil" }) } },
     },
+    -- 9: API paths: no challenge, no SQL-injection pattern, no react2shell body signature
+    {
+      id = 9,
+      action = "skip",
+      skip = { "challenge", "exploits:sqli", "body:react2shell", "unknown", "nope:x" },
+      groups = { { cond("http.path", "starts_with", { "/api/" }) }, { cond("http.path", "eq", { "/pow" }) } },
+    },
+    -- 10: uploads: no body inspection
+    { id = 10, action = "skip", skip = { "body" }, groups = { { cond("http.path", "eq", { "/upload" }) } } },
+    -- 11: everything below /open: no attack-pattern blocking at all
+    { id = 11, action = "skip", skip = { "exploits" }, groups = { { cond("http.path", "starts_with", { "/open" }) } } },
   },
   hosts = {
     ["1"] = { rules = { 1, 2, 3, 4, 5, 6, 7, 8 }, cf = true, exploits = true, body = "block", body_max = 4096 },
@@ -287,6 +306,13 @@ local CFG = {
     ["7"] = { rules = {}, body = "log" },
     ["8"] = { rules = { 3 }, exploits = true, under_attack = { on = true, mode = "cookie" } },
     r9 = { rules = { 5 } },
+    ["10"] = {
+      rules = { 9, 10, 11, 2, 7 },
+      exploits = true,
+      body = "block",
+      body_max = 4096,
+      under_attack = { on = true, mode = "cookie" },
+    },
   },
   body_signatures = { { "x", "y", "jo" } },
 }
@@ -1152,6 +1178,52 @@ rules.challenge_verify(3)
 eq(out.exit, 303, "challenge solved")
 challenged("192.0.2.161")
 eq(bb:get("192.0.2.161|3"), nil, "solving a challenge resets the count")
+
+-- ---------------------------------------------------------------- skip rules
+
+local function host10(o)
+  o.ip = o.ip or "192.0.2.170"
+  request(o)
+  rules.rewrite(10)
+  return out
+end
+host10({ uri = "/" })
+eq(ngx.status .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_ban, "403:ua:challenge:c", "skip host: other paths are challenged")
+host10({ uri = "/api/orders" })
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_ban, "nil:9:skip:", "skip challenge: no under-attack challenge, not marked")
+host10({ uri = "/pow" })
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule, "nil:9:skip", "skip challenge also covers later challenge rules")
+host10({ uri = "/api/search", exploit = "sqli" })
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_xskip), "nil:1", "skipped attack-pattern category: passes, not logged as a detection")
+host10({ uri = "/api/search", exploit = "xss" })
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_xskip), "403:nil", "other categories are still blocked")
+host10({ uri = "/open/x", exploit = "traversal", ip = "203.0.113.7", cookies = { __corvus_ch = ua_pass } })
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_xskip), "nil:1", "skip of all attack patterns")
+host10({ uri = "/api/x", headers = { user_agent = "BadBot" } })
+eq(out.exit, 444, "block rules after a skip rule still apply")
+BODY.sig, BODY.inspected = "react2shell", false
+host10({ uri = "/api/action", method = "POST" })
+eq(tostring(out.exit) .. ":" .. tostring(BODY.inspected) .. ":" .. tostring(BODY.skip and BODY.skip.react2shell), "nil:true:true", "skipped body signature: inspected without it")
+BODY.sig = "log4shell"
+host10({ uri = "/api/action", method = "POST" })
+eq(ngx.status .. ":" .. ngx.var.corvus_body, "403:log4shell:block", "other body signatures still block")
+BODY.inspected = false
+host10({ uri = "/upload", method = "POST", ip = "203.0.113.7", cookies = { __corvus_ch = ua_pass } })
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_rule .. ":" .. tostring(BODY.inspected), "nil:10:skip:false", "skip body: no inspection")
+host10({ uri = "/upload", method = "POST" })
+eq(ngx.status .. ":" .. ngx.var.corvus_ban, "403:c", "skip body alone does not skip the under-attack challenge")
+BODY.sig, BODY.skip = nil, nil
+
+-- challenges for requests that are not page loads: JSON instead of the page
+host10({ uri = "/", fetch = "cors", ip = "192.0.2.171" })
+eq(ngx.status .. ":" .. out.body, '403:{"error":"challenge_required","message":"Open this page in a browser to continue"}', "fetch request: JSON challenge answer")
+eq(out.headers["Content-Type"] .. ":" .. out.headers["X-Corvus-Challenge"], "application/json:cookie", "JSON answer headers")
+host10({ uri = "/", fetch = false, ip = "192.0.2.171" })
+eq(out.headers["Content-Type"], "application/json", "no Sec-Fetch-Mode, no Accept: JSON")
+host10({ uri = "/", fetch = false, ip = "192.0.2.171", headers = { accept = "text/html,*/*" } })
+eq(out.headers["Content-Type"], "text/html; charset=utf-8", "older browser page load: the page")
+host10({ uri = "/", method = "OPTIONS", ip = "192.0.2.171" })
+eq(out.headers["Content-Type"], "application/json", "CORS preflight: JSON")
 
 for _, p in ipairs(files) do
   os.remove(p)

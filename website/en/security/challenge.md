@@ -22,8 +22,24 @@ mobile data) is challenged again.
 
 !!! warning "Non-browser clients can't pass"
     API clients, mobile apps, feed readers, monitoring and search engine crawlers can't solve a
-    challenge. Put an **Allow** rule for them above the challenge, or limit the challenge to the
-    paths people use in a browser.
+    challenge. Put a [**Skip checks → Challenge**](rules.md#skip-checks) rule for their paths above
+    the challenge (they keep every other protection), or limit the challenge to the paths people
+    use in a browser. **Allow** works too, but also turns off attack-pattern blocking, body
+    inspection and rate limits for them.
+
+Only page loads get the challenge page. Requests a page makes from scripts (`fetch`, XHR), CORS
+preflight requests (`OPTIONS`) and clients that don't ask for HTML get a short JSON answer with the
+same `403` status instead:
+
+```json
+{"error":"challenge_required","message":"Open this page in a browser to continue"}
+```
+
+A request counts as a page load when the browser marks it as a navigation (`Sec-Fetch-Mode:
+navigate`), or, from clients that don't send that header, when it accepts `text/html` and isn't
+marked as XHR. Scripts can recognise the answer by the JSON body or the `X-Corvus-Challenge`
+response header and reload the page, which shows the challenge. (Earlier versions sent the
+challenge page to every request; the status code is the same.)
 
 ### Limits per client
 

@@ -1,17 +1,18 @@
 ---
-description: "Block, allow, log or challenge requests that match conditions you choose with Corvus security rules."
+description: "Block, allow, log or challenge requests that match conditions you choose, or skip single checks for them, with Corvus security rules."
 ---
 
 # Security rules
 
 Security rules decide what happens to requests that match conditions you choose: block them, allow
-them, only log them, or ask the browser to pass a challenge.
+them, only log them, ask the browser to pass a challenge, or skip single checks for them.
 
 ![Security rules](../img/security-rules.png){ .shot }
 
 Rules are checked **top to bottom**. Evaluation stops at the first matching **Block** or **Allow**
-rule; a **Log** rule records the match and continues; a **Challenge** rule shows the challenge to
-visitors who haven't passed one yet. Drag a rule (or use the arrows)
+rule; a **Log** rule records the match and continues; a **Skip checks** rule leaves out the checks
+it names and continues; a **Challenge** rule shows the challenge to visitors who haven't passed one
+yet. Drag a rule (or use the arrows)
 to change the order. If no rule matches, the request passes.
 
 ## Create a rule
@@ -46,9 +47,28 @@ if it didn't.
 | Action | Effect |
 |---|---|
 | **Block** | Refuse with a status code (`403` default, or `401`, `404`, `410`, `429`, `444` = close the connection) and the [block page](../operations/pages.md) |
-| **Allow** | Let the request through and skip later rules, exploit blocking and rate limits. **Also skip Basic auth** lets it bypass password protection and the [login page](login-page.md) too |
+| **Allow** | Let the request through and skip later rules, exploit blocking, the [under-attack challenge](challenge.md), body inspection and rate limits. **Also skip Basic auth** lets it bypass password protection and the [login page](login-page.md) too |
+| **Skip checks** | Leave out only the checks you choose and go on with the next rule (see [below](#skip-checks)) |
 | **Log** | Only record the match. Use it to try a new rule before you block; matches never lead to [automatic bans](bans.md) |
 | **Challenge** | Show a browser challenge first. See [Challenge & under attack](challenge.md) |
+
+### Skip checks { #skip-checks }
+
+**Allow** turns off every check at once. When a path only needs to be spared one check, use
+**Skip checks** instead and choose:
+
+- **Challenge**: no [under-attack challenge](challenge.md) and no Challenge rules below this one.
+  For API paths, webhooks and apps that call your site from scripts: they cannot solve a challenge.
+- **Attack-pattern blocking**: all patterns, or some categories (`traversal`, `dotfile`, `scanner`,
+  `sqli`, `xss`, `lfi`, `php-cgi`, `php-code`, `log4shell`). Matching requests are neither blocked
+  nor recorded as detections, so they don't lead to [automatic bans](bans.md) either.
+- **Body inspection**: all of it, or some signatures by id (for example `react2shell`). The id of a
+  body detection is shown in **Rule events** as `body:<id>`.
+
+Everything you don't choose still applies: bans, Block rules below, the other checks, rate limits and
+the login page. Put the rule above the rules it should affect. A path that sends JSON a signature
+mistakes for an attack, for example, needs **Body inspection → Some signatures** with that one id,
+and keeps every other protection.
 
 ### Applies to
 
@@ -72,6 +92,12 @@ if it didn't.
 ??? example "Let monitoring through"
     IP address **is in** `198.51.100.10` → **Allow**, at the top, so health checks are never challenged or
     rate-limited.
+
+??? example "An API path under attack mode"
+    Path **starts with** `/api/` → **Skip checks** → **Challenge**, at the top. The site's pages keep
+    the challenge while [under attack](challenge.md); the API keeps attack-pattern blocking, body
+    inspection and rate limits. Requests from scripts that do get a challenge receive a short JSON
+    `403` (`{"error":"challenge_required"}`) rather than the page.
 
 ??? example "Only my home network or VPN"
     IP address **is not in** `192.168.0.0/16`, `10.0.0.0/8` (or your own ranges, or an

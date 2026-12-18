@@ -329,7 +329,7 @@ export type RuleOperator =
   | "in" | "not_in" | "eq" | "ne" | "contains" | "not_contains" | "starts_with" | "ends_with"
   | "matches" | "not_matches" | "exists" | "not_exists";
 export interface RuleCondition { field: RuleField; name?: string; operator: RuleOperator; value: string[]; ci?: boolean }
-export type RuleAction = "block" | "allow" | "log" | "challenge";
+export type RuleAction = "block" | "allow" | "log" | "challenge" | "skip";
 /** Rule event actions: rule actions plus the outcome of a challenge answer. */
 export type RuleEventAction = RuleAction | "challenge_pass" | "challenge_fail";
 export type ChallengeMode = "js" | "cookie";
@@ -338,6 +338,8 @@ export interface SecurityRule {
   id: number; name: string; description: string; enabled: boolean; position: number;
   action: RuleAction; status_code: number; skip_basic_auth: boolean;
   challenge_mode: ChallengeMode; challenge_difficulty: number; challenge_ttl_s: number; challenge_bind: ChallengeBind;
+  /** Action "skip": checks left out ("challenge", "exploits[:category]", "body[:signature]"). */
+  skip?: string[];
   scope: "all" | "hosts"; host_ids: number[];
   expression: { groups: RuleCondition[][] };
   hits_24h?: number; last_hit_at?: string | null; created_at?: string; updated_at?: string;

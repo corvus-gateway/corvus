@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -106,12 +107,13 @@ func SecurityRule(r *store.SecurityRule, listKind func(int64) string, hostExists
 		r.SkipBasicAuth = false
 	case "allow":
 		r.StatusCode = 403
-	case "log", "challenge":
+	case "log", "challenge", "skip":
 		r.StatusCode, r.SkipBasicAuth = 403, false
 	default:
-		errs.add("action", "invalid", "action must be block, allow, log or challenge")
+		errs.add("action", "invalid", "action must be block, allow, log, challenge or skip")
 	}
 	challengeSettings(r, &errs)
+	skipFeatures(r, &errs)
 	switch r.Scope {
 	case "", "all":
 		r.Scope, r.HostIDs = "all", []int64{}
@@ -167,6 +169,67 @@ const (
 
 // challengeSettings validates the challenge fields of a challenge rule and resets them
 // to the defaults for other actions.
+// ExploitCategories are the attack-pattern categories of the gateway's request-line
+// check ($corvus_exploit in nginx.conf.tmpl), which a skip rule can leave out one by one.
+var ExploitCategories = []string{"traversal", "dotfile", "scanner", "sqli", "xss", "lfi", "php-cgi", "php-code", "log4shell"}
+
+// MaxSkipFeatures bounds the checks one skip rule names.
+const MaxSkipFeatures = 50
+
+// signatureIDRe: body signature ids (rule bundle, internal/sigs) and the results of
+// bodies that could not be inspected completely (gateway corvus/body.lua UNINSPECTED).
+var signatureIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+// skipFeatures normalises the checks a "skip" rule leaves out: "challenge" (the
+// under-attack challenge and challenge rules), "exploits" or "exploits:<category>"
+// (attack-pattern blocking), "body" or "body:<signature id>" (body inspection). Other
+// actions keep none. Duplicates are dropped; a whole check makes its parts redundant.
+func skipFeatures(r *store.SecurityRule, errs *Errors) {
+	if r.Action != "skip" {
+		r.Skip = []string{}
+		return
+	}
+	if len(r.Skip) == 0 {
+		errs.add("skip", "required", "choose at least one check to skip")
+		return
+	}
+	if len(r.Skip) > MaxSkipFeatures {
+		errs.add("skip", "too_many", "at most %d checks per rule", MaxSkipFeatures)
+		return
+	}
+	whole := map[string]bool{}
+	for _, f := range r.Skip {
+		if f == "challenge" || f == "exploits" || f == "body" {
+			whole[f] = true
+		}
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for i, f := range r.Skip {
+		f = strings.TrimSpace(f)
+		kind, arg, part := strings.Cut(f, ":")
+		ok := false
+		switch kind {
+		case "challenge":
+			ok = !part
+		case "exploits":
+			ok = !part || slices.Contains(ExploitCategories, arg)
+		case "body":
+			ok = !part || signatureIDRe.MatchString(arg)
+		}
+		if !ok {
+			errs.add(fmt.Sprintf("skip[%d]", i), "invalid", "unknown check (challenge, exploits, exploits:<category>, body or body:<signature>)")
+			continue
+		}
+		if seen[f] || (part && whole[kind]) {
+			continue
+		}
+		seen[f] = true
+		out = append(out, f)
+	}
+	r.Skip = out
+}
+
 func challengeSettings(r *store.SecurityRule, errs *Errors) {
 	if r.Action != "challenge" {
 		r.ChallengeMode, r.ChallengeDifficulty = store.DefaultChallengeMode, store.DefaultChallengeDifficulty

@@ -14,7 +14,7 @@ import (
 // a gateway that still runs the previous configuration during an upgrade.
 //
 //	c1 \t $msec \t $corvus_host \t $request_method \t $status \t $body_bytes_sent \t
-//	$request_time \t $remote_addr \t $corvus_wr \t $corvus_exploit \t $limit_req_status \t
+//	$request_time \t $remote_addr \t $corvus_wr \t $corvus_x (attack pattern) \t $limit_req_status \t
 //	$corvus_rule \t $corvus_cc \t $corvus_body \t $corvus_ban \t $uri \t $http_user_agent \t
 //	$corvus_ref \t $arg_utm_source \t $arg_utm_medium \t $arg_utm_campaign
 //

@@ -24,25 +24,27 @@ import {
   type CondRow, type RuleErrors,
 } from "../lib/rules";
 import { mapServerErrors } from "../lib/ruleErrors";
+import { fromSkip, skipError } from "../lib/ruleSkip";
+import { RuleSkipFields } from "../components/RuleSkipFields";
 import { inRuleOrder } from "../lib/ruleOrder";
 import { cn, fmtCompact, fmtDateTime, fmtNum, relTime } from "../lib/utils";
 
 type Form = Pick<SecurityRule, "name" | "description" | "enabled" | "action" | "status_code" | "skip_basic_auth" | "scope" | "host_ids"
-  | "challenge_mode" | "challenge_difficulty" | "challenge_ttl_s" | "challenge_bind">;
+  | "challenge_mode" | "challenge_difficulty" | "challenge_ttl_s" | "challenge_bind"> & { skip: string[] };
 const blank: Form = {
   name: "", description: "", enabled: true, action: "block", status_code: 403, skip_basic_auth: false, scope: "all", host_ids: [],
-  challenge_mode: "js", challenge_difficulty: CH_DIFFICULTY.def, challenge_ttl_s: 86400, challenge_bind: "ip",
+  challenge_mode: "js", challenge_difficulty: CH_DIFFICULTY.def, challenge_ttl_s: 86400, challenge_bind: "ip", skip: [],
 };
 const pick = (r: SecurityRule): Form => ({
   name: r.name, description: r.description ?? "", enabled: r.enabled, action: r.action, status_code: r.status_code || 403,
   skip_basic_auth: !!r.skip_basic_auth, scope: r.scope === "hosts" ? "hosts" : "all", host_ids: r.host_ids ?? [],
   challenge_mode: r.challenge_mode === "cookie" ? "cookie" : "js", challenge_difficulty: r.challenge_difficulty || CH_DIFFICULTY.def,
-  challenge_ttl_s: r.challenge_ttl_s || 86400, challenge_bind: r.challenge_bind === "ip_ua" ? "ip_ua" : "ip",
+  challenge_ttl_s: r.challenge_ttl_s || 86400, challenge_bind: r.challenge_bind === "ip_ua" ? "ip_ua" : "ip", skip: r.skip ?? [],
 });
 const bodyOf = (f: Form, groups: SecurityRule["expression"]["groups"]) => ({
   ...f, name: f.name.trim(), description: f.description.trim(),
   status_code: f.action === "block" ? f.status_code : 403, skip_basic_auth: f.action === "allow" && f.skip_basic_auth,
-  host_ids: f.scope === "hosts" ? f.host_ids : [], expression: { groups },
+  host_ids: f.scope === "hosts" ? f.host_ids : [], skip: f.action === "skip" ? f.skip : [], expression: { groups },
 });
 
 /** Short challenge summary for the rule list: "JavaScript (proof of work) · 16 · 24 hours". */
@@ -50,9 +52,9 @@ const challengeSummary = (t: TFn, r: Pick<SecurityRule, "challenge_mode" | "chal
   [r.challenge_mode === "cookie" ? t("chModeCookie") : t("chModeJs"), r.challenge_mode === "cookie" ? "" : String(r.challenge_difficulty || CH_DIFFICULTY.def), ttlLabel(t, r.challenge_ttl_s || 86400)]
     .filter(Boolean).join(" · ");
 
-export const actionTone: Record<RuleEventAction, Tone> = { block: "danger", allow: "ok", log: "neutral", challenge: "brand", challenge_pass: "ok", challenge_fail: "warn" };
+export const actionTone: Record<RuleEventAction, Tone> = { block: "danger", allow: "ok", log: "neutral", challenge: "brand", skip: "info", challenge_pass: "ok", challenge_fail: "warn" };
 const actionKey: Record<RuleEventAction, Key> = {
-  block: "actBlock", allow: "actAllow", log: "actLog", challenge: "actChallenge", challenge_pass: "actChallengePass", challenge_fail: "actChallengeFail",
+  block: "actBlock", allow: "actAllow", log: "actLog", challenge: "actChallenge", skip: "actSkip", challenge_pass: "actChallengePass", challenge_fail: "actChallengeFail",
 };
 export function ActionBadge({ action, code }: { action: RuleEventAction; code?: number }) {
   const { t } = useI18n();
@@ -292,7 +294,8 @@ function RulesTab({ list, lists, hosts, geo, onEdit, onEvents }: {
                       </Tip>
                     </Td>
                     <Td><ActionBadge action={r.action} code={r.status_code} />{r.action === "allow" && r.skip_basic_auth && <div className="mt-0.5 text-2xs text-fg-subtle">{t("skipsBasicAuth")}</div>}
-                      {r.action === "challenge" && <div className="mt-0.5 text-2xs text-fg-subtle">{challengeSummary(t, r)}</div>}</Td>
+                      {r.action === "challenge" && <div className="mt-0.5 text-2xs text-fg-subtle">{challengeSummary(t, r)}</div>}
+                      {r.action === "skip" && <div className="mt-0.5 max-w-[12rem] truncate font-mono text-2xs text-fg-subtle" title={(r.skip ?? []).join(", ")}>{(r.skip ?? []).join(", ")}</div>}</Td>
                     <Td className="hidden max-w-[14rem] lg:table-cell">
                       {r.scope === "hosts" ? (
                         <Tip label={(r.host_ids ?? []).map(hostName).join(", ")}>
@@ -461,6 +464,10 @@ function RuleSheet({ editing, setEditing, lists, hosts, geoipAvailable, onSaved 
     badIp: t("errBadIp"), headerName: t("errHeaderName"), regexTooLong: t("errRegexTooLong", { n: LIMITS.regex }), badRegex: t("errBadRegex"), hostsRequired: t("errHostsRequired"),
   };
   const clientErr: RuleErrors = editing && f ? validateRule(f, editing.rows, msgs) : {};
+  if (f?.action === "skip") {
+    const se = skipError(fromSkip(f.skip));
+    if (se) clientErr.skip = se === "required" ? t("skipRequired") : t("skipBadSignature");
+  }
   const serverErr: RuleErrors = error instanceof ApiError && editing ? mapServerErrors(error.fields, editing.rows) : {};
   const errs: RuleErrors = { ...serverErr, ...(editing?.tried ? clientErr : {}) };
   const groups = useMemo(() => (editing ? toGroups(editing.rows) : []), [editing]);
@@ -503,7 +510,7 @@ function RuleSheet({ editing, setEditing, lists, hosts, geoipAvailable, onSaved 
         <FormSection title={t("secThen")}>
           <Field label={t("action")}>
             <Segmented<RuleAction> label={t("action")} value={f.action} onChange={(v) => !ro && set({ action: v })}
-              options={[{ value: "block", label: t("actBlock"), disabled: ro }, { value: "challenge", label: t("actChallenge"), disabled: ro }, { value: "allow", label: t("actAllow"), disabled: ro }, { value: "log", label: t("actLog"), disabled: ro }]} />
+              options={[{ value: "block", label: t("actBlock"), disabled: ro }, { value: "challenge", label: t("actChallenge"), disabled: ro }, { value: "allow", label: t("actAllow"), disabled: ro }, { value: "skip", label: t("actSkip"), disabled: ro }, { value: "log", label: t("actLog"), disabled: ro }]} />
           </Field>
           {f.action === "block" && (
             <IdField label={t("responseCode")} error={errs.status_code} hint={f.status_code === 444 ? t("sc444Hint") : t("blockPageHint")}>
@@ -522,6 +529,7 @@ function RuleSheet({ editing, setEditing, lists, hosts, geoipAvailable, onSaved 
             <Callout tone="info" icon={CheckCircle2}>{t("allowNote")}</Callout>
           </>)}
           {f.action === "log" && <Callout tone="neutral">{t("logNote")}</Callout>}
+          {f.action === "skip" && <RuleSkipFields key={editing.id ?? "new"} value={f.skip} disabled={ro} error={errs.skip} onChange={(v) => set({ skip: v })} />}
           {f.action === "challenge" && (<>
             <Field label={t("chMode")} hint={f.challenge_mode === "cookie" ? t("chModeCookieDesc") : t("chModeJsDesc")}>
               <Segmented<ChallengeMode> label={t("chMode")} value={f.challenge_mode} onChange={(v) => !ro && set({ challenge_mode: v })}

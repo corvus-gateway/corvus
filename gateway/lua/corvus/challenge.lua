@@ -33,7 +33,7 @@
 local crypto = require("corvus.crypto")
 local ipkey = require("corvus.ipkey")
 
-local byte, find, sub, match = string.byte, string.find, string.sub, string.match
+local byte, find, sub, match, lower = string.byte, string.find, string.sub, string.match, string.lower
 local tonumber, type = tonumber, type
 
 local _M = {}
@@ -236,6 +236,19 @@ end
 function _M.passed(ctx, s) return _M.satisfies(_M.pass(ctx), s) end
 
 -- Placeholder values for the challenge page (see corvus/rules.lua send_page).
+-- wants_page reports whether the request is a page load a browser can show the challenge
+-- page for: not a CORS preflight (OPTIONS) or a script request (X-Requested-With, or a
+-- Sec-Fetch-Mode other than "navigate"); without Sec-Fetch-Mode (older browsers, other
+-- clients), only when Accept names text/html.
+function _M.wants_page(method, fetch_mode, accept, requested_with)
+  if method == "OPTIONS" then return false end
+  if type(requested_with) == "string" and lower(requested_with) == "xmlhttprequest" then return false end
+  if type(fetch_mode) == "string" and fetch_mode ~= "" then
+    return lower(fetch_mode) == "navigate"
+  end
+  return type(accept) == "string" and find(lower(accept), "text/html", 1, true) ~= nil
+end
+
 function _M.page_vars(rid, s, ret)
   local nonce = crypto.random_hex(16)
   local ip, host = client()
