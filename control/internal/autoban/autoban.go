@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -180,6 +181,10 @@ type Service struct {
 	// changes (it restarted with empty shared memory), so other services that push to it
 	// (under attack mode) can push at once.
 	OnGatewayRestart func()
+	// SeedFile (optional) receives the ban list after each push that changed it; the
+	// gateway loads it when it starts with empty shared memory (rules.lua seed_bans), so
+	// bans apply before corvus-control's first push reaches it.
+	SeedFile string
 
 	mu      sync.Mutex
 	trigger chan struct{}
@@ -415,6 +420,11 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 		s.resync = true
 		return true, err
 	}
+	if s.SeedFile != "" && hash != s.lastHash {
+		if err := writeSeed(s.SeedFile, p.IPs, now); err != nil {
+			slog.Warn("ban list seed file not written", "path", s.SeedFile, "err", err)
+		}
+	}
 	s.lastKeys, s.lastHash = p.IPs, hash
 	if full {
 		s.lastFull, s.resync = now, false
@@ -425,6 +435,27 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 		}
 	}
 	return true, nil
+}
+
+// writeSeed replaces the seed file with the ban list ({"ips": {...}, "written": unix}),
+// written to a temporary file first so the gateway never reads half a list.
+func writeSeed(path string, ips map[string]int64, now time.Time) error {
+	b, err := json.Marshal(struct {
+		IPs     map[string]int64 `json:"ips"`
+		Written int64            `json:"written"`
+	}{ips, now.Unix()})
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // capBans keeps at most limit bans for the gateway: manual bans first, then the newest

@@ -51,6 +51,9 @@ source by its `/64`.
 The gateway enforces up to 250,000 active bans. If there are more, it enforces the manual bans and
 then the newest automatic bans, and the log shows a warning with the number left out. A ban the
 gateway can't store is logged as an error there and reported to Corvus, never dropped silently.
+When the gateway restarts, it loads the ban list Corvus last sent it (kept in
+`/data/run/bans-seed.json`), so bans apply from its first request. Corvus sends the current list
+within seconds, which also removes bans lifted in the meantime.
 
 !!! warning "Shared IPs"
     Where many people share one public IP (company or mobile carrier NAT), they can be banned

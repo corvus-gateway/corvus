@@ -53,6 +53,10 @@ local function dict()
     self.data[k], self.exp[k] = v, (ttl and ttl > 0) and (ngx.time() + ttl) or 0
     return true, nil, forcible
   end
+  function d:safe_set(k, v, ttl)
+    if self.nomem or self.cap then return nil, "no memory" end
+    return self:set(k, v, ttl)
+  end
   function d:add(k, v, ttl)
     if self:get(k) ~= nil then return false, "exists" end
     return self:set(k, v, ttl)
@@ -219,6 +223,35 @@ ngx.shared = { corvus_bans = dict(), corvus_bb_q = dict(), corvus_ctl = dict() }
 rules.bad_behaviour_hits()
 eq(out, '{"hits":[],"epoch":"' .. out:match('"epoch":"([^"]+)"') .. '"}', "empty list")
 eq(out:match('"epoch":"([^"]+)"') ~= epoch, true, "new shared memory, new epoch")
+
+-- Seed file: the list corvus-control last pushed, loaded into new shared memory at start
+do
+  local path = (os.getenv("TMPDIR") or "/tmp") .. "/corvus-bans-seed-" .. tostring(os.time()) .. ".json"
+  local f = assert(io.open(path, "wb"))
+  f:write("SEED")
+  f:close()
+  local t0 = ngx.time()
+  JSON.SEED = { ips = { ["192.0.2.1"] = 0, ["192.0.2.2"] = t0 + 60, ["192.0.2.3"] = t0 - 1, ["2001:0db8:0001:0002"] = t0 + 600 } }
+  local sd, sc = dict(), dict()
+  ngx.shared = { corvus_bans = sd, corvus_bb_q = dict(), corvus_ctl = sc }
+  eq(rules.seed_bans(path), 3, "seeded the active bans")
+  eq(sd:get("192.0.2.1") .. "|" .. sd:get("192.0.2.2"), "0|" .. (t0 + 60), "values as a push writes them")
+  eq(sd.exp["192.0.2.2"], t0 + 60, "expiry kept")
+  eq(sd:get("192.0.2.3"), nil, "ended ban not seeded")
+  eq(sd:get("2001:0db8:0001:0002"), tostring(t0 + 600), "IPv6 /64 key")
+  -- a reload runs init again: the shared memory is newer than the file
+  sd:delete("192.0.2.1")
+  eq(rules.seed_bans(path), nil, "not loaded twice into the same shared memory")
+  eq(sd:get("192.0.2.1"), nil, "store left alone")
+  -- new shared memory without a file (first start), or a damaged file
+  ngx.shared = { corvus_bans = dict(), corvus_bb_q = dict(), corvus_ctl = dict() }
+  eq(rules.seed_bans(path .. ".missing"), nil, "no file: nothing to load")
+  ngx.shared.corvus_ctl = dict()
+  JSON.SEED = nil
+  eq(rules.seed_bans(path), nil, "unreadable file ignored")
+  os.remove(path)
+  ngx.shared = { corvus_bans = bans, corvus_bb_q = q, corvus_ctl = ctl }
+end
 
 -- Internal endpoints require the per-start key, so they are not reachable through a
 -- proxied target pointing at the status port.

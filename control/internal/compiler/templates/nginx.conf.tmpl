@@ -135,6 +135,8 @@ http {
     init_by_lua_block {
         require("corvus.waitroom").init("{{.Dir}}/policy.json")
         require("corvus.rules").init("{{.Dir}}/rules.json")
+        -- bans corvus-control last pushed, loaded once into new shared memory (restart)
+        require("corvus.rules").seed_bans("{{.P.DataDir}}/run/bans-seed.json")
         require("corvus.accesslog").init("{{.P.DataDir}}/run/corvus-access.sock")
     }
 

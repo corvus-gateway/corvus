@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -337,5 +338,54 @@ func TestSyncCapsBanList(t *testing.T) {
 	}
 	if ss := s.SyncStatus(); ss.Omitted != 0 || ss.Entries != 4 {
 		t.Fatalf("status under the limit: %+v", ss)
+	}
+}
+
+// After a push that changed the list, the seed file holds it for a restarting gateway
+// (rules.lua seed_bans); unchanged pushes leave the file alone.
+func TestSyncWritesSeedFile(t *testing.T) {
+	s, _, st := setup(t)
+	ctx := context.Background()
+	g := &fakeGateway{}
+	gw := httptest.NewServer(g)
+	defer gw.Close()
+	s.PushURL = gw.URL + "/bans"
+	s.SeedFile = filepath.Join(t.TempDir(), "bans-seed.json")
+	now := time.Now()
+	if err := st.UpsertBan(ctx, &store.IPBan{IP: "2001:db8:1:2::/64", Reason: "t", Source: "auto", Offenses: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.sync(ctx, now, true); err != nil {
+		t.Fatal(err)
+	}
+	var seed struct {
+		IPs     map[string]int64 `json:"ips"`
+		Written int64            `json:"written"`
+	}
+	raw, err := os.ReadFile(s.SeedFile)
+	if err != nil || json.Unmarshal(raw, &seed) != nil {
+		t.Fatalf("seed file: %v %s", err, raw)
+	}
+	if v, ok := seed.IPs["2001:0db8:0001:0002"]; !ok || v != 0 || seed.Written != now.Unix() || len(seed.IPs) != 1 {
+		t.Fatalf("seed: %+v", seed)
+	}
+	// unchanged list: not rewritten
+	_ = os.Remove(s.SeedFile)
+	if _, err := s.sync(ctx, now.Add(time.Second), true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(s.SeedFile); !os.IsNotExist(err) {
+		t.Fatalf("unchanged list rewritten: %v", err)
+	}
+	// a failed push does not write it
+	if err := st.UpsertBan(ctx, &store.IPBan{IP: "192.0.2.9", Reason: "t", Source: "manual", Offenses: 1}); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	g.status = 503
+	g.mu.Unlock()
+	_, _ = s.sync(ctx, now.Add(2*time.Second), true)
+	if _, err := os.Stat(s.SeedFile); !os.IsNotExist(err) {
+		t.Fatalf("written after a failed push: %v", err)
 	}
 }

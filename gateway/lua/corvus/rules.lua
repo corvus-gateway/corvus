@@ -1028,13 +1028,52 @@ function _M.set_bans()
     end
   end
   if failed > 0 or evicted > 0 then
-    ngx.log(ngx.ERR, "corvus: ban store full: ", failed, " bans not stored (", tostring(why), "), ", evicted,
-      " writes pushed out other entries; raise lua_shared_dict corvus_bans")
+    ngx.log(
+      ngx.ERR,
+      "corvus: ban store full: ",
+      failed,
+      " bans not stored (",
+      tostring(why),
+      "), ",
+      evicted,
+      " writes pushed out other entries; raise lua_shared_dict corvus_bans"
+    )
     ngx.status = 507
     ngx.say("ban store full: ", n, " of the bans stored, ", failed, " not stored, ", evicted, " writes pushed out other bans")
     return
   end
   ngx.say(n)
+end
+
+-- init_by_lua: load the ban list corvus-control last pushed (its seed file, written
+-- after every push that changed the list) when the shared memory is new, so a restarted
+-- gateway enforces bans before corvus-control's next push (it pushes the full list then,
+-- which also removes bans lifted in between). A reload keeps the shared memory, which is
+-- newer than the file: it is loaded once per shared memory only.
+function _M.seed_bans(path)
+  local d, ctl = ngx.shared.corvus_bans, ngx.shared.corvus_ctl
+  if not d or not ctl or not ctl:add("seeded", true) then return end
+  local data = read_file(path)
+  if not data then return end -- first start: nothing pushed yet
+  local cfg = cjson.decode(data)
+  if type(cfg) ~= "table" or type(cfg.ips) ~= "table" then
+    ngx.log(ngx.ERR, "corvus: ban list seed file ", path, " is unreadable, ignored")
+    return
+  end
+  local now, n, failed = ngx.time(), 0, 0
+  for ip, exp in pairs(cfg.ips) do
+    exp = tonumber(exp) or -1
+    if type(ip) == "string" and (exp == 0 or exp > now) then
+      local ok = d:safe_set(ip, exp == 0 and "0" or string.format("%d", exp), exp > 0 and (exp - now) or 0)
+      if ok then
+        n = n + 1
+      else
+        failed = failed + 1
+      end
+    end
+  end
+  if failed > 0 then ngx.log(ngx.ERR, "corvus: ban store full: ", failed, " bans of the seed file not stored") end
+  return n
 end
 
 -- Status-port handler: replace the automatic under-attack activations. Body:
