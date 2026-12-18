@@ -280,7 +280,8 @@ end
 local BREAKER_MIN, BREAKER_MAX, PROBE_S = 3, 30, 2
 
 -- Connect and authenticate (H12). Pooled connections are already authenticated,
--- so AUTH is sent only on a fresh connection.
+-- so AUTH is sent only on a fresh connection. The third result is true when the
+-- store was reached but did not answer AUTH in time (overload, not an outage).
 local function redis_connect(red)
   local ok, err = red:connect(REDIS_HOST, REDIS_PORT)
   if not ok then return nil, err end
@@ -288,7 +289,7 @@ local function redis_connect(red)
     ok, err = red:auth(REDIS_USER, REDIS_PASS)
     if not ok then
       red:close()
-      return nil, "auth: " .. tostring(err)
+      return nil, "auth: " .. tostring(err), err == "timeout"
     end
   end
   return true
@@ -314,6 +315,10 @@ local function trip(room, reason, err)
   local d = state_dict()
   if not d then return end
   local name = room.name
+  -- Already open: this request was sent before the breaker opened (many fail at once
+  -- when the store goes away). Only the failure that opens it, or a failed probe,
+  -- lengthens the back-off; otherwise one short stall would open it for 30 s at once.
+  if d:get("o:" .. name) then return end
   local n = d:incr("n:" .. name, 1, 0, 600) or 1
   local open_s = math.min(BREAKER_MAX, BREAKER_MIN * 2 ^ (n - 1))
   d:set("o:" .. name, reason, open_s)
@@ -326,6 +331,9 @@ local function recovered(room)
   local d = state_dict()
   if not d then return end
   local name = room.name
+  -- An answer to a request sent before the breaker opened does not close it: only the
+  -- probe that follows the open time does.
+  if d:get("o:" .. name) then return end
   if d:get("h:" .. name) then
     d:delete("h:" .. name)
     d:delete("n:" .. name)
@@ -370,8 +378,14 @@ local function run(room, op, sid, iat)
   if open then return nil, "circuit open" end
   local red = redis:new()
   red:set_timeouts(200, 300, 300)
-  local ok, err = redis_connect(red)
+  local ok, err, slow = redis_connect(red)
   if not ok then
+    -- A store too busy to answer AUTH on a new connection is slow, not down; otherwise
+    -- loading it until new connections time out would switch a fail-open room open.
+    if slow then
+      trip(room, "slow", err)
+      return busy_result()
+    end
     trip(room, "down", err)
     return nil, "connect: " .. tostring(err)
   end

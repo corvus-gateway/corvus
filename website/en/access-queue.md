@@ -79,9 +79,11 @@ Each access queue has its own circuit breaker:
 - **Cache DB unreachable** (connection refused or lost): the room follows **When the cache DB is
   down** for 3 seconds without trying again, then lets one request test the connection. If that
   still fails, it waits twice as long (up to 30 seconds) before the next test.
-- **Cache DB slow** (connected, but no answer in time): treated as overload. New visitors are told
+- **Cache DB slow** (connected, but no answer in time, including the sign-in on a new connection): treated as overload. New visitors are told
   the queue is busy (`429`, the same as a full queue) and retry by themselves; nobody is let in
   without a place. The same 3 to 30 second back-off applies.
+- A connection attempt that times out counts as unreachable, because Corvus cannot tell a busy
+  cache DB from one that is switched off.
 - In both cases visitors who are already inside keep going in.
 
 Every change of state is written to the gateway log (`circuit open`, `circuit closed`).
