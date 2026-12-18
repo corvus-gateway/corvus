@@ -399,7 +399,8 @@ but Cloudflare's addresses (a firewall on the tunnel server).
   `Content-Transfer-Encoding: base64` or `quoted-printable` are decoded. Of uploaded files only the
   first 8 KiB are checked, and only by the Log4Shell, Java serialization and React2Shell signatures
   (the others would misread ordinary source code and data files).
-- **XML and other text**: as sent, plus a copy with character references such as `&#36;` resolved.
+- **XML and other text**: as sent, plus a copy with character references such as `&#36;` resolved and
+  CDATA markers and comments removed, as an XML parser reads the text.
 - **Headers and cookies**: every request header, and cookie names and values, also percent-decoded.
   A match is logged as `header:<signature>`.
 
