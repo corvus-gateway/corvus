@@ -48,7 +48,9 @@ Rate Limit, 브라우저 챌린지와 공격 대응 모드, 접속 대기열, �
 ### 어떤 리버스 프록시를 골라야 하나요?
 
 무엇이 필요한지에 따라 다릅니다. 설정 파일이나 Docker 라벨을 선호한다면 Caddy와 Traefik이
-훌륭합니다. 서버에 공인 IP가 없다면 Pangolin, OWASP CRS 기반이나 의미 분석 방식의 WAF를 원한다면
+훌륭합니다. 서버에 공인 IP가 없다면 Pangolin, Cloudflare Tunnel 같은 터널 뒤의 Corvus도
+가능합니다([Cloudflare Tunnel](guides/cloudflare-tunnel.md)). OWASP CRS 기반이나 의미 분석 방식의
+WAF를 원한다면
 BunkerWeb이나 SafeLine, 커뮤니티 차단 목록이 필요하다면 어떤 프록시든 그 옆에 CrowdSec을 두면
 됩니다. Corvus는 웹 콘솔과 보호 기능을 컨테이너 하나로 쓰고 싶은 사람을 위한 것입니다.
 [Corvus와 다른 리버스 프록시 비교](compare/index.md)를 참고하세요.
