@@ -505,7 +505,7 @@ eq(
 -- a long Content-Disposition parameter with white space inside is parsed in linear time
 local t0 = os.clock()
 arg(mp("XX", { "Content-Disposition: form-data; name=a" .. string.rep(" ", 300000) .. "b\r\n\r\n1" }), MP .. "XX", "a")
-eq(os.clock() - t0 < 1, true, "long disposition parameter is cheap")
+eq(os.clock() - t0 < T.seconds(1), true, "long disposition parameter is cheap")
 eq(next(bargs("", FORM)), nil, "empty body")
 bargs("a=1", FORM)
 ngx.ctx = {}

@@ -196,6 +196,10 @@ function M.set_time(t) now = t end
 
 M.failed = 0
 
+-- seconds(s): a time limit for a "stays linear" check. Under LuaCov (coverage.sh: JIT off
+-- and a hook on every line) code runs about fifty times slower, still linearly.
+function M.seconds(s) return package.loaded["luacov.runner"] and s * 100 or s end
+
 -- Show control bytes so a tab, CR, NUL or trailing space is visible in a failure.
 local function show(v)
   if type(v) ~= "string" then return tostring(v) end

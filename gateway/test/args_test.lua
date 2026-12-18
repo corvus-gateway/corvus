@@ -131,7 +131,7 @@ eq(args.multipart("--XX\r\n", nil), nil, "no boundary")
 local t0 = os.clock()
 mpv("--XX\r\n" .. CD .. "name=a\r\n" .. string.rep("x\r\n", 200000) .. "\r\n1\r\n--XX--", "a")
 mpv("--XX\r\nx" .. string.rep(" ", 200000) .. "y: z\r\n\r\n1\r\n--XX--", "a")
-eq(os.clock() - t0 < 2, true, "pathological headers are cheap")
+eq(os.clock() - t0 < T.seconds(2), true, "pathological headers are cheap")
 
 local mm = args.merge({ a = { "1" } }, { a = { "1", "2" }, b = { "3" } })
 eq(table.concat(mm.a, "|") .. ";" .. mm.b[1], "1|2;3", "merge keeps one copy of a value")
