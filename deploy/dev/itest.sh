@@ -592,6 +592,8 @@ chk "$(code "$G/wp-json/batch/v1")" 200 "exempt admin network passes the virtual
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/ip-lists/$TL -d '{"name":"itest-admins","items":["10.9.9.9"]}')" 200 "exemption list changed and deployed"
 chk "$(code "$G/wp-json/batch/v1")" 403 "virtual patch blocks everyone else"
 chk "$(code "$G/?rest_route=%2Fbatch%2Fv1")" 403 "virtual patch covers the rest_route variant"
+chk "$(code "$G/?rest.route=/%62atch/v1")" 403 "virtual patch covers PHP name mangling and encoded values"
+chk "$(code -X POST --data 'rest%5Froute=%2Fbatch%2Fv1' "$G/")" 403 "virtual patch covers rest_route in a form body"
 c -o /dev/null -X DELETE $A/api/security-rules/$TR; c -o /dev/null -X DELETE $A/api/ip-lists/$TL
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-rules/from-template -d '{"template_id":"nope"}')" 422 "unknown template rejected"
 chk "$(c $A/api/managed-rules | js "d['signatures']>=8 and d['templates']>=10")" True "managed rule bundle status"

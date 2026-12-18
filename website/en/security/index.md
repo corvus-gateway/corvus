@@ -47,6 +47,14 @@ For recently published vulnerabilities (React2Shell, wp2shell, PHP-CGI, Vite, n8
 ready-made rule until you can update the affected application. Apply it as **Log** first, check for
 false positives, then switch it to **Block**.
 
+!!! warning "Rules added from a template before rule bundle 2026.12.18-1"
+    A template makes a copy of its conditions when you add it, so later fixes to the template do not
+    change rules you already have. The wp2shell, WordPress pagename/pearcmd, Craft CMS
+    generate-transform, GutenKit/Hunk Companion and PHP-CGI templates used to test the raw query string
+    only, which an encoded or renamed parameter (`rest%5Froute`, `rest.route`, `/%62atch/v1`) or the
+    same parameter in a POST body gets past. Delete those rules and add them again from the template;
+    the new versions read [decoded, PHP-style arguments](rules.md#request-values).
+
 ### Managed rules card { #managed-rules-card }
 
 The **Managed rules** card is on the *Security rules* page, below the list of rules. It shows which
