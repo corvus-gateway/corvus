@@ -118,7 +118,7 @@ func SigninUser(u *store.SigninUser, password string) error {
 	case len(password) > MaxSecretBytes:
 		errs.add("password", "too_long", "a password must be at most %d bytes", MaxSecretBytes)
 	}
-	notes(&errs, &u.Note)
+	notes(&errs, "note", &u.Note)
 	u.GroupIDs = uniqueIDs(u.GroupIDs)
 	return errs.OrNil()
 }

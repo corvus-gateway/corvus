@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -60,6 +61,13 @@ func TestPINAndSigninUserValidation(t *testing.T) {
 	u := &store.SigninUser{Username: " Anna.B@Example.com "}
 	if err := SigninUser(u, "long enough"); err != nil || u.Username != "anna.b@example.com" || u.GroupIDs == nil {
 		t.Fatalf("user: %v %+v", err, u)
+	}
+	for _, note := range []string{"bell\a", strings.Repeat("x", MaxNotes+1)} {
+		err := SigninUser(&store.SigninUser{Username: "bob", PasswordHash: "h", Note: note}, "")
+		var fieldErrs Errors
+		if !errors.As(err, &fieldErrs) || len(fieldErrs) != 1 || fieldErrs[0].Field != "note" {
+			t.Fatalf("note %q: err = %v", note, err)
+		}
 	}
 	for name, c := range map[string]struct {
 		name, pw, hash string
