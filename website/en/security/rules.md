@@ -61,9 +61,17 @@ reads the request the way your application does:
 
 Argument names are read the way PHP reads them, so a rule on `rest_route` also matches `rest.route`,
 `rest route`, `rest%5Froute`, `REST_ROUTE` and `rest_route[]`. Names are compared in lower case,
-and `.` and spaces count as `_`. When an argument appears more than once, a condition such as
-*contains* holds if any value matches, and a negative condition such as *does not contain* holds
-only if no value matches. *Exists* holds when the argument is present, even with an empty value.
+and `.` and spaces count as `_`. *Exists* holds when the argument is present, even with an empty
+value.
+
+When an argument appears more than once (`a=1&a=2`), applications differ in which value they use
+(PHP takes the last one, many frameworks the first), so a rule never relies on one of them. In
+Block, Challenge and Log rules the condition holds if it holds for **any** value: `a` *is not in*
+`good` matches `a=good&a=evil`. In Allow rules it must hold for **every** value.
+
+Form bodies are read both as the standard defines them and as PHP reads them. PHP is more lenient
+(for example it accepts `application/x-www-form-urlencoded, text/plain` as a form and reads parts
+after the closing multipart boundary), and an argument either reading finds counts.
 
 A body argument is read from the same request body as the **Request body** field, up to the body
 size limit of the host. A body that is larger, compressed or not a form or JSON has no arguments,

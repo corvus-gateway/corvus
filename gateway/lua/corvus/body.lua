@@ -236,7 +236,20 @@ local function decode_form(acc, s, meta)
   end
 end
 
-local function trim(s) return (gsub(s, "^%s*(.-)%s*$", "%1")) end
+-- trim: s without leading and trailing white space. Linear: the pattern
+-- "^%s*(.-)%s*$" takes quadratic time on a long value with white space inside it (a
+-- multipart Content-Disposition parameter can be as long as the body).
+local function trim(s)
+  local a = find(s, "%S")
+  if not a then return "" end
+  local b = #s
+  while b > a do
+    local c = byte(s, b)
+    if c ~= 32 and (c < 9 or c > 13) then break end
+    b = b - 1
+  end
+  return sub(s, a, b)
+end
 
 -- Header parameters (RFC 9110, RFC 6266): `; name=token` or `; name="quoted \" string"`.
 -- Returns the media type / disposition type (lower case) and a list of { name, value }
@@ -516,6 +529,16 @@ local function normalise(raw, ctype)
     decode_form(acc, raw, meta)
   else
     add_value(acc, raw, 1)
+  end
+  -- Body arguments as PHP reads them as well: PHP selects its parser by the Content-Type
+  -- up to ";", "," or a space, finds the boundary more loosely and splits multipart
+  -- bodies more leniently than the RFC parser above, so an argument hidden from that
+  -- parser must still reach rule conditions (see corvus/args.lua).
+  local php_type = args.media_type(ctype)
+  if php_type == "multipart/form-data" then
+    meta.args = args.merge(meta.args, args.multipart(raw, args.boundary(ctype)))
+  elseif php_type == "application/x-www-form-urlencoded" and not is_form then
+    meta.args = args.merge(meta.args, args.parse(raw))
   end
   if acc.truncated then meta.truncated = true end
   acc.n, acc.truncated = nil, nil

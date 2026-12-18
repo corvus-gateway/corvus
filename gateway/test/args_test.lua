@@ -58,6 +58,85 @@ eq(cut, true, "limit reported")
 eq(args.decoded_query("q=pearcm%64&x=generate%2Dtransform"), "q=pearcmd&x=generate-transform", "decoded query")
 eq(args.decoded_query(nil), "", "no query")
 
+-- ---------------------------------------------------------------- PHP body parsing
+eq(args.media_type("application/x-www-form-urlencoded"), "application/x-www-form-urlencoded", "form")
+eq(
+  args.media_type("Application/X-WWW-Form-URLEncoded; charset=UTF-8"),
+  "application/x-www-form-urlencoded",
+  "lower case, parameters cut"
+)
+eq(args.media_type("application/x-www-form-urlencoded,text/plain"), "application/x-www-form-urlencoded", "cut at a comma (PHP)")
+eq(args.media_type("application/x-www-form-urlencoded junk"), "application/x-www-form-urlencoded", "cut at a space (PHP)")
+eq(args.media_type(nil), "", "no Content-Type")
+
+eq(args.boundary("multipart/form-data; boundary=XX"), "XX", "boundary")
+eq(args.boundary('multipart/form-data; boundary="X;Y"'), "X;Y", "quoted boundary")
+eq(args.boundary("multipart/form-data, boundary=XX"), "XX", "after a comma")
+eq(args.boundary("multipart/form-data; xboundary=FAKE; boundary=REAL"), "FAKE", "PHP takes the first 'boundary' text")
+eq(args.boundary("multipart/form-data; BOUNDARY=XX"), "XX", "upper case")
+eq(args.boundary("multipart/form-data; boundary=XX,y"), "XX", "ends at a comma")
+eq(args.boundary("multipart/form-data"), nil, "none")
+eq(args.boundary('multipart/form-data; boundary="XX'), nil, "unterminated quote")
+
+local function mpv(body, name, boundary)
+  local r = args.multipart(body, boundary or "XX")
+  local l = r and r[name]
+  return l and table.concat(l, "|") or nil
+end
+local CD = "Content-Disposition: form-data; "
+eq(mpv("--XX\r\n" .. CD .. 'name="rest_route"\r\n\r\n/batch/v1\r\n--XX--\r\n', "rest_route"), "/batch/v1", "plain field")
+eq(mpv("--XX\r\n" .. CD .. 'name="rest.route"\r\n\r\n/batch/v1\r\n--XX--', "rest_route"), "/batch/v1", "PHP name")
+eq(mpv("--XX\r\n" .. CD .. "name='rest_route'\r\n\r\n/batch/v1\r\n--XX--", "rest_route"), "/batch/v1", "single-quoted name (PHP)")
+eq(mpv("--XX\r\n" .. CD .. "name=rest_route\r\n\r\n/batch/v1\r\n--XX--", "rest_route"), "/batch/v1", "unquoted name")
+eq(mpv("--XX\r\n" .. CD .. '\r\n name="rest_route"\r\n\r\n/batch/v1\r\n--XX--', "rest_route"), "/batch/v1", "folded header")
+eq(
+  mpv("--XX\r\n" .. CD .. 'na\r\nme="rest_route"\r\n\r\n/batch/v1\r\n--XX--', "rest_route"),
+  "/batch/v1",
+  "a line without ':' continues the header (PHP)"
+)
+eq(
+  mpv("--XX\r\n" .. CD .. 'name="x"; name="rest_route"\r\n\r\n/batch/v1\r\n--XX--', "rest_route"),
+  "/batch/v1",
+  "last name parameter (PHP)"
+)
+eq(
+  mpv("--XX\r\n" .. CD .. "name=\"rest_route\"; filename*=UTF-8''a\r\n\r\n/batch/v1\r\n--XX--", "rest_route"),
+  "/batch/v1",
+  "filename* does not make a file (PHP)"
+)
+eq(mpv("--XX\r\n" .. CD .. 'name="up"; filename="a.php"\r\n\r\ndata\r\n--XX--', "up"), nil, "file parts are not arguments")
+eq(
+  mpv(
+    "--XX\r\n" .. CD .. 'name="a"\r\n\r\n1\r\n--XX--\r\n--XX\r\n' .. CD .. 'name="rest_route"\r\n\r\n/batch/v1\r\n--XX--',
+    "rest_route"
+  ),
+  "/batch/v1",
+  "parts after the close delimiter (PHP)"
+)
+eq(
+  mpv("--XXjunk\r\n" .. CD .. 'name="rest_route"\r\n\r\n/batch/v1\r\n--XX--', "rest_route"),
+  "/batch/v1",
+  "text after a delimiter (PHP)"
+)
+eq(mpv("preamble\r\n--XX\n" .. CD .. 'name="rest_route"\n\n/batch/v1\n--XX--', "rest_route"), "/batch/v1", "preamble and bare LF")
+eq(
+  mpv("--XX\r\n" .. CD .. 'name="a"\r\n\r\nx\r\n--YY\r\n' .. CD .. 'name="b"\r\n\r\ny\r\n--XX--', "a"),
+  'x\r\n--YY\r\nContent-Disposition: form-data; name="b"\r\n\r\ny',
+  "another boundary is content"
+)
+eq(mpv("no delimiter", "a"), nil, "no delimiter")
+eq(mpv("--XX\r\n" .. CD .. 'name="a"\r\n\r\n1', "a", nil), "1", "no close delimiter")
+eq(args.multipart("--XX\r\n", nil), nil, "no boundary")
+-- many continuation lines or long keys stay linear (no quadratic concatenation / trim)
+local t0 = os.clock()
+mpv("--XX\r\n" .. CD .. "name=a\r\n" .. string.rep("x\r\n", 200000) .. "\r\n1\r\n--XX--", "a")
+mpv("--XX\r\nx" .. string.rep(" ", 200000) .. "y: z\r\n\r\n1\r\n--XX--", "a")
+eq(os.clock() - t0 < 2, true, "pathological headers are cheap")
+
+local mm = args.merge({ a = { "1" } }, { a = { "1", "2" }, b = { "3" } })
+eq(table.concat(mm.a, "|") .. ";" .. mm.b[1], "1|2;3", "merge keeps one copy of a value")
+eq(args.merge(nil, args.EMPTY), nil, "merge with nothing")
+
 -- ---------------------------------------------------------------- path
 eq(args.path("/admin/"), "/admin/", "ordinary path unchanged")
 eq(args.path("/public/..;/admin/"), "/admin/", "..; resolved (Tomcat)")

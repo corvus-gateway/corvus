@@ -454,6 +454,56 @@ eq(
 eq(arg('{"n":3}', "application/json", "n"), "3", "JSON number")
 eq(arg('{"o":{"x":"y"}}', "application/json", "x"), nil, "nested JSON members are not arguments")
 eq(arg("rest_route=/batch/v1", "text/plain", "rest_route"), nil, "other types have no arguments")
+-- PHP selects the form parser by the type up to ";", "," or a space, and reads multipart
+-- bodies more leniently than RFC 7578: arguments it reads must be seen here too
+eq(arg("rest_route=/batch/v1", FORM .. ",text/plain", "rest_route"), "/batch/v1", "form type with a comma (PHP)")
+eq(arg("rest_route=/batch/v1", FORM .. " x", "rest_route"), "/batch/v1", "form type with a space (PHP)")
+eq(
+  arg(
+    mp("XX", { 'Content-Disposition: form-data; name="rest_route"\r\n\r\n/batch/v1' }),
+    "multipart/form-data, boundary=XX",
+    "rest_route"
+  ),
+  "/batch/v1",
+  "multipart type with a comma (PHP)"
+)
+eq(
+  arg(
+    mp("FAKE", { "Content-Disposition: form-data; name='rest_route'\r\n\r\n/batch/v1" }),
+    MP .. "REAL; xboundary=FAKE",
+    "rest_route"
+  ),
+  nil,
+  "RFC boundary REAL: no such part"
+)
+eq(
+  arg(
+    mp("FAKE", { "Content-Disposition: form-data; name='rest_route'\r\n\r\n/batch/v1" }),
+    "multipart/form-data; xboundary=FAKE; boundary=REAL",
+    "rest_route"
+  ),
+  "/batch/v1",
+  "PHP's boundary (first 'boundary' text) is read too"
+)
+eq(
+  arg(
+    mp("XX", { 'Content-Disposition: form-data; name="a"\r\n\r\n1' })
+      .. mp("XX", { 'Content-Disposition: form-data;\r\n name="rest_route"\r\n\r\n/batch/v1' }),
+    MP .. "XX",
+    "rest_route"
+  ),
+  "/batch/v1",
+  "folded header in a part after the close delimiter (PHP)"
+)
+eq(
+  arg(mp("XX", { 'Content-Disposition: form-data; name="rest_route"\r\n\r\n/batch/v1' }), MP .. "XX", "rest_route"),
+  "/batch/v1",
+  "a field read by both parsers is listed once"
+)
+-- a long Content-Disposition parameter with white space inside is parsed in linear time
+local t0 = os.clock()
+arg(mp("XX", { "Content-Disposition: form-data; name=a" .. string.rep(" ", 300000) .. "b\r\n\r\n1" }), MP .. "XX", "a")
+eq(os.clock() - t0 < 1, true, "long disposition parameter is cheap")
 eq(next(bargs("", FORM)), nil, "empty body")
 bargs("a=1", FORM)
 ngx.ctx = {}
