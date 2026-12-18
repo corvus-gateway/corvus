@@ -600,7 +600,7 @@ any group whose conditions all match), and for `challenge`:
 Condition `{"field": "http.body_state", "operator": "in" | "not_in", "value": [...]}` tests how
 completely the request body could be inspected: `none` (no body), `complete`, `too_large` (above the
 host's `body_max_kb`) or `uninspectable` (compressed, unreadable, an unsupported charset, malformed
-multipart, invalid JSON, normalisation limits). `http.body` conditions of block and challenge rules
+multipart, invalid JSON, normalisation limits). `http.body` and `http.body_arg` conditions of block and challenge rules
 hold when the body could not be inspected completely and what was read does not decide them (as for
 a regular expression that cannot be evaluated); those of allow and log rules do not. Bodies above the
 limit on a host whose `body_oversize` is `pass` (or under one of its `body_oversize_pass` paths) are

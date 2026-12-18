@@ -189,12 +189,29 @@ eq(req("http.query", { op = "contains", v = { "pearcmd" } }, { args = "lang=../p
 
 -- body arguments come from corvus/body.lua (tested in body_test.lua)
 local BODY = package.loaded["corvus.body"]
+local STATE = "complete"
+BODY.state = function() return STATE end
 BODY.args = function() return { rest_route = { "/batch/v1" } } end
 eq(req("http.body_arg", batch, {}, "rest_route"), true, "body_arg")
 eq(req("http.body_arg", batch, {}, "other"), false, "body_arg: other name")
 BODY.args = function() return nil, "too_large" end
 eq(req("http.body_arg", batch, {}, "rest_route"), false, "body not read: argument absent")
 eq(req("http.body_arg", { op = "not_contains", v = { "x" } }, {}, "rest_route"), true, "body not read: negative holds")
+-- A body that cannot be inspected completely (here: compressed) is treated as for
+-- http.body: block and challenge rules hold unless what was read decides them, allow and
+-- log rules do not
+STATE = "uninspectable"
+BODY.args = function() return nil, "encoded" end
+eq(req("http.body_arg", batch, {}, "rest_route"), true, "uninspectable body: block rule holds")
+eq(req("http.body_arg", { op = "not_contains", v = { "x" } }, {}, "rest_route"), true, "uninspectable: block, negative")
+eq(req("http.body_arg", { op = "contains", v = { "/batch" }, action = "allow" }, {}, "rest_route"), false, "uninspectable: allow rule does not hold")
+eq(req("http.body_arg", { op = "not_exists", v = {}, action = "log" }, {}, "rest_route"), false, "uninspectable: log rule does not hold")
+-- read in part (a normalisation limit): a value read decides an any-value condition
+BODY.args = function() return { rest_route = { "/batch/v1" } } end
+eq(req("http.body_arg", { op = "contains", v = { "/batch" }, action = "log" }, {}, "rest_route"), true, "value read decides a log rule")
+eq(req("http.body_arg", { op = "eq", v = { "/batch/v1" }, action = "allow" }, {}, "rest_route"), false, "allow needs every value: not decided")
+eq(req("http.body_arg", { op = "not_exists", v = {}, action = "log" }, {}, "other"), false, "absence is not decided")
+STATE = "complete"
 
 -- normalised path: the /admin recipe with Ignore case
 local admin = { op = "starts_with", v = { "/admin" }, ci = true }

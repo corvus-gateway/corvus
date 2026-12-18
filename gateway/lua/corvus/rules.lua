@@ -594,9 +594,10 @@ local function oversize_refused(host)
   return not login.excluded(ngx.var.uri, ngx.var.request_uri, host.oversize_pass)
 end
 
--- body_incomplete: the body cannot be inspected completely, and the host does not let
--- such a body pass: compressed, unreadable, unsupported charset, malformed multipart,
--- refused JSON or a normalisation limit; or above the limit where oversize_refused.
+-- body_incomplete (http.body and http.body_arg conditions): the body cannot be inspected
+-- completely, and the host does not let such a body pass: compressed, unreadable,
+-- unsupported charset, malformed multipart, refused JSON or a normalisation limit; or
+-- above the limit where oversize_refused.
 -- A body above the limit on a host that lets it pass is matched as far as it was read
 -- (not at all when it was not read), as before the setting existed.
 local function body_incomplete(ctx, host)
@@ -613,14 +614,22 @@ end
 local test_value, test_cond -- forward
 
 local function test(ctx, c, host)
-  if c.f == "http.body" and body_incomplete(ctx, host) then
+  local f = c.f
+  if (f == "http.body" or f == "http.body_arg") and body_incomplete(ctx, host) then
     -- The body was not inspected completely: as for a regex that cannot be evaluated,
-    -- the outcome is unknown unless the inspected part already decides it (a match for
-    -- contains/matches, a match for not_contains/not_matches). Fail closed: block and
-    -- challenge rules treat the condition as holding, allow and log rules do not.
+    -- the outcome is unknown unless the inspected part already decides it. Fail closed:
+    -- block and challenge rules treat the condition as holding, allow and log rules do
+    -- not.
     if field(ctx, c, host) ~= nil then
       local r = test_cond(ctx, c, host)
-      if r == (c.op == "contains" or c.op == "matches") then return r end
+      if f == "http.body" then
+        -- a match for contains/matches, a match for not_contains/not_matches
+        if r == (c.op == "contains" or c.op == "matches") then return r end
+      elseif r and not c.every and c.op ~= "not_exists" then
+        -- an argument value read already satisfies an any-value condition; the unread
+        -- rest of the body can add values, not take this one away
+        return true
+      end
     end
     return c.on_error == true
   end

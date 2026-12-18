@@ -83,9 +83,13 @@ Form bodies are read both as the standard defines them and as PHP reads them. PH
 after the closing multipart boundary), and an argument either reading finds counts.
 
 A body argument is read from the same request body as the **Request body** field, up to the body
-size limit of the host. A body that is larger, compressed or not a form or JSON has no arguments,
-so a body-argument condition does not match it. Pair it with **Query argument** in a second group
-to cover both places.
+size limit of the host. A body that is not a form or JSON has no arguments, so a body-argument
+condition does not match it. A body that can't be inspected completely (compressed, an unsupported
+charset, malformed multipart, invalid JSON, or above the limit on a host that refuses such bodies) is
+handled as for **Request body** conditions: unless an argument value already read decides it, a Block
+or Challenge rule acts as if the condition held, and an Allow or Log rule as if it didn't. On a host
+that lets bodies above the limit through, only the arguments in the part that was read are seen.
+Pair a body-argument condition with **Query argument** in a second group to cover both places.
 
 ### Then: action
 
