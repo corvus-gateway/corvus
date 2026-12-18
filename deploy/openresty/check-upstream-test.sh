@@ -133,6 +133,11 @@ pin ZLIB_VERSION
 expect 2 "a version missing from build.sh is a lookup failure" \
   "+?  zlib (ZLIB_VERSION not found in build.sh)" "+ok openresty 1.31.9.1"
 
+current
+rm -f "$work/build.sh"
+expect 3 "a missing build.sh is a script error, not a lookup failure" \
+  "+cannot read" "+build.sh" "-?  " "-ok "
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check-upstream test(s) failed"
   exit 1

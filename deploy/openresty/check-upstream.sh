@@ -12,12 +12,17 @@
 #   1  at least one update is available; lookups that failed in the same run are listed as
 #      well, but they never hide a confirmed update
 #   2  no update was found, but at least one lookup failed, so the result is incomplete
-# Any other status means the script itself failed.
+# Any other status means the script itself failed, for example 3 when build.sh cannot be read.
 set -eu
 here=$(dirname "$0")
 # a missing or renamed repository must fail the lookup instead of waiting for credentials
 GIT_TERMINAL_PROMPT=0
 export GIT_TERMINAL_PROMPT
+
+if [ ! -r "$here/build.sh" ]; then
+  echo "check-upstream: cannot read $here/build.sh" >&2
+  exit 3
+fi
 
 pinned() { sed -n "s/^$1=//p" "$here/build.sh"; }
 
