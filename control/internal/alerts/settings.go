@@ -69,6 +69,8 @@ var Catalog = []RuleInfo{
 	{"deploy_failed", Rule{true, "warning", 0, 0, 0}, nil, ""},
 	{"login_failed", Rule{true, "warning", 10, 600, 0}, []string{"threshold", "window_s"}, ""},
 	{"under_attack", Rule{true, "warning", 0, 0, 0}, nil, ""},
+	{"signin_failed", Rule{true, "warning", 20, 600, 0}, []string{"threshold", "window_s"}, ""},
+	{"signin_2fa", Rule{true, "warning", 0, 0, 0}, nil, ""},
 }
 
 func DefaultSettings() Settings {

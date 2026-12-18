@@ -27,6 +27,7 @@ import { challengeStrings } from "./es/challenge";
 import { underAttackStrings } from "./es/underattack";
 import { signinStrings } from "./es/signin";
 import { inspectionStrings } from "./es/inspection";
+import { signinSecStrings } from "./es/signinsec";
 import { backendTlsStrings } from "./es/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
@@ -352,6 +353,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...underAttackStrings,
   ...signinStrings,
   ...inspectionStrings,
+  ...signinSecStrings,
   ...backendTlsStrings,
   ...consoleStrings,
   ...a11yStrings,

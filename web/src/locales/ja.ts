@@ -26,6 +26,7 @@ import { challengeStrings } from "./ja/challenge";
 import { underAttackStrings } from "./ja/underattack";
 import { signinStrings } from "./ja/signin";
 import { inspectionStrings } from "./ja/inspection";
+import { signinSecStrings } from "./ja/signinsec";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -353,6 +354,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   ...underAttackStrings,
   ...signinStrings,
   ...inspectionStrings,
+  ...signinSecStrings,
   ...consoleStrings,
 };
 

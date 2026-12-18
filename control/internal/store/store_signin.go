@@ -31,15 +31,25 @@ type HostLogin struct {
 	ExcludePaths []string `json:"exclude_paths"` // path prefixes that need no sign-in
 	PassUser     bool     `json:"pass_user"`     // send X-Corvus-User to the app (users mode)
 	PINSet       bool     `json:"pin_set"`       // read-only: a PIN/password is configured
+	// PINShort (read-only): the PIN was set when shorter ones were accepted (it may
+	// have fewer characters than the current minimum); the console suggests a new one.
+	PINShort bool `json:"pin_short"`
 
 	PINHash    string `json:"-"` // bcrypt of the shared PIN/password
 	PINVersion int    `json:"-"` // bumped when the PIN changes; ends PIN sessions
+	// PINMin is the minimum PIN length that applied when the PIN was set (0: set
+	// before the minimum was recorded, when 4 characters were enough).
+	PINMin int `json:"-"`
 }
+
+// MinPINLength is the shortest PIN or password a login page accepts when it is set.
+// PINs set while 4 characters were enough keep working (PINShort).
+const MinPINLength = 6
 
 // IsZero reports whether no login page was ever configured.
 func (l HostLogin) IsZero() bool {
 	return !l.Enabled && l.Mode == "" && len(l.GroupIDs) == 0 && l.SessionHours == 0 &&
-		len(l.ExcludePaths) == 0 && !l.PassUser && l.PINHash == "" && l.PINVersion == 0
+		len(l.ExcludePaths) == 0 && !l.PassUser && l.PINHash == "" && l.PINVersion == 0 && l.PINMin == 0
 }
 
 // hostLoginStored is HostLogin as kept in proxy_hosts.login, including the secrets.
@@ -52,20 +62,21 @@ type hostLoginStored struct {
 	PassUser     bool     `json:"pass_user,omitempty"`
 	PINHash      string   `json:"pin_hash,omitempty"`
 	PINVersion   int      `json:"pin_version,omitempty"`
+	PINMin       int      `json:"pin_min,omitempty"`
 }
 
 func loginToJSON(l HostLogin) string {
 	if l.IsZero() {
 		return "{}"
 	}
-	return toJSON(hostLoginStored{l.Enabled, l.Mode, l.GroupIDs, l.SessionHours, l.ExcludePaths, l.PassUser, l.PINHash, l.PINVersion})
+	return toJSON(hostLoginStored{l.Enabled, l.Mode, l.GroupIDs, l.SessionHours, l.ExcludePaths, l.PassUser, l.PINHash, l.PINVersion, l.PINMin})
 }
 
 func loginFromJSON(s string) HostLogin {
 	var st hostLoginStored
 	_ = json.Unmarshal([]byte(s), &st)
 	l := HostLogin{Enabled: st.Enabled, Mode: st.Mode, GroupIDs: st.GroupIDs, SessionHours: st.SessionHours,
-		ExcludePaths: st.ExcludePaths, PassUser: st.PassUser, PINHash: st.PINHash, PINVersion: st.PINVersion}
+		ExcludePaths: st.ExcludePaths, PassUser: st.PassUser, PINHash: st.PINHash, PINVersion: st.PINVersion, PINMin: st.PINMin}
 	if l.GroupIDs == nil {
 		l.GroupIDs = []int64{}
 	}
@@ -73,15 +84,20 @@ func loginFromJSON(s string) HostLogin {
 		l.ExcludePaths = []string{}
 	}
 	l.PINSet = l.PINHash != ""
+	l.PINShort = l.PINSet && l.PINMin < MinPINLength
 	return l
 }
 
 // SigninUser is a person who can sign in to the login page of proxy hosts.
 type SigninUser struct {
-	ID             int64      `json:"id"`
-	Username       string     `json:"username"`
-	TOTPRequired   bool       `json:"totp_required"`
-	TOTPEnrolled   bool       `json:"totp_enrolled"` // read-only
+	ID           int64  `json:"id"`
+	Username     string `json:"username"`
+	TOTPRequired bool   `json:"totp_required"`
+	TOTPEnrolled bool   `json:"totp_enrolled"` // read-only
+	// EnrollExpires (read-only): until when the enrolment code issued by an administrator
+	// can be used; nil when none is pending.
+	EnrollExpires  *time.Time `json:"enroll_code_expires"`
+	RecoveryLeft   int        `json:"recovery_codes_left"` // read-only: unused recovery codes
 	Enabled        bool       `json:"enabled"`
 	Note           string     `json:"note"`
 	GroupIDs       []int64    `json:"group_ids"`
@@ -91,6 +107,11 @@ type SigninUser struct {
 	SessionVersion int        `json:"-"`
 	PasswordHash   string     `json:"-"`
 	TOTPSecret     string     `json:"-"` // encrypted with the data key
+	// EnrollHash is the keyed hash of the pending enrolment code ("" = none: a user
+	// waiting for enrolment since before codes existed enrols without one).
+	EnrollHash string `json:"-"`
+	// RecoveryHashes are the keyed hashes of the unused recovery codes.
+	RecoveryHashes []string `json:"-"`
 }
 
 // SigninGroup is a named set of sign-in users; proxy hosts allow groups.
@@ -103,13 +124,15 @@ type SigninGroup struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-const suCols = `id, username, password_hash, totp_required, totp_secret, session_version, enabled, note, last_login_at, created_at, updated_at`
+const suCols = `id, username, password_hash, totp_required, totp_secret, session_version, enabled, note, last_login_at, created_at, updated_at, totp_enroll_hash, totp_enroll_expires, totp_recovery`
 
 func scanSigninUser(row interface{ Scan(...any) error }) (*SigninUser, error) {
 	u := &SigninUser{}
 	var req, en int
-	var last sql.NullTime
-	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &req, &u.TOTPSecret, &u.SessionVersion, &en, &u.Note, &last, &u.CreatedAt, &u.UpdatedAt); err != nil {
+	var last, enrollExp sql.NullTime
+	var recovery string
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &req, &u.TOTPSecret, &u.SessionVersion, &en, &u.Note, &last, &u.CreatedAt, &u.UpdatedAt,
+		&u.EnrollHash, &enrollExp, &recovery); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -120,8 +143,29 @@ func scanSigninUser(row interface{ Scan(...any) error }) (*SigninUser, error) {
 		t := last.Time
 		u.LastLoginAt = &t
 	}
+	if enrollExp.Valid && u.EnrollHash != "" {
+		t := enrollExp.Time
+		u.EnrollExpires = &t
+	}
+	u.RecoveryHashes = recoveryFromJSON(recovery)
+	u.RecoveryLeft = len(u.RecoveryHashes)
 	u.GroupIDs = []int64{}
 	return u, nil
+}
+
+func recoveryFromJSON(s string) []string {
+	var out []string
+	if s != "" {
+		_ = json.Unmarshal([]byte(s), &out)
+	}
+	return out
+}
+
+func recoveryToJSON(list []string) string {
+	if len(list) == 0 {
+		return ""
+	}
+	return toJSON(list)
 }
 
 // memberships returns user ID → group IDs.
@@ -206,16 +250,20 @@ func (s *Store) SaveSigninUser(ctx context.Context, u *SigninUser) error {
 			u.SessionVersion = 1
 		}
 		if u.ID == 0 {
-			res, err := tx.q.ExecContext(ctx, `INSERT INTO signin_users(username, password_hash, totp_required, totp_secret, session_version, enabled, note, last_login_at, created_at, updated_at)
-				VALUES (?,?,?,?,?,?,?,?,?,?)`, u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, u.LastLoginAt, t, t)
+			res, err := tx.q.ExecContext(ctx, `INSERT INTO signin_users(username, password_hash, totp_required, totp_secret, session_version, enabled, note, last_login_at, created_at, updated_at,
+				totp_enroll_hash, totp_enroll_expires, totp_recovery)
+				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, u.LastLoginAt, t, t,
+				u.EnrollHash, enrollExpiry(u), recoveryToJSON(u.RecoveryHashes))
 			if err != nil {
 				return err
 			}
 			u.ID, _ = res.LastInsertId()
 			u.CreatedAt = t
 		} else {
-			res, err := tx.q.ExecContext(ctx, `UPDATE signin_users SET username=?, password_hash=?, totp_required=?, totp_secret=?, session_version=?, enabled=?, note=?, updated_at=? WHERE id=?`,
-				u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, t, u.ID)
+			res, err := tx.q.ExecContext(ctx, `UPDATE signin_users SET username=?, password_hash=?, totp_required=?, totp_secret=?, session_version=?, enabled=?, note=?, updated_at=?,
+				totp_enroll_hash=?, totp_enroll_expires=?, totp_recovery=? WHERE id=?`,
+				u.Username, u.PasswordHash, b2i(u.TOTPRequired), u.TOTPSecret, u.SessionVersion, b2i(u.Enabled), u.Note, t,
+				u.EnrollHash, enrollExpiry(u), recoveryToJSON(u.RecoveryHashes), u.ID)
 			if err != nil {
 				return err
 			}
@@ -225,6 +273,10 @@ func (s *Store) SaveSigninUser(ctx context.Context, u *SigninUser) error {
 		}
 		u.UpdatedAt = t
 		u.TOTPEnrolled = u.TOTPSecret != ""
+		u.RecoveryLeft = len(u.RecoveryHashes)
+		if u.EnrollHash == "" {
+			u.EnrollExpires = nil
+		}
 		if _, err := tx.q.ExecContext(ctx, `DELETE FROM signin_group_members WHERE user_id = ?`, u.ID); err != nil {
 			return err
 		}
@@ -238,6 +290,100 @@ func (s *Store) SaveSigninUser(ctx context.Context, u *SigninUser) error {
 		}
 		return nil
 	})
+}
+
+func enrollExpiry(u *SigninUser) any {
+	if u.EnrollHash == "" || u.EnrollExpires == nil {
+		return nil
+	}
+	return *u.EnrollExpires
+}
+
+// CompleteSigninEnrollment stores the user's first TOTP secret (sealed) and recovery
+// code hashes, and uses up the enrolment code. It only succeeds while the user still has
+// no secret and the pending enrolment code is still enrollHash ("" = none), so a code
+// cannot enrol twice and a reset or a new code in the meantime wins.
+func (s *Store) CompleteSigninEnrollment(ctx context.Context, userID int64, secret, enrollHash string, recovery []string) (bool, error) {
+	res, err := s.q.ExecContext(ctx, `UPDATE signin_users SET totp_secret = ?, totp_recovery = ?, totp_enroll_hash = '', totp_enroll_expires = NULL
+		WHERE id = ? AND totp_secret = '' AND totp_enroll_hash = ?`, secret, recoveryToJSON(recovery), userID, enrollHash)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// UseSigninRecoveryCode removes one recovery code (its hash) of the user; false if it
+// is not (or no longer) one of them. Two uses of the same code: only one succeeds.
+func (s *Store) UseSigninRecoveryCode(ctx context.Context, userID int64, hash string) (bool, error) {
+	for range 5 {
+		var cur string
+		if err := s.q.QueryRowContext(ctx, `SELECT totp_recovery FROM signin_users WHERE id = ?`, userID).Scan(&cur); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return false, nil
+			}
+			return false, err
+		}
+		list := recoveryFromJSON(cur)
+		i := slices.Index(list, hash)
+		if i < 0 {
+			return false, nil
+		}
+		rest := slices.Delete(slices.Clone(list), i, i+1)
+		res, err := s.q.ExecContext(ctx, `UPDATE signin_users SET totp_recovery = ? WHERE id = ? AND totp_recovery = ?`, recoveryToJSON(rest), userID, cur)
+		if err != nil {
+			return false, err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			return true, nil
+		}
+		// changed meanwhile (another code used): read again
+	}
+	return false, fmt.Errorf("recovery codes of user %d keep changing", userID)
+}
+
+// MaxSigninRevoked bounds the ended sessions kept: when more are ended before they
+// expire, those expiring first are forgotten (they become valid again until expiry).
+const MaxSigninRevoked = 20000
+
+// RevokeSigninSession records that the session sid (of host hostID, valid until
+// expires) was signed out; the gateway refuses it from the next push on.
+func (s *Store) RevokeSigninSession(ctx context.Context, sid string, hostID int64, expires time.Time) error {
+	_, err := s.q.ExecContext(ctx, `INSERT INTO signin_revoked(sid, host_id, expires_at) VALUES (?,?,?) ON CONFLICT (sid) DO NOTHING`, sid, hostID, expires.UTC())
+	return err
+}
+
+// ListSigninRevoked removes expired entries (and the oldest above MaxSigninRevoked) and
+// returns the session ids still ended.
+func (s *Store) ListSigninRevoked(ctx context.Context) ([]string, error) {
+	if _, err := s.q.ExecContext(ctx, `DELETE FROM signin_revoked WHERE expires_at < ?`, now()); err != nil {
+		return nil, err
+	}
+	rows, err := s.q.QueryContext(ctx, `SELECT sid FROM signin_revoked ORDER BY expires_at DESC, sid LIMIT ?`, MaxSigninRevoked+1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var sid string
+		if err := rows.Scan(&sid); err != nil {
+			return nil, err
+		}
+		out = append(out, sid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) > MaxSigninRevoked {
+		out = out[:MaxSigninRevoked]
+		rows.Close()
+		var cut time.Time
+		if err := s.q.QueryRowContext(ctx, `SELECT expires_at FROM signin_revoked ORDER BY expires_at DESC, sid LIMIT 1 OFFSET ?`, MaxSigninRevoked-1).Scan(&cut); err == nil {
+			_, _ = s.q.ExecContext(ctx, `DELETE FROM signin_revoked WHERE expires_at < ?`, cut)
+		}
+	}
+	return out, nil
 }
 
 // ClaimSigninTOTPStep records step as the user's last accepted TOTP time step; false if

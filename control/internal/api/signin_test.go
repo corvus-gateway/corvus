@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"corvus/control/internal/auth"
+	"corvus/control/internal/signin"
 )
 
 // Sign-in users, groups and a host's login page through the API (#294).
@@ -143,10 +144,10 @@ func TestProxyHostLoginAPI(t *testing.T) {
 		}
 		return b
 	}
-	m := objOf(t, e.must(201, "POST", "/api/proxy-hosts", host(map[string]any{"enabled": true, "mode": "pin", "pin": "4711"})), "proxy_host")
+	m := objOf(t, e.must(201, "POST", "/api/proxy-hosts", host(map[string]any{"enabled": true, "mode": "pin", "pin": "471108"})), "proxy_host")
 	hid := id(m)
 	l := m["login"].(map[string]any)
-	if l["pin_set"] != true || l["session_hours"] != float64(168) || l["mode"] != "pin" {
+	if l["pin_set"] != true || l["session_hours"] != float64(168) || l["mode"] != "pin" || l["pin_short"] != false {
 		t.Fatalf("pin login: %v", l)
 	}
 	if _, ok := l["pin"]; ok {
@@ -156,7 +157,7 @@ func TestProxyHostLoginAPI(t *testing.T) {
 		t.Fatalf("pin hash returned: %v", l)
 	}
 	h, _ := e.s.Store.ProxyHostByID(ctx, hid)
-	if !auth.CheckPassword(h.Login.PINHash, "4711") || h.Login.PINVersion != 1 {
+	if !auth.CheckPassword(h.Login.PINHash, "471108") || h.Login.PINVersion != 1 {
 		t.Fatalf("stored pin: %+v", h.Login)
 	}
 	path := fmt.Sprintf("/api/proxy-hosts/%d", hid)
@@ -165,7 +166,7 @@ func TestProxyHostLoginAPI(t *testing.T) {
 	e.must(200, "PUT", path, host(nil))
 	e.must(200, "PUT", path, host(map[string]any{"enabled": true, "mode": "pin", "session_hours": 12, "pin_set": true}))
 	h, _ = e.s.Store.ProxyHostByID(ctx, hid)
-	if !h.Login.Enabled || !auth.CheckPassword(h.Login.PINHash, "4711") || h.Login.PINVersion != 1 || h.Login.SessionHours != 12 {
+	if !h.Login.Enabled || !auth.CheckPassword(h.Login.PINHash, "471108") || h.Login.PINVersion != 1 || h.Login.SessionHours != 12 {
 		t.Fatalf("kept login: %+v", h.Login)
 	}
 	// a new PIN ends the old sessions
@@ -178,6 +179,7 @@ func TestProxyHostLoginAPI(t *testing.T) {
 	// validation
 	for name, c := range map[string]map[string]any{
 		"short pin":   {"enabled": true, "mode": "pin", "pin": "12"},
+		"4-digit pin": {"enabled": true, "mode": "pin", "pin": "4711"},
 		"no groups":   {"enabled": true, "mode": "users"},
 		"bad group":   {"enabled": true, "mode": "users", "group_ids": []int64{999}},
 		"bad mode":    {"enabled": true, "mode": "magic"},
@@ -227,5 +229,58 @@ func TestProxyHostLoginAPI(t *testing.T) {
 		if strings.Contains(string(a.Detail), "081542") || strings.Contains(string(a.Detail), "pin_hash") {
 			t.Fatalf("audit leaks the pin: %s", a.Detail)
 		}
+	}
+}
+
+// Two-step enrolment codes: issued (once, in clear) when a user with two-step sign-in
+// is created, when it becomes required, on reset and on request; never listed.
+func TestSigninEnrollCodeAPI(t *testing.T) {
+	e := newFullEnv(t)
+	ctx := context.Background()
+	g := e.must(201, "POST", "/api/signin-groups", map[string]any{"name": "Family"})
+	gid := id(g)
+	u := e.must(201, "POST", "/api/signin-users", map[string]any{
+		"username": "anna", "password": "correct horse", "totp_required": true, "group_ids": []int64{gid}})
+	uid := id(u)
+	code, _ := u["enroll_code"].(string)
+	if len(code) != 14 || u["enroll_code_expires"] == nil {
+		t.Fatalf("created user: %v", u)
+	}
+	st, _ := e.s.Store.SigninUserByID(ctx, uid)
+	if st.EnrollHash != signin.CodeHash(e.s.DataKey, uid, "enroll", code) {
+		t.Fatal("stored hash does not match the code")
+	}
+	list := e.getList("/api/signin-users", e.cookie)
+	if _, ok := list[0]["enroll_code"]; ok || list[0]["enroll_code_expires"] == nil {
+		t.Fatalf("list: %v", list[0])
+	}
+	path := fmt.Sprintf("/api/signin-users/%d", uid)
+	// an edit keeps the pending code
+	if m := e.must(200, "PUT", path, map[string]any{"username": "anna", "totp_required": true, "group_ids": []int64{gid}}); m["enroll_code"] != nil {
+		t.Fatalf("edit issued a code: %v", m)
+	}
+	// a new code replaces the old one
+	m := e.must(200, "POST", path+"/enroll-code", nil)
+	if c, _ := m["enroll_code"].(string); c == "" || c == code {
+		t.Fatalf("new code: %v", m)
+	}
+	// without two-step sign-in: no code, and none can be issued
+	m = e.must(200, "PUT", path, map[string]any{"username": "anna", "totp_required": false, "group_ids": []int64{gid}})
+	if m["enroll_code"] != nil || m["enroll_code_expires"] != nil {
+		t.Fatalf("two-step off: %v", m)
+	}
+	e.must(422, "POST", path+"/enroll-code", nil)
+	// required again: a new code
+	if m := e.must(200, "PUT", path, map[string]any{"username": "anna", "totp_required": true, "group_ids": []int64{gid}}); m["enroll_code"] == nil {
+		t.Fatalf("required again: %v", m)
+	}
+	// reset: authenticator and recovery codes removed, a new code
+	st, _ = e.s.Store.SigninUserByID(ctx, uid)
+	st.TOTPSecret, st.EnrollHash, st.RecoveryHashes = "sealed", "", []string{"r1"}
+	_ = e.s.Store.SaveSigninUser(ctx, st)
+	e.must(422, "POST", path+"/enroll-code", nil) // enrolled
+	m = e.must(200, "POST", path+"/reset-mfa", nil)
+	if m["enroll_code"] == nil || m["totp_enrolled"] != false || m["recovery_codes_left"] != float64(0) {
+		t.Fatalf("reset: %v", m)
 	}
 }

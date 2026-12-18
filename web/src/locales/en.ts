@@ -28,6 +28,7 @@ import { underAttackStrings } from "./en/underattack";
 import { signinStrings } from "./en/signin";
 import { backendTlsStrings } from "./en/backendtls";
 import { inspectionStrings } from "./en/inspection";
+import { signinSecStrings } from "./en/signinsec";
 import { enSecurity } from "./security.en";
 import { enUsers } from "./users.en";
 import type { ko } from "./ko";
@@ -269,6 +270,7 @@ export const en: Record<keyof typeof ko, string> = {
   ...signinStrings,
   ...backendTlsStrings,
   ...inspectionStrings,
+  ...signinSecStrings,
   ...consoleStrings,
   ...a11yStrings,
 };

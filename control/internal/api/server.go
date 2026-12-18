@@ -220,6 +220,7 @@ func (s *Server) Handler() http.Handler {
 	op("DELETE /api/signin-users/{id}", s.deleteSigninUser)
 	op("POST /api/signin-users/{id}/end-sessions", s.endSigninSessions)
 	op("POST /api/signin-users/{id}/reset-mfa", s.resetSigninMFA)
+	op("POST /api/signin-users/{id}/enroll-code", s.issueSigninEnrollCode)
 	priv("GET /api/signin-groups", s.listSigninGroups)
 	op("POST /api/signin-groups", s.createSigninGroup)
 	op("PUT /api/signin-groups/{id}", s.updateSigninGroup)

@@ -19,6 +19,7 @@ import (
 type SessionStore interface {
 	ListSigninUsers(ctx context.Context) ([]store.SigninUser, error)
 	ListProxyHosts(ctx context.Context) ([]store.ProxyHost, error)
+	ListSigninRevoked(ctx context.Context) ([]string, error)
 }
 
 // Sessions pushes what the gateway needs to check login page sessions to its shared memory
@@ -27,6 +28,7 @@ type SessionStore interface {
 // its groups let in. The gateway accepts a session cookie only while its version matches,
 // so a change here (user disabled or deleted, password or PIN changed, two-step reset,
 // "end sessions", user removed from a group) ends the affected sessions with the next push.
+// Sessions signed out on the login page are listed by id until they would have expired.
 //
 // It pushes at start, after Trigger (every change that affects sessions, and a gateway
 // restart, see autoban.Service.OnGatewayRestart) and every PushEvery as a safety net.
@@ -51,6 +53,8 @@ type SessionState struct {
 	Names  map[string]string  `json:"names"`  // user id → name (X-Corvus-User)
 	Hosts  map[string]int     `json:"hosts"`  // proxy host id → PIN version (hosts with a login page)
 	Access map[string][]int64 `json:"access"` // users-mode host id → users allowed in
+	// Revoked are the ids of sessions ended with "sign out" that have not expired yet.
+	Revoked []string `json:"revoked"`
 }
 
 // State builds the state from the store.
@@ -63,7 +67,12 @@ func (s *Sessions) State(ctx context.Context) (*SessionState, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &SessionState{Users: map[string]int{}, Names: map[string]string{}, Hosts: map[string]int{}, Access: map[string][]int64{}}
+	revoked, err := s.Store.ListSigninRevoked(ctx)
+	if err != nil {
+		return nil, err
+	}
+	st := &SessionState{Users: map[string]int{}, Names: map[string]string{}, Hosts: map[string]int{}, Access: map[string][]int64{},
+		Revoked: revoked}
 	byGroup := map[int64][]int64{}
 	for _, u := range users {
 		if !u.Enabled {

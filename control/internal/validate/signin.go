@@ -14,7 +14,7 @@ const (
 	DefaultSessionHours = 168 // 7 days
 	MaxSessionHours     = 720 // 30 days
 	MaxExcludePaths     = 20
-	MinPINLength        = 4
+	MinPINLength        = store.MinPINLength // new PINs; older (shorter) ones keep working
 	MinSigninPassword   = 8
 	MaxSecretBytes      = 72 // bcrypt
 )

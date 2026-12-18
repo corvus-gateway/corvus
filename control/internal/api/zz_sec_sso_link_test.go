@@ -125,9 +125,9 @@ func TestZZSSOLinkTrustEmail(t *testing.T) {
 	}
 }
 
-// New users are created linked, also without email_verified.
+// New users are created linked (here without email_verified, explicitly allowed).
 func TestZZSSOProvisionedUsersAreLinked(t *testing.T) {
-	e := newSSOEnv(t, nil)
+	e := newSSOEnv(t, func(s *sso.Settings) { s.ProvisionUnverified = true })
 	ctx := context.Background()
 	e.identity("new@example.com", "corvus-ops")
 	e.idp.mutate = func(m map[string]any) { delete(m, "email_verified") }
@@ -231,5 +231,53 @@ func TestZZSSOFlowsPerAddress(t *testing.T) {
 		if f.ip == "" {
 			t.Fatal("flow without client address")
 		}
+	}
+}
+
+// Auto-provisioning creates no user from an email the IdP did not verify: a missing
+// email_verified claim is refused unless the IdP is trusted to verify emails, or
+// unverified emails are explicitly allowed for provisioning.
+func TestZZSSOProvisionNeedsVerifiedEmail(t *testing.T) {
+	e := newSSOEnv(t, nil)
+	ctx := context.Background()
+	e.idp.mutate = func(m map[string]any) { delete(m, "email_verified") }
+	wantErr(t, e.login(e.browser()), "email_unverified")
+	if _, err := e.s.Store.UserByEmail(ctx, "alice@example.com"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("user created from an unverified email: %v", err)
+	}
+	e.idp.mutate = func(m map[string]any) { m["email_verified"] = true }
+	if loc := e.login(e.browser()); loc != "/" {
+		t.Fatalf("verified: %q", loc)
+	}
+
+	e2 := newSSOEnv(t, func(s *sso.Settings) { s.TrustEmail = true })
+	e2.idp.mutate = func(m map[string]any) { delete(m, "email_verified") }
+	if loc := e2.login(e2.browser()); loc != "/" {
+		t.Fatalf("trusted IdP: %q", loc)
+	}
+}
+
+// Settings stored before provision_unverified existed keep provisioning as before;
+// new and saved settings do not.
+func TestZZSSOProvisionUnverifiedLegacy(t *testing.T) {
+	legacy, err := sso.Parse(`{"enabled":true,"issuer":"https://idp","client_id":"c","auto_provision":true}`)
+	if err != nil || !legacy.ProvisionUnverified {
+		t.Fatalf("legacy settings: %v %+v", err, legacy)
+	}
+	off, _ := sso.Parse(`{"enabled":true,"issuer":"https://idp","client_id":"c","auto_provision":false}`)
+	if off.ProvisionUnverified {
+		t.Fatal("legacy settings without auto-provisioning allow unverified emails")
+	}
+	saved, _ := sso.Parse(`{"enabled":true,"issuer":"https://idp","client_id":"c","auto_provision":true,"provision_unverified":false}`)
+	if saved.ProvisionUnverified {
+		t.Fatal("explicit false ignored")
+	}
+	if sso.Defaults().ProvisionUnverified {
+		t.Fatal("default allows unverified emails")
+	}
+	no := false
+	cl := sso.ParseClaims(map[string]any{"email": "a@example.com", "email_verified": no})
+	if legacy.MayProvision(cl) {
+		t.Fatal("email_verified false accepted")
 	}
 }

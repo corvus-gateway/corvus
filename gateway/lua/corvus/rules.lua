@@ -62,7 +62,8 @@ local LOGIN_PAGE = [[<!doctype html><meta charset=utf-8><title>Sign in</title>]]
   .. [[<form method=post action="/__corvus/login"><input type=hidden name=csrf value="{{CSRF}}">]]
   .. [[<input type=hidden name=r value="{{RETURN}}"><input type=hidden name=step value="{{STEP}}">]]
   .. [[<input name=username autocomplete=username><input type=password name=secret autocomplete=current-password>]]
-  .. [[<input name=code autocomplete=one-time-code><button>Sign in</button></form>]]
+  .. [[<input name=code autocomplete=one-time-code><input name=enroll_code><input name=recovery>]]
+  .. [[<button>Sign in</button></form><pre>{{RECOVERY}}</pre><a href="{{RETURN}}">Continue</a>]]
 
 pcall(ffi.cdef, "int memcmp(const void *s1, const void *s2, size_t n);")
 
@@ -833,6 +834,8 @@ local function valid_session(host_id, lg)
   if not s then return nil end
   local st = signin_state()
   if not login.session_ok(s, host_id, lg.mode, st) then return nil end
+  -- signed out here before corvus-control's next push listed it
+  if s.sid and ngx.shared.corvus_signin:get("rv:" .. s.sid) then return nil end
   return s, st
 end
 
@@ -1084,8 +1087,8 @@ local function form_nonce()
   return n, c
 end
 
--- Serves the login page. state: signin | totp | enroll | signedin | unavailable;
--- v: page values (ERROR, RETURN, USER, STEP, QR, KEY, RETRY).
+-- Serves the login page. state: signin | totp | enroll | recovery | signedin | unavailable;
+-- v: page values (ERROR, RETURN, USER, STEP, QR, KEY, RETRY, ENROLLCODE, RECOVERY).
 local function login_view(host_id, lg, state, v, status, cookies)
   local nonce, nc = form_nonce()
   cookies = cookies or {}
@@ -1170,6 +1173,9 @@ function _M.login_page(host_id)
     secret = step == "" and post_arg(args, "secret", 1024) or "",
     step = step,
     code = step ~= "" and (string.gsub(post_arg(args, "code", 16), "%s", "")) or "",
+    enroll_code = step ~= "" and post_arg(args, "enroll_code", 32) or "",
+    recovery = step ~= "" and post_arg(args, "recovery", 32) or "",
+    device = login.safe_device(ngx.var["cookie_" .. login.DEVICE_COOKIE]),
   })
   local res = ngx.location.capture("/__corvus/signin-check", { method = ngx.HTTP_POST, body = req })
   local out = res and res.status == 200 and cjson.decode(res.body or "")
@@ -1194,8 +1200,17 @@ function _M.login_page(host_id)
     local hours = math.floor(tonumber(out.hours) or lg.hours)
     if hours < 1 or hours > login.MAX_HOURS then hours = lg.hours end
     local https = ngx.var.scheme == "https"
-    ngx.header["Set-Cookie"] = login.session_cookie(login.make_session(host_id, uid, ver, hours, ngx.var.host, now), hours, https)
+    local sid = crypto.random_hex(16)
+    local cookies = { login.session_cookie(login.make_session(host_id, uid, ver, hours, ngx.var.host, now, sid), hours, https) }
+    local dev = login.safe_device(out.device)
+    if dev ~= "" then cookies[2] = login.device_cookie(dev, https) end
     ngx.header["Cache-Control"] = "no-store"
+    local codes = login.safe_recovery(out.recovery)
+    if codes ~= "" then
+      -- just enrolled: show the recovery codes once, then continue
+      return login_view(host_id, lg, "recovery", { RETURN = ret, RECOVERY = codes }, 200, cookies)
+    end
+    ngx.header["Set-Cookie"] = cookies
     return ngx.redirect(ret, 303)
   end
   local failed = out.event == "login_failed"
@@ -1208,6 +1223,7 @@ function _M.login_page(host_id)
         STEP = st,
         QR = login.safe_qr(out.qr_png),
         KEY = login.safe_key(out.key),
+        ENROLLCODE = out.enroll_code == true and "1" or "",
       }, failed and 401 or 200)
     end
   elseif result == "limited" then
@@ -1222,8 +1238,35 @@ function _M.login_page(host_id)
   return login_view(host_id, lg, "signin", { ERROR = "fail", RETURN = ret, USER = user }, 401)
 end
 
+-- Ends the request's session for good (not only in this browser): its id is refused
+-- here at once and reported to corvus-control, which keeps it in the pushed state until
+-- the session would have expired. Sessions without an id (issued by older versions)
+-- can only be cleared from the browser.
+local function end_session(host_id, lg)
+  local s = valid_session(host_id, lg)
+  if not s or not s.sid then return end
+  local ttl = s.exp - ngx.time()
+  if ttl <= 0 then return end
+  local d = ngx.shared.corvus_signin
+  -- safe_set: never evict the pushed state to make room
+  local ok, err = d:safe_set("rv:" .. s.sid, true, ttl)
+  if not ok then ngx.log(ngx.WARN, "corvus login: signed-out session not stored: ", tostring(err)) end
+  local res = ngx.location.capture("/__corvus/signin-check", {
+    method = ngx.HTTP_POST,
+    body = cjson.encode({ host_id = host_id, op = "logout", sid = s.sid, exp = s.exp }),
+  })
+  if not res or res.status ~= 200 then
+    ngx.log(
+      ngx.WARN,
+      "corvus login: corvus-control did not record a sign-out (status ",
+      tostring(res and res.status),
+      "); the session is refused until the gateway restarts"
+    )
+  end
+end
+
 -- content_by_lua of /__corvus/logout: POST only, from the login page (form token) or
--- from a page of the same site (Origin), clears the session cookie.
+-- from a page of the same site (Origin): ends the session and clears its cookie.
 function _M.logout(host_id)
   ngx.ctx.corvus_no_bb = true
   if ngx.req.get_method() ~= "POST" then
@@ -1243,6 +1286,8 @@ function _M.logout(host_id)
     same = fetch == "same-origin" or (fetch == nil and type(origin) == "string" and origin ~= "null")
   end
   if not same then return deny(403) end
+  local host = HOSTS[host_id]
+  if host and host.login then end_session(host_id, host.login) end
   ngx.header["Set-Cookie"] = login.clear_cookie(ngx.var.scheme == "https")
   ngx.header["Cache-Control"] = "no-store"
   return ngx.redirect(login.PAGE, 303)

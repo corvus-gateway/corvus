@@ -55,6 +55,12 @@ A user is bound to the provider account they sign in with (issuer and subject), 
 e-mail address:
 
 - A user created automatically on the first SSO sign-in is linked to that provider account.
+  **Create users automatically** only creates a user when the e-mail address is verified, the
+  same rule as for linking below. To also create users from addresses the provider does not mark
+  as verified (a token without an `email_verified` claim), turn on **Create users from unverified
+  emails**; with a provider that lets account owners choose their address, this lets anyone get
+  around the allowed domains. A token with `email_verified: false` never creates a user, even
+  with this option on.
 - An existing user (for example one created with a password) is linked on their first SSO sign-in
   only if the provider marks the e-mail address as verified (`email_verified: true`, from the ID
   token or the userinfo endpoint). Otherwise the sign-in is refused; ask the provider to send
@@ -69,6 +75,9 @@ e-mail address:
   provider account was replaced. The next verified sign-in links the user again.
 
 Users who already signed in with SSO before an upgrade stay linked to the account they used.
+SSO settings saved before **Create users from unverified emails** existed have it turned on when
+automatic user creation is on, so new users are still created as before; turn it off unless your
+provider needs it (see [Upgrade](../getting-started/upgrade.md#sign-in-and-sso-hardening)).
 The e-mail domain limit relies on the e-mail the provider sends: with a provider that does not
 verify e-mail addresses (or a multi-tenant application), also restrict who can sign in at the provider.
 

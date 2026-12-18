@@ -67,7 +67,7 @@ export const signinStrings: Record<SigninKey, string> = {
   hlModePinDesc: "所有访客使用同一个 PIN 或密码进入，无需账号。",
   hlModeUsersDesc: "被允许分组中的登录用户使用各自的用户名和密码进入。",
   hlPin: "PIN 或密码",
-  hlPinHint: "至少 4 个字符。保存后无法再次查看。",
+  hlPinHint: "至少 6 个字符。保存后无法再次查看。",
   hlPinSet: "已设置",
   hlPinChange: "更改",
   hlPinChangeHint: "更改 PIN 后，用旧 PIN 登录的访客需要重新登录。留空则保留当前 PIN。",

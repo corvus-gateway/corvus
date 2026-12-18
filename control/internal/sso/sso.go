@@ -55,6 +55,11 @@ type Settings struct {
 	// TrustEmail: the IdP only issues verified email addresses, so a token without an
 	// email_verified claim may link an existing user (an explicit false still refuses).
 	TrustEmail bool `json:"trust_email"`
+	// ProvisionUnverified: auto-provisioning may create a user from a token whose email
+	// is not known to be verified (no email_verified claim and TrustEmail off). Off for
+	// new settings; settings saved before this option existed keep their old behaviour
+	// (on, when auto-provisioning was on) until an administrator turns it off.
+	ProvisionUnverified bool `json:"provision_unverified"`
 }
 
 // Defaults returns the settings used before anything was saved.
@@ -71,6 +76,14 @@ func Parse(raw string) (Settings, error) {
 	}
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
 		return Defaults(), err
+	}
+	var keys map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &keys) == nil {
+		if _, ok := keys["provision_unverified"]; !ok {
+			// stored before the option existed: auto-provisioning did not look at
+			// email_verified then, so keep that until the setting is saved again
+			s.ProvisionUnverified = s.AutoProvision
+		}
 	}
 	if s.Scopes == nil {
 		s.Scopes = strings.Fields(DefaultScopes)
@@ -93,6 +106,16 @@ func (s Settings) EmailVerified(cl Claims) bool {
 		return *cl.EmailVerified
 	}
 	return s.TrustEmail
+}
+
+// MayProvision reports whether cl's email is good enough to create a new user: verified
+// (see EmailVerified), or the administrator allowed unverified addresses explicitly.
+// An explicit email_verified false is always refused.
+func (s Settings) MayProvision(cl Claims) bool {
+	if cl.EmailVerified != nil && !*cl.EmailVerified {
+		return false
+	}
+	return s.EmailVerified(cl) || s.ProvisionUnverified
 }
 
 // Ready reports whether the configuration is complete enough to offer the SSO button.

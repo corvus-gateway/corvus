@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"corvus/control/internal/auth"
+	"corvus/control/internal/signin"
 	"corvus/control/internal/store"
 	"corvus/control/internal/validate"
 )
@@ -33,7 +35,8 @@ func applyLogin(h *store.ProxyHost, in *loginInput) error {
 		return nil
 	}
 	l := store.HostLogin{Enabled: in.Enabled, Mode: in.Mode, GroupIDs: in.GroupIDs, SessionHours: in.SessionHours,
-		ExcludePaths: in.ExcludePaths, PassUser: in.PassUser, PINHash: h.Login.PINHash, PINVersion: h.Login.PINVersion}
+		ExcludePaths: in.ExcludePaths, PassUser: in.PassUser, PINHash: h.Login.PINHash, PINVersion: h.Login.PINVersion,
+		PINMin: h.Login.PINMin}
 	if in.PIN != nil && *in.PIN != "" {
 		if err := validate.PIN(*in.PIN); err != nil {
 			return err
@@ -44,8 +47,10 @@ func applyLogin(h *store.ProxyHost, in *loginInput) error {
 		}
 		l.PINHash = hash
 		l.PINVersion++
+		l.PINMin = validate.MinPINLength
 	}
 	l.PINSet = l.PINHash != ""
+	l.PINShort = l.PINSet && l.PINMin < validate.MinPINLength
 	h.Login = l
 	return nil
 }
@@ -110,6 +115,26 @@ func (s *Server) listSigninUsers(w http.ResponseWriter, r *http.Request) {
 
 // buildSigninUser applies the input to u, hashing a new password. A changed password,
 // a disabled user or a dropped TOTP requirement end the user's sessions.
+// signinUserOut is a sign-in user in an answer; EnrollCode is a newly issued enrolment
+// code, shown once (only its hash is stored).
+type signinUserOut struct {
+	*store.SigninUser
+	EnrollCode string `json:"enroll_code,omitempty"`
+}
+
+// issueEnrollCode gives u a new enrolment code for two-step sign-in (returned in clear,
+// stored as a keyed hash): without it nobody can register an authenticator for u, so
+// whoever learns the password first cannot enrol their own.
+func (s *Server) issueEnrollCode(u *store.SigninUser) string {
+	if u.ID == 0 || len(s.DataKey) == 0 {
+		return ""
+	}
+	c := signin.NewEnrollCode()
+	exp := time.Now().UTC().Add(signin.EnrollCodeTTL).Truncate(time.Second)
+	u.EnrollHash, u.EnrollExpires = signin.CodeHash(s.DataKey, u.ID, "enroll", c), &exp
+	return c
+}
+
 func (s *Server) buildSigninUser(ctx context.Context, u *store.SigninUser, in signinUserInput) error {
 	wasEnabled, wasRequired := u.Enabled, u.TOTPRequired
 	u.Username, u.TOTPRequired, u.Note, u.GroupIDs = in.Username, in.TOTPRequired, in.Note, in.GroupIDs
@@ -134,9 +159,16 @@ func (s *Server) buildSigninUser(ctx context.Context, u *store.SigninUser, in si
 		u.SessionVersion++
 	}
 	if !u.TOTPRequired {
-		u.TOTPSecret = "" // enrolment starts over if two-step is required again
+		// enrolment starts over if two-step is required again
+		u.TOTPSecret, u.EnrollHash, u.EnrollExpires, u.RecoveryHashes = "", "", nil, nil
 	}
 	return nil
+}
+
+// needsEnrollCode: two-step sign-in became required for u (or u is new with it) and u
+// has no authenticator yet.
+func needsEnrollCode(before *store.SigninUser, u *store.SigninUser) bool {
+	return u.TOTPRequired && u.TOTPSecret == "" && (before == nil || !before.TOTPRequired)
 }
 
 func (s *Server) checkSigninGroups(ctx context.Context, ids []int64) error {
@@ -174,9 +206,19 @@ func (s *Server) createSigninUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	s.audit(r, "signin_user.create", fmt.Sprintf("signin_user:%d", u.ID), u)
+	code := ""
+	if needsEnrollCode(nil, u) {
+		// the code is bound to the user id, known only now
+		if code = s.issueEnrollCode(u); code != "" {
+			if err := s.Store.SaveSigninUser(r.Context(), u); err != nil {
+				fail(w, err)
+				return
+			}
+		}
+	}
+	s.audit(r, "signin_user.create", fmt.Sprintf("signin_user:%d", u.ID), map[string]any{"user": u, "enroll_code_issued": code != ""})
 	s.signinChanged()
-	writeJSON(w, 201, u)
+	writeJSON(w, 201, signinUserOut{u, code})
 }
 
 func (s *Server) updateSigninUser(w http.ResponseWriter, r *http.Request) {
@@ -199,6 +241,10 @@ func (s *Server) updateSigninUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	code := ""
+	if needsEnrollCode(before, u) {
+		code = s.issueEnrollCode(u)
+	}
 	if err := s.Store.SaveSigninUser(r.Context(), u); err != nil {
 		if store.IsUnique(err) {
 			err = validate.Errors{{Field: "username", Code: "duplicate", Message: "a user with this name already exists"}}
@@ -207,9 +253,9 @@ func (s *Server) updateSigninUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "signin_user.update", fmt.Sprintf("signin_user:%d", id), map[string]any{
-		"before": before, "after": u, "password_changed": in.Password != ""})
+		"before": before, "after": u, "password_changed": in.Password != "", "enroll_code_issued": code != ""})
 	s.signinChanged()
-	writeJSON(w, 200, u)
+	writeJSON(w, 200, signinUserOut{u, code})
 }
 
 func (s *Server) deleteSigninUser(w http.ResponseWriter, r *http.Request) {
@@ -252,16 +298,46 @@ func (s *Server) bumpSigninUser(w http.ResponseWriter, r *http.Request, action s
 		return
 	}
 	u.SessionVersion++
+	code := ""
 	if resetMFA {
-		u.TOTPSecret = ""
+		u.TOTPSecret, u.RecoveryHashes = "", nil
+		if u.TOTPRequired {
+			code = s.issueEnrollCode(u)
+		}
 	}
 	if err := s.Store.SaveSigninUser(r.Context(), u); err != nil {
 		fail(w, err)
 		return
 	}
-	s.audit(r, action, fmt.Sprintf("signin_user:%d", id), map[string]any{"username": u.Username})
+	s.audit(r, action, fmt.Sprintf("signin_user:%d", id), map[string]any{"username": u.Username, "enroll_code_issued": code != ""})
 	s.signinChanged()
-	writeJSON(w, 200, u)
+	writeJSON(w, 200, signinUserOut{u, code})
+}
+
+// issueSigninEnrollCode issues a new enrolment code for a user who has to register an
+// authenticator (the previous code stops working). Users waiting for enrolment since
+// before codes existed can enrol without one until a code is issued.
+func (s *Server) issueSigninEnrollCode(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	u, err := s.Store.SigninUserByID(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if !u.TOTPRequired || u.TOTPSecret != "" {
+		fail(w, validate.Errors{{Field: "totp_required", Code: "not_pending", Message: "the user has no two-step enrolment pending"}})
+		return
+	}
+	code := s.issueEnrollCode(u)
+	if err := s.Store.SaveSigninUser(r.Context(), u); err != nil {
+		fail(w, err)
+		return
+	}
+	s.audit(r, "signin_user.enroll_code", fmt.Sprintf("signin_user:%d", id), map[string]any{"username": u.Username})
+	writeJSON(w, 200, signinUserOut{u, code})
 }
 
 // ------------------------------------------------------------------ groups

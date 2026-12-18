@@ -33,11 +33,15 @@ The login page has two **Sign-in method**s:
 
 1. Edit the proxy host and go to **Protection**.
 2. Set **Require sign-in** to **Login page** and **Sign-in method** to **One PIN or password**.
-3. Enter the **PIN or password** (at least 4 characters). It can't be shown again after saving; the
+3. Enter the **PIN or password** (at least 6 characters). It can't be shown again after saving; the
    form shows **Set** with a **Change** button. Leave it blank when editing to keep the current PIN.
 4. Choose **Stay signed in for** (1 hour to 30 days, default 7 days) and click **Save & deploy**.
 
 Changing the PIN signs out everyone who signed in with the old one.
+
+A PIN set before Corvus required 6 characters keeps working. The form marks it with a warning
+because it may be as short as 4 characters; set a new, longer one when you can. A shared PIN is
+the weakest choice for a site on the internet: prefer a long password or sign-in users.
 
 ## Set up sign-in users
 
@@ -54,7 +58,8 @@ manage them; viewers see the lists read-only.
    on **Require two-step verification** if wanted.
 4. Edit the proxy host. In **Protection**, set **Require sign-in** to **Login page**, **Sign-in
    method** to **Sign-in users** and pick the **Allowed groups**.
-5. **Save & deploy**. Give each person their user name and password.
+5. **Save & deploy**. Give each person their user name and password (and, with two-step
+   verification, their enrolment code; see below).
 
 Only users in an allowed group get in; a group is allowed per host, so one user can reach some sites
 and not others. A group that a host allows can't be deleted. The hosts list shows
@@ -69,9 +74,27 @@ Authenticator, 1Password, Aegis …) themselves at their first sign-in: after th
 page shows a QR code and the key to type in by hand, and asks for a 6-digit code to confirm. From then
 on they enter a code after the password. Administrators never see the QR code or the key.
 
-The **Two-step** column shows **Active** or **Set up at first sign-in**. If a user loses their
-phone, **Reset two-step verification** removes the old authenticator and signs them out; they set up
-a new one at the next sign-in. There are no recovery codes.
+**Enrolment code.** So that someone who learns the password first can't register their own
+authenticator, setting up two-step verification also needs a one-time **enrolment code**. The
+console shows it once when you create a user with two-step verification, turn it on for a user, or
+reset it. Give it to the user separately from the password (for example in person or by phone); it
+works for 7 days. **Issue enrolment code** in the user's menu makes a new one (the previous one stops
+working). The **Two-step** column shows until when the code works.
+
+Users who were waiting to set up two-step verification before enrolment codes existed can still do
+it without a code; the column shows **Can enrol without a code**. Issue them a code to close that gap.
+
+**Recovery codes.** Right after setting up the authenticator the login page shows 8 recovery codes,
+once. Each one signs the user in once instead of an authenticator code (**Lost your authenticator?
+Use a recovery code.** on the code page). The **Two-step** column shows how many are left.
+
+Administrators are notified (the **Sign-in user two-step sign-in** [alert](../operations/alerts.md),
+and the audit log) when a user registers an authenticator or signs in with a recovery code: if it
+was not them, **Reset two-step verification**.
+
+If a user loses their phone and their recovery codes, **Reset two-step verification** removes the
+old authenticator and the recovery codes, signs them out and shows a new enrolment code; they set
+up a new authenticator at the next sign-in.
 
 ## Paths without sign-in
 
@@ -108,7 +131,9 @@ The session cookie (`__corvus_login`) is not passed to the app.
   `wiki.example.com`.
 - It isn't bound to the visitor's IP address, so a phone that moves between Wi-Fi and mobile data
   stays signed in.
-- To sign out, open `/__corvus/login` on the site and click **Sign out**.
+- To sign out, open `/__corvus/login` on the site and click **Sign out**. This ends the session
+  itself, not only the cookie in this browser: a copy of the cookie stops working too. Sessions
+  created before this version can only be cleared from the browser; they end when they expire.
 
 A user's sessions end at once when you:
 
@@ -133,7 +158,20 @@ dark, and works without JavaScript.
 
 - Sign-ins are limited per visitor address and per user name: after 10 failures, the page asks the
   visitor to wait. Wrong user names, wrong passwords, users in other groups and disabled users all
-  get the same message.
+  get the same message. Attempts are counted before the password is checked, so sending many at
+  once gets no more guesses.
+- Each login page also has its own budget, whatever the visitor addresses: after 30 failures within
+  10 minutes it refuses sign-ins for a minute, and every further lock-out in a row lasts twice as
+  long (up to an hour). This stops guessing a PIN or passwords from many addresses at once.
+- Browsers that signed in to the site before are remembered for 30 days (a cookie only the login
+  page sees). They are not locked out by the page's budget or by failures for their user name from
+  elsewhere, so people who use the site keep getting in while someone is guessing. Their own failures
+  still count, and they still need the password, PIN and code.
+- Password checks run a few at a time; when too many arrive at once, the page asks the visitor to
+  try again in a few seconds.
+- The **Repeated login page failures** [alert](../operations/alerts.md) fires when a login page has
+  more failed or refused sign-ins than its threshold (default 20 in 10 minutes), counted across all
+  addresses.
 - Failed sign-ins count as detections for [automatic bans](bans.md#automatic-bans) and the
   **Repeated attack source** [alert](../operations/alerts.md), like attack patterns do.
 - In [Traffic → Events](../operations/traffic.md#events) they show as **Sign-in failed**, next to
@@ -149,6 +187,9 @@ dark, and works without JavaScript.
 - Users can't change or reset their own password; an operator sets a new one in the console.
 - Signing in needs the control plane (`corvus-control`). If it is down, visitors who are signed in
   keep working, but nobody new can sign in until it is back.
+- Failure counts are kept in memory by one Corvus instance (they start over on restart).
+- While a login page is locked by its failure budget, browsers that have not signed in before can't
+  sign in either. Expect this during an attack; the alert tells you about it.
 - For APIs and other non-browser clients use **Paths without sign-in** (and the app's own
   authentication), or **Password protection** instead.
 

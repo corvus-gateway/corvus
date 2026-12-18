@@ -225,7 +225,10 @@ func TestTOTPEnrolAndSignIn(t *testing.T) {
 	r = e.sign(Request{HostID: h.ID, Username: "anna", Secret: "correct horse", Client: "198.51.100.1"})
 	st := r.Step
 	for i := 0; i < 4; i++ {
-		if r := e.sign(Request{HostID: h.ID, Step: st, Code: "111111", Client: "198.51.100.1"}); r.Result != ResultTOTP && r.Result != ResultLimited {
+		// (the limiters are reset: this is about the step's own attempts)
+		e.svc.IP.Reset("ip:198.51.100.1")
+		e.svc.Account.Reset("user:anna")
+		if r := e.sign(Request{HostID: h.ID, Step: st, Code: "111111", Client: "198.51.100.1"}); r.Result != ResultTOTP {
 			t.Fatalf("wrong code %d: %+v", i, r)
 		}
 	}

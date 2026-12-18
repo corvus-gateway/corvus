@@ -13,6 +13,7 @@ import (
 
 	"corvus/control/internal/live"
 	"corvus/control/internal/seal"
+	"corvus/control/internal/signin"
 	"corvus/control/internal/store"
 	"corvus/control/internal/traffic"
 	"corvus/control/internal/underattack"
@@ -26,6 +27,14 @@ type Sources struct {
 	// UnderAttack returns the automatic under-attack activations and deactivations
 	// since the last call (underattack.Service.Drain).
 	UnderAttack func() []underattack.Transition
+	// Signin reports failed sign-ins on login pages per host and two-step events.
+	Signin SigninSource
+}
+
+// SigninSource is the login page sign-in service (signin.Service).
+type SigninSource interface {
+	Failures(window time.Duration, now time.Time) map[string]int
+	DrainEvents() []signin.Event
 }
 
 type Engine struct {
@@ -250,8 +259,10 @@ func link(base, rule string) string {
 		return base + "/audit"
 	case "waitroom_queue", "redis_down":
 		return base + "/waitrooms"
-	case "under_attack":
+	case "under_attack", "signin_failed":
 		return base + "/proxy-hosts"
+	case "signin_2fa":
+		return base + "/signin-users"
 	}
 	return base + "/traffic"
 }
@@ -331,6 +342,10 @@ func (e *Engine) detect(ctx context.Context, set Settings, tr map[string]string,
 		if _, ok := on("under_attack"); ok {
 			out = append(out, underAttackFindings(events, tr, set.Language)...)
 		}
+	}
+
+	if e.Src.Signin != nil {
+		out = append(out, signinFindings(e.Src.Signin, on, win, mins, tr, now)...)
 	}
 
 	if e.Src.Rooms != nil {

@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
-import { Copy, LogIn, LogOut, Pencil, Plus, ShieldOff, Trash2, UsersRound, Wand2 } from "lucide-react";
+import { Copy, KeyRound, LogIn, LogOut, Pencil, Plus, ShieldAlert, ShieldOff, Trash2, UsersRound, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type SigninGroup, type SigninUser } from "../api";
 import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
 import { SortTh } from "../components/hosts";
 import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
-import { Badge, Card, CardHeader, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
+import { Badge, Callout, Card, CardHeader, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, SwitchRow, fieldErr } from "../components/ui/form";
 import { MultiPicker } from "../components/ui/picker";
-import { ConfirmDialog, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
+import { ConfirmDialog, Modal, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
@@ -37,6 +37,12 @@ export default function SigninUsers() {
   const [resetting, setResetting] = useState<SigninUser | null>(null);
   const [deleting, setDeleting] = useState<SigninUser | null>(null);
   const [deletingGroup, setDeletingGroup] = useState<SigninGroup | null>(null);
+  // a newly issued two-step enrolment code, shown once
+  const [enrollCode, setEnrollCode] = useState<{ username: string; code: string; expires?: string | null } | null>(null);
+  const showCode = (r: unknown) => {
+    const u = r as SigninUser | undefined;
+    if (u?.enroll_code) setEnrollCode({ username: u.username, code: u.enroll_code, expires: u.enroll_code_expires });
+  };
   const userSub = useSubmit();
   const groupSub = useSubmit();
   const row = useSubmit({ toastAll: true });
@@ -72,8 +78,8 @@ export default function SigninUsers() {
     if (!editing) return;
     const { id, form } = editing;
     const body = { ...form, username: form.username.trim() };
-    const r = await userSub.run(() => (id ? api.put(`/api/signin-users/${id}`, body) : api.post("/api/signin-users", body)), { deployed: false, success: t("siUserSaved") });
-    if (r !== undefined) { setEditing(null); reload(); }
+    const r = await userSub.run(() => (id ? api.put<SigninUser>(`/api/signin-users/${id}`, body) : api.post<SigninUser>("/api/signin-users", body)), { deployed: false, success: t("siUserSaved") });
+    if (r !== undefined) { setEditing(null); reload(); showCode(r); }
   };
   const setU = (p: Partial<UserForm>) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...p } } : e));
 
@@ -92,7 +98,7 @@ export default function SigninUsers() {
 
   const action = async (path: string, success: string, del = false) => {
     const r = await row.run(() => (del ? api.del(path) : api.post(path)), { deployed: false, success });
-    if (r !== undefined) reload();
+    if (r !== undefined) { reload(); showCode(r); }
   };
 
   const f = editing?.form;
@@ -122,7 +128,13 @@ export default function SigninUsers() {
                       <div className="flex flex-wrap gap-1">{u.group_ids.length ? u.group_ids.map((g) => <Badge key={g}>{groupName.get(g) ?? `#${g}`}</Badge>) : <span className="text-xs text-fg-subtle">–</span>}</div>
                     </Td>
                     <Td className="hidden sm:table-cell">
-                      {!u.totp_required ? <span className="text-xs text-fg-subtle">{t("off")}</span> : u.totp_enrolled ? <Badge tone="ok" dot>{t("siTwoStepOn")}</Badge> : <Badge tone="warn" dot>{t("siTwoStepPending")}</Badge>}
+                      {!u.totp_required ? <span className="text-xs text-fg-subtle">{t("off")}</span> : u.totp_enrolled ? (<>
+                        <Badge tone="ok" dot>{t("siTwoStepOn")}</Badge>
+                        {u.recovery_codes_left !== undefined && <div className="mt-0.5 text-xs text-fg-subtle num">{t("siRecoveryLeft", { n: u.recovery_codes_left })}</div>}
+                      </>) : (<>
+                        <Badge tone="warn" dot>{t("siTwoStepPending")}</Badge>
+                        <div className="mt-0.5 text-xs text-fg-subtle">{!u.enroll_code_expires ? t("siEnrollNoCode") : new Date(u.enroll_code_expires).getTime() < Date.now() ? t("siEnrollCodeExpired") : t("siEnrollCodeUntil", { date: fmtDateTime(u.enroll_code_expires, lang) })}</div>
+                      </>)}
                     </Td>
                     <Td className="hidden text-fg-muted lg:table-cell">{u.last_login_at ? <time dateTime={u.last_login_at} title={fmtDateTime(u.last_login_at, lang)}>{relTime(u.last_login_at, lang)}</time> : "–"}</Td>
                     <Td>{u.enabled ? <Badge tone="ok" dot>{t("enabled")}</Badge> : <Badge tone="warn" dot>{t("disabled")}</Badge>}</Td>
@@ -130,6 +142,7 @@ export default function SigninUsers() {
                       { label: t("edit"), icon: Pencil, onSelect: () => openUser(u) },
                       { label: t("siEndSessions"), icon: LogOut, onSelect: () => setEnding(u) },
                       { label: t("siResetTwoStep"), icon: ShieldOff, hidden: !u.totp_enrolled, onSelect: () => setResetting(u) },
+                      { label: t("siIssueEnrollCode"), icon: KeyRound, hidden: !u.totp_required || u.totp_enrolled, onSelect: () => void action(`/api/signin-users/${u.id}/enroll-code`, t("siEnrollCodeIssued")) },
                       { label: t("siDeleteUser"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => setDeleting(u) },
                     ]} /></Td>
                   </Tr>
@@ -219,6 +232,19 @@ export default function SigninUsers() {
           </FormSection>
         </>)}
       </Sheet>
+
+      <Modal open={!!enrollCode} onOpenChange={(o) => !o && setEnrollCode(null)} dismissible={false} title={t("siEnrollCodeTitle")} description={t("siEnrollCodeDesc")} width="max-w-lg"
+        footer={<Button variant="primary" onClick={() => setEnrollCode(null)}>{t("tokSavedIt")}</Button>}>
+        {enrollCode && (<div className="space-y-3">
+          <Callout tone="warn" icon={ShieldAlert}>{t("siEnrollCodeWarn")}</Callout>
+          <div className="text-sm font-medium">{enrollCode.username}</div>
+          <div className="flex gap-2">
+            <Input readOnly aria-label={t("siEnrollCodeTitle")} className="font-mono" value={enrollCode.code} onFocus={(e) => e.currentTarget.select()} />
+            <Button className="shrink-0" onClick={async () => { if (await copyText(enrollCode.code)) toast.success(t("copied")); else toast.error(t("copyFailed")); }}><Copy className="h-3.5 w-3.5" />{t("copy")}</Button>
+          </div>
+          {enrollCode.expires && <div className="text-xs text-fg-subtle">{t("siEnrollCodeUntil", { date: fmtDateTime(enrollCode.expires, lang) })}</div>}
+        </div>)}
+      </Modal>
 
       <ConfirmDialog open={!!ending} onOpenChange={(o) => !o && setEnding(null)} title={t("siEndSessionsTitle")} description={t("siEndSessionsDesc")} confirmLabel={t("siEndSessions")}
         onConfirm={async () => { if (ending) await action(`/api/signin-users/${ending.id}/end-sessions`, t("siEndSessionsDone")); }}>

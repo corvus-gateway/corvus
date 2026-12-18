@@ -5,9 +5,12 @@
 -- The gateway never sees password hashes or TOTP secrets: the form goes to corvus-control
 -- over its sign-in socket, and on "ok" the gateway signs its own session cookie:
 --
---   session  s1.<kid>.<host id>.<user id>.<version>.<exp>.<mac>
---            MAC over the payload | host name; user id 0 for a shared PIN. Not bound to
---            the client address (a phone that moves between networks stays signed in).
+--   session  s2.<kid>.<host id>.<user id>.<version>.<exp>.<sid>.<mac>
+--            MAC over the payload | host name; user id 0 for a shared PIN; sid is a
+--            random session id (32 hex) so "sign out" can end this one session. Not bound
+--            to the client address (a phone that moves between networks stays signed in).
+--            Sessions issued before session ids existed (s1, without sid) stay valid until
+--            they expire but cannot be ended one by one.
 --   form     k1.<kid>.<exp>.<mac>
 --            MAC over the payload | "form" | host id | host name | nonce, where the nonce
 --            is a random value in a short-lived cookie (__corvus_lt, set with the page),
@@ -20,7 +23,12 @@
 -- A session is valid only while its version equals the one corvus-control pushed for the
 -- user (users mode, and the user must still be allowed on the host) or for the host's PIN
 -- (PIN mode). Disabling or deleting a user, changing a password or PIN, resetting two-step
--- sign-in and "end sessions" change or remove that version (see normalize_state).
+-- sign-in and "end sessions" change or remove that version (see normalize_state). A
+-- session signed out on the login page is refused by its id (pushed list "revoked").
+--
+-- A browser that signed in gets a known-device token from corvus-control (cookie
+-- __corvus_ld, only sent to the login page): its failed attempts are counted on their
+-- own, so it is not locked out with everybody else while someone guesses the PIN.
 
 local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
@@ -32,6 +40,8 @@ local _M = {}
 
 _M.COOKIE = "__corvus_login"
 _M.NONCE_COOKIE = "__corvus_lt"
+_M.DEVICE_COOKIE = "__corvus_ld"
+_M.DEVICE_TTL = 30 * 86400 -- s; corvus-control's known-device token lifetime
 _M.PAGE = "/__corvus/login"
 _M.FORM_TTL = 600 -- s; the sign-in form must be sent within 10 minutes
 _M.MAX_HOURS = 720 -- hours; longest session corvus-control allows (30 days)
@@ -81,15 +91,27 @@ end
 
 -- ------------------------------------------------------------------ session cookie
 
-function _M.make_session(hid, uid, ver, hours, hostname, now)
-  local p = "s1." .. CURRENT.kid .. "." .. hid .. "." .. uid .. "." .. ver .. "." .. (now + hours * 3600)
+-- A new session token; sid (32 hex) makes an s2 token, without it the old s1 format.
+function _M.make_session(hid, uid, ver, hours, hostname, now, sid)
+  local exp = now + hours * 3600
+  local p
+  if sid then
+    p = "s2." .. CURRENT.kid .. "." .. hid .. "." .. uid .. "." .. ver .. "." .. exp .. "." .. sid
+  else
+    p = "s1." .. CURRENT.kid .. "." .. hid .. "." .. uid .. "." .. ver .. "." .. exp
+  end
   return p .. "." .. mac(CURRENT, p, hostname or "")
 end
 
--- Returns { hid, uid, ver, exp } or nil, reason.
+-- Returns { hid, uid, ver, exp, sid } (sid nil for s1) or nil, reason.
 function _M.parse_session(tok, hid, hostname, now)
   if type(tok) ~= "string" or #tok > 200 then return nil, "malformed" end
-  local kid, h, uid, ver, exp, sig = match(tok, "^s1%.(%x+)%.(%d+)%.(%d+)%.(%d+)%.(%d+)%.([%w_-]+)$")
+  local kid, h, uid, ver, exp, sid, sig = match(tok, "^s2%.(%x+)%.(%d+)%.(%d+)%.(%d+)%.(%d+)%.(%x+)%.([%w_-]+)$")
+  if kid then
+    if #sid ~= 32 or find(sid, "[A-F]") then return nil, "malformed" end
+  else
+    kid, h, uid, ver, exp, sig = match(tok, "^s1%.(%x+)%.(%d+)%.(%d+)%.(%d+)%.(%d+)%.([%w_-]+)$")
+  end
   if not kid or #h > 18 or #uid > 18 or #ver > 18 or #exp > 12 then return nil, "malformed" end
   local key = KEYS and KEYS[kid]
   if not key then return nil, "unknown key" end
@@ -98,7 +120,7 @@ function _M.parse_session(tok, hid, hostname, now)
   if tonumber(h) ~= tonumber(hid) then return nil, "host" end
   exp = tonumber(exp)
   if now >= exp then return nil, "expired" end
-  return { hid = tonumber(h), uid = tonumber(uid), ver = tonumber(ver), exp = exp }
+  return { hid = tonumber(h), uid = tonumber(uid), ver = tonumber(ver), exp = exp, sid = sid }
 end
 
 -- Set-Cookie value of a new session (hours: lifetime).
@@ -114,16 +136,37 @@ function _M.clear_cookie(https)
   return c
 end
 
+-- Set-Cookie value of the known-device token (only the login page needs it).
+function _M.device_cookie(tok, https)
+  local c = _M.DEVICE_COOKIE
+    .. "="
+    .. tok
+    .. "; Path="
+    .. _M.PAGE
+    .. "; Max-Age="
+    .. _M.DEVICE_TTL
+    .. "; HttpOnly; SameSite=Strict"
+  if https then c = c .. "; Secure" end
+  return c
+end
+
 -- ------------------------------------------------------------------ pushed state
 
 -- corvus-control pushes (PUT /signin-sessions):
 --   {"users": {"<id>": <version>}, "names": {"<id>": "<name>"},
---    "hosts": {"<host id>": <pin version>}, "access": {"<host id>": [<user id>, ...]}}
+--    "hosts": {"<host id>": <pin version>}, "access": {"<host id>": [<user id>, ...]},
+--    "revoked": ["<session id>", ...]}
 -- users: enabled users only; access: for hosts in users mode, the users of the allowed
--- groups. Returns lookup tables keyed by number, or nil for anything unusable.
+-- groups; revoked: sessions signed out that have not expired yet. Returns lookup tables
+-- keyed by number (revoked: by session id), or nil for anything unusable.
 function _M.normalize_state(raw)
   if type(raw) ~= "table" or type(raw.users) ~= "table" or type(raw.hosts) ~= "table" then return nil end
-  local st = { users = {}, names = {}, hosts = {}, access = {} }
+  local st = { users = {}, names = {}, hosts = {}, access = {}, revoked = {} }
+  if type(raw.revoked) == "table" then
+    for _, sid in ipairs(raw.revoked) do
+      if _M.valid_sid(sid) then st.revoked[sid] = true end
+    end
+  end
   for k, v in pairs(raw.users) do
     local id, ver = tonumber(k), tonumber(v)
     if id and ver then st.users[id] = ver end
@@ -158,6 +201,7 @@ end
 -- pushed state (normalize_state). No state yet (nothing pushed): never valid.
 function _M.session_ok(s, hid, mode, st)
   if not s or not st then return false end
+  if s.sid and st.revoked and st.revoked[s.sid] then return false end
   if mode == "pin" then return s.uid == 0 and st.hosts[hid] ~= nil and st.hosts[hid] == s.ver end
   if s.uid == 0 or st.users[s.uid] == nil or st.users[s.uid] ~= s.ver then return false end
   local a = st.access[hid]
@@ -277,6 +321,26 @@ end
 function _M.safe_key(v)
   if type(v) ~= "string" or #v > 128 or not find(v, "^[A-Z2-7=]+$") then return "" end
   return v
+end
+
+-- A session id as make_session takes it (32 lower-case hex characters).
+function _M.valid_sid(v) return type(v) == "string" and #v == 32 and not find(v, "[^0-9a-f]") end
+
+-- The known-device token (corvus-control's answer, or the cookie sent back).
+function _M.safe_device(v)
+  if type(v) ~= "string" or #v > 160 or not find(v, "^[%w._-]+$") then return "" end
+  return v
+end
+
+-- Recovery codes shown once after enrolment (corvus-control's answer): one per line.
+function _M.safe_recovery(v)
+  if type(v) ~= "table" or #v == 0 or #v > 16 then return "" end
+  local out = {}
+  for i, c in ipairs(v) do
+    if type(c) ~= "string" or #c > 16 or not find(c, "^[A-Z0-9-]+$") then return "" end
+    out[i] = c
+  end
+  return table.concat(out, "\n")
 end
 
 function _M.safe_step(v)

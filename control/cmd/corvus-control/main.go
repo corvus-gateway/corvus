@@ -681,8 +681,11 @@ func run() error {
 
 	// Login pages in front of proxy hosts (#294): the gateway asks here whether a sign-in
 	// is valid; it never sees password hashes or TOTP secrets.
+	// Failed attempts count per client, per user name (or known browser) and per login
+	// page; a page whose budget is spent locks out unknown browsers with back-off.
 	signinSvc := &signin.Service{Store: st, DataKey: dataKey,
-		IP: auth.NewLimiter(10, 10*time.Minute), Account: auth.NewLimiter(10, 15*time.Minute)}
+		IP: auth.NewLimiter(10, 10*time.Minute), Account: auth.NewLimiter(10, 15*time.Minute),
+		Host: signin.NewBudget(30, 10*time.Minute), Revoked: sessions.Trigger}
 	if err := signinSvc.Serve(ctx, filepath.Join(dataDir, "run", "corvus-signin.sock")); err != nil {
 		return fmt.Errorf("sign-in socket: %w", err)
 	}
@@ -736,6 +739,7 @@ func run() error {
 		Traffic:     tc,
 		RedisUp:     lv.Ping,
 		UnderAttack: ua.Drain,
+		Signin:      signinSvc,
 		Rooms: func(ctx context.Context) []live.Stats {
 			rooms, err := st.ListWaitrooms(ctx)
 			if err != nil {

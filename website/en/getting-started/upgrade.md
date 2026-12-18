@@ -84,3 +84,26 @@ Request inspection got stricter. Check these before you upgrade:
 - Advanced configs that use `$proxy_host` now see `corvus_up_<id>`.
 - Streams on a bridge network need their ports published in `docker-compose.yml`
   (see [Streams](../proxy/streams.md)).
+
+## Sign-in and SSO hardening { #sign-in-and-sso-hardening }
+
+- **SSO:** automatic user creation now requires a verified e-mail address (`email_verified: true`,
+  or no claim with **The identity provider verifies email addresses** on). SSO settings saved
+  before this release keep creating users as before: **Create users from unverified emails** is
+  shown turned on. Turn it off unless your provider needs it
+  (see [Users](../operations/users.md)). A token with `email_verified: false` no longer creates a
+  user, even with that option on: if your provider marks some addresses as unverified, those people
+  need a verified address (or a user created in the console) to sign in.
+- **Login page PIN:** new PINs need at least 6 characters. Existing shorter PINs keep working; the
+  host form marks them with a warning so you can set a longer one.
+- **Login page lock-out:** each login page now has a failure budget of its own (30 failures in 10
+  minutes, then a lock-out that doubles each time). While it is locked, only browsers that signed in
+  to the site before can sign in. After the upgrade no browser is known yet; they become known with
+  their next successful sign-in. A new **Repeated login page failures** alert reports it.
+- **Two-step verification for sign-in users:** setting up an authenticator now needs an enrolment
+  code from the console. Users already waiting to set it up can still do it without one until you
+  issue them a code (the user list shows **Can enrol without a code**). New users get 8 recovery
+  codes when they set up two-step verification; users who set it up before have none until their
+  two-step verification is reset.
+- **Sign out** on a login page now ends the session itself. Sessions created before the upgrade
+  can only be cleared from the browser and end when they expire.
