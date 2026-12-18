@@ -535,8 +535,8 @@ hash.
 | `password` | `weak` | Fewer than 8 bytes |
 | `password` | `too_long` | More than 72 bytes (bcrypt limit) |
 | `group_ids` | `not_found` | Referenced group does not exist |
-| `notes` | `too_long` | More than 1000 characters |
-| `notes` | `invalid` | Not valid UTF-8, or contains control characters other than newline or tab |
+| `note` | `too_long` | More than 1000 characters |
+| `note` | `invalid` | Not valid UTF-8, or contains control characters other than newline or tab |
 
 **Sign-in group fields** (`/api/signin-groups`): `name` (1-64 letters, digits, spaces, `._-`,
 starting with a letter or digit, any language, stored trimmed), `user_ids`; read-only `hosts`
