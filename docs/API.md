@@ -188,13 +188,14 @@ Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forwar
 `forward_port`, `websocket`, `ssl_forced`, `http2`, `certificate_id` or `certificate_request`,
 `client_ip` (`direct`, `cloudflare`, `trusted_proxies`), `waitroom_id`, `waitroom_path`,
 `rate_limit_id`, `access_list_id` or `basic_auth`, `block_exploits`, `body_inspection`
-(`off`, `log`, `block`; default `log`), `body_max_kb` (KiB, 16-8192, default 1024), `security_headers`, `under_attack`, `under_attack_config`,
+(`off`, `log`, `block`; default `log`), `body_max_kb` (KiB, 16-8192, default 1024), `body_oversize`,
+`body_oversize_pass`, `exploit_exempt`, `security_headers`, `under_attack`, `under_attack_config`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
 `content`, `page`, `notes`, `login`, `backend_tls`, `enabled`.
 `websocket` and `block_exploits` are `false` when omitted, unlike in the console, which starts a new
 host with both on; send them explicitly. `http2`, `enabled` and `gzip` default to `true` when omitted.
 `under_attack`, `under_attack_config`, `locations`, `extra_targets`, `content`, `page`, `notes`,
-`login` and `backend_tls` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
+`login`, `backend_tls`, `body_oversize`, `body_oversize_pass` and `exploit_exempt` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
 `"extra_targets": []` all extra backends).
 
 `login` is the login page in front of the host (console: *Protection → Require sign-in → Login
@@ -281,6 +282,15 @@ otherwise the gateway closes the connection before sending the request and answe
 PEM bundle of certificates (at most 64 KB) trusted instead of the public CAs. A host created without
 `backend_tls` verifies (`{"verify": true}`); hosts that existed before the field have
 `{"verify": false}`, which renders no `proxy_ssl_verify` at all.
+
+`body_oversize` is what happens to request bodies above `body_max_kb`, which are not inspected:
+`block` answers 413 while `body_inspection` is `block` (in `log` mode they pass), except under the
+path prefixes in `body_oversize_pass` (at most 20, e.g. `["/upload"]`); `pass` lets them through
+uninspected. A host created without `body_oversize` gets `block`; hosts that existed before the field
+have `pass`. `exploit_exempt` lists attack-pattern categories that `block_exploits` does not block:
+`[{"category": "sqli", "path": "/search"}, {"category": "xss", "path": ""}]` (empty path = whole host;
+categories `traversal`, `dotfile`, `scanner`, `sqli`, `xss`, `lfi`, `php-cgi`, `php-code`,
+`log4shell`; at most 50).
 
 `POST /api/proxy-hosts/check` (operator; `forward_scheme`, `forward_host`, `forward_port`, optional
 `backend_tls`, default verify) tries a
@@ -569,6 +579,15 @@ any group whose conditions all match), and for `challenge`:
 | `challenge_difficulty` | `16` | Leading zero bits the proof of work must reach (12–24, `js` only; each step doubles the work) |
 | `challenge_ttl_s` | `86400` | How long a visitor who passed is not challenged again (300–604800 s) |
 | `challenge_bind` | `ip` | Pass cookie bound to the client IP (`ip`) or to the IP and User-Agent (`ip_ua`) |
+
+Condition `{"field": "http.body_state", "operator": "in" | "not_in", "value": [...]}` tests how
+completely the request body could be inspected: `none` (no body), `complete`, `too_large` (above the
+host's `body_max_kb`) or `uninspectable` (compressed, unreadable, an unsupported charset, malformed
+multipart, invalid JSON, normalisation limits). `http.body` conditions of block and challenge rules
+hold when the body could not be inspected completely and what was read does not decide them (as for
+a regular expression that cannot be evaluated); those of allow and log rules do not. Bodies above the
+limit on a host whose `body_oversize` is `pass` (or under one of its `body_oversize_pass` paths) are
+matched as far as they were read.
 
 A **challenge** answers matching requests with a challenge page (status `403`, `Cache-Control: no-store`,
 `X-Corvus-Challenge: js|cookie`, localized client-side in 9 languages, no external resources). The page

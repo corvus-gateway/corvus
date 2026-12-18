@@ -55,6 +55,27 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
+## Notes for versions after 1.10.16 { #notes-request-inspection }
+
+Request inspection got stricter. Check these before you upgrade:
+
+- **Bodies above the inspection limit**: hosts you already have keep letting them through
+  uninspected. New hosts with body inspection in **Block** mode refuse them with `413`, except under
+  the paths you list as accepting larger bodies. To protect an existing host, open it, add its upload
+  paths and choose **Refuse** (see [Bodies above the inspection limit](../proxy/proxy-hosts.md#bodies-above-the-inspection-limit)).
+- **Body inspection now also checks request headers and cookies**, decodes base64 and
+  quoted-printable multipart parts and XML character references, reads the first 8 KiB of uploaded
+  files (Log4Shell, Java serialization and React2Shell signatures only) and every string of a JSON
+  body. Hosts in **Block** mode can refuse requests that passed before; look for `header:` and
+  body events under *Security rules → Rule events*, or use **Log only** first.
+- **Request body rule conditions** of Block and Challenge rules now hold when the body could not be
+  inspected (for example a compressed request body on a host whose body inspection is off or log
+  only). Allow and Log rules no longer hold for such bodies.
+- **Block known exploit paths** also checks the decoded request target, and no longer blocks
+  the words `information_schema` or `sleep(` on their own. If an application's ordinary requests are
+  now blocked, add an [attack-pattern exemption](../proxy/proxy-hosts.md#attack-pattern-exemptions).
+- The built-in rule bundle is now `2026.12.18-1` (Log4Shell signature matches nested lookups).
+
 ## Notes for 1.0.3
 
 - **Gzip** is now on for existing hosts. Turn it off per host under *Advanced* if needed.
