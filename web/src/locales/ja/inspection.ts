@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "上限を超えるボディ",
+  bodyOversizeDesc: "検査サイズ上限より大きいボディは検査できません。拒否したボディには 413 を返します。大きなファイルを受け付けるパスを下に追加すると通過させられます。",
+  bodyOversizeBlock: "拒否",
+  bodyOversizePass: "通過(検査なし)",
+  bodyOversizePassWarn: "上限を超えるボディは検査されずにバックエンドへ届きます。ペイロードの前に詰め物をして上限を超えさせると、ボディ検査とボディのルールを回避できます。",
+  bodyOversizePaths: "大きなボディを受け付けるパス",
+  bodyOversizePathsHint: "これらのパスで始まるリクエストは上限を超えるボディも検査なしで通過します(ファイルアップロードなど)。例: /upload, /api/files",
+  exploitExempt: "攻撃パターンの例外",
+  exploitExemptHint: "通常のリクエストが攻撃パターンとしてブロックされる場合、そのカテゴリをホスト全体または特定のパスだけで無効にします。一致は引き続き記録されます。",
+  exploitExemptAdd: "例外を追加",
+  exploitExemptPath: "パス(空 = ホスト全体)",
+  exploitExemptCategory: "カテゴリ",
+  exCat_traversal: "パストラバーサル",
+  exCat_dotfile: "隠しファイル(.env, .git)",
+  exCat_scanner: "スキャナーのパス",
+  exCat_sqli: "SQL インジェクション",
+  exCat_xss: "XSS",
+  exCat_lfi: "ローカルファイルインクルージョン",
+  "exCat_php-cgi": "PHP-CGI 引数",
+  "exCat_php-code": "PHP コード",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none: ボディなし · complete: すべて検査済み · too_large: 検査上限を超過 · uninspectable: 圧縮、未対応の文字コード、壊れた multipart など",
+};

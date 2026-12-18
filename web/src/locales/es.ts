@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./es/consolehost";
 import { challengeStrings } from "./es/challenge";
 import { underAttackStrings } from "./es/underattack";
 import { signinStrings } from "./es/signin";
+import { inspectionStrings } from "./es/inspection";
 import { backendTlsStrings } from "./es/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
@@ -350,6 +351,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...backendTlsStrings,
   ...consoleStrings,
   ...a11yStrings,
@@ -358,7 +360,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
 export const esRuleLabels: RuleLabels = {
   field: {
     "ip.src": "Dirección IP", "ip.country": "País", "http.host": "Host", "http.path": "Ruta", "http.query": "Cadena de consulta",
-    "http.method": "Método", "http.user_agent": "User-Agent", "http.user_agent_list": "Lista de User-Agent", "http.referer": "Referer", "http.header": "Cabecera de solicitud", "http.body": "Cuerpo de la solicitud", "http.scheme": "Esquema",
+    "http.method": "Método", "http.user_agent": "User-Agent", "http.user_agent_list": "Lista de User-Agent", "http.referer": "Referer", "http.header": "Cabecera de solicitud", "http.body": "Cuerpo de la solicitud", "http.scheme": "Esquema", "http.body_state": "Estado de inspección del cuerpo",
   },
   op: {
     in: "está en", not_in: "no está en", eq: "es igual a", ne: "no es igual a", contains: "contiene", not_contains: "no contiene",

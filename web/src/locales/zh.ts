@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./zh/consolehost";
 import { challengeStrings } from "./zh/challenge";
 import { underAttackStrings } from "./zh/underattack";
 import { signinStrings } from "./zh/signin";
+import { inspectionStrings } from "./zh/inspection";
 import { backendTlsStrings } from "./zh/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
@@ -351,6 +352,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...backendTlsStrings,
   ...consoleStrings,
   ...a11yStrings,
@@ -359,7 +361,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
 export const zhRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP 地址", "ip.country": "国家/地区", "http.host": "主机", "http.path": "路径", "http.query": "查询字符串",
-    "http.method": "方法", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent 列表", "http.referer": "Referer", "http.header": "请求头", "http.body": "请求体", "http.scheme": "协议",
+    "http.method": "方法", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent 列表", "http.referer": "Referer", "http.header": "请求头", "http.body": "请求体", "http.scheme": "协议", "http.body_state": "请求体检查状态",
   },
   op: {
     in: "属于", not_in: "不属于", eq: "等于", ne: "不等于", contains: "包含", not_contains: "不包含",

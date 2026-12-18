@@ -25,6 +25,7 @@ import { consoleHostStrings } from "./fr/consolehost";
 import { challengeStrings } from "./fr/challenge";
 import { underAttackStrings } from "./fr/underattack";
 import { signinStrings } from "./fr/signin";
+import { inspectionStrings } from "./fr/inspection";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -350,13 +351,14 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...consoleStrings,
 };
 
 export const frRuleLabels: RuleLabels = {
   field: {
     "ip.src": "Adresse IP", "ip.country": "Pays", "http.host": "Hôte", "http.path": "Chemin", "http.query": "Chaîne de requête",
-    "http.method": "Méthode", "http.user_agent": "User-Agent", "http.user_agent_list": "Liste de User-Agent", "http.referer": "Referer", "http.header": "En-tête de requête", "http.body": "Corps de la requête", "http.scheme": "Schéma",
+    "http.method": "Méthode", "http.user_agent": "User-Agent", "http.user_agent_list": "Liste de User-Agent", "http.referer": "Referer", "http.header": "En-tête de requête", "http.body": "Corps de la requête", "http.scheme": "Schéma", "http.body_state": "État d'inspection du corps",
   },
   op: {
     in: "est dans", not_in: "n'est pas dans", eq: "est égal à", ne: "est différent de", contains: "contient", not_contains: "ne contient pas",

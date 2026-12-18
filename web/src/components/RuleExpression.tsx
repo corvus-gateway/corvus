@@ -3,7 +3,7 @@ import { AlertTriangle, ListChecks, Plus, Split, X } from "lucide-react";
 import type { IpList, RuleField, RuleOperator } from "../api";
 import { useI18n } from "../i18n";
 import {
-  COUNTRIES, FIELDS, LIMITS, METHODS, SCHEMES, changeField, changeOperator, countryName, fieldLabelFor, fieldMeta, flag, isExistsOp,
+  BODY_STATES, COUNTRIES, FIELDS, LIMITS, METHODS, SCHEMES, changeField, changeOperator, countryName, fieldLabelFor, fieldMeta, flag, isExistsOp,
   isSetOp, isStringField, listKind, listName, newRow, opLabelFor, operatorsFor, toGroups, type CondRow, type RuleErrors,
 } from "../lib/rules";
 import { isIpOrCidr, isListRef } from "../lib/ip";
@@ -166,6 +166,13 @@ function CondEditor({ row, index, onPatch, onRemove, error, nameError, lists, ge
         return <ChipToggles label={valueLabel} options={METHODS} value={c.value} onChange={(v) => setC({ value: v })} disabled={disabled} invalid={!!error} />;
       case "scheme":
         return <ChipToggles label={valueLabel} options={SCHEMES} value={c.value} onChange={(v) => setC({ value: v })} disabled={disabled} invalid={!!error} />;
+      case "bodystate":
+        return (
+          <div className="space-y-1.5">
+            <ChipToggles label={valueLabel} options={BODY_STATES} value={c.value} onChange={(v) => setC({ value: v })} disabled={disabled} invalid={!!error} />
+            <p className="text-xs text-fg-subtle">{t("bodyStateHint")}</p>
+          </div>
+        );
       default:
         return isSetOp(c.operator)
           ? <TagInput lineMode label={valueLabel} value={c.value} onChange={(v) => setC({ value: v })} invalid={!!error} disabled={disabled} placeholder={t("tagLineHint")} />

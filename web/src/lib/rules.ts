@@ -5,7 +5,7 @@ import { isIpOrCidr, isListRef } from "./ip";
 
 export const LIMITS = { rules: 200, groups: 10, conds: 10, valueLen: 1024, values: 1000, regex: 512, listItems: 50000, uaItems: 10000, uaEntryMin: 3, uaEntryMax: 256 } as const;
 
-export type FieldKind = "ip" | "country" | "method" | "scheme" | "string" | "header" | "ualist";
+export type FieldKind = "ip" | "country" | "method" | "scheme" | "string" | "header" | "ualist" | "bodystate";
 
 export interface FieldMeta { id: RuleField; kind: FieldKind; exists?: boolean }
 
@@ -22,6 +22,7 @@ export const FIELDS: FieldMeta[] = [
   { id: "http.header", kind: "header", exists: true },
   { id: "http.scheme", kind: "scheme" },
   { id: "http.body", kind: "string" },
+  { id: "http.body_state", kind: "bodystate" },
 ];
 export const fieldMeta = (f: RuleField): FieldMeta => FIELDS.find((x) => x.id === f) ?? { id: f, kind: "string" };
 
@@ -30,7 +31,7 @@ const STRING_OPS: RuleOperator[] = ["eq", "ne", "contains", "not_contains", "sta
 
 export function operatorsFor(f: RuleField): RuleOperator[] {
   const m = fieldMeta(f);
-  if (m.kind === "ip" || m.kind === "country" || m.kind === "method" || m.kind === "scheme" || m.kind === "ualist") return SET_OPS;
+  if (m.kind === "ip" || m.kind === "country" || m.kind === "method" || m.kind === "scheme" || m.kind === "ualist" || m.kind === "bodystate") return SET_OPS;
   if (f === "http.body") return ["contains", "not_contains", "matches", "not_matches"];
   return m.exists ? [...STRING_OPS, "exists", "not_exists"] : STRING_OPS;
 }
@@ -44,10 +45,12 @@ const fieldLabels: Partial<Record<Lang, Record<RuleField, string>>> = {
   ko: {
     "ip.src": "IP 주소", "ip.country": "국가", "http.host": "호스트", "http.path": "경로", "http.query": "쿼리 문자열",
     "http.method": "메서드", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent 목록", "http.referer": "Referer", "http.header": "요청 헤더", "http.body": "요청 본문", "http.scheme": "스킴",
+    "http.body_state": "요청 본문 검사 상태",
   },
   en: {
     "ip.src": "IP address", "ip.country": "Country", "http.host": "Host", "http.path": "Path", "http.query": "Query string",
     "http.method": "Method", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent list", "http.referer": "Referer", "http.header": "Request header", "http.body": "Request body", "http.scheme": "Scheme",
+    "http.body_state": "Request body inspection state",
   },
 };
 
@@ -92,6 +95,9 @@ const orWord = (lang: Lang) => extra(lang)?.or ?? (lang === "ko" ? " 또는 " : 
 
 export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE"];
 export const SCHEMES = ["http", "https"];
+/** Values of http.body_state (gateway corvus/body.lua): no body, inspected completely,
+ * above the host's inspection limit, or not inspectable (compressed, unreadable …). */
+export const BODY_STATES = ["none", "complete", "too_large", "uninspectable"];
 export const STATUS_CODES = [403, 401, 404, 410, 429, 444] as const;
 
 // ISO 3166-1 alpha-2 (plus XX = undetermined).
@@ -202,6 +208,7 @@ const cfField: Record<RuleField, string> = {
   "ip.src": "ip.src", "ip.country": "ip.src.country", "http.host": "http.host", "http.path": "http.request.uri.path",
   "http.query": "http.request.uri.query", "http.method": "http.request.method", "http.user_agent": "http.user_agent", "http.user_agent_list": "http.user_agent",
   "http.referer": "http.referer", "http.header": "http.request.headers", "http.body": "http.request.body.raw", "http.scheme": "http.request.scheme",
+  "http.body_state": "corvus.body_state",
 };
 const q = (s: string) => JSON.stringify(s);
 

@@ -6,6 +6,7 @@ import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLog
 import { ConnCheck, UpstreamBadge, UpstreamCallout } from "../components/ConnCheck";
 import { BackendTlsFields, defaultBackendTls, legacyBackendTls } from "../components/BackendTlsFields";
 import { UnderAttackFields } from "../components/UnderAttackFields";
+import { ExploitExemptFields } from "../components/ExploitExemptFields";
 import { LocationsBadge, LocationsFields } from "../components/LocationsFields";
 import { StaticPageFields, blankPage, hostSearchText, pageLabel, pageOf } from "../components/StaticPageFields";
 import { NoteLine, NotesSection } from "../components/NotesField";
@@ -53,6 +54,9 @@ const blank: Form = {
   ssl_forced: false, http2: true, waitroom_id: null, waitroom_path: "/", advanced_config: "", enabled: true,
   client_ip: "direct", rate_limit_id: null, access_list_id: null, block_exploits: true,
   body_inspection: "log", body_max_kb: 1024, security_headers: "off",
+  // a new host refuses bodies above the inspection limit in block mode (hosts from before
+  // the setting let them pass, which the API reports)
+  body_oversize: "block", body_oversize_pass: [], exploit_exempt: [],
   max_upload_mb: null, upstream_timeout_s: null, gzip: true, notes: "",
   under_attack: "off", under_attack_config: { ...UA_DEFAULTS }, locations: [], extra_targets: [],
   content: "forward", page: { ...blankPage }, login: { ...blankLogin }, backend_tls: { ...defaultBackendTls },
@@ -106,6 +110,8 @@ export default function ProxyHosts() {
   const showClientIp = has("client_ip");
   const showExploits = has("block_exploits");
   const showBody = has("body_inspection");
+  const showOversize = has("body_oversize");
+  const showExempt = has("exploit_exempt");
   const showHeaders = has("security_headers");
   const showUA = has("under_attack");
   const showLocations = has("locations");
@@ -154,6 +160,8 @@ export default function ProxyHosts() {
     if (!showClientIp) { delete body.client_ip; }
     if (!showExploits) { delete body.block_exploits; }
     if (!showBody) { delete body.body_inspection; delete body.body_max_kb; }
+    if (!showOversize) { delete body.body_oversize; delete body.body_oversize_pass; }
+    if (!showExempt) { delete body.exploit_exempt; }
     if (!showHeaders) { delete body.security_headers; }
     if (!showTuning) { delete body.max_upload_mb; delete body.upstream_timeout_s; delete body.gzip; }
     if (!showUA) { delete body.under_attack; delete body.under_attack_config; }
@@ -455,6 +463,9 @@ export default function ProxyHosts() {
                 </div>
               )}
               {showExploits && <SwitchRow label={t("blockExploits")} description={t("blockExploitsDesc")} checked={!!f.block_exploits} onChange={(v) => set({ block_exploits: v })} />}
+              {showExploits && showExempt && f.block_exploits && (
+                <ExploitExemptFields value={f.exploit_exempt ?? []} onChange={(v) => set({ exploit_exempt: v })} error={error} />
+              )}
               {showBody && (
                 <Field label={t("bodyInspection")} hint={t("bodyInspectionDesc")} error={fieldErr(error, "body_inspection")}>
                   <Segmented label={t("bodyInspection")} value={f.body_inspection ?? "off"} onChange={(v) => set({ body_inspection: v as "off" | "log" | "block" })}
@@ -465,6 +476,21 @@ export default function ProxyHosts() {
                 <IdField label={t("bodyMaxKb")} hint={t("bodyMaxKbHint")} error={fieldErr(error, "body_max_kb")}>
                   {(id) => <NumberInput id={id} min={16} max={8192} value={f.body_max_kb ?? 1024} onChange={(v) => set({ body_max_kb: v })} />}
                 </IdField>
+              )}
+              {showBody && showOversize && f.body_inspection === "block" && (
+                <Field label={t("bodyOversize")} hint={t("bodyOversizeDesc")} error={fieldErr(error, "body_oversize")}>
+                  <Segmented label={t("bodyOversize")} value={f.body_oversize ?? "pass"} onChange={(v) => set({ body_oversize: v as "pass" | "block" })}
+                    options={[{ value: "block", label: t("bodyOversizeBlock") }, { value: "pass", label: t("bodyOversizePass") }]} />
+                </Field>
+              )}
+              {showBody && showOversize && f.body_inspection === "block" && (f.body_oversize ?? "pass") === "pass" && (
+                <Callout tone="warn" icon={AlertTriangle}>{t("bodyOversizePassWarn")}</Callout>
+              )}
+              {showBody && showOversize && f.body_inspection === "block" && f.body_oversize === "block" && (
+                <Field label={t("bodyOversizePaths")} hint={t("bodyOversizePathsHint")} error={fieldErr(error, "body_oversize_pass")}>
+                  <TagInput label={t("bodyOversizePaths")} value={f.body_oversize_pass ?? []} onChange={(v) => set({ body_oversize_pass: v })} placeholder="/upload, /api/files"
+                    invalid={!!fieldErr(error, "body_oversize_pass")} />
+                </Field>
               )}
             </FormSection>
           )}

@@ -27,6 +27,7 @@ import { challengeStrings } from "./en/challenge";
 import { underAttackStrings } from "./en/underattack";
 import { signinStrings } from "./en/signin";
 import { backendTlsStrings } from "./en/backendtls";
+import { inspectionStrings } from "./en/inspection";
 import { enSecurity } from "./security.en";
 import { enUsers } from "./users.en";
 import type { ko } from "./ko";
@@ -110,7 +111,7 @@ export const en: Record<keyof typeof ko, string> = {
   secProtection: "Protection", rateLimitPolicy: "Rate limit policy", noneUnlimited: "None (unlimited)", accessList: "Basic auth", nonePublic: "None (no auth)",
   blockExploits: "Block known exploit paths", blockExploitsDesc: "Block common attack patterns such as SQL injection, path traversal and scanner probes.",
   basicAuthProtect: "Password protection", basicAuthProtectDesc: "Asks for a username and password before the site opens (HTTP Basic auth). Useful for internal tools without their own login and for staging sites. To let certain IPs in without a password, use an allow security rule with \"Also skip Basic auth\".", basicAuthBadge: "Password",
-  bodyInspection: "Request body inspection", bodyInspectionDesc: "Inspects JSON, form and multipart request bodies for known exploit payloads (React2Shell, PHP object injection, prototype pollution …). Uploaded file contents are not inspected; requests matched by an allow rule are skipped.", bodyOff: "Off", bodyLog: "Log only", bodyBlock: "Block", bodyMaxKb: "Inspection size limit (KiB)", bodyMaxKbHint: "Larger bodies are passed through and logged as not inspected.", bodyEventPrefix: "Body inspection",
+  bodyInspection: "Request body inspection", bodyInspectionDesc: "Inspects request headers, cookies and JSON, form, multipart and XML request bodies for known exploit payloads (Log4Shell, React2Shell, PHP object injection, prototype pollution …). Only the start of uploaded files is checked, by a few signatures; requests matched by an allow rule are skipped.", bodyOff: "Off", bodyLog: "Log only", bodyBlock: "Block", bodyMaxKb: "Inspection size limit (KiB)", bodyMaxKbHint: "Larger bodies are not inspected. In block mode they are refused or let through as set below; in log-only mode they pass and are logged as not inspected.", bodyEventPrefix: "Body inspection",
   secWaitroom: "Access queue", waitroom: "Access queue", noneNoWaiting: "Disabled", waitroomPath: "Protected path",
   waitroomPathHint: "Every request under this path (pages, assets, API) requires an admission ticket.",
   secAdvanced: "Advanced", advanced: "Advanced nginx config", advancedHint: "Inserted verbatim inside the server block. Defining `location / {}` replaces the default location. The host's rate limit, password protection and access queue also apply to the locations defined here.",
@@ -253,6 +254,7 @@ export const en: Record<keyof typeof ko, string> = {
   ...underAttackStrings,
   ...signinStrings,
   ...backendTlsStrings,
+  ...inspectionStrings,
   ...consoleStrings,
   ...a11yStrings,
 };

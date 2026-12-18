@@ -25,6 +25,7 @@ import { consoleHostStrings } from "./ja/consolehost";
 import { challengeStrings } from "./ja/challenge";
 import { underAttackStrings } from "./ja/underattack";
 import { signinStrings } from "./ja/signin";
+import { inspectionStrings } from "./ja/inspection";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -351,13 +352,14 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...consoleStrings,
 };
 
 export const jaRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP アドレス", "ip.country": "国", "http.host": "ホスト", "http.path": "パス", "http.query": "クエリ文字列",
-    "http.method": "メソッド", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent リスト", "http.referer": "Referer", "http.header": "リクエストヘッダー", "http.body": "リクエストボディ", "http.scheme": "スキーム",
+    "http.method": "メソッド", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent リスト", "http.referer": "Referer", "http.header": "リクエストヘッダー", "http.body": "リクエストボディ", "http.scheme": "スキーム", "http.body_state": "リクエストボディの検査状態",
   },
   op: {
     in: "次のいずれか", not_in: "次のいずれでもない", eq: "等しい", ne: "等しくない", contains: "含む", not_contains: "含まない",

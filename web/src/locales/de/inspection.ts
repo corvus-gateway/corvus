@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "Bodys über dem Limit",
+  bodyOversizeDesc: "Bodys, die größer als das Prüflimit sind, können nicht geprüft werden. Abgewiesene Bodys erhalten eine 413. Tragen Sie unten die Pfade ein, die große Uploads empfangen, damit sie durchkommen.",
+  bodyOversizeBlock: "Abweisen",
+  bodyOversizePass: "Durchlassen (ungeprüft)",
+  bodyOversizePassWarn: "Bodys über dem Limit erreichen das Backend ungeprüft. Wer eine Nutzlast über das Limit hinaus auffüllt, umgeht die Body-Prüfung und Body-Regeln.",
+  bodyOversizePaths: "Pfade für größere Bodys",
+  bodyOversizePathsHint: "Anfragen unter diesen Pfadpräfixen dürfen Bodys über dem Limit senden; sie werden ungeprüft durchgelassen (z. B. Datei-Uploads). Beispiel: /upload, /api/files",
+  exploitExempt: "Ausnahmen für Angriffsmuster",
+  exploitExemptHint: "Wenn normale Anfragen als Angriffsmuster blockiert werden, schalten Sie die Kategorie für den ganzen Host oder nur unter einem Pfad ab. Treffer werden weiter protokolliert.",
+  exploitExemptAdd: "Ausnahme hinzufügen",
+  exploitExemptPath: "Pfad (leer = ganzer Host)",
+  exploitExemptCategory: "Kategorie",
+  exCat_traversal: "Pfad-Traversal",
+  exCat_dotfile: "Versteckte Dateien (.env, .git)",
+  exCat_scanner: "Scanner-Pfade",
+  exCat_sqli: "SQL-Injection",
+  exCat_xss: "XSS",
+  exCat_lfi: "Lokale Dateieinbindung",
+  "exCat_php-cgi": "PHP-CGI-Argumente",
+  "exCat_php-code": "PHP-Code",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none: kein Body · complete: vollständig geprüft · too_large: über dem Prüflimit · uninspectable: komprimiert, nicht unterstützter Zeichensatz, fehlerhaftes Multipart und Ähnliches",
+};

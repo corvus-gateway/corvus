@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./de/consolehost";
 import { challengeStrings } from "./de/challenge";
 import { underAttackStrings } from "./de/underattack";
 import { signinStrings } from "./de/signin";
+import { inspectionStrings } from "./de/inspection";
 import { backendTlsStrings } from "./de/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
@@ -350,6 +351,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...backendTlsStrings,
   ...consoleStrings,
   ...a11yStrings,
@@ -358,7 +360,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
 export const deRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP-Adresse", "ip.country": "Land", "http.host": "Host", "http.path": "Pfad", "http.query": "Query-String",
-    "http.method": "Methode", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent-Liste", "http.referer": "Referer", "http.header": "Anfrage-Header", "http.body": "Anfrage-Body", "http.scheme": "Schema",
+    "http.method": "Methode", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent-Liste", "http.referer": "Referer", "http.header": "Anfrage-Header", "http.body": "Anfrage-Body", "http.scheme": "Schema", "http.body_state": "Prüfstatus des Anfrage-Bodys",
   },
   op: {
     in: "ist eines von", not_in: "ist keines von", eq: "gleich", ne: "ungleich", contains: "enthält", not_contains: "enthält nicht",

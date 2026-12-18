@@ -25,6 +25,7 @@ import { consoleHostStrings } from "./ru/consolehost";
 import { challengeStrings } from "./ru/challenge";
 import { underAttackStrings } from "./ru/underattack";
 import { signinStrings } from "./ru/signin";
+import { inspectionStrings } from "./ru/inspection";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -350,13 +351,14 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...signinStrings,
+  ...inspectionStrings,
   ...consoleStrings,
 };
 
 export const ruRuleLabels: RuleLabels = {
   field: {
     "ip.src": "IP-адрес", "ip.country": "Страна", "http.host": "Хост", "http.path": "Путь", "http.query": "Строка запроса",
-    "http.method": "Метод", "http.user_agent": "User-Agent", "http.user_agent_list": "Список User-Agent", "http.referer": "Referer", "http.header": "Заголовок запроса", "http.body": "Тело запроса", "http.scheme": "Схема",
+    "http.method": "Метод", "http.user_agent": "User-Agent", "http.user_agent_list": "Список User-Agent", "http.referer": "Referer", "http.header": "Заголовок запроса", "http.body": "Тело запроса", "http.scheme": "Схема", "http.body_state": "Состояние проверки тела запроса",
   },
   op: {
     in: "входит в", not_in: "не входит в", eq: "равно", ne: "не равно", contains: "содержит", not_contains: "не содержит",

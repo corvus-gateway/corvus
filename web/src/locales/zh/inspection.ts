@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "超出上限的请求体",
+  bodyOversizeDesc: "大于检查大小上限的请求体无法检查。被拒绝的请求返回 413。在下方添加接收大文件上传的路径即可放行。",
+  bodyOversizeBlock: "拒绝",
+  bodyOversizePass: "放行(不检查)",
+  bodyOversizePassWarn: "超出上限的请求体会不经检查到达后端。在载荷前填充内容使其超出上限,即可绕过请求体检查和请求体规则。",
+  bodyOversizePaths: "允许较大请求体的路径",
+  bodyOversizePathsHint: "以这些路径前缀开头的请求可以发送超出上限的请求体,且不经检查直接放行(例如文件上传)。例如:/upload, /api/files",
+  exploitExempt: "攻击模式例外",
+  exploitExemptHint: "当正常请求被当作攻击模式拦截时,可对整个主机或仅对某个路径关闭该类别。匹配仍会被记录。",
+  exploitExemptAdd: "添加例外",
+  exploitExemptPath: "路径(留空 = 整个主机)",
+  exploitExemptCategory: "类别",
+  exCat_traversal: "路径遍历",
+  exCat_dotfile: "隐藏文件(.env, .git)",
+  exCat_scanner: "扫描器路径",
+  exCat_sqli: "SQL 注入",
+  exCat_xss: "XSS",
+  exCat_lfi: "本地文件包含",
+  "exCat_php-cgi": "PHP-CGI 参数",
+  "exCat_php-code": "PHP 代码",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none:无请求体 · complete:已完整检查 · too_large:超出检查上限 · uninspectable:已压缩、字符集不受支持、multipart 格式错误等",
+};

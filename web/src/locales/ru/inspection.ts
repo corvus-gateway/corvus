@@ -1,0 +1,26 @@
+import type { InspectionKey } from "../inspection.i18n";
+
+export const inspectionStrings: Record<InspectionKey, string> = {
+  bodyOversize: "Тела больше лимита",
+  bodyOversizeDesc: "Тела больше лимита проверки проверить нельзя. На отклонённые отвечается 413. Добавьте ниже пути, принимающие большие загрузки, чтобы пропускать их.",
+  bodyOversizeBlock: "Отклонять",
+  bodyOversizePass: "Пропускать (без проверки)",
+  bodyOversizePassWarn: "Тела больше лимита попадают на бэкенд без проверки. Дополнив полезную нагрузку сверх лимита, можно обойти проверку тела и правила по телу.",
+  bodyOversizePaths: "Пути для больших тел",
+  bodyOversizePathsHint: "Запросы с этими префиксами пути могут отправлять тела больше лимита; они проходят без проверки (например, загрузка файлов). Пример: /upload, /api/files",
+  exploitExempt: "Исключения для шаблонов атак",
+  exploitExemptHint: "Если обычные запросы блокируются как шаблон атаки, отключите эту категорию для всего хоста или только для пути. Совпадения по-прежнему записываются.",
+  exploitExemptAdd: "Добавить исключение",
+  exploitExemptPath: "Путь (пусто = весь хост)",
+  exploitExemptCategory: "Категория",
+  exCat_traversal: "Обход путей",
+  exCat_dotfile: "Скрытые файлы (.env, .git)",
+  exCat_scanner: "Пути сканеров",
+  exCat_sqli: "SQL-инъекция",
+  exCat_xss: "XSS",
+  exCat_lfi: "Включение локальных файлов",
+  "exCat_php-cgi": "Аргументы PHP-CGI",
+  "exCat_php-code": "Код PHP",
+  exCat_log4shell: "Log4Shell",
+  bodyStateHint: "none: нет тела · complete: проверено полностью · too_large: больше лимита проверки · uninspectable: сжато, неподдерживаемая кодировка, повреждённый multipart и т. п.",
+};
