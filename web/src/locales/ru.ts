@@ -83,6 +83,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "Нет очередей доступа", noRoomsDesc: "Создайте очередь доступа, чтобы видеть её состояние здесь.",
   systemHealth: "Состояние системы", controlPlane: "Сервер управления",
   redisDown: "Нет связи с кеш-БД. Очереди доступа работают согласно своей политике отказа (fail-open / fail-closed).",
+  logDropsNote: "За последний час {n} записей журнала доступа не удалось передать в corvus-control. События безопасности в них (обнаруженные атаки, неудачные входы) не учтены автоматическими блокировками и оповещениями.",
   cacheDb: "Кеш-БД",
   recentActivity: "Последние действия", noActivity: "Действий пока нет", expiringCerts: "Истекающие сертификаты", noExpiring: "Нет сертификатов с истекающим сроком",
   noExpiringDesc: "Мы отметим сертификаты, срок действия которых истекает в течение 30 дней.", daysLeft: "Осталось дней: {n}", expired: "Истёк", manageCerts: "Управление сертификатами",
@@ -251,12 +252,13 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   rule_acme_failed: "Ошибка выпуска сертификата", ruled_acme_failed: "Оповещение при ошибке выпуска или продления через ACME.",
   rule_deploy_failed: "Ошибка развёртывания", ruled_deploy_failed: "Оповещение, когда шлюз отклоняет сгенерированную конфигурацию.",
   rule_login_failed: "Неудачные входы администраторов", ruled_login_failed: "Оповещение, когда число неудачных входов в окне превышает порог.",
+  rule_log_dropped: "Потеря журнала доступа", ruled_log_dropped: "Оповещение, когда шлюз не может передать записи журнала доступа в corvus-control. События безопасности в них не учитываются автоматическими блокировками и другими оповещениями.",
   thrl_error_rate: "Доля 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "к среднему", thrl_rate_limited: "Заблокировано ≥", thrl_exploit: "Обнаружено ≥",
   thrl_waitroom_queue: "Ожидают ≥", thrl_cert_expiry: "Осталось дней ≤", thrl_login_failed: "Неудач ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Рост доли ошибок 5xx · {s}", alt_latency_p95: "Рост задержки · {s}", alt_traffic_spike: "Всплеск трафика", alt_rate_limited: "Рост ограниченных запросов · {s}", alt_exploit: "Рост попыток эксплойтов · {s}",
   alt_security_events: "Рост событий безопасности · {s}", alt_attack_source: "Повторяющиеся атаки с {s}", alt_scan_suspect: "Подозрение на сканер · {s}", alt_waitroom_queue: "Ожидание в очереди доступа · {s}", alt_redis_down: "Кеш-БД отключена",
-  alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов",
+  alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов", alt_log_dropped: "Потеряны записи журнала доступа",
   // users
   navUsers: "Пользователи", usersDesc: "Управляйте тем, кто и с какими правами может работать в консоли.",
   roleAdmin: "Администратор", roleOperator: "Оператор", roleViewer: "Наблюдатель",

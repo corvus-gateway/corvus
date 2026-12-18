@@ -35,13 +35,13 @@ const SEV: AlertSeverity[] = ["info", "warning", "critical"];
 const sevTone: Record<string, Tone> = { info: "info", warning: "warn", critical: "danger" };
 const sevKey: Record<AlertSeverity, Key> = { info: "sevInfo", warning: "sevWarning", critical: "sevCritical" };
 
-const RULE_IDS = ["error_rate", "latency_p95", "traffic_spike", "rate_limited", "exploit", "security_events", "attack_source", "scan_suspect", "waitroom_queue", "redis_down", "cert_expiry", "acme_failed", "deploy_failed", "login_failed", "under_attack"];
+const RULE_IDS = ["error_rate", "latency_p95", "traffic_spike", "rate_limited", "exploit", "security_events", "attack_source", "scan_suspect", "waitroom_queue", "redis_down", "cert_expiry", "acme_failed", "deploy_failed", "login_failed", "under_attack", "log_dropped"];
 const THR_UNIT: Record<string, Key | ""> = {
-  error_rate: "", latency_p95: "", traffic_spike: "unitTimes", rate_limited: "unitCount", exploit: "unitCount", waitroom_queue: "unitPeopleShort", cert_expiry: "unitDays", login_failed: "unitCount",
+  error_rate: "", latency_p95: "", traffic_spike: "unitTimes", rate_limited: "unitCount", exploit: "unitCount", waitroom_queue: "unitPeopleShort", cert_expiry: "unitDays", login_failed: "unitCount", log_dropped: "unitCount",
 };
 const THR_SUFFIX: Record<string, string> = { error_rate: "%", latency_p95: "ms" };
-// rules counted per client IP: the server keeps one hour of per-IP counts
-const PER_IP_RULES = new Set(["attack_source", "scan_suspect"]);
+// rules whose counts the server keeps for one hour (per client IP, dropped access log records)
+const HOUR_WINDOW_RULES = new Set(["attack_source", "scan_suspect", "log_dropped"]);
 
 const ruleName = (t: TFn, id: string) => ((`rule_${id}`) in ruleKeys ? t(`rule_${id}` as Key) : id);
 const ruleKeys: Record<string, true> = Object.fromEntries(RULE_IDS.map((r) => [`rule_${r}`, true]));
@@ -340,7 +340,7 @@ function Rules({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
                   )}
                   {has("window_s") && (
                     <label className="w-28 text-xs text-fg-subtle">{t("windowMin")}
-                      <NumberInput min={1} max={PER_IP_RULES.has(info.id) ? 60 : 1440} value={Math.round((cfg.window_s ?? 60) / 60)} onChange={(v) => setRule(info.id, { window_s: v * 60 })} suffix={t("unitMin")} />
+                      <NumberInput min={1} max={HOUR_WINDOW_RULES.has(info.id) ? 60 : 1440} value={Math.round((cfg.window_s ?? 60) / 60)} onChange={(v) => setRule(info.id, { window_s: v * 60 })} suffix={t("unitMin")} />
                     </label>
                   )}
                   {has("min_requests") && (

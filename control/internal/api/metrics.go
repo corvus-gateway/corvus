@@ -123,6 +123,9 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 				p.sample("corvus_blocked_total", float64(hc.Blocked[k]), "host", hc.Host, "kind", k)
 			}
 		}
+		_, dropped := s.Traffic.GatewayLogDrops(time.Hour, now)
+		p.family("corvus_access_log_dropped_total", "counter", "Access log records the gateway could not deliver to corvus-control since it started; their security events were not counted.")
+		p.sample("corvus_access_log_dropped_total", float64(dropped))
 		p.family("corvus_request_duration_seconds", "gauge", "Request latency quantiles per host over the last 5 minutes (histogram bucket upper bounds).")
 		for _, l := range s.Traffic.Latency(5*time.Minute, now) {
 			p.sample("corvus_request_duration_seconds", l.P50, "host", l.Host, "quantile", "0.5")

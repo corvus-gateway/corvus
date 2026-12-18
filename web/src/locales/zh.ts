@@ -84,6 +84,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "暂无访问排队", noRoomsDesc: "创建访问排队后，可在此处查看其实时状态。",
   systemHealth: "系统健康", controlPlane: "控制服务器",
   redisDown: "无法连接缓存数据库。访问排队将按各自的故障策略（fail-open / fail-closed）运行。",
+  logDropsNote: "最近 1 小时内有 {n} 条访问日志未能传给 corvus-control。其中的安全事件（攻击检测、登录失败）未计入自动封禁和告警。",
   cacheDb: "缓存数据库",
   recentActivity: "最近活动", noActivity: "暂无活动", expiringCerts: "即将过期的证书", noExpiring: "暂无即将过期的证书",
   noExpiringDesc: "30 天内过期的证书将在此处提示。", daysLeft: "剩余 {n} 天", expired: "已过期", manageCerts: "管理证书",
@@ -252,12 +253,13 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   rule_acme_failed: "证书签发失败", ruled_acme_failed: "ACME 签发或续期失败时告警。",
   rule_deploy_failed: "部署失败", ruled_deploy_failed: "网关拒绝生成的配置时告警。",
   rule_login_failed: "管理员登录失败", ruled_login_failed: "统计窗口内登录失败次数超过阈值时告警。",
+  rule_log_dropped: "访问日志丢失", ruled_log_dropped: "网关无法将访问日志传给 corvus-control 时告警。其中的安全事件不会计入自动封禁和其他告警。",
   thrl_error_rate: "5xx 错误率 ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "相对平均值", thrl_rate_limited: "拦截数 ≥", thrl_exploit: "检测数 ≥",
   thrl_waitroom_queue: "排队人数 ≥", thrl_cert_expiry: "剩余天数 ≤", thrl_login_failed: "失败次数 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx 错误率突增 · {s}", alt_latency_p95: "延迟升高 · {s}", alt_traffic_spike: "流量突增", alt_rate_limited: "速率限制激增 · {s}", alt_exploit: "漏洞利用尝试增加 · {s}",
   alt_security_events: "安全事件增加 · {s}", alt_attack_source: "重复攻击来源 IP · {s}", alt_scan_suspect: "疑似扫描器 · {s}", alt_waitroom_queue: "访问排队出现等待 · {s}", alt_redis_down: "缓存数据库连接中断",
-  alt_cert_expiry: "证书即将过期 · {s}", alt_acme_failed: "证书签发/续期失败 · {s}", alt_deploy_failed: "配置部署被拒绝 · 版本 #{s}", alt_login_failed: "管理员登录反复失败",
+  alt_cert_expiry: "证书即将过期 · {s}", alt_acme_failed: "证书签发/续期失败 · {s}", alt_deploy_failed: "配置部署被拒绝 · 版本 #{s}", alt_login_failed: "管理员登录反复失败", alt_log_dropped: "访问日志丢失",
   // users
   navUsers: "用户", usersDesc: "管理可访问控制台的用户及其权限。",
   roleAdmin: "管理员", roleOperator: "运维", roleViewer: "只读",

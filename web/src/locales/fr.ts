@@ -83,6 +83,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "Aucune file d'accès", noRoomsDesc: "Créez une file d'accès pour afficher son état en direct ici.",
   systemHealth: "État du système", controlPlane: "Serveur de contrôle",
   redisDown: "La base de cache est injoignable. Les files d'accès appliquent leur propre politique de défaillance (fail-open / fail-closed).",
+  logDropsNote: "{n} entrées du journal d'accès n'ont pas pu être transmises à corvus-control au cours de la dernière heure. Leurs événements de sécurité (attaques détectées, échecs de connexion) n'ont pas été comptés pour les bannissements automatiques et les alertes.",
   cacheDb: "Base de cache",
   recentActivity: "Activité récente", noActivity: "Aucune activité pour le moment", expiringCerts: "Certificats arrivant à expiration", noExpiring: "Aucun certificat n'expire prochainement",
   noExpiringDesc: "Les certificats expirant dans les 30 jours seront signalés.", daysLeft: "{n} jours restants", expired: "Expiré", manageCerts: "Gérer les certificats",
@@ -251,12 +252,13 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   rule_acme_failed: "Échec d'émission de certificat", ruled_acme_failed: "Alerte en cas d'échec de l'émission ou du renouvellement ACME.",
   rule_deploy_failed: "Échec du déploiement", ruled_deploy_failed: "Alerte lorsque la passerelle rejette la configuration générée.",
   rule_login_failed: "Échecs de connexion administrateur", ruled_login_failed: "Alerte lorsque les échecs de connexion dans la fenêtre dépassent le seuil.",
+  rule_log_dropped: "Journaux d'accès perdus", ruled_log_dropped: "Alerte lorsque la passerelle ne peut pas transmettre les journaux d'accès à corvus-control. Leurs événements de sécurité ne comptent ni pour les bannissements automatiques ni pour les autres alertes.",
   thrl_error_rate: "Taux 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "vs moyenne", thrl_rate_limited: "Bloquées ≥", thrl_exploit: "Détectées ≥",
   thrl_waitroom_queue: "En attente ≥", thrl_cert_expiry: "Jours restants ≤", thrl_login_failed: "Échecs ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Pic du taux d'erreurs 5xx · {s}", alt_latency_p95: "Latence dégradée · {s}", alt_traffic_spike: "Pic de trafic", alt_rate_limited: "Hausse des requêtes limitées · {s}", alt_exploit: "Hausse des tentatives d'exploit · {s}",
   alt_security_events: "Hausse des événements de sécurité · {s}", alt_attack_source: "Attaques répétées depuis {s}", alt_scan_suspect: "Scanner suspecté · {s}", alt_waitroom_queue: "Attente dans la file d'accès · {s}", alt_redis_down: "Base de cache déconnectée",
-  alt_cert_expiry: "Certificat arrivant à expiration · {s}", alt_acme_failed: "Échec d'émission/renouvellement du certificat · {s}", alt_deploy_failed: "Configuration rejetée · version #{s}", alt_login_failed: "Échecs répétés de connexion administrateur",
+  alt_cert_expiry: "Certificat arrivant à expiration · {s}", alt_acme_failed: "Échec d'émission/renouvellement du certificat · {s}", alt_deploy_failed: "Configuration rejetée · version #{s}", alt_login_failed: "Échecs répétés de connexion administrateur", alt_log_dropped: "Journaux d'accès perdus",
   // users
   navUsers: "Utilisateurs", usersDesc: "Gérez qui peut accéder à la console et avec quelles autorisations.",
   roleAdmin: "Administrateur", roleOperator: "Opérateur", roleViewer: "Lecteur",

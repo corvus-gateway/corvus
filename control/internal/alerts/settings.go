@@ -20,6 +20,15 @@ const perIPMaxWindowS = 3600
 // perIPRule reports whether rule id counts per client IP.
 func perIPRule(id string) bool { return id == "attack_source" || id == "scan_suspect" }
 
+// maxWindowS is the longest window rule id can look back (0: no limit below the general
+// one): the per-IP counts and the gateway's dropped access log records keep one hour.
+func maxWindowS(id string) int {
+	if perIPRule(id) || id == "log_dropped" {
+		return perIPMaxWindowS
+	}
+	return 0
+}
+
 // Severity levels, ordered.
 var severities = map[string]int{"info": 0, "warning": 1, "critical": 2}
 
@@ -69,6 +78,9 @@ var Catalog = []RuleInfo{
 	{"deploy_failed", Rule{true, "warning", 0, 0, 0}, nil, ""},
 	{"login_failed", Rule{true, "warning", 10, 600, 0}, []string{"threshold", "window_s"}, ""},
 	{"under_attack", Rule{true, "warning", 0, 0, 0}, nil, ""},
+	// access log records the gateway could not deliver: their security events were not
+	// counted (automatic bans, the other alerts)
+	{"log_dropped", Rule{true, "warning", 1, 300, 0}, []string{"threshold", "window_s"}, ""},
 }
 
 func DefaultSettings() Settings {
@@ -99,8 +111,8 @@ func Load(ctx context.Context, st *store.Store) Settings {
 	}
 	for id, r := range saved.Rules {
 		if _, ok := s.Rules[id]; ok {
-			if perIPRule(id) && r.WindowS > perIPMaxWindowS {
-				r.WindowS = perIPMaxWindowS // stored when longer windows were accepted
+			if m := maxWindowS(id); m > 0 && r.WindowS > m {
+				r.WindowS = m // stored when longer windows were accepted
 			}
 			s.Rules[id] = r
 		}
@@ -137,8 +149,8 @@ func (s *Settings) Validate() error {
 		if r.WindowS > 0 && r.WindowS < 60 {
 			return fmt.Errorf("rule %s: window must be at least 60 seconds", id)
 		}
-		if perIPRule(id) && r.WindowS > perIPMaxWindowS {
-			return fmt.Errorf("rule %s: window must be at most 3600 seconds", id)
+		if m := maxWindowS(id); m > 0 && r.WindowS > m {
+			return fmt.Errorf("rule %s: window must be at most %d seconds", id, m)
 		}
 	}
 	for id, r := range def.Rules { // keep rules that were omitted

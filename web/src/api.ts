@@ -282,8 +282,10 @@ export interface TrafficSummary {
 export interface Overview {
   proxy_hosts: number; proxy_hosts_enabled: number; waitrooms: number; certificates: number;
   active_version: Version | null; dirty: boolean; redis: boolean; rooms: LiveStats[]; version: string;
-  /** error: why the gateway is down (set only while it is not running). */
-  gateway?: { running: boolean; uptime_s?: number; error?: string };
+  /** error: why the gateway is down (set only while it is not running).
+   *  log_dropped_*: access log records the gateway could not deliver to corvus-control
+   *  (their security events were not counted), in the last hour and since it started. */
+  gateway?: { running: boolean; uptime_s?: number; error?: string; log_dropped_1h?: number; log_dropped_total?: number };
   traffic?: TrafficSummary | null;
   certificates_expiring?: number;
   /** A newer Corvus release (checked on GitHub by the server), or null. */

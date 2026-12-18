@@ -675,6 +675,10 @@ func run() error {
 		}
 	}
 	go ban.Run(ctx)
+	if withGateway {
+		// access log records the gateway could not deliver (console, /metrics, alert)
+		go tc.PollLogDrops(ctx, "http://127.0.0.1:9180/log-drops", statusKey, traffic.LogDropsPollInterval)
+	}
 	go ua.Run(ctx)
 	go sessions.Run(ctx)
 

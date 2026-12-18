@@ -87,6 +87,7 @@ export const ko = {
   noRooms: "접속 대기열이 없습니다", noRoomsDesc: "접속 대기열을 만들면 현황이 여기에 표시됩니다.",
   systemHealth: "시스템 상태", controlPlane: "컨트롤 서버",
   redisDown: "캐시 DB에 연결할 수 없습니다. 접속 대기열은 각 접속 대기열의 장애 정책(fail-open/closed)에 따라 동작합니다.",
+  logDropsNote: "최근 1시간 동안 접근 로그 {n}건이 corvus-control에 전달되지 못했습니다. 그 요청의 보안 이벤트(공격 탐지, 로그인 실패)는 자동 차단과 알림에 집계되지 않았습니다.",
   cacheDb: "캐시 DB",
   recentActivity: "최근 활동", noActivity: "활동 기록이 없습니다", expiringCerts: "만료 임박 인증서", noExpiring: "만료가 임박한 인증서가 없습니다",
   noExpiringDesc: "30일 이내 만료되는 인증서가 있으면 알려드립니다.", daysLeft: "{n}일 남음", expired: "만료됨", manageCerts: "인증서 관리",

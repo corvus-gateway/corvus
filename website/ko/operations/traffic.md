@@ -111,6 +111,18 @@ IP 마스킹**을 켜면 트래픽 관제에서 내보낸 파일의 IP도 가려
 로그인 성공·실패를 시간순으로 보여 줍니다. 보안 규칙 일치는
 **보안 규칙 → 규칙 이벤트**에도 나열됩니다.
 
+## 접근 로그 유실 { #dropped-access-log-records }
+
+게이트웨이는 접근 로그를 묶어서 컨트롤 플레인에 보내고, 이 때문에 요청을 기다리게 하지 않습니다. 컨트롤
+플레인이 받을 준비가 안 되었거나(재시작 중) 처리가 밀리면, 또는 게이트웨이에 묶음을 보낼 타이머가 남지
+않으면 그 기록은 버려집니다. 요청 자체는 평소대로 처리되었지만, 그 기록에 담긴 이벤트(공격 탐지, 규칙 일치,
+로그인 실패)는 통계, 자동 차단, 알림에서 빠집니다.
+
+버려진 기록은 셉니다. 대시보드의 **시스템 상태** 아래에 최근 1시간 동안 유실된 수가 나오고,
+**접근 로그 유실** [알림](alerts.md)이 첫 건부터 울리며, `/metrics`가 `corvus_access_log_dropped_total`을
+내보냅니다. 게이트웨이 로그에는 작업 프로세스마다 최대 1분에 한 번 경고가 남습니다. 계속 발생하면 컨트롤
+플레인의 CPU 부하를 확인하세요.
+
 ## Prometheus
 
 관리 포트의 `/metrics`가 Prometheus 메트릭을 내보냅니다. *조회자* 권한으로 [API 토큰](users.md#api-tokens)을
@@ -129,6 +141,7 @@ IP 마스킹**을 켜면 트래픽 관제에서 내보낸 파일의 IP도 가려
 | `corvus_access_queue_waiting` | `room` | 접속 대기열에서 대기 중인 방문자 수 |
 | `corvus_access_queue_active` | `room` | 접속 대기열에서 현재 입장(활성) 중인 방문자 수 |
 | `corvus_certificate_expiry_seconds` | `certificate`, `id` | 인증서 만료 시각(Unix 타임스탬프, 초) |
+| `corvus_access_log_dropped_total` | — | 컨트롤 플레인이 시작된 뒤 게이트웨이가 전달하지 못한 접근 로그 수([설명](#dropped-access-log-records)) |
 
 `corvus_certificate_expiry_seconds`는 남은 기간이 아니라 만료 시각을 Unix 타임스탬프로 내보내므로,
 경고 식에서는 `time()`을 빼야 합니다(예: 만료 14일 이내 경고):

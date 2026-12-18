@@ -89,6 +89,7 @@ export const en: Record<keyof typeof ko, string> = {
   noRooms: "No access queues", noRoomsDesc: "Create an access queue to see its live status here.",
   systemHealth: "System health", controlPlane: "Control server",
   redisDown: "Cannot reach the cache DB. Access queues follow their own failure policy (fail-open / fail-closed).",
+  logDropsNote: "{n} access log records could not be delivered to corvus-control in the last hour. Security events in them (attack detections, sign-in failures) were not counted for automatic bans and alerts.",
   cacheDb: "Cache DB",
   recentActivity: "Recent activity", noActivity: "No activity yet", expiringCerts: "Expiring certificates", noExpiring: "No certificates expiring soon",
   noExpiringDesc: "We will flag certificates that expire within 30 days.", daysLeft: "{n} days left", expired: "Expired", manageCerts: "Manage certificates",

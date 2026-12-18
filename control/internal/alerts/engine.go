@@ -324,6 +324,12 @@ func (e *Engine) detect(ctx context.Context, set Settings, tr map[string]string,
 
 	if c := e.Src.Traffic; c != nil {
 		out = append(out, securityFindings(c, on, win, mins, tr, now)...)
+		if r, ok := on("log_dropped"); ok && r.Threshold > 0 {
+			if n, _ := c.GatewayLogDrops(win(r), now); float64(n) >= r.Threshold {
+				out = append(out, finding{rule: "log_dropped", key: "gateway", title: tr["log_dropped"],
+					text: fmt.Sprintf(tr["log_droppedText"], mins(win(r)), n), fields: [][2]string{{tr["count"], fmt.Sprint(n)}}})
+			}
+		}
 	}
 
 	if e.Src.UnderAttack != nil {

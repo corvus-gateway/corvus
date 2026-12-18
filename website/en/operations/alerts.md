@@ -109,11 +109,13 @@ threshold.
 | Deployment failed | The gateway rejected a configuration | `warning` · on each failure |
 | Admin login failures | Many failed sign-ins to the console | `warning` · 10 failed sign-ins (MFA included) in 10 min |
 | Under attack | [Under attack mode](../security/challenge.md) turned on or off automatically | `warning` · on each switch |
+| Access log records dropped | The gateway could not deliver access log records to the control plane (it was not listening, could not keep up, or the gateway had no timer left to send them). Security events in those records, such as attack detections and failed sign-ins, are not counted for automatic bans or the other rules | `warning` · 1 record in 5 min |
 
 All rules are on by default. Thresholds and windows can be changed per rule: a window must be
 between 60 seconds and 24 hours (86400 s), and values can't be negative. **Repeated attack source**
 and **Possible scanner** count per IP, and per-IP counts are kept for one hour, so their window is
-at most 60 minutes. A longer window saved by an earlier version is read as 60 minutes.
+at most 60 minutes. A longer window saved by an earlier version is read as 60 minutes. The same
+one-hour limit applies to **Access log records dropped**.
 
 **Global settings**: how often to repeat while a problem persists (default 15 min, from 1 min to
 24 h), whether to send a message when it clears (on by default), the alert language (`en` or
