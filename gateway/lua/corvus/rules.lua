@@ -605,14 +605,14 @@ function _M.upstream_error(status) return send_page(ERROR_PAGE, status) end
 -- Requests that are not a page load (fetch/XHR, CORS preflight, API clients) get a JSON
 -- 403 instead of the page (challenge.wants_page).
 -- Challenge pages are limited per client (corvus/limiter.lua): over the budget the client
--- gets a short 429, which counts as bad behaviour. Unsolved challenges count too (every
--- CHALLENGE_BB-th, see _M.log).
+-- gets a short 429, which counts as bad behaviour. Unsolved challenge pages count too
+-- (every CHALLENGE_BB-th, see _M.log); JSON answers do not: a browser sends CORS
+-- preflights and cross-site fetches without the pass cookie, and it cannot solve them.
 local function send_challenge(rule, ret)
   if not budget_exempt() and not limiter.take(ngx.shared.corvus_lim, limiter.CHALLENGE, ipkey.client(ngx.var.remote_addr), 1, ngx.now()) then
     return limiter.refuse()
   end
   ngx.ctx.corvus_no_bb = true
-  ngx.ctx.corvus_challenged = true
   ngx.header["X-Corvus-Challenge"] = rule.ch.name
   ngx.header["X-Robots-Tag"] = "noindex"
   if not challenge.wants_page(ngx.req.get_method(), ngx.var.http_sec_fetch_mode, ngx.var.http_accept, ngx.var.http_x_requested_with) then
@@ -623,6 +623,7 @@ local function send_challenge(rule, ret)
     ngx.print('{"error":"challenge_required","message":"Open this page in a browser to continue"}')
     return ngx.exit(ngx.HTTP_OK)
   end
+  ngx.ctx.corvus_challenged = true
   return send_page(CHALLENGE_PAGE, 403, challenge.page_vars(rule.id, rule.ch, ret))
 end
 

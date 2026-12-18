@@ -47,9 +47,10 @@ Challenge pages are answered before [rate limits](bans.md#rate-limits) run, so t
 their own: one client (an IPv4 address or an IPv6 /64) gets at most 100 challenge pages at once and
 5 per second after that, across all hosts. Beyond that it gets a short `429 Too many requests`
 instead of the page. Clients that keep getting challenge pages without solving them count toward
-[bad behaviour](bans.md#automatic-bans): every fifth unsolved challenge counts as one `403`
-response, and solving a challenge starts the count again. IPs in the automatic-ban exemptions have
-no limit.
+[bad behaviour](bans.md#automatic-bans): every fifth unsolved challenge page counts as one `403`
+response, and solving a challenge starts the count again. The JSON answers for scripts and CORS
+preflights are not counted, because browsers send them without the pass cookie. IPs in the
+automatic-ban exemptions have no limit.
 
 ## Challenge with a rule
 

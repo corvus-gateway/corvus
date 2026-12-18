@@ -1182,6 +1182,19 @@ rules.challenge_verify(3)
 eq(out.exit, 303, "challenge solved")
 challenged("192.0.2.161")
 eq(bb:get("192.0.2.161|3"), nil, "solving a challenge resets the count")
+-- JSON challenge answers (CORS preflights and fetches a browser sends without the pass
+-- cookie) are not counted: the browser cannot solve them
+for _ = 1, 12 do
+  request({ uri = "/api", method = "OPTIONS", ip = "192.0.2.162", status = "403" })
+  rules.rewrite(3)
+  ngx.var.status = tostring(ngx.status)
+  rules.log(3)
+  request({ uri = "/api", fetch = "cors", ip = "192.0.2.162", status = "403" })
+  rules.rewrite(3)
+  ngx.var.status = tostring(ngx.status)
+  rules.log(3)
+end
+eq(tostring(out.headers["Content-Type"]) .. ":" .. tostring(bb:get("192.0.2.162|3")) .. ":" .. tostring(bans:get("192.0.2.162")), "application/json:nil:nil", "JSON challenge answers do not count as bad behaviour")
 
 -- ---------------------------------------------------------------- skip rules
 
