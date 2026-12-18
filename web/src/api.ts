@@ -130,6 +130,8 @@ export interface ProxyHost {
   websocket: boolean; certificate_id: number | null; ssl_forced: boolean; http2: boolean;
   waitroom_id: number | null; waitroom_path: string; advanced_config: string; enabled: boolean;
   client_ip?: ClientIPMode; rate_limit_id?: number | null; access_list_id?: number | null; block_exploits?: boolean;
+  /** Further rate limit policies for path prefixes (on top of rate_limit_id). */
+  rate_limit_paths?: RateLimitPath[];
   body_inspection?: "off" | "log" | "block"; body_max_kb?: number;
   security_headers?: SecurityHeaders;
   /** null = global default (100 MB), 0 = unlimited. */
@@ -293,7 +295,14 @@ export interface Overview {
 export interface RateLimit {
   id: number; name: string; requests_per_second: number; burst: number; max_connections: number; status_code: number;
   dry_run: boolean; exempt_cidrs: string[]; enabled: boolean; hosts?: number;
+  /** > 0: the rate is per minute (requests_per_second is then 0). Absent from servers before it existed. */
+  requests_per_minute?: number;
+  /** nodelay: requests within the burst are served at once; delay: the first burst_delay of them, the others slowed down to the rate. */
+  burst_mode?: "nodelay" | "delay"; burst_delay?: number;
 }
+
+/** A further rate limit policy for the requests of a proxy host under a path prefix. */
+export interface RateLimitPath { path: string; rate_limit_id: number }
 
 /** Extra gateway listeners that expect a PROXY protocol header (ports 80/443 are unchanged).
  *  trusted: tunnels / load balancers whose header is believed (not the X-Forwarded-For trusted proxies). */

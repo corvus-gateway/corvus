@@ -105,23 +105,66 @@ func (s *Store) SetCloudflareIPs(ctx context.Context, c CloudflareIPs) error {
 // ------------------------------------------------------------------ rate limits
 
 type RateLimit struct {
-	ID                int64     `json:"id"`
-	Name              string    `json:"name"`
-	RequestsPerSecond int       `json:"requests_per_second"`
-	Burst             int       `json:"burst"`
-	MaxConnections    int       `json:"max_connections"`
-	StatusCode        int       `json:"status_code"`
-	DryRun            bool      `json:"dry_run"`
-	ExemptCIDRs       []string  `json:"exempt_cidrs"`
-	Enabled           bool      `json:"enabled"`
-	Hosts             int       `json:"hosts"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	ID                int64  `json:"id"`
+	Name              string `json:"name"`
+	RequestsPerSecond int    `json:"requests_per_second"`
+	// RequestsPerMinute > 0: the rate is per minute (RequestsPerSecond is then 0).
+	RequestsPerMinute int `json:"requests_per_minute"`
+	Burst             int `json:"burst"`
+	// BurstMode: how requests within the burst are served. BurstNoDelay (default): at
+	// once; BurstDelay: the first BurstDelay of them at once, the others slowed down to
+	// the rate.
+	BurstMode      string    `json:"burst_mode"`
+	BurstDelay     int       `json:"burst_delay"`
+	MaxConnections int       `json:"max_connections"`
+	StatusCode     int       `json:"status_code"`
+	DryRun         bool      `json:"dry_run"`
+	ExemptCIDRs    []string  `json:"exempt_cidrs"`
+	Enabled        bool      `json:"enabled"`
+	Hosts          int       `json:"hosts"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// Burst modes of a rate limit policy.
+const (
+	BurstNoDelay = "nodelay"
+	BurstDelay   = "delay"
+)
+
+// Rate is the policy's rate in nginx's notation ("10r/s", "30r/m").
+func (r RateLimit) Rate() string {
+	if r.RequestsPerMinute > 0 {
+		return fmt.Sprintf("%dr/m", r.RequestsPerMinute)
+	}
+	return fmt.Sprintf("%dr/s", r.RequestsPerSecond)
+}
+
+// BurstArgs are the limit_req parameters for the burst (with a leading space), "" without one.
+func (r RateLimit) BurstArgs() string {
+	if r.Burst <= 0 {
+		return ""
+	}
+	switch {
+	case r.BurstMode != BurstDelay:
+		return fmt.Sprintf(" burst=%d nodelay", r.Burst)
+	case r.BurstDelay > 0:
+		return fmt.Sprintf(" burst=%d delay=%d", r.Burst, r.BurstDelay)
+	}
+	return fmt.Sprintf(" burst=%d", r.Burst)
+}
+
+// RateLimitPath applies a further rate limit policy to the requests of a proxy host
+// whose path starts with Path (case-insensitive, at a segment boundary), in addition to
+// the host's own policy.
+type RateLimitPath struct {
+	Path        string `json:"path"`
+	RateLimitID int64  `json:"rate_limit_id"`
 }
 
 func (s *Store) ListRateLimits(ctx context.Context) ([]RateLimit, error) {
-	rows, err := s.q.QueryContext(ctx, `SELECT r.id, r.name, r.requests_per_second, r.burst, r.max_connections, r.status_code, r.dry_run, r.exempt_cidrs, r.enabled, r.created_at, r.updated_at,
-		(SELECT COUNT(*) FROM proxy_hosts p WHERE p.rate_limit_id = r.id) FROM rate_limits r ORDER BY r.id`)
+	rows, err := s.q.QueryContext(ctx, `SELECT r.id, r.name, r.requests_per_second, r.requests_per_minute, r.burst, r.burst_mode, r.burst_delay, r.max_connections, r.status_code, r.dry_run, r.exempt_cidrs, r.enabled, r.created_at, r.updated_at
+		FROM rate_limits r ORDER BY r.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +174,7 @@ func (s *Store) ListRateLimits(ctx context.Context) ([]RateLimit, error) {
 		var r RateLimit
 		var dry, en int
 		var ex string
-		if err := rows.Scan(&r.ID, &r.Name, &r.RequestsPerSecond, &r.Burst, &r.MaxConnections, &r.StatusCode, &dry, &ex, &en, &r.CreatedAt, &r.UpdatedAt, &r.Hosts); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.RequestsPerSecond, &r.RequestsPerMinute, &r.Burst, &r.BurstMode, &r.BurstDelay, &r.MaxConnections, &r.StatusCode, &dry, &ex, &en, &r.CreatedAt, &r.UpdatedAt); err != nil {
 			return nil, err
 		}
 		r.DryRun, r.Enabled = dry == 1, en == 1
@@ -141,7 +184,52 @@ func (s *Store) ListRateLimits(ctx context.Context) ([]RateLimit, error) {
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	use, err := s.rateLimitUse(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Hosts = len(use[out[i].ID])
+	}
+	return out, nil
+}
+
+// rateLimitUse returns, per policy, the proxy hosts using it (as the host's policy or for
+// a path).
+func (s *Store) rateLimitUse(ctx context.Context) (map[int64]map[int64]bool, error) {
+	rows, err := s.q.QueryContext(ctx, `SELECT id, rate_limit_id, rate_limit_paths FROM proxy_hosts`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	use := map[int64]map[int64]bool{}
+	add := func(policy, host int64) {
+		if use[policy] == nil {
+			use[policy] = map[int64]bool{}
+		}
+		use[policy][host] = true
+	}
+	for rows.Next() {
+		var id int64
+		var rl sql.NullInt64
+		var paths string
+		if err := rows.Scan(&id, &rl, &paths); err != nil {
+			return nil, err
+		}
+		if rl.Valid {
+			add(rl.Int64, id)
+		}
+		var ps []RateLimitPath
+		_ = json.Unmarshal([]byte(paths), &ps)
+		for _, p := range ps {
+			add(p.RateLimitID, id)
+		}
+	}
+	return use, rows.Err()
 }
 
 func (s *Store) RateLimitByID(ctx context.Context, id int64) (*RateLimit, error) {
@@ -159,9 +247,12 @@ func (s *Store) RateLimitByID(ctx context.Context, id int64) (*RateLimit, error)
 
 func (s *Store) SaveRateLimit(ctx context.Context, r *RateLimit) error {
 	t := now()
+	if r.BurstMode == "" {
+		r.BurstMode = BurstNoDelay
+	}
 	if r.ID == 0 {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO rate_limits(name, requests_per_second, burst, max_connections, status_code, dry_run, exempt_cidrs, enabled, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?)`, r.Name, r.RequestsPerSecond, r.Burst, r.MaxConnections, r.StatusCode, b2i(r.DryRun), toJSON(r.ExemptCIDRs), b2i(r.Enabled), t, t)
+		res, err := s.q.ExecContext(ctx, `INSERT INTO rate_limits(name, requests_per_second, requests_per_minute, burst, burst_mode, burst_delay, max_connections, status_code, dry_run, exempt_cidrs, enabled, created_at, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, r.Name, r.RequestsPerSecond, r.RequestsPerMinute, r.Burst, r.BurstMode, r.BurstDelay, r.MaxConnections, r.StatusCode, b2i(r.DryRun), toJSON(r.ExemptCIDRs), b2i(r.Enabled), t, t)
 		if err != nil {
 			return err
 		}
@@ -169,8 +260,8 @@ func (s *Store) SaveRateLimit(ctx context.Context, r *RateLimit) error {
 		r.CreatedAt, r.UpdatedAt = t, t
 		return nil
 	}
-	res, err := s.q.ExecContext(ctx, `UPDATE rate_limits SET name=?, requests_per_second=?, burst=?, max_connections=?, status_code=?, dry_run=?, exempt_cidrs=?, enabled=?, updated_at=? WHERE id=?`,
-		r.Name, r.RequestsPerSecond, r.Burst, r.MaxConnections, r.StatusCode, b2i(r.DryRun), toJSON(r.ExemptCIDRs), b2i(r.Enabled), t, r.ID)
+	res, err := s.q.ExecContext(ctx, `UPDATE rate_limits SET name=?, requests_per_second=?, requests_per_minute=?, burst=?, burst_mode=?, burst_delay=?, max_connections=?, status_code=?, dry_run=?, exempt_cidrs=?, enabled=?, updated_at=? WHERE id=?`,
+		r.Name, r.RequestsPerSecond, r.RequestsPerMinute, r.Burst, r.BurstMode, r.BurstDelay, r.MaxConnections, r.StatusCode, b2i(r.DryRun), toJSON(r.ExemptCIDRs), b2i(r.Enabled), t, r.ID)
 	if err != nil {
 		return err
 	}
@@ -182,11 +273,11 @@ func (s *Store) SaveRateLimit(ctx context.Context, r *RateLimit) error {
 }
 
 func (s *Store) DeleteRateLimit(ctx context.Context, id int64) error {
-	var n int
-	if err := s.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM proxy_hosts WHERE rate_limit_id = ?`, id).Scan(&n); err != nil {
+	use, err := s.rateLimitUse(ctx)
+	if err != nil {
 		return err
 	}
-	if n > 0 {
+	if n := len(use[id]); n > 0 {
 		return fmt.Errorf("rate limit policy is used by %d proxy host(s)", n)
 	}
 	res, err := s.q.ExecContext(ctx, `DELETE FROM rate_limits WHERE id = ?`, id)

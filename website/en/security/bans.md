@@ -108,21 +108,38 @@ budget.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| **Requests / s** | `10` | Average allowed rate per IP (`1–100000`) |
+| **Allowed requests** | `10` per second | Average allowed rate per IP, per **second** (`1–100000`) or per **minute** (`1–6000000`). Use per minute for slow limits such as sign-in pages |
 | **Burst** | `20` | Extra requests allowed in a short spike (`0–100000`) |
+| **Burst handling** | Serve at once | **Serve at once**: requests within the burst are served without waiting. **Slow down to the rate**: they are held and served at the allowed rate; **Served without delay** of them go through at once |
 | **Concurrent connections per IP** | `0` | Simultaneous connections per IP (`0–100000`; `0` = no limit). Exceeding it answers with the same status code |
 | **Status when limited** | `429` | Response code for limited requests: `429`, `503` or `403` |
 | **Observe mode** | Off | Nothing is blocked; would-be blocks are recorded in the traffic monitor |
 | **Exempt ranges** | — | CIDRs that are never limited |
 | **Enabled** | On | A disabled policy limits nothing, even on hosts it is attached to |
 
-**Burst** lets a client send requests above the average rate immediately, without queuing, up to the
-burst size (nginx `burst=… nodelay`); requests beyond the burst are refused right away. With burst
+**Burst** lets a client send requests above the average rate up to the burst size. With **Serve at
+once** (the default, nginx `burst=… nodelay`) they are served immediately; with **Slow down to the
+rate** (nginx `burst=… delay=…`) they wait until the rate allows them, which smooths out bursts but
+keeps the connections open meanwhile. Requests beyond the burst are refused right away. With burst
 set to `0`, every request arriving faster than the rate is refused immediately.
+
+### Rate limits by path
+
+A host has one policy for all its paths. Under **Rate limits by path** in the proxy host form you can
+add more policies for path prefixes, such as a strict `5` per minute for `/login` next to a
+generous policy for the whole site. A path policy counts only requests whose path starts with the
+prefix, in any case and with `;` parameters (`/login`, `/LOGIN/`, `/login;x` and `/login/reset`, not
+`/loginx`), and applies on top of the host's policy: such a request counts toward both. The path is
+written decoded, without the query string, and `/` is not allowed (that is the host's policy).
+
+nginx answers every limit of a request with one status code and one observe setting, so the
+policies used on one host (its own and its path policies) must have the same **Status when
+limited** and **Observe mode**. Saving a host or policy that would mix them is refused.
 
 Budgets are counted **per client and per host**: attaching one policy to several proxy hosts gives
 each host its own budget rather than sharing a single bucket across them. Requests matched by an
-**Allow** rule in [security rules](rules.md) are not rate limited.
+**Allow** rule in [security rules](rules.md) are not rate limited. Budgets are kept in the gateway's
+memory: with several Corvus instances behind a load balancer, each instance counts on its own.
 
 !!! tip
     Start a new policy in **Observe mode**, watch the *Traffic monitor* for a few days, then turn

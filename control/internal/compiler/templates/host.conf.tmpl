@@ -3,13 +3,17 @@
         if ($corvus_https_redirect) { return 301 https://$host$request_uri; }
 {{- end}}
 {{- with .RateLimit}}
-        limit_req zone=corvus_rl{{.ID}}{{if gt .Burst 0}} burst={{.Burst}} nodelay{{end}};
+{{- range .Reqs}}
+        limit_req zone={{.Zone}}{{.Args}};
+{{- end}}
         limit_req_status {{.StatusCode}};
 {{- if .DryRun}}
         limit_req_dry_run on;
 {{- end}}
-{{- if gt .MaxConnections 0}}
-        limit_conn corvus_cl{{.ID}} {{.MaxConnections}};
+{{- if .Conns}}
+{{- range .Conns}}
+        limit_conn {{.Zone}} {{.Max}};
+{{- end}}
         limit_conn_status {{.StatusCode}};
 {{- if .DryRun}}
         limit_conn_dry_run on;
@@ -179,6 +183,27 @@ map $uri $corvus_qroom_{{.ID}} {
 }
 {{- end}}
 
+{{- with .RateLimit}}
+{{- range .Paths}}
+
+# Rate limit policy #{{.Policy.ID}} "{{.Policy.Name}}" for paths under {{.Path}}: {{.Policy.Rate}}, burst {{.Policy.Burst}}{{if .Policy.DryRun}} (dry run){{end}}.
+# Case-insensitive and ";"-parameter aware, as the access queue path. Not limited: the
+# policy's exempt networks, requests a security rule allowed ($corvus_skip), other paths.
+map $uri $corvus_rlp{{$.ID}}_{{.N}}_on {
+    default "";
+    "~*^{{rxpath .Path}}(?:[/;]|$)" "1";
+}
+map "$corvus_rl{{.Policy.ID}}_exempt$corvus_skip$corvus_rlp{{$.ID}}_{{.N}}_on" $corvus_rlp{{$.ID}}_{{.N}}_key {
+    "01"    "$corvus_client";
+    default "";
+}
+limit_req_zone $corvus_rlp{{$.ID}}_{{.N}}_key zone=corvus_rlp{{$.ID}}_{{.N}}:2m rate={{.Policy.Rate}};
+{{- if gt .Policy.MaxConnections 0}}
+limit_conn_zone $corvus_rlp{{$.ID}}_{{.N}}_key zone=corvus_clp{{$.ID}}_{{.N}}:2m;
+{{- end}}
+{{- end}}
+{{- end}}
+
 server {
     listen {{.P.HTTPPort}};
 {{- if .P.IPv6}}
@@ -262,15 +287,19 @@ server {
     # not set its own (the gateway's own locations opt out of Basic auth and the access
     # queue).
 {{- with .RateLimit}}
-    limit_req zone=corvus_rl{{.ID}}{{if gt .Burst 0}} burst={{.Burst}} nodelay{{end}};
+{{- range .Reqs}}
+    limit_req zone={{.Zone}}{{.Args}};
+{{- end}}
 {{- if not ($.OwnServer "limit_req_status")}}
     limit_req_status {{.StatusCode}};
 {{- end}}
 {{- if and .DryRun (not ($.OwnServer "limit_req_dry_run"))}}
     limit_req_dry_run on;
 {{- end}}
-{{- if gt .MaxConnections 0}}
-    limit_conn corvus_cl{{.ID}} {{.MaxConnections}};
+{{- if .Conns}}
+{{- range .Conns}}
+    limit_conn {{.Zone}} {{.Max}};
+{{- end}}
 {{- if not ($.OwnServer "limit_conn_status")}}
     limit_conn_status {{.StatusCode}};
 {{- end}}

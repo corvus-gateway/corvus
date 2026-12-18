@@ -16,8 +16,9 @@ import { toggleSort } from "../lib/sort";
 import { useI18n } from "../i18n";
 
 type Form = Omit<RateLimit, "id" | "hosts">;
-const blank: Form = { name: "", requests_per_second: 10, burst: 20, max_connections: 0, status_code: 429, dry_run: false, exempt_cidrs: [], enabled: true };
-const pick = (r: RateLimit): Form => ({ name: r.name, requests_per_second: r.requests_per_second, burst: r.burst, max_connections: r.max_connections, status_code: r.status_code, dry_run: r.dry_run, exempt_cidrs: r.exempt_cidrs ?? [], enabled: r.enabled });
+const blank: Form = { name: "", requests_per_second: 10, requests_per_minute: 0, burst: 20, burst_mode: "nodelay", burst_delay: 0, max_connections: 0, status_code: 429, dry_run: false, exempt_cidrs: [], enabled: true };
+const pick = (r: RateLimit): Form => ({ name: r.name, requests_per_second: r.requests_per_second, requests_per_minute: r.requests_per_minute ?? 0, burst: r.burst,
+  burst_mode: r.burst_mode ?? "nodelay", burst_delay: r.burst_delay ?? 0, max_connections: r.max_connections, status_code: r.status_code, dry_run: r.dry_run, exempt_cidrs: r.exempt_cidrs ?? [], enabled: r.enabled });
 
 // The only status codes the control plane accepts when a request is rate limited
 // (control/internal/validate/validate.go — RateLimit). Keep this list in sync with that rule.
@@ -66,6 +67,10 @@ export default function RateLimits() {
 
   const f = editing?.form;
   const set = (p: Partial<Form>) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...p } } : e));
+  // The rate is entered once with its unit: per minute sets requests_per_minute (requests_per_second 0).
+  const perMinute = !!f?.requests_per_minute;
+  const rate = f ? (perMinute ? f.requests_per_minute ?? 0 : f.requests_per_second) : 0;
+  const setRate = (v: number, minute = perMinute) => set(minute ? { requests_per_minute: v, requests_per_second: 0 } : { requests_per_second: v, requests_per_minute: 0 });
 
   return (
     <>
@@ -83,7 +88,7 @@ export default function RateLimits() {
                 {filtered.map((r) => (
                   <Tr key={r.id}>
                     <Td><button type="button" onClick={() => open(r)} className="block min-w-0 truncate text-left font-medium text-fg hover:text-brand">{r.name}</button>{r.exempt_cidrs?.length > 0 && <div className="text-xs text-fg-subtle">{t("exemptN", { n: r.exempt_cidrs.length })}</div>}</Td>
-                    <Td className="num">{r.requests_per_second} <span className="text-xs text-fg-subtle">r/s</span></Td>
+                    <Td className="num">{r.requests_per_minute || r.requests_per_second} <span className="text-xs text-fg-subtle">{r.requests_per_minute ? "r/m" : "r/s"}</span></Td>
                     <Td className="num hidden md:table-cell">{r.burst}</Td>
                     <Td className="num hidden lg:table-cell">{r.max_connections || <span className="text-fg-subtle">–</span>}</Td>
                     <Td className="hidden md:table-cell">{r.dry_run ? <Badge tone="info" icon={Eye}>{t("dryRunBadge")}</Badge> : <Badge tone="neutral">{t("enforcing", { code: r.status_code })}</Badge>}</Td>
@@ -112,8 +117,11 @@ export default function RateLimits() {
             </FormSection>
             <FormSection title={t("secThreshold")} description={t("secThresholdDesc")}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <IdField label={t("rpsLimit")} required hint={t("rpsHint")} error={fieldErr(error, "requests_per_second")}>{(id) => <NumberInput id={id} min={1} value={f.requests_per_second} onChange={(v) => set({ requests_per_second: v })} suffix="r/s" />}</IdField>
+                <IdField label={t("rlRate")} required hint={t("rlRateHint")} error={fieldErr(error, perMinute ? "requests_per_minute" : "requests_per_second")}>{(id) => <NumberInput id={id} min={1} value={rate} onChange={(v) => setRate(v)} suffix={perMinute ? "r/m" : "r/s"} />}</IdField>
+                <IdField label={t("rlUnit")}>{(id) => <Select id={id} value={perMinute ? "m" : "s"} onChange={(e) => setRate(rate, e.target.value === "m")}><option value="s">{t("rlPerSecond")}</option><option value="m">{t("rlPerMinute")}</option></Select>}</IdField>
                 <IdField label={t("burst")} hint={t("burstHint")} error={fieldErr(error, "burst")}>{(id) => <NumberInput id={id} min={0} value={f.burst} onChange={(v) => set({ burst: v })} />}</IdField>
+                <IdField label={t("rlBurstMode")} hint={f.burst_mode === "delay" ? t("rlBurstDelayHint") : t("rlBurstNoDelayHint")} error={fieldErr(error, "burst_mode")}>{(id) => <Select id={id} value={f.burst_mode ?? "nodelay"} onChange={(e) => set({ burst_mode: e.target.value as "nodelay" | "delay" })}><option value="nodelay">{t("rlBurstNoDelay")}</option><option value="delay">{t("rlBurstDelay")}</option></Select>}</IdField>
+                {f.burst_mode === "delay" && <IdField label={t("rlDelay")} hint={t("rlDelayHint")} error={fieldErr(error, "burst_delay")}>{(id) => <NumberInput id={id} min={0} max={f.burst} value={f.burst_delay ?? 0} onChange={(v) => set({ burst_delay: v })} />}</IdField>}
                 <IdField label={t("maxConnPerIp")} hint={t("maxConnHint")} error={fieldErr(error, "max_connections")}>{(id) => <NumberInput id={id} min={0} value={f.max_connections} onChange={(v) => set({ max_connections: v })} />}</IdField>
                 <IdField label={t("statusCode")} hint={t("statusCodeHint")} error={fieldErr(error, "status_code")}>{(id) => <Select id={id} value={String(f.status_code)} onChange={(e) => set({ status_code: Number(e.target.value) })}>{STATUS_CODES.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}</Select>}</IdField>
               </div>

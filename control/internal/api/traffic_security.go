@@ -23,7 +23,10 @@ import (
 type rateLimitInput struct {
 	Name              string   `json:"name"`
 	RequestsPerSecond int      `json:"requests_per_second"`
+	RequestsPerMinute int      `json:"requests_per_minute"` // > 0: per minute instead
 	Burst             int      `json:"burst"`
+	BurstMode         string   `json:"burst_mode"` // nodelay (default) | delay
+	BurstDelay        int      `json:"burst_delay"`
 	MaxConnections    int      `json:"max_connections"`
 	StatusCode        int      `json:"status_code"`
 	DryRun            bool     `json:"dry_run"`
@@ -33,6 +36,7 @@ type rateLimitInput struct {
 
 func (in rateLimitInput) build(r *store.RateLimit) error {
 	r.Name, r.RequestsPerSecond, r.Burst, r.MaxConnections = in.Name, in.RequestsPerSecond, in.Burst, in.MaxConnections
+	r.RequestsPerMinute, r.BurstMode, r.BurstDelay = in.RequestsPerMinute, in.BurstMode, in.BurstDelay
 	r.StatusCode, r.DryRun = in.StatusCode, in.DryRun
 	r.Enabled = in.Enabled == nil || *in.Enabled
 	cidrs, err := netcfg.NormalizeTrustedCIDRs(in.ExemptCIDRs)

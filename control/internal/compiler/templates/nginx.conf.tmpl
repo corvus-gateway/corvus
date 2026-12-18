@@ -188,7 +188,7 @@ http {
         "~*(?:\$\{jndi:|%24%7bjndi)"                                                         "log4shell";
     }
 {{range .RateLimits}}
-    # Rate limit policy #{{.ID}} "{{.Name}}": {{.RequestsPerSecond}} r/s, burst {{.Burst}}{{if .DryRun}} (dry run){{end}}
+    # Rate limit policy #{{.ID}} "{{.Name}}": {{.Rate}}, burst {{.Burst}}{{if .DryRun}} (dry run){{end}}
     geo $corvus_rl{{.ID}}_exempt {
         default 0;
 {{- range .ExemptCIDRs}}
@@ -202,7 +202,7 @@ http {
         "0"     "$corvus_host $corvus_client";
         default "";
     }
-    limit_req_zone $corvus_rl{{.ID}}_key zone=corvus_rl{{.ID}}:10m rate={{.RequestsPerSecond}}r/s;
+    limit_req_zone $corvus_rl{{.ID}}_key zone=corvus_rl{{.ID}}:10m rate={{.Rate}};
 {{- if gt .MaxConnections 0}}
     limit_conn_zone $corvus_rl{{.ID}}_key zone=corvus_cl{{.ID}}:10m;
 {{- end}}
