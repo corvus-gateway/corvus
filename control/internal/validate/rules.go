@@ -209,10 +209,6 @@ const (
 	MaxChallengeTTL        = 7 * 86400
 )
 
-// ExploitCategories are the attack-pattern categories of the gateway's request-line
-// check ($corvus_exploit in nginx.conf.tmpl), which a skip rule can leave out one by one.
-var ExploitCategories = []string{"traversal", "dotfile", "scanner", "sqli", "xss", "lfi", "php-cgi", "php-code", "log4shell"}
-
 // MaxSkipFeatures bounds the checks one skip rule names.
 const MaxSkipFeatures = 50
 

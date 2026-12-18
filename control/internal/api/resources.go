@@ -108,10 +108,10 @@ type proxyHostInput struct {
 	RateLimitID    *int64   `json:"rate_limit_id"`
 	// Further policies for path prefixes; omitted = unchanged (new hosts: none).
 	RateLimitPaths *[]store.RateLimitPath `json:"rate_limit_paths"`
-	AccessListID   *int64   `json:"access_list_id"`
-	BlockExploits  bool     `json:"block_exploits"`
-	BodyInspection string   `json:"body_inspection"`
-	BodyMaxKB      int      `json:"body_max_kb"`
+	AccessListID   *int64                 `json:"access_list_id"`
+	BlockExploits  bool                   `json:"block_exploits"`
+	BodyInspection string                 `json:"body_inspection"`
+	BodyMaxKB      int                    `json:"body_max_kb"`
 	// Bodies above body_max_kb (pass | block, block applies with body inspection in block
 	// mode) and the upload paths that let them pass; omitted = unchanged (new hosts:
 	// block, no paths).

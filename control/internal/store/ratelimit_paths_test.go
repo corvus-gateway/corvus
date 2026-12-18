@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Policies stored before migration 0038 keep a per-second rate with the burst served at
+// Policies stored before migration 0039 keep a per-second rate with the burst served at
 // once; the new fields round-trip, and a policy used only for a path of a host counts as
 // used (listed, not deletable).
 func TestRateLimitOptionsAndPaths(t *testing.T) {

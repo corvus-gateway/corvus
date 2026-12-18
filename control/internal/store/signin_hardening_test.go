@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// 0038: enrolment codes, recovery codes and signed-out sessions; PINs set before the
+// 0041: enrolment codes, recovery codes and signed-out sessions; PINs set before the
 // 6-character minimum are reported as short.
 func TestSigninHardeningStore(t *testing.T) {
 	s := openTest(t)

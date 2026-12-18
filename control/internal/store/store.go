@@ -683,10 +683,10 @@ type ProxyHost struct {
 	RateLimitID    *int64   `json:"rate_limit_id"`
 	// RateLimitPaths: further policies for path prefixes, applied on top of RateLimitID.
 	RateLimitPaths []RateLimitPath `json:"rate_limit_paths"`
-	AccessListID   *int64   `json:"access_list_id"`
-	BlockExploits  bool     `json:"block_exploits"`
-	BodyInspection string   `json:"body_inspection"` // off | log | block
-	BodyMaxKB      int      `json:"body_max_kb"`
+	AccessListID   *int64          `json:"access_list_id"`
+	BlockExploits  bool            `json:"block_exploits"`
+	BodyInspection string          `json:"body_inspection"` // off | log | block
+	BodyMaxKB      int             `json:"body_max_kb"`
 	// BodyOversize: what happens to a request body above BodyMaxKB, which is not
 	// inspected (BodyOversizePass, BodyOversizeBlock). Block applies only while body
 	// inspection is in block mode; paths under BodyOversizePassPaths (upload endpoints)

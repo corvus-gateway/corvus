@@ -14,7 +14,8 @@ const (
 )
 
 // ExploitCategories are the attack-pattern categories of "block exploits" (the nginx map
-// $corvus_exploit and gateway corvus/exploits.lua).
+// $corvus_exploit and gateway corvus/exploits.lua): host exemptions and skip rules name
+// them one by one.
 var ExploitCategories = []string{"traversal", "dotfile", "scanner", "sqli", "xss", "lfi", "php-cgi", "php-code", "log4shell"}
 
 // inspectionPath normalizes a path prefix of a host setting and reports an error for it
