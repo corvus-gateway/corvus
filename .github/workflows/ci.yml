@@ -174,6 +174,8 @@ jobs:
         run: sh .github/scripts/dco-check-test.sh
       - name: Upstream version check script (regression test, offline)
         run: sh deploy/openresty/check-upstream-test.sh
+      - name: Container entrypoint PUID/PGID checks (regression test)
+        run: sh deploy/entrypoint-test.sh
 
   # The image built from this source: integration checks against the dev stack
   # (deploy/dev/itest.sh), then an upgrade from the latest release on the same data volume.

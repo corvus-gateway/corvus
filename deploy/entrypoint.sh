@@ -16,7 +16,8 @@ if [ "$(id -u)" = "0" ]; then
   case "$uid$gid" in
     *[!0-9]*) echo "corvus: PUID and PGID must be numbers" >&2; exit 1 ;;
   esac
-  if [ "$uid" = "0" ] || [ "$gid" = "0" ]; then
+  # compared as numbers: setpriv, su-exec and chown read PUID=00 as uid 0 too
+  if [ "$uid" -eq 0 ] || [ "$gid" -eq 0 ]; then
     echo "corvus: PUID/PGID 0 (root) is not allowed" >&2; exit 1
   fi
   data="${CORVUS_DATA_DIR:-/data}"
