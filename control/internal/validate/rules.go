@@ -58,7 +58,8 @@ var RuleFields = map[string]struct{ set, str, exists bool }{
 	// The query string percent-decoded once ("+" as space).
 	"http.query_decoded": {str: true},
 	// A named argument of the query string or of a form or JSON request body, decoded
-	// and with PHP-style names (see ArgName); any value of a repeated argument counts.
+	// and with PHP-style names (see ArgName). A repeated argument: block, challenge and
+	// log rules match when any value matches, allow rules when every value does.
 	"http.query_arg":  {str: true, exists: true},
 	"http.body_arg":   {str: true, exists: true},
 	"http.user_agent": {str: true, exists: true},

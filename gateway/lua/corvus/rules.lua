@@ -287,6 +287,9 @@ function _M.init(path)
         cs[ci] = compile_cond(c)
         -- outcome of a regex that cannot be evaluated (see test): fail closed
         cs[ci].on_error = r.action == "block" or r.action == "challenge"
+        -- a repeated argument (see test): allow rules need every value to satisfy the
+        -- condition, the other actions any value
+        cs[ci].every = r.action == "allow"
       end
       groups[gi] = cs
     end
@@ -430,8 +433,6 @@ local function regex_error(c, err)
   )
 end
 
--- operator → its positive form (for conditions on repeated arguments)
-local NEGATED = { ne = "eq", not_contains = "contains", not_matches = "matches", not_in = "in" }
 local test_value -- forward
 
 local function test(ctx, c, host)
@@ -457,16 +458,19 @@ local function test(ctx, c, host)
     return op == "ne" or op == "not_contains" or op == "not_matches" or op == "not_in"
   end
   if type(v) == "table" then
-    -- every value of a repeated argument: a positive operator holds when any value
-    -- satisfies it, a negative one when no value satisfies its positive form
+    -- A repeated argument (a=1&a=2): applications read different occurrences (PHP the
+    -- last, many frameworks the first, some all of them), so whichever value the
+    -- application uses must not let a request skip a rule. Block, challenge and log rules
+    -- hold when the condition holds for any value (for a negative operator: any value
+    -- that does not match); allow rules only when it holds for every value.
     if (op == "matches" or op == "not_matches") and not c.re then return false end
-    local pos = NEGATED[op]
+    local any = not c.every
     for _, x in ipairs(v) do
-      local r = test_value(c, pos or op, x)
+      local r = test_value(c, op, x)
       if r == nil then return c.on_error == true end -- regex error: fail closed (see below)
-      if r then return pos == nil end
+      if r == any then return any end
     end
-    return pos ~= nil
+    return not any
   end
   local r = test_value(c, op, v)
   if r == nil then return c.on_error == true end

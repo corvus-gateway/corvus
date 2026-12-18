@@ -129,6 +129,7 @@ eq(logged, 2, "logged again after a minute")
 local function req(f, o, vars, name)
   local c = compile({ f = f, op = o.op, n = name, ci = o.ci, v = o.v })
   c.on_error = o.action ~= "allow" and o.action ~= "log"
+  c.every = o.action == "allow"
   ngx.var = vars
   return test({}, c, { body_max = 1024 })
 end
@@ -147,14 +148,27 @@ eq(req("http.query", batch, { args = "rest_route=/%62atch/v1" }), false, "http.q
 eq(req("http.query_arg", batch, { args = "other=/batch/v1" }, "rest_route"), false, "other argument")
 eq(req("http.query_arg", batch, { args = nil }, "rest_route"), false, "no query")
 eq(req("http.query_arg", batch, { args = "rest_route=/batch/v1" }, "rest.route"), true, "rule name normalised too")
--- repeated arguments: any value for positive operators, none for negative ones
+-- repeated arguments: the application may read any occurrence (PHP the last one), so
+-- block/challenge/log rules hold when any value satisfies the condition (negative
+-- operators included: a=good&a=evil must not pass "a not_in [good]"), allow rules only
+-- when every value does
 local two = { args = "a=good&a=evil" }
 eq(req("http.query_arg", { op = "eq", v = { "evil" } }, two, "a"), true, "eq: any value")
-eq(req("http.query_arg", { op = "ne", v = { "evil" } }, two, "a"), false, "ne: no value may equal")
-eq(req("http.query_arg", { op = "ne", v = { "other" } }, two, "a"), true, "ne: none equal")
-eq(req("http.query_arg", { op = "not_contains", v = { "vil" } }, two, "a"), false, "not_contains: one contains")
+eq(req("http.query_arg", { op = "ne", v = { "good" } }, two, "a"), true, "ne: a decoy value does not hide evil")
+eq(req("http.query_arg", { op = "not_in", v = { "good" } }, two, "a"), true, "not_in: decoy first")
+eq(req("http.query_arg", { op = "not_in", v = { "good" } }, { args = "a=evil&a=good" }, "a"), true, "not_in: decoy last")
+eq(req("http.query_arg", { op = "not_contains", v = { "goo" } }, two, "a"), true, "not_contains: any value")
+eq(req("http.query_arg", { op = "not_in", v = { "good", "evil" } }, two, "a"), false, "not_in: all values in")
 eq(req("http.query_arg", { op = "in", v = { "x", "evil" } }, two, "a"), true, "in: any value")
-eq(req("http.query_arg", { op = "not_in", v = { "evil" } }, two, "a"), false, "not_in: one is in")
+eq(req("http.query_arg", { op = "eq", v = { "evil" }, action = "log" }, two, "a"), true, "log rule: any value")
+-- allow rules: every value
+eq(req("http.query_arg", { op = "eq", v = { "good" }, action = "allow" }, two, "a"), false, "allow: one value differs")
+eq(
+  req("http.query_arg", { op = "eq", v = { "good" }, action = "allow" }, { args = "a=good&a=good" }, "a"),
+  true,
+  "allow: all equal"
+)
+eq(req("http.query_arg", { op = "ne", v = { "evil" }, action = "allow" }, two, "a"), false, "allow: ne needs every value")
 eq(req("http.query_arg", { op = "exists", v = {} }, { args = "flag" }, "flag"), true, "exists without a value")
 eq(req("http.query_arg", { op = "not_exists", v = {} }, { args = "x=1" }, "flag"), true, "not_exists")
 eq(req("http.query_arg", { op = "ne", v = { "x" } }, { args = "" }, "a"), true, "absent: negative operator holds")
