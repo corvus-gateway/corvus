@@ -44,13 +44,24 @@ var setOps = map[string]bool{"in": true, "not_in": true}
 
 // RuleFields lists the fields a condition may test and whether exists/not_exists apply.
 var RuleFields = map[string]struct{ set, str, exists bool }{
-	"ip.src":          {set: true},
-	"ip.country":      {set: true},
-	"http.method":     {set: true},
-	"http.scheme":     {set: true},
-	"http.host":       {str: true},
-	"http.path":       {str: true},
-	"http.query":      {str: true},
+	"ip.src":      {set: true},
+	"ip.country":  {set: true},
+	"http.method": {set: true},
+	"http.scheme": {set: true},
+	"http.host":   {str: true},
+	"http.path":   {str: true},
+	// The path as servers that read ";" parameters or "\" separators see it: ";params"
+	// removed from every segment, "\" read as "/", slashes merged, dot segments resolved.
+	"http.path_normalized": {str: true},
+	// The query string exactly as the client sent it (not decoded).
+	"http.query": {str: true},
+	// The query string percent-decoded once ("+" as space).
+	"http.query_decoded": {str: true},
+	// A named argument of the query string or of a form or JSON request body, decoded
+	// and with PHP-style names (see ArgName). A repeated argument: block, challenge and
+	// log rules match when any value matches, allow rules when every value does.
+	"http.query_arg":  {str: true, exists: true},
+	"http.body_arg":   {str: true, exists: true},
 	"http.user_agent": {str: true, exists: true},
 	// User-Agent contains (case-insensitive) any entry of a User-Agent list.
 	"http.user_agent_list": {set: true},
@@ -59,11 +70,35 @@ var RuleFields = map[string]struct{ set, str, exists bool }{
 	"http.body":            {str: true},
 }
 
+// ArgName returns the argument name PHP registers for a request argument name, in lower
+// case, as the gateway compares them (corvus/args.lua): leading spaces removed, "." and
+// " " become "_", "a[x]" is "a", and "a[x" (no closing bracket) is "a_x". "" when PHP
+// ignores the argument.
+func ArgName(n string) string {
+	if i := strings.IndexByte(n, 0); i >= 0 {
+		n = n[:i]
+	}
+	n = strings.TrimLeft(n, " ")
+	rest, open := "", false
+	if b := strings.IndexByte(n, '['); b >= 0 {
+		if !strings.Contains(n[b+1:], "]") {
+			rest, open = n[b+1:], true
+		}
+		n = n[:b]
+	}
+	n = strings.NewReplacer(".", "_", " ", "_").Replace(n)
+	if open {
+		n += "_" + rest
+	}
+	return strings.ToLower(n)
+}
+
 // bodyOps: request bodies are matched as normalised text (see gateway corvus/body.lua).
 var bodyOps = map[string]bool{"contains": true, "not_contains": true, "matches": true, "not_matches": true}
 
 var (
 	headerNameRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	argNameRe    = regexp.MustCompile(`^[A-Za-z0-9_.\[\]-]{1,128}$`)
 	countryRe    = regexp.MustCompile(`^[A-Z]{2}$`)
 	methodRe     = regexp.MustCompile(`^[A-Z]{1,16}$`)
 )
@@ -206,12 +241,19 @@ func condition(c *store.Condition, listKind func(int64) string) error {
 	if !ok {
 		return fmt.Errorf("unknown field %q", c.Field)
 	}
-	if c.Field == "http.header" {
+	switch c.Field {
+	case "http.header":
 		c.Name = strings.ToLower(strings.TrimSpace(c.Name))
 		if !headerNameRe.MatchString(c.Name) {
 			return fmt.Errorf("a valid header name is required")
 		}
-	} else {
+	case "http.query_arg", "http.body_arg":
+		n := strings.TrimSpace(c.Name)
+		if !argNameRe.MatchString(n) || ArgName(n) == "" {
+			return fmt.Errorf("a valid argument name is required (letters, digits and _ . - [ ])")
+		}
+		c.Name = ArgName(n)
+	default:
 		c.Name = ""
 	}
 	switch {

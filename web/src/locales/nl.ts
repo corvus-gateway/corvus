@@ -298,13 +298,13 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   scopeDesc: "Proxyhosts waarvoor deze regel wordt beoordeeld.", selectedHosts: "Geselecteerde hosts", manageIpLists: "IP-lijsten beheren →",
   condGroupN: "Voorwaardengroep {n}", addAndCond: "Voorwaarde toevoegen (en)", addOrGroup: "Of-groep toevoegen", exprLimits: "Maximaal {g} groepen × {c} voorwaarden per groep",
   connector: "Koppeling van voorwaarden", connAnd: "En", connOr: "Of",
-  condFieldN: "Veld van voorwaarde {n}", condOpN: "Operator van voorwaarde {n}", condValueN: "Waarde van voorwaarde {n}", headerNameN: "Headernaam van voorwaarde {n}", removeCondN: "Voorwaarde {n} verwijderen",
+  condFieldN: "Veld van voorwaarde {n}", condOpN: "Operator van voorwaarde {n}", condValueN: "Waarde van voorwaarde {n}", argNameN: "Argumentnaam van voorwaarde {n}", headerNameN: "Headernaam van voorwaarde {n}", removeCondN: "Voorwaarde {n} verwijderen",
   noIpListsYet: "Geen IP-lijsten", searchCountry: "Zoek op landnaam of -code", tagLineHint: "Voer een waarde in en druk op Enter",
   caseInsensitive: "Hoofdletters negeren", geoipMissingCond: "De landendatabase is niet beschikbaar, daarom komt deze voorwaarde op dit moment nooit overeen.",
   fieldRequired: "Verplicht", fixHighlighted: "Corrigeer de gemarkeerde velden en sla opnieuw op.",
   errNoConditions: "Voeg minstens één voorwaarde toe", errTooManyGroups: "Maximaal {n} groepen", errTooManyConds: "Maximaal {n} voorwaarden per groep",
   errValueRequired: "Voer een waarde in", errOneValue: "Deze operator accepteert maar één waarde", errTooManyValues: "Maximaal {n} waarden",
-  errValueTooLong: "Elke waarde mag maximaal {n} tekens lang zijn", errBadIp: "Sommige waarden zijn geen geldige IP's of CIDR's", errHeaderName: "Voer een geldige headernaam in",
+  errValueTooLong: "Elke waarde mag maximaal {n} tekens lang zijn", errBadIp: "Sommige waarden zijn geen geldige IP's of CIDR's", errArgName: "Voer een geldige argumentnaam in (letters, cijfers, _ . - [ ])", errHeaderName: "Voer een geldige headernaam in",
   errRegexTooLong: "De reguliere expressie mag maximaal {n} tekens lang zijn", errBadRegex: "Ongeldige reguliere expressie", errHostsRequired: "Selecteer minstens één host",
   rule: "Regel", country: "Land", searchRuleEvents: "Zoek op IP, pad of host", noRuleEvents: "Geen regelgebeurtenissen",
   noRuleEventsDesc: "Verzoeken die met een regel overeenkomen, verschijnen hier (nieuwste eerst).",
@@ -357,7 +357,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
 
 export const nlRuleLabels: RuleLabels = {
   field: {
-    "ip.src": "IP-adres", "ip.country": "Land", "http.host": "Host", "http.path": "Pad", "http.query": "Querystring",
+    "ip.src": "IP-adres", "ip.country": "Land", "http.host": "Host", "http.path": "Pad", "http.path_normalized": "Pad (genormaliseerd)", "http.query": "Querystring", "http.query_decoded": "Querystring (gedecodeerd)", "http.query_arg": "Query-argument", "http.body_arg": "Body-argument",
     "http.method": "Methode", "http.user_agent": "User-agent", "http.user_agent_list": "User-agentlijst", "http.referer": "Referer", "http.header": "Request-header", "http.body": "Request-body", "http.scheme": "Schema",
   },
   op: {

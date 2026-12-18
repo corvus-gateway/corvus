@@ -261,11 +261,12 @@ Corvus sets or clears these request headers before forwarding to your service:
 | `Host` | Set | The domain the visitor asked for, with the port if the visitor's URL had one (for example `example.com:8443`). |
 | `X-Real-IP` | Set | The verified visitor IP address. |
 | `X-Forwarded-For` | **Replaced** | Set to the single verified visitor IP address; Corvus does not append to any value the visitor sent. |
+| `True-Client-IP`, `X-Client-IP`, `X-Cluster-Client-IP`, `CF-Connecting-IP` | **Replaced** | Set to the same verified visitor IP address, so a visitor cannot choose the address your service reads from any of them. If a CDN in front of Corvus sends one of these headers, set up [Client IP](#client-ip) so Corvus verifies it. |
 | `X-Forwarded-Proto` | Set | `http` or `https`, as the visitor connected. |
 | `X-Forwarded-Host` | Set | The same value as `Host`. |
 | `X-Corvus-User` | Set or cleared | Carries only the signed-in user of the [login page](../security/login-page.md#pass-the-user-name-to-the-app); any other value is removed. |
 | `Upgrade` / `Connection` | Conditional | Forwarded only on hosts with **WebSocket support** enabled, for any upgrade except HTTP/2 (h2c); otherwise `Connection` is cleared. |
-| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent (except hosts that forward to the Corvus console). |
+| `X-Forwarded-Port`, `Forwarded`, `X-Middleware-Subrequest`, `X-Original-URL`, `X-Rewrite-URL`, `X-Corvus-Gateway` | **Removed** | Sent empty so your service never sees a value a visitor sent (except hosts that forward to the Corvus console). |
 
 Your service sees the connection coming from the Corvus container's address (on a shared Docker
 network) or the gateway server's address (for services on other servers). Add that address to

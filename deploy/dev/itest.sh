@@ -81,6 +81,8 @@ chk "$(code "$G/?page_id=1&pagename=..%2f..%2fpearcmd")" 403 "pearcmd LFI chain 
 chk "$(code "$G/@fs/app/config.json?import&raw??")" 403 "Vite /@fs/ blocked"
 chk "$(code "$G/search?q=%EA%B5%AD%EC%96%B4")" 200 "Korean query (%AD bytes) not a false positive"
 curl -s -H 'X-Middleware-Subrequest: middleware:middleware:middleware' "$G/echo" | grep -i 'x-middleware-subrequest' >/dev/null && bad "X-Middleware-Subrequest forwarded" || ok "X-Middleware-Subrequest stripped (CVE-2025-29927)"
+curl -s -H 'X-Original-URL: /itest-override' -H 'X-Rewrite-URL: /itest-override' "$G/echo" | grep -i 'itest-override' >/dev/null && bad "URL override headers forwarded" || ok "X-Original-URL / X-Rewrite-URL stripped"
+curl -s -H 'True-Client-IP: 6.6.6.6' -H 'X-Client-IP: 6.6.6.6' -H 'X-Cluster-Client-IP: 6.6.6.6' -H 'CF-Connecting-IP: 6.6.6.6' "$G/echo" | grep '6\.6\.6\.6' >/dev/null && bad "spoofed client-address header forwarded" || ok "client-address headers overwritten"
 
 echo "[forwarded Host]"
 # The upstream sees the name nginx validated (lowercased) plus the visitor's port, for
@@ -592,6 +594,8 @@ chk "$(code "$G/wp-json/batch/v1")" 200 "exempt admin network passes the virtual
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/ip-lists/$TL -d '{"name":"itest-admins","items":["10.9.9.9"]}')" 200 "exemption list changed and deployed"
 chk "$(code "$G/wp-json/batch/v1")" 403 "virtual patch blocks everyone else"
 chk "$(code "$G/?rest_route=%2Fbatch%2Fv1")" 403 "virtual patch covers the rest_route variant"
+chk "$(code "$G/?rest.route=/%62atch/v1")" 403 "virtual patch covers PHP name mangling and encoded values"
+chk "$(code -X POST --data 'rest%5Froute=%2Fbatch%2Fv1' "$G/")" 403 "virtual patch covers rest_route in a form body"
 c -o /dev/null -X DELETE $A/api/security-rules/$TR; c -o /dev/null -X DELETE $A/api/ip-lists/$TL
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-rules/from-template -d '{"template_id":"nope"}')" 422 "unknown template rejected"
 chk "$(c $A/api/managed-rules | js "d['signatures']>=8 and d['templates']>=10")" True "managed rule bundle status"

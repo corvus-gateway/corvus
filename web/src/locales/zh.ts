@@ -299,13 +299,13 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   scopeDesc: "评估此规则的代理主机。", selectedHosts: "所选主机", manageIpLists: "管理 IP 列表 →",
   condGroupN: "条件组 {n}", addAndCond: "添加条件（且）", addOrGroup: "添加或条件组", exprLimits: "最多 {g} 个组 × 每组 {c} 个条件",
   connector: "条件连接符", connAnd: "且", connOr: "或",
-  condFieldN: "条件 {n} 字段", condOpN: "条件 {n} 运算符", condValueN: "条件 {n} 值", headerNameN: "条件 {n} 请求头名称", removeCondN: "移除条件 {n}",
+  condFieldN: "条件 {n} 字段", condOpN: "条件 {n} 运算符", condValueN: "条件 {n} 值", argNameN: "条件 {n} 参数名称", headerNameN: "条件 {n} 请求头名称", removeCondN: "移除条件 {n}",
   noIpListsYet: "暂无 IP 列表", searchCountry: "搜索国家/地区名称或代码", tagLineHint: "输入值后按 Enter",
   caseInsensitive: "忽略大小写", geoipMissingCond: "国家/地区数据库不可用，此条件当前不会匹配。",
   fieldRequired: "必填", fixHighlighted: "请修正高亮显示的字段后重新保存。",
   errNoConditions: "请至少添加一个条件", errTooManyGroups: "最多 {n} 个组", errTooManyConds: "每组最多 {n} 个条件",
   errValueRequired: "请输入值", errOneValue: "此运算符仅接受单个值", errTooManyValues: "最多 {n} 个值",
-  errValueTooLong: "每个值最多 {n} 个字符", errBadIp: "部分值不是有效的 IP 或 CIDR", errHeaderName: "请输入有效的请求头名称",
+  errValueTooLong: "每个值最多 {n} 个字符", errBadIp: "部分值不是有效的 IP 或 CIDR", errArgName: "请输入有效的参数名称（字母、数字、_ . - [ ]）", errHeaderName: "请输入有效的请求头名称",
   errRegexTooLong: "正则表达式最多 {n} 个字符", errBadRegex: "正则表达式无效", errHostsRequired: "请至少选择一个主机",
   rule: "规则", country: "国家/地区", searchRuleEvents: "搜索 IP、路径或主机", noRuleEvents: "暂无规则事件",
   noRuleEventsDesc: "匹配规则的请求将按时间倒序显示在此处。",
@@ -358,7 +358,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
 
 export const zhRuleLabels: RuleLabels = {
   field: {
-    "ip.src": "IP 地址", "ip.country": "国家/地区", "http.host": "主机", "http.path": "路径", "http.query": "查询字符串",
+    "ip.src": "IP 地址", "ip.country": "国家/地区", "http.host": "主机", "http.path": "路径", "http.path_normalized": "路径（规范化）", "http.query": "查询字符串", "http.query_decoded": "查询字符串（已解码）", "http.query_arg": "查询参数", "http.body_arg": "请求体参数",
     "http.method": "方法", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent 列表", "http.referer": "Referer", "http.header": "请求头", "http.body": "请求体", "http.scheme": "协议",
   },
   op: {

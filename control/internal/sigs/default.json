@@ -1,7 +1,7 @@
 {
-  "serial": 2026110301,
-  "version": "2026.11.03-1",
-  "published": "2026-11-03T00:00:00Z",
+  "serial": 2026121801,
+  "version": "2026.12.18-1",
+  "published": "2026-12-18T00:00:00Z",
   "signatures": [
     { "id": "react2shell", "pattern": "\\$@?\\d*:(?:__proto__|constructor|prototype)(?::|$)|^resolved_model$|^\\$@\\d+$", "options": "joim",
       "description": "React Server Components / Next.js Server Actions RCE payload (CVE-2025-55182)" },
@@ -38,22 +38,25 @@
     {
       "id": "wp2shell", "cves": ["CVE-2026-63030", "CVE-2026-60137"], "severity": "critical", "products": "WordPress 6.8–7.0.1",
       "title": { "en": "wp2shell — WordPress REST batch endpoint", "ko": "wp2shell — WordPress REST 배치 엔드포인트" },
-      "description": { "en": "Blocks the REST batch endpoint (/wp-json/batch/v1 and ?rest_route=/batch/v1) except from your admin network.", "ko": "관리자 네트워크를 제외하고 REST 배치 엔드포인트(/wp-json/batch/v1, ?rest_route=/batch/v1)를 차단합니다." },
+      "description": { "en": "Blocks the REST batch endpoint (/wp-json/batch/v1, and rest_route=/batch/v1 in the query string or a form body, however it is encoded) except from your admin network.", "ko": "관리자 네트워크를 제외하고 REST 배치 엔드포인트(/wp-json/batch/v1, 그리고 쿼리 문자열이나 폼 본문의 rest_route=/batch/v1, 인코딩 방식과 무관)를 차단합니다." },
       "false_positives": { "en": "Some block-editor features use the batch API — exempt your admin IP list.", "ko": "블록 에디터 일부 기능이 배치 API를 씁니다 — 관리자 IP 목록을 예외로 지정하세요." },
       "groups": [
         [ { "field": "http.path", "operator": "contains", "value": ["/wp-json/batch/v1"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ],
-        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:^|&)rest_route=(?:/|%2f)*batch(?:/|%2f)+v1"] }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ]
+        [ { "field": "http.query_arg", "name": "rest_route", "operator": "matches", "value": ["^[\\s/]*batch/+v1"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ],
+        [ { "field": "http.body_arg", "name": "rest_route", "operator": "matches", "value": ["^[\\s/]*batch/+v1"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ]
       ]
     },
     {
       "id": "wordpress-lfi-pearcmd", "cves": ["CVE-2026-87902"], "severity": "critical", "products": "WordPress 4.7–7.1.1",
       "title": { "en": "WordPress core LFI → RCE (pagename / pearcmd)", "ko": "WordPress 코어 LFI → RCE (pagename / pearcmd)" },
-      "description": { "en": "Blocks encoded path traversal in pagename and the pearcmd second stage.", "ko": "pagename의 인코딩된 경로 이동과 pearcmd 2단계 공격을 차단합니다." },
-      "false_positives": { "en": "Very low — legitimate slugs contain no dots.", "ko": "매우 낮음 — 정상 slug에는 점이 없습니다." },
+      "description": { "en": "Blocks encoded path traversal in pagename and the pearcmd second stage (pearcmd or peclcmd in the path, the query string or the request body).", "ko": "pagename의 인코딩된 경로 이동과 pearcmd 2단계 공격(경로, 쿼리 문자열, 요청 본문의 pearcmd 또는 peclcmd)을 차단합니다." },
+      "false_positives": { "en": "Very low — legitimate slugs contain no dots. A form or comment that mentions pearcmd is blocked too.", "ko": "매우 낮음 — 정상 slug에는 점이 없습니다. pearcmd를 언급하는 폼이나 댓글도 차단됩니다." },
       "groups": [
-        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:^|&)pagename=[^&]*(?:%2e|%252e|\\.\\.)"] } ],
-        [ { "field": "http.query", "operator": "contains", "value": ["pearcmd"], "ci": true } ],
-        [ { "field": "http.path", "operator": "contains", "value": ["pearcmd"], "ci": true } ]
+        [ { "field": "http.query_arg", "name": "pagename", "operator": "matches", "value": ["\\.\\.|%2e"], "ci": true } ],
+        [ { "field": "http.body_arg", "name": "pagename", "operator": "matches", "value": ["\\.\\.|%2e"], "ci": true } ],
+        [ { "field": "http.query_decoded", "operator": "matches", "value": ["pe(?:ar|cl)cmd"], "ci": true } ],
+        [ { "field": "http.path", "operator": "matches", "value": ["pe(?:ar|cl)cmd"], "ci": true } ],
+        [ { "field": "http.body", "operator": "matches", "value": ["pe(?:ar|cl)cmd"], "ci": true } ]
       ]
     },
     {
@@ -66,11 +69,12 @@
     {
       "id": "craft-cms-transform", "cves": ["CVE-2025-32432"], "severity": "critical", "products": "Craft CMS 3/4/5",
       "title": { "en": "Craft CMS generate-transform RCE", "ko": "Craft CMS generate-transform RCE" },
-      "description": { "en": "Blocks POSTs to the asset generate-transform action except from your admin network.", "ko": "관리자 네트워크를 제외하고 generate-transform 액션으로의 POST를 차단합니다." },
+      "description": { "en": "Blocks POSTs to the asset generate-transform action (in the path, the query string or the action body parameter) except from your admin network.", "ko": "관리자 네트워크를 제외하고 generate-transform 액션(경로, 쿼리 문자열, 본문의 action 인자)으로의 POST를 차단합니다." },
       "false_positives": { "en": "Image transforms requested by editors outside the exempt network.", "ko": "예외 네트워크 밖에서 편집자가 요청하는 이미지 변환." },
       "groups": [
-        [ { "field": "http.method", "operator": "in", "value": ["POST"] }, { "field": "http.query", "operator": "contains", "value": ["generate-transform"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ],
-        [ { "field": "http.method", "operator": "in", "value": ["POST"] }, { "field": "http.path", "operator": "contains", "value": ["/actions/assets/generate-transform"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ]
+        [ { "field": "http.method", "operator": "in", "value": ["POST"] }, { "field": "http.query_decoded", "operator": "contains", "value": ["generate-transform"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ],
+        [ { "field": "http.method", "operator": "in", "value": ["POST"] }, { "field": "http.path", "operator": "contains", "value": ["/actions/assets/generate-transform"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ],
+        [ { "field": "http.method", "operator": "in", "value": ["POST"] }, { "field": "http.body_arg", "name": "action", "operator": "contains", "value": ["generate-transform"], "ci": true }, { "field": "ip.src", "operator": "not_in", "value": ["{exempt}"] } ]
       ]
     },
     {
@@ -95,7 +99,8 @@
       "groups": [
         [ { "field": "http.path", "operator": "contains", "value": ["/wp-json/gutenkit/v1/install-active-plugin"], "ci": true } ],
         [ { "field": "http.path", "operator": "contains", "value": ["/wp-json/hc/v1/themehunk-import"], "ci": true } ],
-        [ { "field": "http.query", "operator": "matches", "value": ["(?i)rest_route=(?:/|%2f)*(?:gutenkit(?:/|%2f)+v1(?:/|%2f)+install-active-plugin|hc(?:/|%2f)+v1(?:/|%2f)+themehunk-import)"] } ]
+        [ { "field": "http.query_arg", "name": "rest_route", "operator": "matches", "value": ["^[\\s/]*(?:gutenkit/+v1/+install-active-plugin|hc/+v1/+themehunk-import)"], "ci": true } ],
+        [ { "field": "http.body_arg", "name": "rest_route", "operator": "matches", "value": ["^[\\s/]*(?:gutenkit/+v1/+install-active-plugin|hc/+v1/+themehunk-import)"], "ci": true } ]
       ]
     },
     {
@@ -114,8 +119,8 @@
       "description": { "en": "Blocks soft-hyphen (%AD) argument injection and php.ini overrides in the query string.", "ko": "쿼리의 소프트 하이픈(%AD) 인자 주입과 php.ini 설정 덮어쓰기를 차단합니다." },
       "false_positives": { "en": "Very low (Korean %AD bytes are not matched).", "ko": "매우 낮음 (한글의 %AD 바이트는 걸리지 않습니다)." },
       "groups": [
-        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:^|[&+])%ad[a-z]"] } ],
-        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:allow_url_include|auto_prepend_file|auto_append_file)(?:=|%3d)"] } ]
+        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:^|[&+])%ad[a-z-]"] } ],
+        [ { "field": "http.query_decoded", "operator": "matches", "value": ["(?:allow_url_include|auto_prepend_file|auto_append_file)\\s*="], "ci": true } ]
       ]
     },
     {

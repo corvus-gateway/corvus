@@ -298,13 +298,13 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   scopeDesc: "Proxy-Hosts, für die diese Regel ausgewertet wird.", selectedHosts: "Ausgewählte Hosts", manageIpLists: "IP-Listen verwalten →",
   condGroupN: "Bedingungsgruppe {n}", addAndCond: "Bedingung hinzufügen (und)", addOrGroup: "Oder-Gruppe hinzufügen", exprLimits: "Bis zu {g} Gruppen × je {c} Bedingungen",
   connector: "Bedingungsverknüpfung", connAnd: "Und", connOr: "Oder",
-  condFieldN: "Feld von Bedingung {n}", condOpN: "Operator von Bedingung {n}", condValueN: "Wert von Bedingung {n}", headerNameN: "Header-Name von Bedingung {n}", removeCondN: "Bedingung {n} entfernen",
+  condFieldN: "Feld von Bedingung {n}", condOpN: "Operator von Bedingung {n}", condValueN: "Wert von Bedingung {n}", argNameN: "Parametername von Bedingung {n}", headerNameN: "Header-Name von Bedingung {n}", removeCondN: "Bedingung {n} entfernen",
   noIpListsYet: "Keine IP-Listen", searchCountry: "Ländername oder -code suchen", tagLineHint: "Wert eingeben und Eingabetaste drücken",
   caseInsensitive: "Groß-/Kleinschreibung ignorieren", geoipMissingCond: "Die Länderdatenbank ist nicht verfügbar, daher trifft diese Bedingung derzeit nie zu.",
   fieldRequired: "Erforderlich", fixHighlighted: "Korrigieren Sie die markierten Felder und speichern Sie erneut.",
   errNoConditions: "Mindestens eine Bedingung hinzufügen", errTooManyGroups: "Höchstens {n} Gruppen", errTooManyConds: "Höchstens {n} Bedingungen pro Gruppe",
   errValueRequired: "Wert eingeben", errOneValue: "Dieser Operator akzeptiert nur einen Wert", errTooManyValues: "Höchstens {n} Werte",
-  errValueTooLong: "Jeder Wert darf höchstens {n} Zeichen lang sein", errBadIp: "Einige Werte sind keine gültigen IPs oder CIDRs", errHeaderName: "Gültigen Header-Namen eingeben",
+  errValueTooLong: "Jeder Wert darf höchstens {n} Zeichen lang sein", errBadIp: "Einige Werte sind keine gültigen IPs oder CIDRs", errArgName: "Gültigen Parameternamen eingeben (Buchstaben, Ziffern, _ . - [ ])", errHeaderName: "Gültigen Header-Namen eingeben",
   errRegexTooLong: "Der reguläre Ausdruck darf höchstens {n} Zeichen lang sein", errBadRegex: "Ungültiger regulärer Ausdruck", errHostsRequired: "Mindestens einen Host auswählen",
   rule: "Regel", country: "Land", searchRuleEvents: "IP, Pfad oder Host suchen", noRuleEvents: "Keine Regelereignisse",
   noRuleEventsDesc: "Anfragen, die einer Regel entsprechen, werden hier angezeigt (neueste zuerst).",
@@ -357,7 +357,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
 
 export const deRuleLabels: RuleLabels = {
   field: {
-    "ip.src": "IP-Adresse", "ip.country": "Land", "http.host": "Host", "http.path": "Pfad", "http.query": "Query-String",
+    "ip.src": "IP-Adresse", "ip.country": "Land", "http.host": "Host", "http.path": "Pfad", "http.path_normalized": "Pfad (normalisiert)", "http.query": "Query-String", "http.query_decoded": "Query-String (dekodiert)", "http.query_arg": "Query-Parameter", "http.body_arg": "Body-Parameter",
     "http.method": "Methode", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent-Liste", "http.referer": "Referer", "http.header": "Anfrage-Header", "http.body": "Anfrage-Body", "http.scheme": "Schema",
   },
   op: {

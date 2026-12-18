@@ -158,3 +158,61 @@ func TestIPListValidation(t *testing.T) {
 		t.Error("invalid list accepted")
 	}
 }
+
+// Argument names are stored as the gateway compares them: PHP-style, lower case.
+func TestArgName(t *testing.T) {
+	cases := map[string]string{
+		"rest_route":        "rest_route",
+		"rest.route":        "rest_route",
+		"Rest Route":        "rest_route",
+		"  rest_route":      "rest_route",
+		"REST_ROUTE[]":      "rest_route",
+		"ids[a][b]":         "ids",
+		"rest[route":        "rest_route",
+		"a.b[c.d":           "a_b_c.d",
+		"rest_route\x00bad": "rest_route",
+		"[x]":               "",
+		"   ":               "",
+	}
+	for in, want := range cases {
+		if got := ArgName(in); got != want {
+			t.Errorf("ArgName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestNormalisedRuleFields(t *testing.T) {
+	ok := []store.Condition{
+		{Field: "http.path_normalized", Operator: "starts_with", Value: []string{"/admin"}, CI: true},
+		{Field: "http.query_decoded", Operator: "contains", Value: []string{"pearcmd"}},
+		{Field: "http.query_arg", Name: " Rest.Route ", Operator: "matches", Value: []string{`^/*batch/+v1`}, CI: true},
+		{Field: "http.body_arg", Name: "action", Operator: "contains", Value: []string{"generate-transform"}},
+		{Field: "http.query_arg", Name: "debug", Operator: "exists"},
+		{Field: "http.body_arg", Name: "ids[]", Operator: "not_exists"},
+	}
+	r := rule(ok...)
+	if err := SecurityRule(r, nil, nil); err != nil {
+		t.Fatalf("valid rule rejected: %v", err)
+	}
+	g := r.Expression.Groups[0]
+	if g[2].Name != "rest_route" || g[5].Name != "ids" || g[0].Name != "" {
+		t.Fatalf("argument names not normalised: %+v", g)
+	}
+	bad := []store.Condition{
+		{Field: "http.query_arg", Operator: "eq", Value: []string{"x"}},                      // no name
+		{Field: "http.query_arg", Name: "a=b", Operator: "eq", Value: []string{"x"}},         // invalid name
+		{Field: "http.body_arg", Name: "[x]", Operator: "eq", Value: []string{"x"}},          // no name left
+		{Field: "http.body_arg", Name: strings.Repeat("a", 129), Operator: "exists"},         // too long
+		{Field: "http.path_normalized", Operator: "exists"},                                  // not for paths
+		{Field: "http.query_decoded", Operator: "in", Value: []string{"a"}, Name: "ignored"}, // set op is fine, see below
+	}
+	for i, c := range bad[:5] {
+		if err := SecurityRule(rule(c), nil, nil); err == nil {
+			t.Errorf("bad condition %d accepted: %+v", i, c)
+		}
+	}
+	r = rule(bad[5])
+	if err := SecurityRule(r, nil, nil); err != nil || r.Expression.Groups[0][0].Name != "" {
+		t.Errorf("name kept on a field without names: %v %+v", err, r.Expression.Groups[0][0])
+	}
+}

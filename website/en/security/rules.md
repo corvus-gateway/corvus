@@ -28,7 +28,10 @@ All conditions in a group must match (**and**); any one group may match (**or**)
 |---|---|
 | IP address | `203.0.113.0/24`, or an [IP list](ip-lists.md) (lists from a URL may hold [millions of entries](ip-lists.md#large-blocklists)) |
 | Country | `CN`, `RU` (uses the [country database](#country-database)) |
-| Host, Path, Query string | Path *starts with* `/admin` |
+| Host, Path, Query string (raw) | Host *equals* `www.example.com` |
+| Path (normalized) | Path (normalized) *starts with* `/admin`, with **Ignore case** |
+| Query string (decoded) | Query string (decoded) *contains* `pearcmd` |
+| Query argument, Body argument | Query argument `rest_route` *matches* `^/*batch/` |
 | Method | `POST` |
 | Request header, Referer, User-Agent | User-Agent *contains* `curl` |
 | User-Agent list | a [User-Agent list](ip-lists.md#user-agent-lists) such as bad bots |
@@ -40,6 +43,40 @@ may contain Unicode, such as `[가-힣]` or `\p{Han}`. A pattern with non-ASCII 
 classes, or `\x` or octal escapes can't be checked against a value that isn't valid UTF-8, so for
 that request a Block or Challenge rule acts as if the condition held, and an Allow or Log rule as
 if it didn't.
+
+### How request values are read { #request-values }
+
+Attackers hide a match by changing how a request is written, not what it does: percent-encoding a
+letter, adding `;` to the path, or moving a parameter into the request body. Pick the field that
+reads the request the way your application does:
+
+| Field | What the condition sees |
+|---|---|
+| **Path** | The path with percent-escapes decoded once and `.` / `..` segments resolved, as nginx routes it. |
+| **Path (normalized)** | The path as Java servers (Tomcat, Jetty, Spring) and Windows servers read it: `;parameters` removed from every segment, `\` read as `/`, repeated slashes merged and `.` / `..` resolved again. `/public/..;/admin/`, `/;x/admin/` and `/x\..\admin` all start with `/admin` here. Turn on **Ignore case** to also catch `/ADMIN` on servers that ignore case. |
+| **Query string (raw)** | The query string exactly as the visitor sent it, not decoded. `?rest_route=/%62atch` does not contain `batch` here. Use it only when the encoding itself is the signal. |
+| **Query string (decoded)** | The whole query string percent-decoded once (`+` is a space). |
+| **Query argument** | Every value of one query-string argument, decoded once. |
+| **Body argument** | Every value of one argument in a form body (`application/x-www-form-urlencoded` or `multipart/form-data`; file uploads are not arguments) or a top-level member of a JSON object body. |
+
+Argument names are read the way PHP reads them, so a rule on `rest_route` also matches `rest.route`,
+`rest route`, `rest%5Froute`, `REST_ROUTE` and `rest_route[]`. Names are compared in lower case,
+and `.` and spaces count as `_`. *Exists* holds when the argument is present, even with an empty
+value.
+
+When an argument appears more than once (`a=1&a=2`), applications differ in which value they use
+(PHP takes the last one, many frameworks the first), so a rule never relies on one of them. In
+Block, Challenge and Log rules the condition holds if it holds for **any** value: `a` *is not in*
+`good` matches `a=good&a=evil`. In Allow rules it must hold for **every** value.
+
+Form bodies are read both as the standard defines them and as PHP reads them. PHP is more lenient
+(for example it accepts `application/x-www-form-urlencoded, text/plain` as a form and reads parts
+after the closing multipart boundary), and an argument either reading finds counts.
+
+A body argument is read from the same request body as the **Request body** field, up to the body
+size limit of the host. A body that is larger, compressed or not a form or JSON has no arguments,
+so a body-argument condition does not match it. Pair it with **Query argument** in a second group
+to cover both places.
 
 ### Then: action
 
@@ -59,7 +96,12 @@ if it didn't.
 ??? example "Admin area only from the office"
     1. Create an [IP list](ip-lists.md) *Office* with your office ranges.
     2. Rule *Allow office*: IP address **is in** *Office* (picked from **Add IP list**) → **Allow**.
-    3. Below it, rule *Block admin*: Path **starts with** `/admin` → **Block**.
+    3. Below it, rule *Block admin*: Path (normalized) **starts with** `/admin`, with **Ignore case**
+       → **Block**.
+
+    Use **Path (normalized)** rather than **Path**: a Java or Windows backend serves `/admin` for
+    `/public/..;/admin/`, `/;x/admin/` or `/Admin`, which a plain **Path** condition does not see.
+    Rules created with **Path** keep working as before; edit them to switch the field.
 
 ??? example "Block a country"
     Country **is in** `XX` → **Block** (status `403`). Start with **Log** for a day and look at

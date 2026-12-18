@@ -2,10 +2,11 @@
 import type { IpList, RuleCondition, RuleField, RuleOperator, SecurityRule } from "../api";
 import { localeOf, localeTag, type Lang } from "../i18n";
 import { isIpOrCidr, isListRef } from "./ip";
+import { isArgField, isArgName, isNamedField } from "./ruleArgs";
 
 export const LIMITS = { rules: 200, groups: 10, conds: 10, valueLen: 1024, values: 1000, regex: 512, listItems: 50000, uaItems: 10000, uaEntryMin: 3, uaEntryMax: 256 } as const;
 
-export type FieldKind = "ip" | "country" | "method" | "scheme" | "string" | "header" | "ualist";
+export type FieldKind = "ip" | "country" | "method" | "scheme" | "string" | "header" | "arg" | "ualist";
 
 export interface FieldMeta { id: RuleField; kind: FieldKind; exists?: boolean }
 
@@ -14,7 +15,11 @@ export const FIELDS: FieldMeta[] = [
   { id: "ip.country", kind: "country" },
   { id: "http.host", kind: "string" },
   { id: "http.path", kind: "string" },
+  { id: "http.path_normalized", kind: "string" },
   { id: "http.query", kind: "string" },
+  { id: "http.query_decoded", kind: "string" },
+  { id: "http.query_arg", kind: "arg", exists: true },
+  { id: "http.body_arg", kind: "arg", exists: true },
   { id: "http.method", kind: "method" },
   { id: "http.user_agent", kind: "string", exists: true },
   { id: "http.user_agent_list", kind: "ualist" },
@@ -38,15 +43,17 @@ export const isSetOp = (o: RuleOperator) => o === "in" || o === "not_in";
 export const isExistsOp = (o: RuleOperator) => o === "exists" || o === "not_exists";
 export const isRegexOp = (o: RuleOperator) => o === "matches" || o === "not_matches";
 /** String operators (ci applies). */
-export const isStringField = (f: RuleField) => { const k = fieldMeta(f).kind; return k === "string" || k === "header"; };
+export const isStringField = (f: RuleField) => { const k = fieldMeta(f).kind; return k === "string" || k === "header" || k === "arg"; };
 
 const fieldLabels: Partial<Record<Lang, Record<RuleField, string>>> = {
   ko: {
-    "ip.src": "IP 주소", "ip.country": "국가", "http.host": "호스트", "http.path": "경로", "http.query": "쿼리 문자열",
+    "ip.src": "IP 주소", "ip.country": "국가", "http.host": "호스트", "http.path": "경로", "http.path_normalized": "경로 (정규화)",
+    "http.query": "쿼리 문자열 (원문)", "http.query_decoded": "쿼리 문자열 (디코드)", "http.query_arg": "쿼리 인자", "http.body_arg": "본문 인자",
     "http.method": "메서드", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent 목록", "http.referer": "Referer", "http.header": "요청 헤더", "http.body": "요청 본문", "http.scheme": "스킴",
   },
   en: {
-    "ip.src": "IP address", "ip.country": "Country", "http.host": "Host", "http.path": "Path", "http.query": "Query string",
+    "ip.src": "IP address", "ip.country": "Country", "http.host": "Host", "http.path": "Path", "http.path_normalized": "Path (normalized)",
+    "http.query": "Query string (raw)", "http.query_decoded": "Query string (decoded)", "http.query_arg": "Query argument", "http.body_arg": "Body argument",
     "http.method": "Method", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent list", "http.referer": "Referer", "http.header": "Request header", "http.body": "Request body", "http.scheme": "Scheme",
   },
 };
@@ -65,7 +72,7 @@ const opLabels: Partial<Record<Lang, Record<RuleOperator, string>>> = {
 /** Short field/operator labels for the compact table summary. */
 const shortFields: Partial<Record<Lang, Partial<Record<RuleField, string>>>> = {
   ko: { "ip.src": "IP", "http.query": "쿼리", "http.user_agent": "UA", "http.user_agent_list": "UA", "http.header": "헤더" },
-  en: { "ip.src": "IP", "http.query": "Query", "http.user_agent": "UA", "http.user_agent_list": "UA", "http.header": "Header" },
+  en: { "ip.src": "IP", "http.query": "Query", "http.user_agent": "UA", "http.user_agent_list": "UA", "http.header": "Header", "http.query_arg": "Query arg", "http.body_arg": "Body arg" },
 };
 const shortOps: Partial<Record<Lang, Record<RuleOperator, string>>> = {
   ko: { in: "∈", not_in: "∉", eq: "=", ne: "≠", contains: "포함", not_contains: "미포함", starts_with: "시작", ends_with: "끝", matches: "~", not_matches: "!~", exists: "있음", not_exists: "없음" },
@@ -144,7 +151,7 @@ export function toGroups(rows: CondRow[]): RuleCondition[][] {
 }
 function cleanCond(c: RuleCondition): RuleCondition {
   const out: RuleCondition = { field: c.field, operator: c.operator, value: isExistsOp(c.operator) ? [] : c.value.map((v) => v.trim()).filter((v) => v !== "") };
-  if (c.field === "http.header") out.name = (c.name ?? "").trim();
+  if (isNamedField(c.field)) out.name = (c.name ?? "").trim();
   if (isStringField(c.field) && !isExistsOp(c.operator) && c.ci) out.ci = true;
   return out;
 }
@@ -153,7 +160,7 @@ export function changeField(c: RuleCondition, field: RuleField): RuleCondition {
   const ops = operatorsFor(field);
   const sameKind = fieldMeta(field).kind === fieldMeta(c.field).kind || (isStringField(field) && isStringField(c.field));
   const operator = ops.includes(c.operator) ? c.operator : ops[0];
-  return { field, operator, value: sameKind ? c.value : [], ci: isStringField(field) ? c.ci : undefined, name: field === "http.header" ? c.name ?? "" : undefined };
+  return { field, operator, value: sameKind ? c.value : [], ci: isStringField(field) ? c.ci : undefined, name: isNamedField(field) ? c.name ?? "" : undefined };
 }
 export function changeOperator(c: RuleCondition, operator: RuleOperator): RuleCondition {
   let value = c.value;
@@ -166,7 +173,7 @@ export type RuleErrors = Record<string, string>; // keys: name, description, sta
 
 export interface ValidateMsgs {
   required: string; noConditions: string; tooManyGroups: string; tooManyConds: string; valueRequired: string; oneValue: string;
-  tooManyValues: string; valueTooLong: string; badIp: string; headerName: string; regexTooLong: string; badRegex: string; hostsRequired: string;
+  tooManyValues: string; valueTooLong: string; badIp: string; headerName: string; argName: string; regexTooLong: string; badRegex: string; hostsRequired: string;
 }
 
 export function validateRule(form: { name: string; scope: string; host_ids: number[] }, rows: CondRow[], m: ValidateMsgs): RuleErrors {
@@ -180,6 +187,7 @@ export function validateRule(form: { name: string; scope: string; host_ids: numb
   rows.forEach((r, i) => {
     const c = cleanCond(r.c);
     if (c.field === "http.header" && !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(c.name ?? "")) e[`rowName:${i}`] = m.headerName;
+    if (isArgField(c.field) && !isArgName(c.name ?? "")) e[`rowName:${i}`] = m.argName;
     if (isExistsOp(c.operator)) return;
     let msg: string | undefined;
     if (!c.value.length) msg = m.valueRequired;
@@ -200,14 +208,15 @@ export function validateRule(form: { name: string; scope: string; host_ids: numb
 // ---- rendering -----------------------------------------------------------
 const cfField: Record<RuleField, string> = {
   "ip.src": "ip.src", "ip.country": "ip.src.country", "http.host": "http.host", "http.path": "http.request.uri.path",
-  "http.query": "http.request.uri.query", "http.method": "http.request.method", "http.user_agent": "http.user_agent", "http.user_agent_list": "http.user_agent",
+  "http.path_normalized": "normalized(http.request.uri.path)", "http.query": "http.request.uri.query",
+  "http.query_decoded": "url_decode(http.request.uri.query)", "http.query_arg": "http.request.uri.args", "http.body_arg": "http.request.body.form", "http.method": "http.request.method", "http.user_agent": "http.user_agent", "http.user_agent_list": "http.user_agent",
   "http.referer": "http.referer", "http.header": "http.request.headers", "http.body": "http.request.body.raw", "http.scheme": "http.request.scheme",
 };
 const q = (s: string) => JSON.stringify(s);
 
 function exprCond(c: RuleCondition, lists: IpList[] | null | undefined): string {
   let f = cfField[c.field];
-  if (c.field === "http.header") f = `${f}[${q((c.name || "…").toLowerCase())}]`;
+  if (isNamedField(c.field)) f = `${f}[${q((c.name || "…").toLowerCase())}]`;
   if (isExistsOp(c.operator)) return c.operator === "exists" ? `exists(${f})` : `not exists(${f})`;
   if (c.field === "http.user_agent_list") {
     // any entry is a case-insensitive substring of the User-Agent
@@ -259,7 +268,7 @@ function summaryVal(c: RuleCondition, lists: IpList[] | null | undefined): strin
 export function summarize(groups: RuleCondition[][], lang: Lang, lists?: IpList[] | null): string {
   const or = orWord(lang);
   return groups.filter((g) => g.length).map((g) => g.map((c) => {
-    const fl = c.field === "http.header" ? `${shortFieldFor(lang, c.field)}(${c.name || "?"})` : shortFieldFor(lang, c.field);
+    const fl = isNamedField(c.field) ? `${shortFieldFor(lang, c.field)}(${c.name || "?"})` : shortFieldFor(lang, c.field);
     const op = shortOpFor(lang)[c.operator];
     return isExistsOp(c.operator) ? `${fl} ${op}` : `${fl} ${op} ${summaryVal(c, lists)}`;
   }).join(" · ")).join(or);

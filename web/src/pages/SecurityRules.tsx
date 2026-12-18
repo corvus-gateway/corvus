@@ -458,7 +458,7 @@ function RuleSheet({ editing, setEditing, lists, hosts, geoipAvailable, onSaved 
   const msgs = {
     required: t("fieldRequired"), noConditions: t("errNoConditions"), tooManyGroups: t("errTooManyGroups", { n: LIMITS.groups }), tooManyConds: t("errTooManyConds", { n: LIMITS.conds }),
     valueRequired: t("errValueRequired"), oneValue: t("errOneValue"), tooManyValues: t("errTooManyValues", { n: LIMITS.values }), valueTooLong: t("errValueTooLong", { n: LIMITS.valueLen }),
-    badIp: t("errBadIp"), headerName: t("errHeaderName"), regexTooLong: t("errRegexTooLong", { n: LIMITS.regex }), badRegex: t("errBadRegex"), hostsRequired: t("errHostsRequired"),
+    badIp: t("errBadIp"), headerName: t("errHeaderName"), argName: t("errArgName"), regexTooLong: t("errRegexTooLong", { n: LIMITS.regex }), badRegex: t("errBadRegex"), hostsRequired: t("errHostsRequired"),
   };
   const clientErr: RuleErrors = editing && f ? validateRule(f, editing.rows, msgs) : {};
   const serverErr: RuleErrors = error instanceof ApiError && editing ? mapServerErrors(error.fields, editing.rows) : {};

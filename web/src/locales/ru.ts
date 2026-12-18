@@ -298,13 +298,13 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   scopeDesc: "Прокси-хосты, для которых проверяется это правило.", selectedHosts: "Выбранные хосты", manageIpLists: "Управление списками IP →",
   condGroupN: "Группа условий {n}", addAndCond: "Добавить условие (и)", addOrGroup: "Добавить группу (или)", exprLimits: "До {g} групп × до {c} условий в каждой",
   connector: "Связка условий", connAnd: "И", connOr: "Или",
-  condFieldN: "Поле условия {n}", condOpN: "Оператор условия {n}", condValueN: "Значение условия {n}", headerNameN: "Имя заголовка условия {n}", removeCondN: "Удалить условие {n}",
+  condFieldN: "Поле условия {n}", condOpN: "Оператор условия {n}", condValueN: "Значение условия {n}", argNameN: "Имя аргумента условия {n}", headerNameN: "Имя заголовка условия {n}", removeCondN: "Удалить условие {n}",
   noIpListsYet: "Нет списков IP", searchCountry: "Поиск по названию или коду страны", tagLineHint: "Введите значение и нажмите Enter",
   caseInsensitive: "Без учёта регистра", geoipMissingCond: "База стран недоступна, поэтому это условие сейчас никогда не срабатывает.",
   fieldRequired: "Обязательное поле", fixHighlighted: "Исправьте выделенные поля и сохраните снова.",
   errNoConditions: "Добавьте хотя бы одно условие", errTooManyGroups: "Не более {n} групп", errTooManyConds: "Не более {n} условий в группе",
   errValueRequired: "Введите значение", errOneValue: "Этот оператор принимает одно значение", errTooManyValues: "Не более {n} значений",
-  errValueTooLong: "Длина каждого значения — не более {n} символов", errBadIp: "Некоторые значения не являются допустимыми IP или CIDR", errHeaderName: "Введите допустимое имя заголовка",
+  errValueTooLong: "Длина каждого значения — не более {n} символов", errBadIp: "Некоторые значения не являются допустимыми IP или CIDR", errArgName: "Введите допустимое имя аргумента (буквы, цифры, _ . - [ ])", errHeaderName: "Введите допустимое имя заголовка",
   errRegexTooLong: "Длина регулярного выражения — не более {n} символов", errBadRegex: "Недопустимое регулярное выражение", errHostsRequired: "Выберите хотя бы один хост",
   rule: "Правило", country: "Страна", searchRuleEvents: "Поиск по IP, пути или хосту", noRuleEvents: "Нет событий правил",
   noRuleEventsDesc: "Здесь отображаются запросы, соответствующие правилам, — сначала новые.",
@@ -355,7 +355,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
 
 export const ruRuleLabels: RuleLabels = {
   field: {
-    "ip.src": "IP-адрес", "ip.country": "Страна", "http.host": "Хост", "http.path": "Путь", "http.query": "Строка запроса",
+    "ip.src": "IP-адрес", "ip.country": "Страна", "http.host": "Хост", "http.path": "Путь", "http.path_normalized": "Путь (нормализованный)", "http.query": "Строка запроса", "http.query_decoded": "Строка запроса (декодированная)", "http.query_arg": "Аргумент запроса", "http.body_arg": "Аргумент тела",
     "http.method": "Метод", "http.user_agent": "User-Agent", "http.user_agent_list": "Список User-Agent", "http.referer": "Referer", "http.header": "Заголовок запроса", "http.body": "Тело запроса", "http.scheme": "Схема",
   },
   op: {

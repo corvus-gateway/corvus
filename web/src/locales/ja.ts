@@ -299,13 +299,13 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   scopeDesc: "このルールを評価するプロキシホストです。", selectedHosts: "選択したホスト", manageIpLists: "IP リストを管理 →",
   condGroupN: "条件グループ {n}", addAndCond: "条件を追加（AND）", addOrGroup: "OR グループを追加", exprLimits: "最大 {g} グループ × 各 {c} 条件",
   connector: "条件の結合", connAnd: "AND", connOr: "OR",
-  condFieldN: "条件 {n} のフィールド", condOpN: "条件 {n} の演算子", condValueN: "条件 {n} の値", headerNameN: "条件 {n} のヘッダー名", removeCondN: "条件 {n} を削除",
+  condFieldN: "条件 {n} のフィールド", condOpN: "条件 {n} の演算子", condValueN: "条件 {n} の値", argNameN: "条件 {n} の引数名", headerNameN: "条件 {n} のヘッダー名", removeCondN: "条件 {n} を削除",
   noIpListsYet: "IP リストがありません", searchCountry: "国名またはコードを検索", tagLineHint: "値を入力して Enter キーを押してください",
   caseInsensitive: "大文字と小文字を区別しない", geoipMissingCond: "国データベースが利用できないため、この条件は現在一致しません。",
   fieldRequired: "必須", fixHighlighted: "強調表示された項目を修正して、再度保存してください。",
   errNoConditions: "条件を 1 つ以上追加してください", errTooManyGroups: "グループは最大 {n} 個です", errTooManyConds: "グループあたりの条件は最大 {n} 個です",
   errValueRequired: "値を入力してください", errOneValue: "この演算子に指定できる値は 1 つだけです", errTooManyValues: "値は最大 {n} 個です",
-  errValueTooLong: "各値は最大 {n} 文字です", errBadIp: "有効な IP または CIDR ではない値があります", errHeaderName: "有効なヘッダー名を入力してください",
+  errValueTooLong: "各値は最大 {n} 文字です", errBadIp: "有効な IP または CIDR ではない値があります", errArgName: "有効な引数名を入力してください（英数字、_ . - [ ]）", errHeaderName: "有効なヘッダー名を入力してください",
   errRegexTooLong: "正規表現は最大 {n} 文字です", errBadRegex: "正規表現が無効です", errHostsRequired: "ホストを 1 つ以上選択してください",
   rule: "ルール", country: "国", searchRuleEvents: "IP、パス、ホストを検索", noRuleEvents: "ルールイベントはありません",
   noRuleEventsDesc: "ルールに一致したリクエストが新しい順に表示されます。",
@@ -356,7 +356,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
 
 export const jaRuleLabels: RuleLabels = {
   field: {
-    "ip.src": "IP アドレス", "ip.country": "国", "http.host": "ホスト", "http.path": "パス", "http.query": "クエリ文字列",
+    "ip.src": "IP アドレス", "ip.country": "国", "http.host": "ホスト", "http.path": "パス", "http.path_normalized": "パス (正規化)", "http.query": "クエリ文字列", "http.query_decoded": "クエリ文字列 (デコード済み)", "http.query_arg": "クエリ引数", "http.body_arg": "ボディ引数",
     "http.method": "メソッド", "http.user_agent": "User-Agent", "http.user_agent_list": "User-Agent リスト", "http.referer": "Referer", "http.header": "リクエストヘッダー", "http.body": "リクエストボディ", "http.scheme": "スキーム",
   },
   op: {

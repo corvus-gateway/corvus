@@ -46,6 +46,13 @@ description: "Corvus Sentinel이 요청을 서비스에 전달하기 전에 검�
 애플리케이션을 업데이트하기 전까지 쓸 수 있는 규칙이 바로 추가됩니다. 먼저 **로그**로 적용해
 오탐이 없는지 확인한 다음 **차단**으로 바꾸세요.
 
+!!! warning "규칙 번들 2026.12.18-1 이전에 템플릿으로 추가한 규칙"
+    템플릿은 추가하는 순간 조건을 복사해 두므로, 이후 템플릿이 고쳐져도 이미 만든 규칙은 바뀌지 않습니다.
+    wp2shell, WordPress pagename/pearcmd, Craft CMS generate-transform, GutenKit/Hunk Companion,
+    PHP-CGI 템플릿은 원문 쿼리 문자열만 검사했기 때문에, 인코딩하거나 이름을 바꾼 인자(`rest%5Froute`,
+    `rest.route`, `/%62atch/v1`)나 POST 본문의 같은 인자로 우회할 수 있었습니다. 해당 규칙을 지우고
+    템플릿에서 다시 추가하세요. 새 템플릿은 [디코드한 PHP 방식 인자](rules.md#request-values)를 읽습니다.
+
 ### 관리형 규칙 카드 { #managed-rules-card }
 
 **관리형 규칙** 카드는 *보안 규칙* 페이지의 규칙 목록 아래에 있습니다. 지금 적용 중인 번들을

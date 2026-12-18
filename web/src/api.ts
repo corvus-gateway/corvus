@@ -314,7 +314,8 @@ export interface AccessList {
 }
 
 export type RuleField =
-  | "ip.src" | "ip.country" | "http.host" | "http.path" | "http.query" | "http.method"
+  | "ip.src" | "ip.country" | "http.host" | "http.path" | "http.path_normalized" | "http.query" | "http.query_decoded"
+  | "http.query_arg" | "http.body_arg" | "http.method"
   | "http.user_agent" | "http.user_agent_list" | "http.referer" | "http.header" | "http.scheme" | "http.body";
 export type RuleOperator =
   | "in" | "not_in" | "eq" | "ne" | "contains" | "not_contains" | "starts_with" | "ends_with"
