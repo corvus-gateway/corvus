@@ -284,6 +284,8 @@ chk "$(post -F 'title=report' -F "file=@$TN/file.json" "$G/upload")" 200 "upload
 chk "$(curl -s -o /dev/null -w '%{http_code}' "$G/plain-get")" 200 "requests without a body are unaffected"
 chk "$(put_host ',"body_inspection":"block","body_max_kb":16')" 200 "body limit 16 KiB"
 { printf '{"pad":"'; head -c 40000 /dev/zero | tr '\0' 'a'; printf '","__proto__":{}}'; } > "$T/big.json"
+chk "$(post -H 'Content-Type: application/json' --data-binary "@$TN/big.json" "$G/api")" 413 "body above the limit refused (new hosts in block mode)"
+chk "$(put_host ',"body_inspection":"block","body_max_kb":16,"body_oversize":"pass"')" 200 "bodies above the limit let through"
 chk "$(post -H 'Content-Type: application/json' --data-binary "@$TN/big.json" "$G/api")" 200 "body above the limit is passed (not inspected)"
 chk "$(put_host ',"body_inspection":"log"')" 200 "body inspection: log only"
 chk "$(post -H 'Content-Type: application/json' --data-binary '{"x":{"__proto__":{}}}' "$G/api-log")" 200 "log mode does not block"
@@ -352,7 +354,12 @@ CHB=$(rule "$(cond itest-ch-block block '' '{"field":"http.path","operator":"eq"
 chk "$(c $A/api/security-rules | js "[(r['action'], r['challenge_mode'], r['challenge_ttl_s'], r['challenge_bind']) for r in d if r['id']==$CHC][0]")" "('challenge', 'cookie', 86400, 'ip')" "challenge rule stored with defaults"
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-rules -d "$(cond itest-bad challenge ',"challenge_difficulty":30' '{"field":"http.path","operator":"eq","value":["/x"]}')")" 422 "challenge difficulty above 24 rejected"
 CJ=$(mktemp)
-R=$(curl -s -D - -c "$CJ" -b "$CJ" "$G/itest-ch-cookie/page?x=1")
+# a browser page load (Sec-Fetch-Mode: navigate) gets the challenge page; other requests
+# get a JSON answer with the same status and headers
+NAV=(-H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html')
+CJS=$(curl -s -D - "$G/itest-ch-cookie/page?x=1" | tr -d '\r')
+grep -q '"error":"challenge_required"' <<<"$CJS" && ok "challenge for a non-page request: JSON answer" || bad "challenge for a non-page request: $(tail -1 <<<"$CJS")"
+R=$(curl -s -D - -c "$CJ" -b "$CJ" "${NAV[@]}" "$G/itest-ch-cookie/page?x=1")
 chk "$(echo "$R" | status)" 403 "cookie challenge: first request gets the challenge page"
 grep -qi '^cache-control: no-store' <<<"$R" && ok "challenge page is not cacheable" || bad "challenge page without Cache-Control: no-store"
 grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "challenge mode header" || bad "no X-Corvus-Challenge header"
@@ -375,7 +382,7 @@ grep -qi 'evil' < <(grep -i '^location:' <<<"$V") && bad "open redirect: $(grep 
 # js mode: compute the proof of work here (difficulty 12 ≈ 4k hashes)
 CHJ=$(rule "$(cond itest-ch-js challenge ',"challenge_mode":"js","challenge_difficulty":12,"challenge_ttl_s":300' '{"field":"http.path","operator":"starts_with","value":["/itest-ch-js"]}')")
 JJ=$(mktemp)
-P=$(curl -s -c "$JJ" -b "$JJ" "$G/itest-ch-js/x")
+P=$(curl -s -c "$JJ" -b "$JJ" "${NAV[@]}" "$G/itest-ch-js/x")
 grep -q 'data-mode="js" data-bits="12"' <<<"$P" && ok "js challenge page with difficulty 12" || bad "js challenge page"
 chk "$(curl -s -o /dev/null -w '%{http_code}' -b "$CJ" "$G/itest-ch-js/x")" 403 "a cookie-check pass does not satisfy a js challenge"
 TOK=$(echo "$P" | field t)
@@ -413,7 +420,7 @@ chk "$(c $A/api/under-attack | js "[(s['mode'], s['active']) for s in d if s['ho
 UAA=$(rule "$(cond itest-ua-allow allow '' '{"field":"http.path","operator":"starts_with","value":["/itest-ua-allowed"]}')")
 UAB=$(rule "$(cond itest-ua-block block '' '{"field":"http.path","operator":"starts_with","value":["/itest-ua-blocked"]}')")
 UJ=$(mktemp)
-R=$(curl -s -D - -c "$UJ" -b "$UJ" "$G/itest-ua/page?x=1")
+R=$(curl -s -D - -c "$UJ" -b "$UJ" "${NAV[@]}" "$G/itest-ua/page?x=1")
 chk "$(echo "$R" | status)" 403 "under attack: request without a pass gets the challenge"
 grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "under attack: cookie challenge page" || bad "under attack: no X-Corvus-Challenge header"
 TOK=$(echo "$R" | field t)
@@ -512,7 +519,8 @@ GF=$(c -X POST $A/api/signin-groups -d '{"name":"itest-family"}' | js "d['id']")
 GO=$(c -X POST $A/api/signin-groups -d '{"name":"itest-other"}' | js "d['id']")
 UA=$(c -X POST $A/api/signin-users -d "{\"username\":\"itest-alice\",\"password\":\"alice-pass-123\",\"group_ids\":[$GF]}" | js "d['id']")
 c -o /dev/null -X POST $A/api/signin-users -d "{\"username\":\"itest-bob\",\"password\":\"bob-pass-1234\",\"group_ids\":[$GO]}"
-c -o /dev/null -X POST $A/api/signin-users -d "{\"username\":\"itest-carol\",\"password\":\"carol-pass-12\",\"totp_required\":true,\"group_ids\":[$GF]}"
+CEC=$(c -X POST $A/api/signin-users -d "{\"username\":\"itest-carol\",\"password\":\"carol-pass-12\",\"totp_required\":true,\"group_ids\":[$GF]}" | js "d.get('enroll_code', '')")
+[ -n "$CEC" ] && ok "two-step user created with an enrolment code" || bad "no enrolment code for a new two-step user"
 chk "$(lput "\"login\":{\"enabled\":true,\"mode\":\"users\",\"group_ids\":[$GF],\"pass_user\":true}")" 200 "users mode for one group, user name passed to the app"
 sleep 1
 rm -f "$T/login.jar"
@@ -547,9 +555,10 @@ grep -q 'src="data:image/png;base64,' "$T/lp.html" && ok "enrolment shows the QR
 KEY=$(sed -n 's/.*<div class="key"[^>]*>\([A-Z2-7]*\)<\/div>.*/\1/p' "$T/lp.html")
 [ -n "$KEY" ] && ok "enrolment shows the key" || bad "no key on the enrolment page"
 ST=$(field step < "$T/lp.html")
-chk "$(lpost --data-urlencode "csrf=$(field csrf < "$T/lp.html")" --data-urlencode "r=/hdr" --data-urlencode "step=$ST" --data-urlencode "code=$(totp "$KEY" 5)" | status)" 401 "wrong code refused"
+chk "$(lpost --data-urlencode "csrf=$(field csrf < "$T/lp.html")" --data-urlencode "r=/hdr" --data-urlencode "step=$ST" --data-urlencode "enroll_code=$CEC" --data-urlencode "code=$(totp "$KEY" 5)" | status)" 401 "wrong code refused"
 grep -q 'data-error="code"' "$T/lp.html" && ok "wrong code: asked again" || bad "wrong code page"
-chk "$(lpost --data-urlencode "csrf=$(field csrf < "$T/lp.html")" --data-urlencode "r=/hdr" --data-urlencode "step=$ST" --data-urlencode "code=$(totp "$KEY" 0)" | status)" 303 "enrolled with the authenticator code"
+chk "$(lpost --data-urlencode "csrf=$(field csrf < "$T/lp.html")" --data-urlencode "r=/hdr" --data-urlencode "step=$ST" --data-urlencode "enroll_code=$CEC" --data-urlencode "code=$(totp "$KEY" 0)" | status)" 200 "enrolled with the authenticator code"
+grep -q 'data-state="recovery"' "$T/lp.html" && ok "enrolment shows the recovery codes once" || bad "no recovery codes after enrolment"
 chk "$(lstatus -b "$LJ" "$G/hdr")" 200 "two-step user signed in"
 rm -f "$T/login.jar"
 chk "$(lsign itest-carol carol-pass-12)" 200 "next sign-in asks for the code"
