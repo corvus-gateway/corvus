@@ -45,4 +45,14 @@ func TestRateLimitPathsAPI(t *testing.T) {
 	zzhHasField(t, bad, "rate_limit_paths[0].rate_limit_id", "not_found")
 	// a policy used only for a path cannot be deleted
 	e.must(409, "DELETE", "/api/rate-limits/"+itoa(login), nil)
+	// changing a policy so it no longer matches the policies it shares a host with is
+	// refused with a field error (not a failed render); a disabled one limits nothing
+	bad = e.must(422, "PUT", "/api/rate-limits/"+itoa(login), map[string]any{"name": "login", "requests_per_minute": 5, "status_code": 503})
+	zzhHasField(t, bad, "status_code", "incompatible")
+	bad = e.must(422, "PUT", "/api/rate-limits/"+itoa(site), map[string]any{"name": "site", "requests_per_second": 10, "dry_run": true})
+	zzhHasField(t, bad, "status_code", "incompatible")
+	e.must(200, "PUT", "/api/rate-limits/"+itoa(login), map[string]any{"name": "login", "requests_per_minute": 5, "status_code": 503, "enabled": false})
+	bad = e.must(422, "PUT", "/api/rate-limits/"+itoa(login), map[string]any{"name": "login", "requests_per_minute": 5, "status_code": 503, "enabled": true})
+	zzhHasField(t, bad, "status_code", "incompatible")
+	e.must(200, "PUT", "/api/rate-limits/"+itoa(other), map[string]any{"name": "other", "requests_per_second": 1, "status_code": 503, "dry_run": true})
 }
