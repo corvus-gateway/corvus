@@ -93,8 +93,8 @@ export default function Retention() {
                     <Td className="num">{fmtBytes(f.bytes)}</Td>
                     <Td className="hidden text-fg-muted sm:table-cell">{fmtDateTime(f.modified, lang)}</Td>
                     <Td className="text-right"><div className="flex items-center justify-end gap-3">
-                      <a className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-brand hover:underline" href={`/api/traffic/archives/${encodeURIComponent(f.name)}`} download><Download className="h-3.5 w-3.5" />{t("download")}</a>
-                      <a className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-brand hover:underline" href={`/api/traffic/archives/${encodeURIComponent(f.name)}?format=combined`} download title={t("combinedHint")}><Download className="h-3.5 w-3.5" />Combined</a>
+                      <a className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-brand hover:underline" href={`/api/traffic/archives/${encodeURIComponent(f.name)}`} download><Download className="h-3.5 w-3.5" aria-hidden />{t("download")}<span className="sr-only">: {f.name}</span></a>
+                      <a className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-brand hover:underline" href={`/api/traffic/archives/${encodeURIComponent(f.name)}?format=combined`} download title={t("combinedHint")}><Download className="h-3.5 w-3.5" aria-hidden />Combined<span className="sr-only">: {f.name}</span></a>
                     </div></Td>
                   </Tr>
                 ))}

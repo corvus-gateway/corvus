@@ -176,8 +176,8 @@ export default function Bans() {
                     <Td className="hidden text-fg-muted sm:table-cell" title={fmtDateTime(b.created_at, lang)}>{relTime(b.created_at, lang)}</Td>
                     <Td className="text-fg-muted" title={b.expires_at ? fmtDateTime(b.expires_at, lang) : undefined}>{b.expires_at ? fmtDateTime(b.expires_at, lang) : t("banUntilRemoved")}</Td>
                     <Td>{can && <div className="flex flex-wrap justify-end gap-1.5">
-                      {b.expires_at && <Button size="sm" variant="ghost" loading={perm.busy && permId === b.id} disabled={perm.busy} onClick={() => void makePermanent(b)}><Lock className="h-3.5 w-3.5" />{t("makePermanent")}</Button>}
-                      <Button size="sm" onClick={() => { lift.setError(null); setLifting(b); }}><ShieldOff className="h-3.5 w-3.5" />{t("unban")}</Button>
+                      {b.expires_at && <Button size="sm" variant="ghost" loading={perm.busy && permId === b.id} disabled={perm.busy} onClick={() => void makePermanent(b)}><Lock className="h-3.5 w-3.5" aria-hidden />{t("makePermanent")}<span className="sr-only">: {b.ip}</span></Button>}
+                      <Button size="sm" onClick={() => { lift.setError(null); setLifting(b); }}><ShieldOff className="h-3.5 w-3.5" aria-hidden />{t("unban")}<span className="sr-only">: {b.ip}</span></Button>
                     </div>}</Td>
                   </Tr>
                 ))}

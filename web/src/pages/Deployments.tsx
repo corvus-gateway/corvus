@@ -103,9 +103,9 @@ export default function Deployments() {
                           <p className="mt-1 text-xs text-fg-subtle" title={fmtDateTime(v.created_at, lang)}>{v.email || t("deploySystemAuthor")} · {relTime(v.created_at, lang)} · {fmtDateTime(v.created_at, lang)}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {v.status === "failed" && <Button size="sm" variant="danger-ghost" onClick={() => setFailed(v)}><XCircle className="h-3.5 w-3.5" />{t("viewFailure")}</Button>}
-                          <Button size="sm" loading={viewingId === v.id} onClick={() => openFiles(v)}><FileCode2 className="h-3.5 w-3.5" />{t("viewFiles")}</Button>
-                          {can && v.status !== "failed" && !isActive && <Button size="sm" onClick={() => setRolling(v)}><RotateCcw className="h-3.5 w-3.5" />{t("rollback")}</Button>}
+                          {v.status === "failed" && <Button size="sm" variant="danger-ghost" onClick={() => setFailed(v)}><XCircle className="h-3.5 w-3.5" aria-hidden />{t("viewFailure")}<span className="sr-only">: {t("versionN", { n: v.id })}</span></Button>}
+                          <Button size="sm" loading={viewingId === v.id} onClick={() => openFiles(v)}><FileCode2 className="h-3.5 w-3.5" aria-hidden />{t("viewFiles")}<span className="sr-only">: {t("versionN", { n: v.id })}</span></Button>
+                          {can && v.status !== "failed" && !isActive && <Button size="sm" onClick={() => setRolling(v)}><RotateCcw className="h-3.5 w-3.5" aria-hidden />{t("rollback")}<span className="sr-only">: {t("versionN", { n: v.id })}</span></Button>}
                         </div>
                       </div>
                     </Card>
