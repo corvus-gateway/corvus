@@ -284,6 +284,7 @@ local CFG = {
     ["5"] = { rules = { 3, 6 }, login = { mode = "pin", hours = 24 } },
     ["6"] = { rules = {}, login = { mode = "users", pass_user = true, exclude = { "/public/" } } },
     ["7"] = { rules = {}, body = "log" },
+    ["8"] = { rules = { 3 }, exploits = true, under_attack = { on = true, mode = "cookie" } },
     r9 = { rules = { 5 } },
   },
   body_signatures = { { "x", "y", "jo" } },
@@ -539,6 +540,21 @@ eq(out.exit, nil, "visitor with a pass goes through")
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = { t = (ua_token:gsub("%.[%w_-]+$", ".AAAA")) } })
 rules.challenge_verify(3)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge_fail", "forged under-attack token: a fresh challenge")
+
+-- clients without a pass are marked for the log ("c"), also when an earlier check refuses
+-- them: their blocked requests must not keep an automatic activation on
+request({ uri = "/" })
+rules.rewrite(3)
+eq(ngx.var.corvus_ban, "c", "challenged client marked as unverified")
+request({ uri = "/search", exploit = "sqli" })
+rules.rewrite(8)
+eq(ngx.status .. ":" .. ngx.var.corvus_ban .. ":" .. ngx.var.corvus_rule, "403:c:", "attack pattern refused before the challenge: still marked")
+request({ uri = "/", cookies = { __corvus_ch = ua_pass } })
+rules.rewrite(3)
+eq(tostring(ngx.var.corvus_ban), "nil", "client with a pass not marked")
+request({ uri = "/api", headers = { x_api_key = "sesame" } })
+rules.rewrite(8)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_ban, "nil:", "allowed request is not challenged and not marked")
 
 request({ uri = "/" })
 rules.rewrite(4)

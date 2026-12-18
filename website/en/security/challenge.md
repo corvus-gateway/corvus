@@ -41,7 +41,7 @@ Under attack mode challenges **every visitor of a host**. Set it in the proxy ho
 |---|---|
 | **Off** | No host-wide challenge (default) |
 | **Always on** | Every request without a pass gets the challenge. Turn it on while you are under attack |
-| **Automatic** | Turns on by itself when requests per second or the share of blocked requests goes above a threshold, and off again once traffic has stayed below for the activation period |
+| **Automatic** | Turns on by itself when requests per second or the share of blocked clients goes above a threshold, and off again once traffic has stayed below for the activation period |
 
 Automatic mode settings:
 
@@ -51,6 +51,23 @@ Automatic mode settings:
 | Blocked share | 50 % (0 = not used) |
 | Window | 30 seconds |
 | Stay on for | 15 minutes, extended while still above a threshold |
+
+The blocked share counts **clients**, not requests: the share of distinct clients (an IPv4
+address or an IPv6 /64) that had at least one request blocked or rate-limited in the window. A
+client counts once however many requests it sends, so a few addresses sending exploit probes
+cannot switch a quiet host into the mode. The share is only judged when at least 20 clients were
+blocked and the window has at least 50 requests; to turn the mode on, the window must also have
+at least twice the host's normal traffic (its average over the rest of the last hour).
+
+Requests from banned clients never count. While the mode is on, neither do requests from clients
+without a pass: the challenge already holds them off, so their blocked requests cannot keep the
+mode on. It stays on while clients that passed the challenge are still blocked, or while the
+request rate stays above its threshold.
+
+!!! note "Before you upgrade"
+    Earlier versions counted requests for the blocked share. Hosts in automatic mode now turn
+    on from the blocked share only when many clients are blocked, so a small flood from a few addresses no
+    longer turns it on. The requests-per-second threshold works as before.
 
 When it turns on or off you get an [alert](../operations/alerts.md), and the dashboard shows a
 banner. **Deactivate now** ends an automatic activation early.

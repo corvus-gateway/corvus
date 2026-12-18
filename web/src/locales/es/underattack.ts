@@ -13,7 +13,7 @@ export const underAttackStrings: Record<UnderAttackKey, string> = {
   uaRps: "Solicitudes por segundo",
   uaRpsHint: "Se activa cuando la tasa media en la ventana supera este valor.",
   uaBlocked: "Proporción bloqueada (%)",
-  uaBlockedHint: "Se activa cuando al menos esta proporción de solicitudes fue bloqueada o limitada (con al menos 50 solicitudes en la ventana). 0 = no se usa.",
+  uaBlockedHint: "Se activa cuando al menos esta proporción de clientes distintos (dirección IPv4 o /64 IPv6) tuvo una solicitud bloqueada o limitada. Solo se evalúa con 20 o más clientes bloqueados y al menos 50 solicitudes en la ventana, el doble del tráfico normal o más. 0 = no se usa.",
   uaWindow: "Ventana (segundos)",
   uaWindowHint: "10–600 segundos, medidos en pasos de 10 segundos.",
   uaDuration: "Mantener activo (minutos)",

@@ -627,6 +627,24 @@ function _M.rewrite(host_id)
   if is_acme(uri) then return end
 
   local ctx = {}
+  -- "Under attack" mode, decided first: a client without a pass is marked in the log
+  -- ($corvus_ban "c") whatever answers it (the challenge, or a block rule, attack-pattern
+  -- or body blocking before it), so corvus-control does not count its requests toward
+  -- keeping the mode on (control/internal/underattack): the mode already holds it off.
+  local ua_challenge = false
+  if host.under_attack then
+    local d = ngx.shared.corvus_ua
+    local until_ = d and d:get("h:" .. tostring(host_id))
+    local now = ngx.time()
+    if underattack.active(host.under_attack, until_, now) then
+      local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
+      local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
+      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
+        ua_challenge = true
+        ngx.var.corvus_ban = "c"
+      end
+    end
+  end
   for _, rule in ipairs(host.rules) do
     if matches(ctx, rule, host) then
       local a = rule.action
@@ -641,9 +659,10 @@ function _M.rewrite(host_id)
       else
         ngx.var.corvus_rule = rule.tag
         if a == "block" then return deny(rule.status) end
-        -- allow: skip later rules, attack-pattern blocking and rate limiting; with "skip
-        -- Basic auth" also the login page
+        -- allow: skip later rules, attack-pattern blocking, the under-attack challenge and
+        -- rate limiting; with "skip Basic auth" also the login page
         ngx.var.corvus_skip = "1"
+        if ua_challenge then ngx.var.corvus_ban = "" end
         if rule.skip_auth then
           ngx.var.corvus_auth = "off"
           return
@@ -676,18 +695,9 @@ function _M.rewrite(host_id)
     end
   end
   -- "Under attack" mode: challenge every visitor without a pass.
-  if host.under_attack then
-    local d = ngx.shared.corvus_ua
-    local until_ = d and d:get("h:" .. tostring(host_id))
-    local now = ngx.time()
-    if underattack.active(host.under_attack, until_, now) then
-      local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
-      local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
-      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
-        ngx.var.corvus_rule = underattack.TAG .. ":challenge"
-        return send_challenge(host.under_attack_rule, challenge.return_path())
-      end
-    end
+  if ua_challenge then
+    ngx.var.corvus_rule = underattack.TAG .. ":challenge"
+    return send_challenge(host.under_attack_rule, challenge.return_path())
   end
   -- Login page: every request needs a valid session (excluded paths aside).
   if host.login then return login_check(host_id, host.login, uri) end

@@ -13,7 +13,7 @@ export const underAttackStrings: Record<UnderAttackKey, string> = {
   uaRps: "Requests per second",
   uaRpsHint: "Turns on when the average rate over the window exceeds this value.",
   uaBlocked: "Blocked share (%)",
-  uaBlockedHint: "Turns on when at least this share of requests was blocked or rate-limited (with at least 50 requests in the window). 0 = not used.",
+  uaBlockedHint: "Turns on when at least this share of distinct clients (IPv4 address or IPv6 /64) had a request blocked or rate-limited. Judged only with 20 or more blocked clients and at least 50 requests in the window, twice the host's normal traffic or more. 0 = not used.",
   uaWindow: "Window (seconds)",
   uaWindowHint: "10–600 seconds, measured in 10-second steps.",
   uaDuration: "Stay on for (minutes)",

@@ -13,14 +13,33 @@ import (
 
 	"corvus/control/internal/autoban"
 	"corvus/control/internal/store"
+	"corvus/control/internal/traffic"
 )
 
-// fakeTraffic returns fixed per-host samples (requests, blocked over 30 s).
+// fakeTraffic returns fixed per-host samples (requests, blocked over the window), without
+// client counts.
 type fakeTraffic map[string][2]int64
 
-func (f fakeTraffic) Window(host string, d time.Duration, now time.Time) (int64, int64, int64) {
+func (f fakeTraffic) TrackClients([]string) {}
+
+func (f fakeTraffic) Sample(host string, d time.Duration, now time.Time) traffic.Sample {
 	s := f[host]
-	return s[0], s[1], int64(d.Seconds())
+	return traffic.Sample{Requests: s[0], Counted: s[0], Blocked: s[1], Secs: int64(d.Seconds())}
+}
+
+// sampleTraffic returns fixed per-host samples (Secs = the window) and records the
+// tracked hosts.
+type sampleTraffic struct {
+	m       map[string]traffic.Sample
+	tracked []string
+}
+
+func (f *sampleTraffic) TrackClients(h []string) { f.tracked = h }
+
+func (f *sampleTraffic) Sample(host string, d time.Duration, now time.Time) traffic.Sample {
+	s := f.m[host]
+	s.Secs = int64(d.Seconds())
+	return s
 }
 
 func openStore(t *testing.T, path string) *store.Store {
@@ -97,15 +116,85 @@ func TestBlockedRatio(t *testing.T) {
 	addHost(t, st, "a.example.com", "auto", store.UnderAttackConfig{})
 	addHost(t, st, "b.example.com", "auto", store.UnderAttackConfig{BlockedPct: &zero})
 	addHost(t, st, "c.example.com", "auto", store.UnderAttackConfig{})
-	tr := fakeTraffic{
-		"a.example.com": {600, 400}, // 20 r/s, 67 % blocked
-		"b.example.com": {600, 400}, // ratio disabled
-		"c.example.com": {40, 40},   // too few requests to judge
-	}
+	addHost(t, st, "d.example.com", "auto", store.UnderAttackConfig{})
+	addHost(t, st, "e.example.com", "auto", store.UnderAttackConfig{})
+	addHost(t, st, "f.example.com", "auto", store.UnderAttackConfig{})
+	tr := &sampleTraffic{m: map[string]traffic.Sample{
+		// 20 r/s, 25 of 40 clients blocked
+		"a.example.com": {Requests: 600, Counted: 600, Blocked: 400, Clients: 40, BlockedClients: 25, Tracked: true},
+		"b.example.com": {Requests: 600, Counted: 600, Blocked: 400, Clients: 40, BlockedClients: 25, Tracked: true}, // ratio disabled
+		"c.example.com": {Requests: 40, Counted: 40, Blocked: 40, Clients: 30, BlockedClients: 30, Tracked: true},    // too few requests to judge
+		// one client sends 60 exploit probes to a quiet host: one blocked client
+		"d.example.com": {Requests: 70, Counted: 70, Blocked: 60, Clients: 4, BlockedClients: 1, Tracked: true},
+		// enough blocked clients, but no more traffic than usual (normal 500 per window)
+		"e.example.com": {Requests: 600, Counted: 600, Blocked: 300, Clients: 40, BlockedClients: 25, Tracked: true, Normal: 500},
+		// client counts not known yet (just started)
+		"f.example.com": {Requests: 600, Counted: 600, Blocked: 400},
+	}}
 	s := &Service{Store: st, Traffic: tr}
 	got := s.Evaluate(ctx, time.Unix(1_800_000_000, 0))
 	if len(got) != 1 || got[0].Host != "a.example.com" {
 		t.Fatalf("ratio: %+v", got)
+	}
+	if len(tr.tracked) != 6 {
+		t.Fatalf("tracked hosts: %v", tr.tracked)
+	}
+}
+
+// Blocked requests of a few clients cannot switch the mode on, however many they send:
+// each client weighs one. Regression: 60 exploit probes from one or a few addresses to a
+// quiet host turned it on for 15 minutes.
+func TestBlockedRatioPerClient(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t, filepath.Join(t.TempDir(), "corvus.db"))
+	addHost(t, st, "quiet.example.com", "auto", store.UnderAttackConfig{})
+	tc := traffic.New()
+	s := &Service{Store: st, Traffic: tc}
+	now := time.Now().Truncate(10 * time.Second)
+	s.Evaluate(ctx, now) // starts counting the host's clients
+	ts := float64(now.Add(-15 * time.Second).Unix())
+	for i := 0; i < 10; i++ {
+		tc.Add(&traffic.Record{T: ts, H: "quiet.example.com", U: "/", S: 200, IP: "198.51.100.1"})
+	}
+	for i := 0; i < 120; i++ { // 12 addresses, 10 probes each
+		tc.Add(&traffic.Record{T: ts, H: "quiet.example.com", U: "/.env", S: 403, X: "dotfile", IP: "203.0.113." + strconv.Itoa(i%12)})
+	}
+	if got := s.Evaluate(ctx, now.Add(5*time.Second)); len(got) != 0 {
+		t.Fatalf("a dozen clients switched the mode on: %+v", got)
+	}
+	for i := 0; i < 30; i++ { // many distinct clients blocked: an attack
+		tc.Add(&traffic.Record{T: ts, H: "quiet.example.com", U: "/.env", S: 403, X: "dotfile", IP: "192.0.2." + strconv.Itoa(i)})
+	}
+	if got := s.Evaluate(ctx, now.Add(6*time.Second)); len(got) != 1 || !got[0].On {
+		t.Fatalf("many blocked clients: %+v", got)
+	}
+}
+
+// While the mode is on, requests of clients without a pass (BN "c": challenged, or
+// refused before the challenge) do not keep it on; the volume is not compared with the
+// normal traffic either (the attack raised it).
+func TestActiveModeIgnoresUnverified(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t, filepath.Join(t.TempDir(), "corvus.db"))
+	addHost(t, st, "shop.example.com", "auto", store.UnderAttackConfig{})
+	tr := &sampleTraffic{m: map[string]traffic.Sample{
+		"shop.example.com": {Requests: 900, Counted: 900, Blocked: 600, Clients: 60, BlockedClients: 40, Tracked: true},
+	}}
+	s := &Service{Store: st, Traffic: tr}
+	t0 := time.Unix(1_800_000_000, 0)
+	if got := s.Evaluate(ctx, t0); len(got) != 1 || !got[0].On {
+		t.Fatalf("activation: %+v", got)
+	}
+	// still an attack among clients with a pass, normal volume now high: extended
+	tr.m["shop.example.com"] = traffic.Sample{Requests: 900, Counted: 900, Blocked: 600, Clients: 60, BlockedClients: 40, Tracked: true, Normal: 900}
+	s.Evaluate(ctx, t0.Add(10*time.Minute))
+	// only unverified clients still send blocked requests: nothing counted, not extended
+	tr.m["shop.example.com"] = traffic.Sample{Requests: 900, Counted: 30, Blocked: 0, Clients: 5, BlockedClients: 0, Tracked: true}
+	if got := s.Evaluate(ctx, t0.Add(24*time.Minute)); len(got) != 0 {
+		t.Fatalf("ended too early: %+v", got)
+	}
+	if got := s.Evaluate(ctx, t0.Add(25*time.Minute)); len(got) != 1 || got[0].On {
+		t.Fatalf("not ended 15 minutes after the last hot round: %+v", got)
 	}
 }
 

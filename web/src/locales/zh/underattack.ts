@@ -13,7 +13,7 @@ export const underAttackStrings: Record<UnderAttackKey, string> = {
   uaRps: "每秒请求数阈值",
   uaRpsHint: "统计窗口内的平均每秒请求数超过此值时开启。",
   uaBlocked: "阻止比例阈值 (%)",
-  uaBlockedHint: "被阻止或限流的请求比例达到此值时开启（窗口内至少 50 个请求）。0 表示不使用。",
+  uaBlockedHint: "不同客户端（IPv4 地址或 IPv6 /64）中有请求被阻止或限流的客户端比例达到此值时开启。仅在被阻止的客户端至少 20 个、窗口内请求至少 50 个且不少于平时流量两倍时判断。0 表示不使用。",
   uaWindow: "统计窗口（秒）",
   uaWindowHint: "10–600 秒，以 10 秒为单位统计。",
   uaDuration: "保持时间（分钟）",
