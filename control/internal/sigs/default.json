@@ -49,13 +49,14 @@
     {
       "id": "wordpress-lfi-pearcmd", "cves": ["CVE-2026-87902"], "severity": "critical", "products": "WordPress 4.7–7.1.1",
       "title": { "en": "WordPress core LFI → RCE (pagename / pearcmd)", "ko": "WordPress 코어 LFI → RCE (pagename / pearcmd)" },
-      "description": { "en": "Blocks encoded path traversal in pagename and the pearcmd second stage.", "ko": "pagename의 인코딩된 경로 이동과 pearcmd 2단계 공격을 차단합니다." },
-      "false_positives": { "en": "Very low — legitimate slugs contain no dots.", "ko": "매우 낮음 — 정상 slug에는 점이 없습니다." },
+      "description": { "en": "Blocks encoded path traversal in pagename and the pearcmd second stage (pearcmd or peclcmd in the path, the query string or the request body).", "ko": "pagename의 인코딩된 경로 이동과 pearcmd 2단계 공격(경로, 쿼리 문자열, 요청 본문의 pearcmd 또는 peclcmd)을 차단합니다." },
+      "false_positives": { "en": "Very low — legitimate slugs contain no dots. A form or comment that mentions pearcmd is blocked too.", "ko": "매우 낮음 — 정상 slug에는 점이 없습니다. pearcmd를 언급하는 폼이나 댓글도 차단됩니다." },
       "groups": [
         [ { "field": "http.query_arg", "name": "pagename", "operator": "matches", "value": ["\\.\\.|%2e"], "ci": true } ],
         [ { "field": "http.body_arg", "name": "pagename", "operator": "matches", "value": ["\\.\\.|%2e"], "ci": true } ],
-        [ { "field": "http.query_decoded", "operator": "contains", "value": ["pearcmd"], "ci": true } ],
-        [ { "field": "http.path", "operator": "contains", "value": ["pearcmd"], "ci": true } ]
+        [ { "field": "http.query_decoded", "operator": "matches", "value": ["pe(?:ar|cl)cmd"], "ci": true } ],
+        [ { "field": "http.path", "operator": "matches", "value": ["pe(?:ar|cl)cmd"], "ci": true } ],
+        [ { "field": "http.body", "operator": "matches", "value": ["pe(?:ar|cl)cmd"], "ci": true } ]
       ]
     },
     {
@@ -118,7 +119,7 @@
       "description": { "en": "Blocks soft-hyphen (%AD) argument injection and php.ini overrides in the query string.", "ko": "쿼리의 소프트 하이픈(%AD) 인자 주입과 php.ini 설정 덮어쓰기를 차단합니다." },
       "false_positives": { "en": "Very low (Korean %AD bytes are not matched).", "ko": "매우 낮음 (한글의 %AD 바이트는 걸리지 않습니다)." },
       "groups": [
-        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:^|[&+])%ad[a-z]"] } ],
+        [ { "field": "http.query", "operator": "matches", "value": ["(?i)(?:^|[&+])%ad[a-z-]"] } ],
         [ { "field": "http.query_decoded", "operator": "matches", "value": ["(?:allow_url_include|auto_prepend_file|auto_append_file)\\s*="], "ci": true } ]
       ]
     },

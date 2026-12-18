@@ -61,6 +61,11 @@ func (r tReq) values(c store.Condition) ([]string, bool) {
 	case "http.query_arg":
 		v, ok := parseArgs(r.query)[c.Name]
 		return v, ok
+	case "http.body": // corvus/body.lua: form values decoded (twice, for double encoding)
+		if r.ctype == "application/x-www-form-urlencoded" {
+			return []string{decodeOnce(decodeOnce(r.body))}, true
+		}
+		return []string{r.body}, true
 	case "http.body_arg":
 		if r.ctype != "application/x-www-form-urlencoded" {
 			return nil, false
@@ -175,6 +180,11 @@ func TestTemplatesCatchEncodedVariants(t *testing.T) {
 		{"wordpress-lfi-pearcmd", tReq{method: "GET", path: "/", query: "pagename=%252e%252e/x"}, true},
 		{"wordpress-lfi-pearcmd", tReq{method: "POST", path: "/", ctype: form, body: "pagename=%2e%2e%2fx"}, true},
 		{"wordpress-lfi-pearcmd", tReq{method: "GET", path: "/", query: "pagename=about-us"}, false},
+		// peclcmd.php includes pearcmd.php; the include can be named in a POST body while
+		// pearcmd reads its arguments from the query string
+		{"wordpress-lfi-pearcmd", tReq{method: "GET", path: "/", query: "f=/usr/local/lib/php/peclcmd.php&+config-create+/"}, true},
+		{"wordpress-lfi-pearcmd", tReq{method: "POST", path: "/", query: "+config-create+/", ctype: form, body: "file=%2Fusr%2Flocal%2Flib%2Fphp%2Fpearcmd.php"}, true},
+		{"wordpress-lfi-pearcmd", tReq{method: "GET", path: "/usr/local/lib/php/peclcmd.php"}, true},
 
 		{"craft-cms-transform", tReq{method: "POST", path: "/index.php", query: "p=admin/actions/assets/generate-transform"}, true},
 		{"craft-cms-transform", tReq{method: "POST", path: "/index.php", query: "p=admin/actions/assets/generate%2Dtransform"}, true},
@@ -188,6 +198,7 @@ func TestTemplatesCatchEncodedVariants(t *testing.T) {
 		{"php-cgi-argument-injection", tReq{method: "GET", path: "/", query: "%ADd+allow_url_include%3d1"}, true},
 		{"php-cgi-argument-injection", tReq{method: "GET", path: "/", query: "-d+allow%5furl%5finclude%3d1"}, true},
 		{"php-cgi-argument-injection", tReq{method: "GET", path: "/", query: "q=%EA%B5%AD%EC%96%B4"}, false},
+		{"php-cgi-argument-injection", tReq{method: "GET", path: "/", query: "%AD-define+x"}, true}, // --define
 	}
 	for _, c := range cases {
 		tp, ok := tpls[c.tpl]
