@@ -284,16 +284,39 @@ end
 
 -- XML/HTML character references (&#36; &#x24; and the five XML entities), resolved as an
 -- XML or HTML parser in the application would; numeric references decoded twice for
--- "&amp;#36;". Code points as UTF-8.
+-- "&amp;#36;". Code points as UTF-8. CDATA markers and comments are removed first: an
+-- XML parser reads "${jn<![CDATA[]]>di:" and "${jn<!---->di:" as "${jndi:".
 local XML_ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
-local function num_ref(x, h)
-  local cp = tonumber(h, x == "" and 10 or 16)
+local function code_point(cp)
+  cp = tonumber(cp)
   if not cp or cp > 0x10FFFF then return nil end
   return utf8(cp)
 end
+local function dec_ref(d) return code_point(d) end
+local function hex_ref(h) return code_point(tonumber(h, 16)) end
+
+-- xml_strip: s without CDATA markers and comments (plain searches: linear).
+local function xml_strip(s)
+  if find(s, "<![", 1, true) then s = gsub(gsub(s, "<!%[[Cc][Dd][Aa][Tt][Aa]%[", ""), "%]%]>", "") end
+  local a = find(s, "<!--", 1, true)
+  if not a then return s end
+  local out, pos = {}, 1
+  while a do
+    local e = find(s, "-->", a + 4, true)
+    if not e then break end
+    out[#out + 1] = sub(s, pos, a - 1)
+    pos = e + 3
+    a = find(s, "<!--", pos, true)
+  end
+  out[#out + 1] = sub(s, pos)
+  return concat(out)
+end
+
 local function decode_entities(s)
+  s = xml_strip(s)
   for _ = 1, 2 do
-    local d = gsub(s, "&#([xX]?)(%x+);?", num_ref)
+    local d = gsub(s, "&#[xX](%x+);?", hex_ref)
+    d = gsub(d, "&#(%d+);?", dec_ref)
     d = gsub(d, "&(%a+);", XML_ENTITIES)
     if d == s then break end
     s = d
@@ -548,7 +571,10 @@ local function decode_multipart(acc, s, list, meta)
       else
         add_value(acc, content, 1)
         if decoded then add_value(acc, decoded, 1) end
-        if pct and find(lower(pct), "xml", 1, true) and find(content, "&", 1, true) then add(acc, decode_entities(content)) end
+        if pct and find(lower(pct), "xml", 1, true) and (find(content, "&", 1, true) or find(content, "<!", 1, true)) then
+          local d = decode_entities(content)
+          if d ~= content then add(acc, d) end
+        end
       end
     end
     if not a or nclose then break end
@@ -670,8 +696,9 @@ local function normalise(raw, ctype, partial)
     add_value(acc, raw, 1)
     if looks_json(raw) then
       json_tokens(acc, raw, 1)
-    elseif find(raw, "&", 1, true) then
-      -- XML (SOAP, XML-RPC, SAML) and HTML read character references: &#36;{jndi:
+    elseif find(raw, "&", 1, true) or find(raw, "<!", 1, true) then
+      -- XML (SOAP, XML-RPC, SAML) and HTML read character references (&#36;{jndi:),
+      -- CDATA sections and comments
       local d = decode_entities(raw)
       if d ~= raw then add(acc, d) end
     end

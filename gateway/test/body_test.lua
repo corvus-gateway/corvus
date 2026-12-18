@@ -513,6 +513,20 @@ eq(inspect("<a>&#69;&#x56;IL</a>", "application/xml"), "marker", "numeric charac
 eq(inspect("<a>&amp;#69;VIL</a>", "text/xml"), "marker", "escaped character reference")
 eq(inspect("<a>&lt;EVIL&gt;</a>", "application/soap+xml"), "marker", "named entities")
 eq(inspect("<a>&#1114112;&#xZZ;fine &unknown;</a>", "text/xml"), nil, "invalid references kept")
+eq(inspect("<a>EV<![CDATA[]]>IL</a>", "application/xml"), "marker", "CDATA section splitting a value")
+eq(inspect("<a>EV<!-- x -->IL</a>", "text/xml"), "marker", "comment splitting a value")
+eq(inspect("<a>EV<![CdAtA[I]]>L</a>", "text/xml"), "marker", "CDATA content kept")
+eq(inspect("<a>&#69;VI&#x4c</a>", "text/xml"), "marker", "references without a semicolon")
+eq(lines(norm("<a>&#36abc</a>", "text/xml"))["<a>$abc</a>"], true, "a decimal reference followed by a hex letter")
+eq(inspect("<a>" .. string.rep("<!--", 50000) .. "</a>", "text/xml"), nil, "unterminated comments")
+eq(
+  inspect(
+    mp("XX", { 'Content-Disposition: form-data; name="x"\r\nContent-Type: application/xml\r\n\r\n<a>EV<![CDATA[]]>IL</a>' }),
+    MP .. "XX"
+  ),
+  "marker",
+  "CDATA in an XML part"
+)
 text = norm("<a>&#xe9;</a>", "text/xml")
 eq(lines(text)["<a>\195\169</a>"], true, "references above ASCII as UTF-8")
 
