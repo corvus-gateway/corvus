@@ -167,17 +167,27 @@ http {
     proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Limit-Rate X-Accel-Charset;
 
     # Known scanner / exploit request patterns. Logged for every host (detect-only);
-    # hosts with "block exploits" enabled answer 403.
+    # hosts with "block exploits" enabled answer 403 (unless they exempt the category for
+    # the path).
     # Matched against the raw request line AND the once-decoded path ("$request_uri $uri"),
     # so single/double percent-encoding variants (.%2e/, %252e%252e, %70hpunit) are caught.
     # All patterns are linear-time (no nested quantifiers).
-    map "$request_uri $uri" $corvus_exploit {
+    # Hosts with "block exploits" also check the decoded request target in Lua
+    # (gateway corvus/exploits.lua: "union%09select", "union/**/select", "<svg onload=",
+    # SQL timing functions and catalogue reads); a category found only there is set in
+    # $corvus_exploit_d, which this map returns when none of its patterns matches. The map
+    # is volatile so that the access log reads it again after the rewrite phase.
+    map $request_method $corvus_exploit_d {
         default "";
+    }
+    map "$request_uri $uri" $corvus_exploit {
+        volatile;
+        default $corvus_exploit_d;
         "~*(?:\.|%2e|%252e)(?:\.|%2e|%252e)(?:[/\x5c]|%2f|%5c|%252f|%255c)"                 "traversal";
         "~*/\.(?:env|git|svn|hg|htpasswd|htaccess|ds_store|aws|ssh)(?:[/?\s]|$)"          "dotfile";
         "~*/(?:wp-config\.php|phpmyadmin|vendor/phpunit|cgi-bin/|boaform|hnap1|actuator/(?:env|heapdump))" "scanner";
         "~*^/@fs/"                                                                          "scanner";
-        "~*(?:union(?:\s|%20|\+)+(?:all(?:\s|%20|\+)+)?select|information_schema|(?:sleep|benchmark)(?:\(|%28))" "sqli";
+        "~*union(?:\s|%20|%09|%0a|%0d|\+)+(?:all(?:\s|%20|%09|%0a|%0d|\+)+)?select"     "sqli";
         "~*(?:<script|%3cscript|javascript:|onerror(?:=|%3d))"                             "xss";
         "~*(?:etc/passwd|proc/self/environ|pearcmd)"                                        "lfi";
         "~*(?:php|phar|expect|data)(?::|%3a)(?:/|%2f)(?:/|%2f)"                             "lfi";

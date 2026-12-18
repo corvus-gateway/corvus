@@ -2,18 +2,27 @@
 --
 -- Reads the request body (bounded), normalises it by content type and matches a small
 -- set of high-signal signatures. Normalisation defeats the usual wrapping tricks:
---   JSON        → decoded; keys and string values (nested), JSON inside string values too
+--   JSON        → decoded; keys and string values (nested), JSON inside string values too.
+--                 Every string token of the raw text is read as well, so a value hidden by
+--                 a later duplicate key (the decoder keeps the last one) is still seen.
 --   urlencoded  → keys/values percent-decoded (twice, for double encoding)
---   multipart   → field names, file names and non-file values (file contents are skipped);
---                 values that look like JSON are decoded as well
---   other       → raw text (JSON-looking bodies are decoded)
+--   multipart   → field names, file names and non-file values; values that look like JSON
+--                 are decoded as well; base64 and quoted-printable parts are decoded. The
+--                 first FILE_PREFIX bytes of file contents are matched by the signatures in
+--                 FILE_SIGNATURES only (file contents are often code or data that the other
+--                 signatures would misread).
+--   other       → raw text (JSON-looking bodies are decoded; XML/HTML character references
+--                 such as &#36; are resolved in a copy)
 -- A JSON-looking value the decoder refuses is also added with its escapes resolved.
 -- The normalised text is one item per line, so signatures can anchor on whole keys/values.
--- Bodies above the host limit are not read (logged as "skip"). Bodies that are read but
+-- Bodies whose Content-Length is above the host limit are not read (reported as
+-- "too_large"); bodies without a Content-Length that turn out larger are inspected up to
+-- the limit (the rest is not) and reported as too large as well. Bodies that are read but
 -- cannot be inspected completely are reported with their own ids (see UNINSPECTED):
 -- compressed bodies (Content-Encoding), bodies whose normalisation hit a limit, and
 -- JSON/form bodies in a charset that is not ASCII-compatible (UTF-16/32, UTF-7, EBCDIC)
 -- or with NUL bytes.
+-- inspect_headers matches the same signatures against the request headers and cookies.
 
 local cjson_new = require("cjson.safe").new
 local find, lower, sub, byte, gsub = string.find, string.lower, string.sub, string.byte, string.gsub
@@ -30,6 +39,12 @@ local MAX_ITEMS = 100000 -- normalised items per request
 local MAX_PARTS = 1000 -- multipart parts before "anomaly"
 local MAX_BRACKETS = 32 -- PHP array nesting in a field name before "anomaly"
 local MAX_JSON_IN_STRING = 3 -- levels of JSON decoded inside string values
+local FILE_PREFIX = 8192 -- bytes of each multipart file part matched by FILE_SIGNATURES
+
+-- Signatures that are also matched against the start of uploaded files (multipart parts
+-- with a file name). The others (prototype keys, PHP serialized objects and class names)
+-- are common in ordinary source code and data files.
+local FILE_SIGNATURES = { ["log4shell"] = true, ["java-deser"] = true, ["react2shell"] = true }
 
 -- Results of inspect() for bodies that were read but could not be inspected completely.
 -- Hosts in block mode refuse them; hosts that only log record them as not inspected.
@@ -56,8 +71,13 @@ local SIGNATURES = {
   { "craft-class", [=[^__class$]=], "joim" },
   -- PHP session upload-progress abuse (php2shell CVE-2026-109618/109619 vector)
   { "php-upload-progress", [=[^php_session_upload_progress$]=], "joim" },
-  -- Log4Shell-style lookups
-  { "log4shell", [=[\$\{(?:jndi|lower:|upper:|env:|sys:|\$\{)]=], "joim" },
+  -- Log4Shell-style lookups, including nested ones that assemble "jndi" from other
+  -- lookups (${${lower:j}ndi:, ${j${k8s:k5:-ND}i:)
+  {
+    "log4shell",
+    [=[\$\{(?:jndi|lower:|upper:|env:|sys:|java:|ctx:|main:|date:|k8s:|docker:|base64:|::-|\$\{)|\$\{[^}${\s\x60'"]{1,32}\$\{]=],
+    "joim",
+  },
   -- Java serialized objects (base64 / raw magic)
   { "java-deser", [=[(?:^|[^A-Za-z0-9+/])rO0AB[A-Za-z0-9+/]{8}|\xac\xed\x00\x05]=], "jom" },
 }
@@ -74,24 +94,28 @@ local function may_have_body()
   return (ngx.req.http_version() or 1) >= 2
 end
 
--- Returns the raw body (possibly ""), or nil + reason ("too_large", "unreadable").
+-- Returns the raw body (possibly "") and whether it was cut at max, or nil + reason
+-- ("too_large", "unreadable"). A body announced larger than max is not read: request
+-- bodies stream to the backend (proxy_request_buffering off), and reading it here would
+-- hold large uploads back until they are complete. A body without a Content-Length is
+-- read by nginx anyway: its first max bytes are inspected.
 local function read_raw(max)
-  if not may_have_body() then return "" end
+  if not may_have_body() then return "", false end
   local cl = tonumber(ngx.var.content_length)
   if cl and cl > max then return nil, "too_large" end
   ngx.req.read_body()
   local data = ngx.req.get_body_data()
   if not data then
     local path = ngx.req.get_body_file()
-    if not path then return "" end
+    if not path then return "", false end
     local f = io.open(path, "rb")
     if not f then return nil, "unreadable" end
     data = f:read(max + 1)
     f:close()
     data = data or ""
   end
-  if #data > max then return nil, "too_large" end
-  return data
+  if #data > max then return sub(data, 1, max), true end
+  return data, false
 end
 
 -- ------------------------------------------------------------------ normalise
@@ -105,6 +129,25 @@ local function add(acc, v)
   end
   acc.n = acc.n + 1
   acc[acc.n] = v
+  acc.seen[v] = true
+end
+
+-- utf8: the UTF-8 encoding of code point cp ("?" when it is not a valid one).
+local function utf8(cp)
+  if cp < 0x80 then return string.char(cp) end
+  if cp < 0x800 then return string.char(0xC0 + math.floor(cp / 0x40), 0x80 + cp % 0x40) end
+  if cp < 0x10000 then
+    return string.char(0xE0 + math.floor(cp / 0x1000), 0x80 + math.floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
+  end
+  if cp < 0x110000 then
+    return string.char(
+      0xF0 + math.floor(cp / 0x40000),
+      0x80 + math.floor(cp / 0x1000) % 0x40,
+      0x80 + math.floor(cp / 0x40) % 0x40,
+      0x80 + cp % 0x40
+    )
+  end
+  return "?"
 end
 
 local flatten -- forward
@@ -177,7 +220,88 @@ end
 -- escaped text in JSON-looking values the decoder refuses.
 local function loose_unescape(s) return (gsub(s, "\\(.)(%x?%x?%x?%x?)", unescape_one)) end
 
-local function add_value(acc, v, depth)
+-- json_unescape: the text of a JSON string token (without the quotes) as a decoder reads
+-- it: escapes resolved, \uXXXX (and surrogate pairs) as UTF-8, a lone surrogate as U+FFFD.
+local function json_unescape(s)
+  if not find(s, "\\", 1, true) then return s end
+  local out, i, n = {}, 1, #s
+  while i <= n do
+    local j = find(s, "\\", i, true)
+    if not j then
+      out[#out + 1] = sub(s, i)
+      break
+    end
+    out[#out + 1] = sub(s, i, j - 1)
+    local c = sub(s, j + 1, j + 1)
+    if c == "u" and find(s, "^%x%x%x%x", j + 2) then
+      local cp = tonumber(sub(s, j + 2, j + 5), 16)
+      i = j + 6
+      if cp >= 0xD800 and cp <= 0xDBFF and find(s, "^\\u[dD][c-fC-F]%x%x", i) then
+        local lo = tonumber(sub(s, i + 2, i + 5), 16)
+        cp = 0x10000 + (cp - 0xD800) * 0x400 + (lo - 0xDC00)
+        i = i + 6
+      elseif cp >= 0xD800 and cp <= 0xDFFF then
+        cp = 0xFFFD
+      end
+      out[#out + 1] = utf8(cp)
+    else
+      out[#out + 1] = SIMPLE_ESCAPES[c] or c
+      i = j + 2
+    end
+  end
+  return concat(out)
+end
+
+local add_value -- forward
+
+-- json_tokens adds every string token of the JSON text s (keys and values) that is not an
+-- item yet. The decoder keeps only the last value of a repeated key, while other parsers
+-- keep the first: both must be seen. In a document cut short (a body above the limit),
+-- the unterminated last string is added as it is.
+local function json_tokens(acc, s, depth)
+  local pos = 1
+  while true do
+    local q = find(s, '"', pos, true)
+    if not q then return end
+    local i, e = q + 1
+    while true do
+      e = find(s, '["\\]', i)
+      if not e or byte(s, e) == 34 then break end
+      i = e + 2
+    end
+    local tok = json_unescape(sub(s, q + 1, (e or #s + 1) - 1))
+    if not acc.seen[tok] then
+      if acc.n >= MAX_ITEMS then
+        acc.truncated = true
+        return
+      end
+      add_value(acc, tok, depth)
+    end
+    if not e then return end
+    pos = e + 1
+  end
+end
+
+-- XML/HTML character references (&#36; &#x24; and the five XML entities), resolved as an
+-- XML or HTML parser in the application would; numeric references decoded twice for
+-- "&amp;#36;". Code points as UTF-8.
+local XML_ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
+local function num_ref(x, h)
+  local cp = tonumber(h, x == "" and 10 or 16)
+  if not cp or cp > 0x10FFFF then return nil end
+  return utf8(cp)
+end
+local function decode_entities(s)
+  for _ = 1, 2 do
+    local d = gsub(s, "&#([xX]?)(%x+);?", num_ref)
+    d = gsub(d, "&(%a+);", XML_ENTITIES)
+    if d == s then break end
+    s = d
+  end
+  return s
+end
+
+add_value = function(acc, v, depth)
   add(acc, v)
   if #v > 1 and looks_json(v) then
     local obj = decode_json(acc, v)
@@ -194,6 +318,7 @@ local function add_value(acc, v, depth)
         return
       end
       flatten(acc, obj, depth + 1)
+      json_tokens(acc, v, depth + 1)
     end
   end
 end
@@ -324,6 +449,28 @@ local function next_delim(s, delim, pos)
 end
 
 local CD_HEADER = "^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]%-[Dd][Ii][Ss][Pp][Oo][Ss][Ii][Tt][Ii][Oo][Nn]%s*:(.*)$"
+local CTE_HEADER = "^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]%-[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]%-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]%s*:(.*)$"
+local CT_HEADER = "^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]%-[Tt][Yy][Pp][Ee]%s*:(.*)$"
+
+local function qp_byte(h) return string.char(tonumber(h, 16)) end
+
+-- decode_cte: the content of a part with Content-Transfer-Encoding base64 or
+-- quoted-printable decoded (some multipart parsers honour it), or nil.
+local function decode_cte(cte, v)
+  cte = lower(trim(cte or ""))
+  if cte == "base64" then
+    local d = ngx.decode_base64((gsub(v, "[%s]", "")))
+    if not d then
+      -- base64 without padding
+      local b = gsub(v, "[%s=]", "")
+      d = ngx.decode_base64(b .. string.rep("=", (4 - #b % 4) % 4))
+    end
+    return d
+  elseif cte == "quoted-printable" then
+    return (gsub(gsub(v, "=\r?\n", ""), "=(%x%x)", qp_byte))
+  end
+  return nil
+end
 
 -- Multipart: sets meta.anomaly when the structure cannot be parsed unambiguously
 -- (missing, empty or repeated boundary parameter, no delimiter, no close delimiter, a
@@ -347,7 +494,8 @@ local function decode_multipart(acc, s, list, meta)
   local parts = 0
   while true do
     local a, nstart, nclose = next_delim(s, delim, start)
-    if not a then meta.anomaly = true end -- no close delimiter: the rest is one part
+    -- no close delimiter: the rest is one part (expected when the body was cut at the limit)
+    if not a and not meta.partial then meta.anomaly = true end
     local part = sub(s, start, (a or #s + 1) - 1)
     parts = parts + 1
     if parts > MAX_PARTS then
@@ -361,12 +509,14 @@ local function decode_multipart(acc, s, list, meta)
       meta.anomaly = true
       add(acc, part)
     else
-      local cd, ncd = nil, 0
+      local cd, ncd, cte, pct = nil, 0, nil, nil
       for line in sub(part, 1, hs - 1):gmatch("[^\r\n]+") do
         local v = line:match(CD_HEADER)
         if v then
           cd, ncd = v, ncd + 1
         end
+        cte = line:match(CTE_HEADER) or cte
+        pct = line:match(CT_HEADER) or pct
       end
       local name, filename
       if cd then
@@ -388,10 +538,17 @@ local function decode_multipart(acc, s, list, meta)
         local _, depth = gsub(name, "%[", "")
         if depth > MAX_BRACKETS then meta.anomaly = true end
       end
+      local content = sub(part, he)
+      local decoded = cte and decode_cte(cte, content)
       if filename then
-        add(acc, filename) -- file contents are not inspected
+        add(acc, filename)
+        -- the start of the file, for FILE_SIGNATURES only
+        local f = acc.files
+        f[#f + 1] = sub(decoded or content, 1, FILE_PREFIX)
       else
-        add_value(acc, sub(part, he), 1)
+        add_value(acc, content, 1)
+        if decoded then add_value(acc, decoded, 1) end
+        if pct and find(lower(pct), "xml", 1, true) and find(content, "&", 1, true) then add(acc, decode_entities(content)) end
       end
     end
     if not a or nclose then break end
@@ -461,8 +618,11 @@ local function foreign_charset(cs)
   return num ~= nil and EBCDIC[tonumber(num)] == true
 end
 
-local function normalise(raw, ctype)
-  local acc, meta = { n = 0 }, {}
+-- normalise: the normalised text (one item per line) and meta: anomaly, charset,
+-- truncated (a normalisation limit), unparsed (JSON the decoder refuses), partial (raw is
+-- only the start of the body) and files (starts of multipart file parts).
+local function normalise(raw, ctype, partial)
+  local acc, meta = { n = 0, seen = {}, files = {} }, { partial = partial or nil }
   ctype = ctype or ""
   local mtype, list = parse_params(ctype)
   if not mtype then mtype = lower(trim(ctype:match("^[^;]*"))) end
@@ -490,22 +650,40 @@ local function normalise(raw, ctype)
     local obj = decode_json(acc, raw)
     if type(obj) == "table" then
       flatten(acc, obj, 1)
+      json_tokens(acc, raw, 1)
     elseif type(obj) == "string" then
       add_value(acc, obj, 1)
     else
       add(acc, raw)
       -- Declared as JSON but not readable as JSON here (text after the document, for
       -- example): a more lenient parser in the application may still read it, and the
-      -- raw text hides escaped characters from the signatures.
-      if obj == nil and not acc.truncated and find(raw, "%S") then meta.unparsed = true end
+      -- raw text hides escaped characters from the signatures. Its string tokens are
+      -- read one by one. The start of a body cut at the limit is not a whole document.
+      if obj == nil then
+        json_tokens(acc, raw, 1)
+        if not acc.truncated and not partial and find(raw, "%S") then meta.unparsed = true end
+      end
     end
   elseif is_form then
     decode_form(acc, raw)
   else
     add_value(acc, raw, 1)
+    if looks_json(raw) then
+      json_tokens(acc, raw, 1)
+    elseif find(raw, "&", 1, true) then
+      -- XML (SOAP, XML-RPC, SAML) and HTML read character references: &#36;{jndi:
+      local d = decode_entities(raw)
+      if d ~= raw then add(acc, d) end
+    end
   end
   if acc.truncated then meta.truncated = true end
-  acc.n, acc.truncated = nil, nil
+  if #acc.files > 0 then
+    for i, f in ipairs(acc.files) do
+      acc.files[i] = gsub(f, "[\r\n]", " ")
+    end
+    meta.files = concat(acc.files, "\n")
+  end
+  acc.n, acc.truncated, acc.seen, acc.files = nil, nil, nil, nil
   -- one item per line; newlines inside values become spaces so ^/$ anchor whole items
   for i = 1, #acc do
     if find(acc[i], "[\r\n]") then acc[i] = gsub(acc[i], "[\r\n]", " ") end
@@ -516,7 +694,9 @@ end
 -- ------------------------------------------------------------------ API
 
 -- text(max): normalised body text for rule conditions (cached per request).
--- Returns text or nil + reason.
+-- Returns text, nil, meta; or nil + reason ("encoded", "unreadable", "too_large": a body
+-- whose Content-Length is above max, not read). A body that turned out larger than max
+-- while it was read gives the text of its first max bytes, with meta.partial set.
 function _M.text(max)
   local ctx = ngx.ctx
   if ctx.corvus_body_text ~= nil then
@@ -528,40 +708,124 @@ function _M.text(max)
     ctx.corvus_body_text, ctx.corvus_body_err = false, "encoded"
     return nil, "encoded"
   end
-  local raw, err = read_raw(max)
+  local raw, x = read_raw(max)
   if not raw then
-    ctx.corvus_body_text, ctx.corvus_body_err = false, err
-    return nil, err
+    ctx.corvus_body_text, ctx.corvus_body_err = false, x
+    return nil, x
   end
-  local text, meta = normalise(raw, ngx.var.content_type)
+  local text, meta = normalise(raw, ngx.var.content_type, x)
   ctx.corvus_body_text, ctx.corvus_body_meta = text, meta
   return text, nil, meta
 end
 
--- inspect(max): returns a signature id when the body matches, an id from UNINSPECTED
--- when the body was read but could not be inspected completely, "multipart-anomaly" for
--- a malformed multipart body, "skip:too_large" for a body above the limit, or nil.
-function _M.inspect(max)
+-- state(max): how completely the body can be inspected, for rules (field
+-- "http.body_state"): "none" (no body), "complete", "too_large" (above the limit: not
+-- read, or only its start inspected) or "uninspectable" (compressed, unreadable, in a
+-- charset the decoders cannot read, malformed multipart, JSON the decoder refuses, or a
+-- normalisation limit reached).
+function _M.state(max)
   local text, err, meta = _M.text(max)
-  if not text then
-    if err == "encoded" or err == "unreadable" then return err end
-    return "skip:" .. tostring(err)
-  end
-  if meta and meta.anomaly then return "multipart-anomaly" end
+  if not text then return err == "too_large" and "too_large" or "uninspectable" end
+  if meta.partial then return "too_large" end
+  if meta.anomaly or meta.charset or meta.truncated or meta.unparsed then return "uninspectable" end
+  if text == "" then return "none" end
+  return "complete"
+end
+
+-- match: the id of the first signature (of those keep accepts, when given) that matches
+-- text, or nil and whether a signature could not be evaluated.
+local function match(text, keep)
   local regex_err = false
-  if text ~= "" then
-    for _, s in ipairs(SIGNATURES) do
+  for _, s in ipairs(SIGNATURES) do
+    if not keep or keep[s[1]] then
       -- nil, nil, err when the match could not be completed (PCRE match limit): the
-      -- body was not checked against this signature, which is not "no match"
+      -- text was not checked against this signature, which is not "no match"
       local from, _, rerr = re_find(text, s[2], s[3])
       if from then return s[1] end
       if rerr then regex_err = true end
     end
   end
-  if meta and meta.charset then return "unsupported-charset" end
-  if meta and meta.truncated then return "items-overflow" end
-  if meta and meta.unparsed then return "unparsed-json" end
-  if regex_err then return "regex-error" end
+  return nil, regex_err
+end
+
+-- inspect(max): returns a signature id when the body matches, an id from UNINSPECTED
+-- when the body was read but could not be inspected completely, "multipart-anomaly" for
+-- a malformed multipart body, or nil; and, second, true when the body is above the limit
+-- (not read, or only its start inspected; for such a body the first result is only ever
+-- a signature that matched that start, an id from UNINSPECTED or the anomaly).
+function _M.inspect(max)
+  local text, err, meta = _M.text(max)
+  if not text then
+    if err == "too_large" then return nil, true end
+    return err, false
+  end
+  local partial = meta.partial == true
+  if meta.anomaly then return "multipart-anomaly", partial end
+  local regex_err = false
+  if text ~= "" then
+    local id, rerr = match(text)
+    if id then return id, partial end
+    regex_err = rerr
+  end
+  if meta.files then
+    local id, rerr = match(meta.files, FILE_SIGNATURES)
+    if id then return id, partial end
+    regex_err = regex_err or rerr
+  end
+  if meta.charset then return "unsupported-charset", partial end
+  if meta.truncated then return "items-overflow", partial end
+  if meta.unparsed then return "unparsed-json", partial end
+  if regex_err then return "regex-error", partial end
+  return nil, partial
+end
+
+-- header_items: the request headers as items (one per line), cookies split into names
+-- and values; percent-encoded values also decoded (twice, for double encoding).
+local function decoded(acc, v)
+  acc[#acc + 1] = v
+  if find(v, "%", 1, true) then
+    local d = unescape(v)
+    acc[#acc + 1] = d
+    if find(d, "%", 1, true) then acc[#acc + 1] = unescape(d) end
+  end
+end
+
+local function header_items()
+  local acc = {}
+  local h = ngx.req.get_headers(0, true)
+  for name, vs in pairs(h or {}) do
+    if type(vs) ~= "table" then vs = { vs } end
+    local cookie = lower(name) == "cookie"
+    for _, v in ipairs(vs) do
+      if type(v) == "string" then
+        if cookie then
+          for pair in v:gmatch("[^;]+") do
+            local k, cv = pair:match("^%s*([^=]*)=?(.*)$")
+            decoded(acc, trim(k))
+            decoded(acc, trim(cv))
+          end
+        else
+          decoded(acc, v)
+        end
+      end
+    end
+  end
+  for i = 1, #acc do
+    if find(acc[i], "[\r\n]") then acc[i] = gsub(acc[i], "[\r\n]", " ") end
+  end
+  return concat(acc, "\n")
+end
+
+-- inspect_headers(): "header:<signature id>" when a request header or cookie matches a
+-- signature (Log4Shell payloads are usually sent in the User-Agent, Referer or
+-- X-Forwarded-For; serialized objects in cookies), "regex-error" when a signature could
+-- not be evaluated, or nil.
+function _M.inspect_headers()
+  local text = header_items()
+  if text == "" then return nil end
+  local id, rerr = match(text)
+  if id then return "header:" .. id end
+  if rerr then return "regex-error" end
   return nil
 end
 
@@ -588,6 +852,7 @@ end
 
 -- Exposed for tests.
 _M._normalise = normalise
+_M.FILE_PREFIX = FILE_PREFIX
 _M._parse_params = parse_params
 _M.MAX_ITEMS = MAX_ITEMS
 

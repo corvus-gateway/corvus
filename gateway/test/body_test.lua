@@ -343,7 +343,9 @@ eq(
 -- ---------------------------------------------------------------- read errors
 ngx.ctx = {}
 ngx.var = { http_content_length = "10", content_length = "2000000", content_type = "application/json" }
-eq(body.inspect(1048576), "skip:too_large", "too large body is skipped")
+local sig, too_large = body.inspect(1048576)
+eq(tostring(sig) .. ":" .. tostring(too_large), "nil:true", "body announced above the limit: not read, too large")
+eq(body.state(1048576), "too_large", "state of a body announced above the limit")
 ngx.ctx = {}
 ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json" }
 local saved = ngx.req.get_body_data
@@ -415,6 +417,120 @@ body.set_signatures({ { id = "heavy", pattern = "LIMIT" }, { id = "marker", patt
 eq(inspect('{"a":"fine"}', "application/json"), "regex-error", "signature not evaluated")
 eq(inspect('{"a":"EVIL"}', "application/json"), "marker", "a later signature still matches")
 eq(body.UNINSPECTED["regex-error"], true, "regex error counts as not inspected")
+body.set_signatures({ { id = "marker", pattern = "EVIL" } })
+
+-- ---------------------------------------------------------------- bodies above the limit
+-- A body without a Content-Length is read by nginx anyway: its first max bytes are
+-- inspected, and it is reported as too large.
+local function inspect_chunked(b, ct, max)
+  ngx.ctx = {}
+  REQ.body = b
+  ngx.var = { http_transfer_encoding = "chunked", content_type = ct }
+  local s1, s2 = body.inspect(max)
+  return tostring(s1) .. ":" .. tostring(s2)
+end
+eq(
+  inspect_chunked('{"a":"EVIL","pad":"' .. string.rep("x", 100) .. '"}', "application/json", 32),
+  "marker:true",
+  "signature in the start"
+)
+eq(
+  inspect_chunked('{"a":"fine","pad":"' .. string.rep("x", 100) .. 'EVIL"}', "application/json", 32),
+  "nil:true",
+  "past the limit: not seen"
+)
+eq(
+  inspect_chunked(
+    mp("XX", { field, 'Content-Disposition: form-data; name="g"\r\n\r\n' .. string.rep("y", 200) }),
+    MP .. "XX",
+    120
+  ),
+  "marker:true",
+  "multipart cut at the limit: no anomaly for the missing close delimiter"
+)
+eq(inspect_chunked('{"a":"fine"}', "application/json", 1024), "nil:false", "body within the limit")
+eq(body.state(1024), "complete", "state of an inspected body")
+inspect_chunked('{"a":"fine","b":"' .. string.rep("x", 100) .. '"}', "application/json", 32)
+eq(body.state(32), "too_large", "state of a body read past the limit")
+inspect_chunked("", "application/json", 32)
+eq(body.state(32), "none", "state without a body")
+inspect_chunked('{"a":"fine"} x', "application/json", 1024)
+eq(body.state(1024), "uninspectable", "state of json the decoder refuses")
+inspect_chunked(mp("XX", { field }, false), MP .. "XX", 1024)
+eq(body.state(1024), "uninspectable", "state of malformed multipart")
+ngx.ctx = {}
+ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json", http_content_encoding = "gzip" }
+eq(body.state(1048576), "uninspectable", "state of a compressed body")
+
+-- ---------------------------------------------------------------- repeated JSON keys
+-- The decoder keeps the last value of a repeated key; other parsers keep the first.
+eq(inspect('{"a":"EVIL","a":"fine"}', "application/json"), "marker", "first of two repeated keys")
+eq(inspect('{"a":"EV\\u0049L","a":"fine"}', "application/json"), "marker", "escaped first value of a repeated key")
+eq(inspect('{"o":{"k":"EVIL","k":1}}', "application/json"), "marker", "repeated key in a nested object")
+eq(
+  inspect(mp("XX", { 'Content-Disposition: form-data; name="0"\r\n\r\n{"k":"EVIL","k":"x"}' }), MP .. "XX"),
+  "marker",
+  "repeated key in JSON inside a multipart field"
+)
+eq(inspect('{"a":"fine","b":["x","y"]}', "application/json"), nil, "clean json with arrays")
+text = norm('{"a":"x","a":"x","b":"\\u00e9"}', "application/json")
+local count = 0
+for l in (text .. "\n"):gmatch("(.-)\n") do
+  if l == "x" then count = count + 1 end
+end
+eq(count, 1, "string tokens already seen are not added again")
+eq(lines(text)["\195\169"], true, "string token escapes decoded as UTF-8")
+
+-- ---------------------------------------------------------------- multipart encodings and files
+body.set_signatures({ { id = "log4shell", pattern = "JNDI" }, { id = "marker", pattern = "EVIL" } })
+local function filepart(content, extra)
+  return mp("XX", { 'Content-Disposition: form-data; name="f"; filename="a.txt"\r\n' .. (extra or "") .. "\r\n" .. content })
+end
+eq(inspect(filepart("start JNDI"), MP .. "XX"), "log4shell", "file signature in the start of a file")
+eq(inspect(filepart("EVIL"), MP .. "XX"), nil, "other signatures do not look at file contents")
+eq(inspect(filepart(string.rep("x", body.FILE_PREFIX) .. "JNDI"), MP .. "XX"), nil, "only the start of a file is read")
+eq(
+  inspect(filepart(ngx.encode_base64("JNDI"), "Content-Transfer-Encoding: base64\r\n"), MP .. "XX"),
+  "log4shell",
+  "base64 file part decoded"
+)
+local function cte(enc, content)
+  return mp("XX", { 'Content-Disposition: form-data; name="f"\r\nContent-Transfer-Encoding: ' .. enc .. "\r\n\r\n" .. content })
+end
+eq(inspect(cte("base64", ngx.encode_base64("a EVIL b")), MP .. "XX"), "marker", "base64 field decoded")
+eq(inspect(cte("BASE64", ngx.encode_base64("a EVIL") .. "\r\n"), MP .. "XX"), "marker", "base64 with a line break")
+eq(inspect(cte("base64", (ngx.encode_base64("EVIL!"):gsub("=", ""))), MP .. "XX"), "marker", "base64 without padding")
+eq(inspect(cte("quoted-printable", "=45V=\r\nIL"), MP .. "XX"), "marker", "quoted-printable field decoded")
+eq(inspect(cte("8bit", "fine"), MP .. "XX"), nil, "other transfer encodings as sent")
+eq(
+  inspect(mp("XX", { 'Content-Disposition: form-data; name="x"\r\nContent-Type: text/xml\r\n\r\n<a>&#69;VIL</a>' }), MP .. "XX"),
+  "marker",
+  "character references in an XML part"
+)
+
+-- ---------------------------------------------------------------- XML character references
+eq(inspect("<a>&#69;&#x56;IL</a>", "application/xml"), "marker", "numeric character references")
+eq(inspect("<a>&amp;#69;VIL</a>", "text/xml"), "marker", "escaped character reference")
+eq(inspect("<a>&lt;EVIL&gt;</a>", "application/soap+xml"), "marker", "named entities")
+eq(inspect("<a>&#1114112;&#xZZ;fine &unknown;</a>", "text/xml"), nil, "invalid references kept")
+text = norm("<a>&#xe9;</a>", "text/xml")
+eq(lines(text)["<a>\195\169</a>"], true, "references above ASCII as UTF-8")
+
+-- ---------------------------------------------------------------- request headers and cookies
+local HDR = {}
+ngx.req.get_headers = function() return HDR end
+local function headers(h)
+  HDR = h
+  return body.inspect_headers()
+end
+eq(headers({ ["user-agent"] = "Mozilla JNDI" }), "header:log4shell", "signature in a header")
+eq(headers({ ["x-forwarded-for"] = { "1.2.3.4", "EV%49L" } }), "header:marker", "percent-encoded value of a repeated header")
+eq(headers({ cookie = "a=1; b=EV%2549L" }), "header:marker", "double-encoded cookie value")
+eq(headers({ cookie = "EVIL=1" }), "header:marker", "cookie name")
+eq(headers({ ["user-agent"] = "Mozilla/5.0", cookie = "sid=abc" }), nil, "ordinary headers")
+eq(headers({}), nil, "no headers")
+body.set_signatures({ { id = "heavy", pattern = "LIMIT" } })
+eq(headers({ ["user-agent"] = "x" }), "regex-error", "signature not evaluated on headers")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
 T.done("body_test")
