@@ -95,7 +95,7 @@ test("security rules: builder, template, keyboard reorder, events", async ({ pag
   await snap(page, "rule-method");
   await g2.getByRole("button", { name: "DELETE" }).click();
   await d.getByRole("button", { name: /Add condition/ }).last().click();
-  for (const f of ["Country", "Host", "Query string", "User-Agent", "User-Agent list", "Referer", "Request header", "Scheme", "Request body"]) {
+  for (const f of ["Country", "Host", "Path (normalized)", "Query string (raw)", "Query string (decoded)", "Query argument", "Body argument", "User-Agent", "User-Agent list", "Referer", "Request header", "Scheme", "Request body", "Request body inspection state"]) {
     await g2.getByRole("combobox", { name: /Condition \d+ field/ }).last().selectOption({ label: f });
   }
   await snap(page, "rule-all-fields");
@@ -319,7 +319,13 @@ test("sign-in users and groups", async ({ page, a11y }) => {
   await d.getByText("staff", { exact: true }).click().catch(() => undefined);
   await d.getByLabel("Note").fill("Front desk");
   await d.getByRole("switch", { name: "Require two-step verification" }).click();
-  await saveDialog(page);
+  await d.getByRole("button", { name: /^(Save & deploy|Save)$/ }).last().click();
+  // a new two-step user gets an enrolment code, shown once
+  const ec = page.getByRole("dialog", { name: "Two-step enrolment code" });
+  await expect(ec.getByRole("textbox", { name: "Two-step enrolment code" })).not.toHaveValue("");
+  await a11y("signin-enroll-code", { themes: ["light"] });
+  await ec.getByRole("button", { name: "I've saved it" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(row(page, "alice")).toBeVisible();
   await a11y("signin-users-list");
   await snap(page, "signin-users-list");

@@ -175,8 +175,14 @@ test("rate limits", async ({ page, a11y }) => {
   const d = await openDialog(page, "Add policy");
   await a11y("rate-limit-dialog");
   await d.getByLabel("Name").fill("api-default");
-  await d.getByLabel("Requests / s").fill("25");
-  await d.getByLabel("Burst").fill("50");
+  await d.getByLabel("Allowed requests").fill("25");
+  await d.getByLabel("Per", { exact: true }).selectOption({ label: "Minute" });
+  await expect(d.getByText("r/m", { exact: true })).toBeVisible();
+  await d.getByLabel("Per", { exact: true }).selectOption({ label: "Second" });
+  await d.getByLabel("Burst", { exact: true }).fill("50");
+  await d.getByLabel("Burst handling").selectOption({ label: "Slow down to the rate" });
+  await d.getByLabel("Served without delay").fill("10");
+  await d.getByLabel("Burst handling").selectOption({ label: "Serve at once" });
   await d.getByLabel("Concurrent connections per IP").fill("10");
   await d.getByLabel("Status when limited").selectOption({ label: "503 · Service Unavailable" });
   await d.getByRole("switch", { name: /Observe mode/ }).click();
@@ -206,7 +212,7 @@ test("rate limits", async ({ page, a11y }) => {
   await page.getByRole("searchbox").fill("");
 
   await rowAction(page, "api-default", "Edit");
-  await dialog(page).getByLabel("Burst").fill("60");
+  await dialog(page).getByLabel("Burst", { exact: true }).fill("60");
   await saveDialog(page);
   const sw = row(page, "strict").getByRole("switch").first();
   if (await sw.count()) { await sw.click(); await sw.click(); }
