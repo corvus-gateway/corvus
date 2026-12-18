@@ -706,19 +706,27 @@ function _M.rewrite(host_id)
     end
   end
   if host.exploits then
-    -- The raw-request map first; then the decoded request target. A category found only
-    -- there is recorded in $corvus_exploit_d, which the map ($corvus_exploit, volatile)
-    -- returns when none of its own patterns matches, so the access log shows it.
+    -- The raw-request map ($corvus_exploit) first; then the decoded request target, also
+    -- when the map's category is exempt (the map names only its first match). What the
+    -- access log shows ($corvus_exploit_log) is $corvus_exploit unless set here in
+    -- $corvus_exploit_d: a category only the decoded check found, or "exempt:<category>"
+    -- for a request that passed only because of an exemption (not a detection: it does
+    -- not count toward automatic bans or security alerts).
+    local raw_uri = ngx.var.request_uri
+    local ex = host.exploit_exempt
+    local exempt = ex and function(c) return exploits.exempt(ex, c, uri, raw_uri, login.excluded) end
     local cat = ngx.var.corvus_exploit
-    if cat == "" then
-      cat = exploits.check(ngx.var.request_uri)
-      if cat then ngx.var.corvus_exploit_d = cat end
-    end
-    if cat and not exploits.exempt(host.exploit_exempt, cat, uri, ngx.var.request_uri, login.excluded) then
+    if cat ~= "" and not (exempt and exempt(cat)) then
       -- the block page itself: a bare 403 would go through the host's error_page, which
       -- a rate limit policy answering 403 maps to its "rate limited" response
       return deny(403)
     end
+    local found, skipped = exploits.check(raw_uri, exempt or nil)
+    if found then
+      ngx.var.corvus_exploit_d = found
+      return deny(403)
+    end
+    if cat ~= "" or skipped then ngx.var.corvus_exploit_d = "exempt:" .. (cat ~= "" and cat or skipped) end
   end
   -- Request header and body inspection (virtual patching for request-borne exploits).
   if host.body ~= "off" then

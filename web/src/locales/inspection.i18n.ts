@@ -9,7 +9,7 @@ export const koInspection = {
   bodyOversizePaths: "큰 본문을 통과시킬 경로",
   bodyOversizePathsHint: "이 경로로 시작하는 요청은 한도보다 큰 본문도 검사 없이 통과합니다(파일 업로드 등). 예: /upload, /api/files",
   exploitExempt: "공격 패턴 예외",
-  exploitExemptHint: "정상 요청이 공격 패턴으로 차단될 때, 해당 범주를 이 호스트 전체나 특정 경로에서만 끕니다. 기록은 계속 남습니다.",
+  exploitExemptHint: "정상 요청이 공격 패턴으로 차단될 때, 해당 범주를 이 호스트 전체나 특정 경로에서만 끕니다. 일치한 요청은 exempt:<범주>로 기록되지만 자동 차단과 보안 알림에는 세지 않습니다.",
   exploitExemptAdd: "예외 추가",
   exploitExemptPath: "경로(비우면 호스트 전체)",
   exploitExemptCategory: "범주",

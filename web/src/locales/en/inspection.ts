@@ -9,7 +9,7 @@ export const inspectionStrings: Record<InspectionKey, string> = {
   bodyOversizePaths: "Paths that accept larger bodies",
   bodyOversizePathsHint: "Requests under these path prefixes may send bodies above the limit; they pass uninspected (file uploads, for example). E.g. /upload, /api/files",
   exploitExempt: "Attack-pattern exemptions",
-  exploitExemptHint: "When ordinary requests are blocked as an attack pattern, switch that category off for the whole host or only under a path. Matches are still logged.",
+  exploitExemptHint: "When ordinary requests are blocked as an attack pattern, switch that category off for the whole host or only under a path. Matches are recorded as exempt:<category> and do not count toward automatic bans or security alerts.",
   exploitExemptAdd: "Add exemption",
   exploitExemptPath: "Path (empty = whole host)",
   exploitExemptCategory: "Category",

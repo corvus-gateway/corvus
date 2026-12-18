@@ -430,8 +430,10 @@ When an application's ordinary requests look like an attack pattern (a database 
 contain `union select`, a CMS that stores HTML with `<script>`), switch that category off under
 **Attack-pattern exemptions**: pick a category (SQL injection, XSS, path traversal, local file
 inclusion, hidden files, scanner paths, PHP-CGI arguments, PHP code, Log4Shell) and a path prefix, or
-leave the path empty for the whole host. Exempted matches are still logged. The raw path must start
-with the prefix as written; a path that hides `/` or `..` behind percent-encoding is not exempted.
+leave the path empty for the whole host. An exempted match is still recorded with the request, as
+`exempt:<category>`, but it is not a detection: it does not count toward automatic bans or security
+alerts. The other categories are still checked on the same request. The raw path must start with the
+prefix as written; a path that hides `/` or `..` behind percent-encoding is not exempted.
 
 ### Access queue
 

@@ -563,15 +563,18 @@ request({ uri = "/search", request_uri = "/search?q=1%20union%09select%201" })
 rules.rewrite(8)
 eq(
   tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d),
-  "nil:sqli",
-  "exempt category under the path: passes, still logged"
+  "nil:exempt:sqli",
+  "exempt category under the path: passes, logged as exempt"
 )
+request({ uri = "/search", request_uri = "/search?q=1%20union%20select%201&f=..%252f..%252fetc", exploit = "sqli" })
+rules.rewrite(8)
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:traversal", "an exempt map match does not hide another category")
 request({ uri = "/item", request_uri = "/item?q=1%20union%09select%201" })
 rules.rewrite(8)
 eq(ngx.status, 403, "exempt category outside its path")
 request({ uri = "/x", exploit = "xss" })
 rules.rewrite(8)
-eq(out.exit, nil, "category exempted everywhere (map match)")
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:exempt:xss", "category exempted everywhere (map match)")
 request({ uri = "/x", exploit = "lfi" })
 rules.rewrite(8)
 eq(ngx.status, 403, "other categories still blocked")
