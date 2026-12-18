@@ -17,7 +17,7 @@ import (
 // Condition is one test in a rule expression.
 type Condition struct {
 	Field    string   `json:"field"`
-	Name     string   `json:"name,omitempty"` // header name for http.header
+	Name     string   `json:"name,omitempty"` // header name (http.header) or argument name (http.query_arg, http.body_arg)
 	Operator string   `json:"operator"`
 	Value    []string `json:"value"`
 	CI       bool     `json:"ci,omitempty"`

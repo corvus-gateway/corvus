@@ -2,6 +2,7 @@ import { Fragment, useMemo } from "react";
 import { AlertTriangle, ListChecks, Plus, Split, X } from "lucide-react";
 import type { IpList, RuleField, RuleOperator } from "../api";
 import { useI18n } from "../i18n";
+import { isNamedField } from "../lib/ruleArgs";
 import {
   COUNTRIES, FIELDS, LIMITS, METHODS, SCHEMES, changeField, changeOperator, countryName, fieldLabelFor, fieldMeta, flag, isExistsOp,
   isSetOp, isStringField, listKind, listName, newRow, opLabelFor, operatorsFor, toGroups, type CondRow, type RuleErrors,
@@ -170,7 +171,7 @@ function CondEditor({ row, index, onPatch, onRemove, error, nameError, lists, ge
         return isSetOp(c.operator)
           ? <TagInput lineMode label={valueLabel} value={c.value} onChange={(v) => setC({ value: v })} invalid={!!error} disabled={disabled} placeholder={t("tagLineHint")} />
           : <Input aria-label={valueLabel} className="font-mono text-xs" value={c.value[0] ?? ""} disabled={disabled} invalid={!!error} maxLength={LIMITS.valueLen}
-            placeholder={c.operator === "matches" || c.operator === "not_matches" ? "^/(wp-admin|xmlrpc\\.php)" : c.field === "http.path" ? "/admin" : ""}
+            placeholder={c.operator === "matches" || c.operator === "not_matches" ? "^/(wp-admin|xmlrpc\\.php)" : c.field === "http.path" || c.field === "http.path_normalized" ? "/admin" : ""}
             onChange={(e) => setC({ value: [e.target.value] })} />;
     }
   };
@@ -183,9 +184,10 @@ function CondEditor({ row, index, onPatch, onRemove, error, nameError, lists, ge
             {FIELDS.map((f) => <option key={f.id} value={f.id}>{fieldLabelFor(lang)[f.id]}</option>)}
           </Select>
         </div>
-        {c.field === "http.header" && (
+        {isNamedField(c.field) && (
           <div className="w-full sm:w-40">
-            <Input aria-label={t("headerNameN", { n })} className="font-mono text-xs" placeholder="X-Api-Key" value={c.name ?? ""} disabled={disabled} invalid={!!nameError}
+            <Input aria-label={t(c.field === "http.header" ? "headerNameN" : "argNameN", { n })} className="font-mono text-xs"
+              placeholder={c.field === "http.header" ? "X-Api-Key" : "rest_route"} value={c.name ?? ""} disabled={disabled} invalid={!!nameError}
               onChange={(e) => setC({ name: e.target.value })} />
           </div>
         )}

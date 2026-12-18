@@ -123,4 +123,64 @@ T.set_time(1800000061)
 run(cond("matches", "ERR", "block"), "/x")
 eq(logged, 2, "logged again after a minute")
 
+-- ---------------------------------------------------------------- normalised fields
+-- Virtual patches must see what the application sees: http.query stays the raw query,
+-- the new fields are decoded and normalised (corvus/args.lua).
+local function req(f, o, vars, name)
+  local c = compile({ f = f, op = o.op, n = name, ci = o.ci, v = o.v })
+  c.on_error = o.action ~= "allow" and o.action ~= "log"
+  ngx.var = vars
+  return test({}, c, { body_max = 1024 })
+end
+local batch = { op = "contains", v = { "/batch/v1" }, ci = true }
+for _, q in ipairs({
+  "rest_route=/batch/v1",
+  "rest_route=/%62atch/v1",
+  "rest%5Froute=/batch/v1",
+  "rest.route=/batch/v1",
+  "REST_ROUTE=/BATCH/v1",
+  "x=1&rest_route=/wp/v2&rest_route=/batch/v1",
+}) do
+  eq(req("http.query_arg", batch, { args = q }, "rest_route"), true, "query_arg sees " .. q)
+end
+eq(req("http.query", batch, { args = "rest_route=/%62atch/v1" }), false, "http.query stays raw")
+eq(req("http.query_arg", batch, { args = "other=/batch/v1" }, "rest_route"), false, "other argument")
+eq(req("http.query_arg", batch, { args = nil }, "rest_route"), false, "no query")
+eq(req("http.query_arg", batch, { args = "rest_route=/batch/v1" }, "rest.route"), true, "rule name normalised too")
+-- repeated arguments: any value for positive operators, none for negative ones
+local two = { args = "a=good&a=evil" }
+eq(req("http.query_arg", { op = "eq", v = { "evil" } }, two, "a"), true, "eq: any value")
+eq(req("http.query_arg", { op = "ne", v = { "evil" } }, two, "a"), false, "ne: no value may equal")
+eq(req("http.query_arg", { op = "ne", v = { "other" } }, two, "a"), true, "ne: none equal")
+eq(req("http.query_arg", { op = "not_contains", v = { "vil" } }, two, "a"), false, "not_contains: one contains")
+eq(req("http.query_arg", { op = "in", v = { "x", "evil" } }, two, "a"), true, "in: any value")
+eq(req("http.query_arg", { op = "not_in", v = { "evil" } }, two, "a"), false, "not_in: one is in")
+eq(req("http.query_arg", { op = "exists", v = {} }, { args = "flag" }, "flag"), true, "exists without a value")
+eq(req("http.query_arg", { op = "not_exists", v = {} }, { args = "x=1" }, "flag"), true, "not_exists")
+eq(req("http.query_arg", { op = "ne", v = { "x" } }, { args = "" }, "a"), true, "absent: negative operator holds")
+-- a regex error on any value fails closed for block rules only
+eq(req("http.query_arg", { op = "matches", v = { "ERR" } }, two, "a"), true, "regex error: block rule")
+eq(req("http.query_arg", { op = "not_matches", v = { "ERR" } }, two, "a"), true, "regex error: block, not_matches")
+eq(req("http.query_arg", { op = "matches", v = { "ERR" }, action = "allow" }, two, "a"), false, "regex error: allow rule")
+
+eq(req("http.query_decoded", { op = "contains", v = { "pearcmd" } }, { args = "lang=../pearcm%64" }), true, "query_decoded")
+eq(req("http.query", { op = "contains", v = { "pearcmd" } }, { args = "lang=../pearcm%64" }), false, "raw query")
+
+-- body arguments come from corvus/body.lua (tested in body_test.lua)
+local BODY = package.loaded["corvus.body"]
+BODY.args = function() return { rest_route = { "/batch/v1" } } end
+eq(req("http.body_arg", batch, {}, "rest_route"), true, "body_arg")
+eq(req("http.body_arg", batch, {}, "other"), false, "body_arg: other name")
+BODY.args = function() return nil, "too_large" end
+eq(req("http.body_arg", batch, {}, "rest_route"), false, "body not read: argument absent")
+eq(req("http.body_arg", { op = "not_contains", v = { "x" } }, {}, "rest_route"), true, "body not read: negative holds")
+
+-- normalised path: the /admin recipe with Ignore case
+local admin = { op = "starts_with", v = { "/admin" }, ci = true }
+for _, p in ipairs({ "/admin/", "/public/..;/admin/", "/;x/admin/", "/ADMIN/users", "/x\\..\\admin" }) do
+  eq(req("http.path_normalized", admin, { uri = p }), true, "path_normalized sees " .. p)
+end
+eq(req("http.path", admin, { uri = "/public/..;/admin/" }), false, "http.path stays as nginx decoded it")
+eq(req("http.path_normalized", admin, { uri = "/public/admin" }), false, "other path")
+
 T.done("rules_test")

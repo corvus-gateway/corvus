@@ -417,4 +417,48 @@ eq(inspect('{"a":"EVIL"}', "application/json"), "marker", "a later signature sti
 eq(body.UNINSPECTED["regex-error"], true, "regex error counts as not inspected")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
+-- ---------------------------------------------------------------- arguments (http.body_arg)
+local function bargs(b, ct)
+  ngx.ctx = {}
+  REQ.body = b
+  ngx.var = { http_content_length = tostring(#b), content_length = tostring(#b), content_type = ct }
+  return body.args(1048576)
+end
+local function arg(b, ct, name)
+  local m = bargs(b, ct)
+  local l = m and m[name]
+  return l and table.concat(l, "|") or nil
+end
+local FORM = "application/x-www-form-urlencoded"
+-- wp2shell in a POST body: PHP fills $_POST, WordPress reads rest_route from it
+eq(arg("rest_route=/batch/v1", FORM, "rest_route"), "/batch/v1", "form argument")
+eq(arg("rest.route=%2Fbatch%2Fv1", FORM, "rest_route"), "/batch/v1", "form: PHP name, decoded value")
+eq(arg("rest%5Froute=/%62atch/v1&x=1", FORM, "rest_route"), "/batch/v1", "form: encoded name and value")
+eq(arg("a=%2541", FORM, "a"), "%41", "form values decoded once, as PHP")
+eq(arg("a=1&a=2", FORM, "a"), "1|2", "form: every occurrence")
+eq(
+  arg(mp("XX", { 'Content-Disposition: form-data; name="rest.route"\r\n\r\n/batch/v1' }), MP .. "XX", "rest_route"),
+  "/batch/v1",
+  "multipart field"
+)
+eq(
+  arg(mp("XX", { 'Content-Disposition: form-data; name="up"; filename="a.txt"\r\n\r\ndata' }), MP .. "XX", "up"),
+  nil,
+  "multipart file parts are not arguments"
+)
+eq(
+  arg('{"action":"assets/generate-transform","n":3,"o":{"x":"y"}}', "application/json", "action"),
+  "assets/generate-transform",
+  "JSON top-level member"
+)
+eq(arg('{"n":3}', "application/json", "n"), "3", "JSON number")
+eq(arg('{"o":{"x":"y"}}', "application/json", "x"), nil, "nested JSON members are not arguments")
+eq(arg("rest_route=/batch/v1", "text/plain", "rest_route"), nil, "other types have no arguments")
+eq(next(bargs("", FORM)), nil, "empty body")
+bargs("a=1", FORM)
+ngx.ctx = {}
+local none, why = body.args(2)
+eq(none, nil, "body above the limit: no arguments")
+eq(why, "too_large", "reason")
+
 T.done("body_test")

@@ -298,13 +298,13 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   scopeDesc: "Hosts proxy para los que se evalúa esta regla.", selectedHosts: "Hosts seleccionados", manageIpLists: "Gestionar listas de IP →",
   condGroupN: "Grupo de condiciones {n}", addAndCond: "Añadir condición (y)", addOrGroup: "Añadir grupo (o)", exprLimits: "Hasta {g} grupos × {c} condiciones cada uno",
   connector: "Conector de condiciones", connAnd: "Y", connOr: "O",
-  condFieldN: "Campo de la condición {n}", condOpN: "Operador de la condición {n}", condValueN: "Valor de la condición {n}", headerNameN: "Nombre de cabecera de la condición {n}", removeCondN: "Quitar condición {n}",
+  condFieldN: "Campo de la condición {n}", condOpN: "Operador de la condición {n}", condValueN: "Valor de la condición {n}", argNameN: "Nombre de argumento de la condición {n}", headerNameN: "Nombre de cabecera de la condición {n}", removeCondN: "Quitar condición {n}",
   noIpListsYet: "No hay listas de IP", searchCountry: "Buscar nombre o código de país", tagLineHint: "Escriba un valor y pulse Intro",
   caseInsensitive: "Ignorar mayúsculas y minúsculas", geoipMissingCond: "La base de datos de países no está disponible, por lo que esta condición nunca coincide por ahora.",
   fieldRequired: "Obligatorio", fixHighlighted: "Corrija los campos resaltados y vuelva a guardar.",
   errNoConditions: "Añada al menos una condición", errTooManyGroups: "Como máximo {n} grupos", errTooManyConds: "Como máximo {n} condiciones por grupo",
   errValueRequired: "Introduzca un valor", errOneValue: "Este operador admite un solo valor", errTooManyValues: "Como máximo {n} valores",
-  errValueTooLong: "Cada valor puede tener como máximo {n} caracteres", errBadIp: "Algunos valores no son IP o CIDR válidos", errHeaderName: "Introduzca un nombre de cabecera válido",
+  errValueTooLong: "Cada valor puede tener como máximo {n} caracteres", errBadIp: "Algunos valores no son IP o CIDR válidos", errArgName: "Introduzca un nombre de argumento válido (letras, dígitos, _ . - [ ])", errHeaderName: "Introduzca un nombre de cabecera válido",
   errRegexTooLong: "La expresión regular puede tener como máximo {n} caracteres", errBadRegex: "Expresión regular no válida", errHostsRequired: "Seleccione al menos un host",
   rule: "Regla", country: "País", searchRuleEvents: "Buscar IP, ruta o host", noRuleEvents: "No hay eventos de reglas",
   noRuleEventsDesc: "Las solicitudes que coinciden con una regla aparecen aquí, de la más reciente a la más antigua.",
@@ -357,7 +357,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
 
 export const esRuleLabels: RuleLabels = {
   field: {
-    "ip.src": "Dirección IP", "ip.country": "País", "http.host": "Host", "http.path": "Ruta", "http.query": "Cadena de consulta",
+    "ip.src": "Dirección IP", "ip.country": "País", "http.host": "Host", "http.path": "Ruta", "http.path_normalized": "Ruta (normalizada)", "http.query": "Cadena de consulta", "http.query_decoded": "Cadena de consulta (decodificada)", "http.query_arg": "Argumento de consulta", "http.body_arg": "Argumento del cuerpo",
     "http.method": "Método", "http.user_agent": "User-Agent", "http.user_agent_list": "Lista de User-Agent", "http.referer": "Referer", "http.header": "Cabecera de solicitud", "http.body": "Cuerpo de la solicitud", "http.scheme": "Esquema",
   },
   op: {

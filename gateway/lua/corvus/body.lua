@@ -16,6 +16,7 @@
 -- or with NUL bytes.
 
 local cjson_new = require("cjson.safe").new
+local args = require("corvus.args")
 local find, lower, sub, byte, gsub = string.find, string.lower, string.sub, string.byte, string.gsub
 local re_find = ngx.re.find
 local unescape = ngx.unescape_uri
@@ -221,7 +222,7 @@ local function add_form_value(acc, x)
   add_value(acc, d, 1)
 end
 
-local function decode_form(acc, s)
+local function decode_form(acc, s, meta)
   for pair in s:gmatch("[^&]+") do
     if acc.n >= MAX_ITEMS then
       acc.truncated = true
@@ -230,6 +231,8 @@ local function decode_form(acc, s)
     local k, v = pair:match("^([^=]*)=?(.*)$")
     add_form_value(acc, k)
     add_form_value(acc, v)
+    -- form arguments as the application reads them (decoded once, PHP-style names)
+    meta.args = args.add(meta.args, args.decode(k), args.decode(v))
   end
 end
 
@@ -391,7 +394,9 @@ local function decode_multipart(acc, s, list, meta)
       if filename then
         add(acc, filename) -- file contents are not inspected
       else
-        add_value(acc, sub(part, he), 1)
+        local value = sub(part, he)
+        add_value(acc, value, 1)
+        if name then meta.args = args.add(meta.args, name, value) end
       end
     end
     if not a or nclose then break end
@@ -490,6 +495,14 @@ local function normalise(raw, ctype)
     local obj = decode_json(acc, raw)
     if type(obj) == "table" then
       flatten(acc, obj, 1)
+      -- top-level members with a plain value are arguments too (frameworks such as
+      -- Craft CMS and Laravel read JSON bodies as request parameters)
+      for k, v in pairs(obj) do
+        local t = type(v)
+        if type(k) == "string" and (t == "string" or t == "number" or t == "boolean") then
+          meta.args = args.add(meta.args, k, tostring(v))
+        end
+      end
     elseif type(obj) == "string" then
       add_value(acc, obj, 1)
     else
@@ -500,7 +513,7 @@ local function normalise(raw, ctype)
       if obj == nil and not acc.truncated and find(raw, "%S") then meta.unparsed = true end
     end
   elseif is_form then
-    decode_form(acc, raw)
+    decode_form(acc, raw, meta)
   else
     add_value(acc, raw, 1)
   end
@@ -536,6 +549,16 @@ function _M.text(max)
   local text, meta = normalise(raw, ngx.var.content_type)
   ctx.corvus_body_text, ctx.corvus_body_meta = text, meta
   return text, nil, meta
+end
+
+-- args(max): the body's arguments for rule conditions: map of normalised name → list of
+-- values (see corvus/args.lua) from urlencoded and multipart forms (file parts are not
+-- arguments) and the top-level members of a JSON object. Returns nil + reason when the
+-- body is not read (as text).
+function _M.args(max)
+  local text, err, meta = _M.text(max)
+  if not text then return nil, err end
+  return (meta and meta.args) or args.EMPTY
 end
 
 -- inspect(max): returns a signature id when the body matches, an id from UNINSPECTED

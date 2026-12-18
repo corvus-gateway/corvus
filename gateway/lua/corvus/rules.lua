@@ -19,6 +19,7 @@
 
 local cjson = require("cjson.safe")
 local body = require("corvus.body")
+local reqargs = require("corvus.args")
 local ualist = require("corvus.ualist")
 local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
@@ -230,6 +231,12 @@ end
 local function compile_cond(c)
   local cc = { f = c.f, op = c.op, ci = c.ci and true or false }
   if c.f == "http.header" then cc.var = "http_" .. c.n:gsub("-", "_") end
+  if c.f == "http.query_arg" or c.f == "http.body_arg" then
+    -- corvus-control stores the name normalised already; normalise again so that a
+    -- hand-written rules.json compares names the same way
+    cc.name = reqargs.name(c.n or "")
+    cc.var = c.f .. ":" .. cc.name
+  end
   local v = c.v or {}
   if c.f == "ip.src" then
     cc.ip = ip_matcher(v)
@@ -367,8 +374,27 @@ local function field(ctx, c, host)
     v = ngx.var.host
   elseif f == "http.path" then
     v = ngx.var.uri
+  elseif f == "http.path_normalized" then
+    v = reqargs.path(ngx.var.uri)
   elseif f == "http.query" then
-    v = ngx.var.args or ""
+    v = ngx.var.args or "" -- raw, as the client sent it
+  elseif f == "http.query_decoded" then
+    v = reqargs.decoded_query(ngx.var.args)
+  elseif f == "http.query_arg" then
+    -- all values of the named argument (a list), or nil when it is absent
+    local m = ctx["#query_args"]
+    if m == nil then
+      m = reqargs.parse(ngx.var.args)
+      ctx["#query_args"] = m
+    end
+    v = m[c.name]
+  elseif f == "http.body_arg" then
+    local m = ctx["#body_args"]
+    if m == nil then
+      m = body.args(host.body_max) or false -- false: body not read (too large, compressed …)
+      ctx["#body_args"] = m
+    end
+    v = m and m[c.name] or nil
   elseif f == "http.method" then
     v = ngx.req.get_method()
   elseif f == "http.scheme" then
@@ -404,6 +430,10 @@ local function regex_error(c, err)
   )
 end
 
+-- operator → its positive form (for conditions on repeated arguments)
+local NEGATED = { ne = "eq", not_contains = "contains", not_matches = "matches", not_in = "in" }
+local test_value -- forward
+
 local function test(ctx, c, host)
   local op = c.op
   local v = field(ctx, c, host)
@@ -426,6 +456,26 @@ local function test(ctx, c, host)
     -- absent header/value: only negative operators match
     return op == "ne" or op == "not_contains" or op == "not_matches" or op == "not_in"
   end
+  if type(v) == "table" then
+    -- every value of a repeated argument: a positive operator holds when any value
+    -- satisfies it, a negative one when no value satisfies its positive form
+    if (op == "matches" or op == "not_matches") and not c.re then return false end
+    local pos = NEGATED[op]
+    for _, x in ipairs(v) do
+      local r = test_value(c, pos or op, x)
+      if r == nil then return c.on_error == true end -- regex error: fail closed (see below)
+      if r then return pos == nil end
+    end
+    return pos ~= nil
+  end
+  local r = test_value(c, op, v)
+  if r == nil then return c.on_error == true end
+  return r
+end
+
+-- test_value: one string value against a string operator; nil when a regex could not be
+-- evaluated.
+test_value = function(c, op, v)
   if c.ci then v = lower(v) end
   if op == "in" then return c.set[v] == true end
   if op == "not_in" then return c.set[v] ~= true end
@@ -442,9 +492,9 @@ local function test(ctx, c, host)
       -- The regex could not be evaluated (e.g. PCRE match limit): the outcome is
       -- unknown. Fail closed: the condition holds for block and challenge rules (either
       -- operator), and does not hold for allow and log rules, so an evaluation error
-      -- never lets a request skip a check.
+      -- never lets a request skip a check (the caller applies c.on_error).
       regex_error(c, err)
-      return c.on_error == true
+      return nil
     end
     if op == "matches" then return from ~= nil end
     return from == nil
