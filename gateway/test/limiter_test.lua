@@ -52,9 +52,24 @@ eq(limiter.body_cost(1048576), 0, "empty body")
 req({})
 eq(limiter.body_cost(1048576), 0, "HTTP/1 without a body")
 req({ http_transfer_encoding = "chunked" })
-eq(limiter.body_cost(1048576), 1024, "chunked: the limit")
+eq(limiter.body_cost(1048576), nil, "chunked: not known before reading")
 req({}, 2)
-eq(limiter.body_cost(1048576), 1024, "HTTP/2 without Content-Length: the limit")
+eq(limiter.body_cost(1048576), nil, "HTTP/2 without Content-Length (every GET): not known before reading")
+req({ http_content_length = "2048" }, 2)
+eq(limiter.body_cost(1048576), 2, "HTTP/2 with Content-Length")
+
+-- charge: a cost known afterwards, spent even beyond the bucket
+local c = dict()
+limiter.charge(c, kind, "192.0.2.9", 6, now)
+eq(limiter.take(c, kind, "192.0.2.9", 1, now), false, "in debt after a large charge")
+eq(limiter.take(c, kind, "192.0.2.9", 1, now + 1.5), true, "the debt is paid off at the rate")
+eq(limiter.room(c, kind, "192.0.2.9", now + 2.5), true, "room for one more unit")
+limiter.charge(c, kind, "192.0.2.9", 3, now + 2.5)
+eq(limiter.room(c, kind, "192.0.2.9", now + 2.5), false, "no room left")
+eq(limiter.room(c, kind, "192.0.2.10", now), true, "an unknown client has room")
+eq(limiter.room(nil, kind, "192.0.2.9", now), true, "without the shared dict: room")
+limiter.charge(c, kind, "192.0.2.9", 0, now + 1.5)
+limiter.charge(nil, kind, "192.0.2.9", 5, now)
 
 -- refusal
 local out = {}

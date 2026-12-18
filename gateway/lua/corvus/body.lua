@@ -90,6 +90,9 @@ local function read_raw(max)
     f:close()
     data = data or ""
   end
+  -- bytes taken in for inspection (at most max + 1), for the per-client body budget of a
+  -- body without announced length (corvus/limiter.lua, corvus/rules.lua body_budget)
+  ngx.ctx.corvus_body_len = math.min(#data, max + 1)
   if #data > max then return nil, "too_large" end
   return data
 end

@@ -30,11 +30,15 @@ package.loaded["corvus.body"] = {
   UNINSPECTED = { encoded = true, unreadable = true },
   inspect = function(_, skip)
     BODY.inspected = true
+    ngx.ctx.corvus_body_len = BODY.len
     BODY.skip = skip
     if skip and BODY.sig and skip[BODY.sig] then return nil end
     return BODY.sig
   end,
-  text = function() return BODY.text end,
+  text = function()
+    ngx.ctx.corvus_body_len = BODY.len
+    return BODY.text
+  end,
   set_signatures = function(l) signatures = l end,
 }
 local recorded = 0
@@ -1147,6 +1151,25 @@ rules.rewrite(7)
 request({ uri = "/upload", method = "POST", ip = "198.51.100.20", headers = { content_length = "8192" } })
 rules.rewrite(7)
 eq(out.exit, nil, "exempt networks have no budget")
+-- no announced length (HTTP/2 GET, chunked): one unit to start, then the size read
+for i = 1, 30 do
+  request({ uri = "/page", ip = "192.0.2.153", http_version = 2 })
+  rules.rewrite(7)
+  if out.exit ~= nil then
+    eq(ngx.status, nil, "HTTP/2 request " .. i .. " without a body")
+    break
+  end
+end
+eq(out.exit, nil, "HTTP/2 requests without a body cost almost nothing")
+T.set_time(now + 200)
+BODY.len = 12000
+request({ uri = "/upload", method = "POST", ip = "192.0.2.154", http_version = 2 })
+rules.rewrite(7)
+eq(out.exit, nil, "HTTP/2 body without Content-Length: read")
+request({ uri = "/upload", method = "POST", ip = "192.0.2.154", http_version = 2 })
+rules.rewrite(7)
+eq(ngx.status, 429, "charged with the size read: the budget is spent")
+BODY.len = nil
 limiter.CHALLENGE, limiter.BODY = CH, BD
 
 -- unsolved challenges count as bad behaviour: every fifth one as one response

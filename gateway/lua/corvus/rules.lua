@@ -420,15 +420,35 @@ local function budget_exempt()
 end
 
 -- Whether the request's body may be read (once per request, cached in ctx): the client's
--- body budget is charged with the size the gateway will read.
+-- body budget is charged with the size the gateway will read. A body of unannounced
+-- length (chunked, HTTP/2 without Content-Length: also every HTTP/2 GET) needs room in
+-- the budget and is charged with the size read afterwards (body_settle).
 local function body_budget(ctx, host)
   local ok = ctx.__body_ok
   if ok == nil then
-    ok = budget_exempt()
-      or limiter.take(ngx.shared.corvus_lim, limiter.BODY, ipkey.client(ngx.var.remote_addr), limiter.body_cost(host.body_max), ngx.now())
+    if budget_exempt() then
+      ok = true
+    else
+      local cost, client = limiter.body_cost(host.body_max), ipkey.client(ngx.var.remote_addr)
+      if cost == nil then
+        ok = limiter.room(ngx.shared.corvus_lim, limiter.BODY, client, ngx.now())
+        if ok then ctx.__body_settle = client end
+      else
+        ok = limiter.take(ngx.shared.corvus_lim, limiter.BODY, client, cost, ngx.now())
+      end
+    end
     ctx.__body_ok = ok
   end
   return ok
+end
+
+-- body_settle charges a body of unannounced length with the size read, once.
+local function body_settle(ctx)
+  local client = ctx.__body_settle
+  if not client then return end
+  ctx.__body_settle = nil
+  local n = ngx.ctx.corvus_body_len or 0
+  limiter.charge(ngx.shared.corvus_lim, limiter.BODY, client, math.ceil(n / 1024), ngx.now())
 end
 
 -- ------------------------------------------------------------------ evaluate
@@ -475,6 +495,7 @@ local function field(ctx, c, host)
   elseif f == "http.body" then
     if body_budget(ctx, host) then
       v = body.text(host.body_max) -- normalised (see corvus/body.lua)
+      body_settle(ctx)
     else
       ctx.__over_budget = true -- answered after this rule (see _M.rewrite)
     end
@@ -819,6 +840,7 @@ function _M.rewrite(host_id)
     if not body_budget(ctx, host) then return limiter.refuse() end
     local s = ctx.__skip
     local sig = body.inspect(host.body_max, s and s.body or nil)
+    body_settle(ctx)
     -- A body that was read but cannot be inspected completely (compressed, unreadable,
     -- cut short by a normalisation limit, unsupported charset): hosts in block mode
     -- refuse it, hosts that only log record it as not inspected (it is not a detection).

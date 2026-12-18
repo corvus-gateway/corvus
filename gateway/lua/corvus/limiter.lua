@@ -34,9 +34,33 @@ function _M.take(d, kind, client, cost, now)
   return true
 end
 
+-- room(d, kind, client, now): whether the client's bucket holds at least one unit (spends
+-- nothing).
+function _M.room(d, kind, client, now)
+  if not d or not client then return true end
+  local tat = tonumber(d:get(kind.name .. "|" .. client)) or now
+  if tat < now then tat = now end
+  return tat + 1 / kind.rate - now <= kind.burst / kind.rate
+end
+
+-- charge(d, kind, client, cost, now): spends cost units whatever the bucket holds (the
+-- client may go into debt: its next requests wait until the bucket refills). For costs
+-- only known after the work was done (bodies of unannounced length).
+function _M.charge(d, kind, client, cost, now)
+  if not d or not client or cost <= 0 then return end
+  local key = kind.name .. "|" .. client
+  local tat = tonumber(d:get(key)) or now
+  if tat < now then tat = now end
+  local new = tat + cost / kind.rate
+  d:set(key, new, new - now + 1)
+end
+
 -- body_cost(max): KiB of request body the gateway will read to inspect it: the announced
--- length when it is within max (larger bodies are not read), max when the length is not
--- announced (chunked, or HTTP/2 without Content-Length), 0 without a body.
+-- length when it is within max (larger bodies are not read), 0 without a body, nil when
+-- the length is not announced (chunked, or HTTP/2 and HTTP/3 without Content-Length).
+-- Without a length the request may well have no body: HTTP/2 browsers send no
+-- Content-Length on GET. Such requests are charged once the body was read
+-- (corvus/rules.lua body_budget), with the size read.
 function _M.body_cost(max)
   local cl = tonumber(ngx.var.http_content_length or "")
   if cl then
@@ -44,7 +68,7 @@ function _M.body_cost(max)
     return math.ceil(cl / 1024)
   end
   if (ngx.var.http_transfer_encoding or "") == "" and (ngx.req.http_version() or 1) < 2 then return 0 end
-  return math.ceil(max / 1024)
+  return nil
 end
 
 -- Answer for a client over its budget: 429 with a short JSON body (no page to render).
