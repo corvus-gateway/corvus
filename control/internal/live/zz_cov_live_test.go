@@ -164,9 +164,9 @@ func TestCovLiveAgainstFakeRedis(t *testing.T) {
 	if ev == nil {
 		t.Fatal("no EVAL sent")
 	}
-	// EVAL script numkeys k1..k6 op sid capacity activeTTLms grantTTLms queueTTLms rate 200
-	if ev[2] != "6" || ev[3] != "corvus:wr:{sale}:active" || ev[8] != "corvus:wr:{sale}:granted" || ev[9] != "stats" ||
-		ev[11] != "100" || ev[12] != "60000" || ev[13] != "30000" || ev[14] != "600000" || ev[15] != "5" {
+	// EVAL script numkeys k1..k7 op sid capacity activeTTLms grantTTLms queueTTLms rate 200
+	if ev[2] != "7" || ev[3] != "corvus:wr:{sale}:active" || ev[8] != "corvus:wr:{sale}:granted" || ev[9] != "corvus:wr:{sale}:meta" ||
+		ev[10] != "stats" || ev[12] != "100" || ev[13] != "60000" || ev[14] != "30000" || ev[15] != "600000" || ev[16] != "5" {
 		t.Fatalf("EVAL args: %q", ev)
 	}
 
@@ -174,7 +174,7 @@ func TestCovLiveAgainstFakeRedis(t *testing.T) {
 		t.Fatal(err)
 	}
 	del := f.find("DEL")
-	if len(del) != 7 || del[1] != "corvus:wr:{sale}:active" || del[6] != "corvus:wr:{sale}:granted" {
+	if len(del) != 8 || del[1] != "corvus:wr:{sale}:active" || del[6] != "corvus:wr:{sale}:granted" || del[7] != "corvus:wr:{sale}:meta" {
 		t.Fatalf("DEL: %q", del)
 	}
 

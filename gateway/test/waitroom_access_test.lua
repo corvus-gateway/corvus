@@ -29,12 +29,14 @@ package.loaded["resty.redis"] = {
       redis.auths = redis.auths + 1
       redis.user = user
       if redis.bad_auth then return nil, "WRONGPASS invalid username-password pair" end
+      if redis.auth_err then return nil, redis.auth_err end
       return "OK"
     end
     function r.close() redis.closed = redis.closed + 1 end
     function r.set_keepalive() redis.kept = redis.kept + 1 end
     local function eval(keys_n, ...)
       redis.calls = redis.calls + 1
+      if redis.on_eval then redis.on_eval() end
       if redis.reply_err then return nil, redis.reply_err end
       local a = { ... }
       local keys, argv = {}, {}
@@ -44,7 +46,7 @@ package.loaded["resty.redis"] = {
       for i = keys_n + 1, #a do
         argv[#argv + 1] = tostring(a[i])
       end
-      redis.op, redis.keys = argv[1], keys
+      redis.op, redis.keys, redis.argv = argv[1], keys, argv
       return F.eval(script, keys, argv)
     end
     function r.evalsha(_, sha, n, ...)
@@ -93,6 +95,9 @@ local function dict()
   function d:add(k, v, ttl)
     if self:get(k) ~= nil then return false, "exists" end
     return self:set(k, v, ttl)
+  end
+  function d:delete(k)
+    self.data[k], self.exp[k] = nil, nil
   end
   function d:incr(k, by, init, ttl)
     local cur = self:get(k)
@@ -219,7 +224,7 @@ eq(init_err(policy_path), nil, "a valid redis port starts")
 
 POLICY = {
   waitrooms = {
-    shop = { capacity = 1, refresh = 15, max_new_per_ip = 3 },
+    shop = { capacity = 1, refresh = 15, max_new_per_ip = 3, shuffle_window = 0 },
     ["vip-room"] = { capacity = 1, fail = "closed", bind_ip = true, max_new_per_ip = 0 },
     off = { enabled = false },
   },
@@ -354,6 +359,22 @@ request({ room = "shop", uri = "/", ip = "198.51.100.1", cookies = { corvus_q_sh
 wr.access()
 eq(ngx.ctx.corvus_wr, "wait", "sessions already counted keep their place")
 
+-- The store counts new entries per address across all gateways: on another gateway
+-- (its own local counter is empty) the address is still at its limit.
+eq(redis.keys[8], "corvus:wr:{shop}:ipnew:198.51.100.1", "the store counts the client's address")
+ngx.shared.corvus_wr_ip = dict()
+request({ room = "shop", uri = "/", ip = "198.51.100.1", cookies = { corvus_q_shop = c4 } })
+wr.access()
+eq(
+  ngx.ctx.corvus_wr .. ":" .. out.status .. ":" .. redis.op,
+  "ip-limit:429:enter",
+  "another gateway: the store refuses the entry"
+)
+eq(F.zset("corvus:wr:{shop}:queue")[c4:match("^v3%.%x+%.q%.shop%.(%x+)%.")], nil, "the refused entry is not in the line")
+request({ room = "shop", uri = "/", ip = "198.51.100.1", cookies = { corvus_q_shop = c1 } })
+wr.access()
+eq(ngx.ctx.corvus_wr, "wait", "a session already in line keeps its place on another gateway")
+
 -- ---------------------------------------------------------------- status endpoint
 local function status(o)
   o.uri = "/__corvus/wr/" .. (o.name or "shop") .. "/status"
@@ -409,6 +430,14 @@ eq(out.body.status, "active", "B gets the freed slot on its next poll")
 local a_b = set_cookies().corvus_a_shop
 eq(a_b ~= nil, true, "B receives an admission cookie from the status call")
 
+-- A left; its admission token is still valid but must not take a slot back past the
+-- capacity (or past anyone waiting)
+at(now + 46)
+request({ room = "shop", uri = "/", accept = "text/html", cookies = { corvus_a_shop = a_a2 } })
+wr.access()
+eq(redis.op .. ":" .. ngx.ctx.corvus_wr, "enter:queue", "a released session replaying its token is queued, not let back in")
+eq(F.zset("corvus:wr:{shop}:active")[a_a2:match("^v3%.%x+%.a%.shop%.(%x+)%.")], nil, "the released session holds no slot")
+
 -- an admitted visitor whose session the store no longer knows re-enters
 F.wipe()
 at(now + 50)
@@ -436,7 +465,7 @@ eq(
   "full:429:30",
   "store out of memory: queue full page"
 )
-eq(ngx.shared.corvus_wr_state:get("redis_down"), nil, "OOM does not open the circuit breaker")
+eq(wr._breaker_state({ name = "shop" }), "closed", "OOM does not open the circuit breaker")
 request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
 wr.access()
 eq(out.body.status, "full", "store out of memory: 429 JSON for API clients")
@@ -452,21 +481,106 @@ redis.reply_err = "ERR unknown command"
 request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
 wr.access()
 eq(ngx.ctx.corvus_wr .. ":" .. tostring(out.status), "fail-open:nil", "fail-open room lets the visitor through")
-eq(ngx.shared.corvus_wr_state:get("redis_down"), nil, "an error reply does not open the breaker")
+eq(wr._breaker_state({ name = "shop" }), "closed", "an error reply does not open the breaker")
 status({ ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
 eq(out.status .. ":" .. tostring(out.body.degraded), "200:true", "status of a fail-open room: active (degraded)")
 
--- a transport failure opens the breaker: later requests skip the store for 3 s
+-- A store that was reached but did not answer in time is overloaded, not down: new
+-- visitors are told the queue is busy, never let through, even in a fail-open room.
 redis.reply_err = "timeout"
 at(now + 100)
 request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
 wr.access()
-eq(ngx.shared.corvus_wr_state:get("redis_down"), true, "a timeout opens the breaker")
+eq(ngx.ctx.corvus_wr .. ":" .. tostring(out.status), "full:429", "slow store: the visitor is told the queue is busy")
+local st, why = wr._breaker_state({ name = "shop" })
+eq(st .. ":" .. tostring(why), "open:slow", "a timeout opens the breaker as slow")
 calls = redis.connects
 request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
 wr.access()
 eq(redis.connects - calls, 0, "breaker open: no connection attempt")
-eq(ngx.ctx.corvus_wr, "fail-open", "breaker open: fail policy")
+eq(ngx.ctx.corvus_wr .. ":" .. tostring(out.status), "full:429", "breaker open (slow): still busy, not fail-open")
+status({ ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+eq(out.status .. ":" .. out.body.status, "429:full", "status while the store is slow: busy, not active")
+request({ room = "shop", uri = "/", ip = "203.0.113.8", cookies = { corvus_a_shop = a_b } })
+wr.access()
+eq(ngx.ctx.corvus_wr, "pass-stale", "an admitted visitor is not blocked by a slow store")
+-- the breaker belongs to the room: another room still uses the store
+eq(wr._breaker_state({ name = "vip-room" }), "closed", "another room's breaker stays closed")
+
+-- half-open: after the open time one request probes the store; the others still get
+-- the breaker's answer until the probe succeeds
+at(now + 104)
+eq(wr._breaker_state({ name = "shop" }), "half-open", "after 3 s the breaker is half-open")
+calls = redis.connects
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+eq(redis.connects - calls, 1, "half-open: one request probes the store")
+st, why = wr._breaker_state({ name = "shop" })
+eq(st .. ":" .. tostring(why), "open:slow", "a failed probe opens the breaker again")
+at(now + 108)
+eq(wr._breaker_state({ name = "shop" }), "open", "the second open period is longer (6 s)")
+at(now + 111)
+redis.reply_err = nil
+ngx.shared.corvus_wr_state:set("p:shop", true, 2) -- another request is probing
+calls = redis.connects
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+eq(
+  redis.connects - calls .. ":" .. ngx.ctx.corvus_wr,
+  "0:full",
+  "while a probe is in flight the others are not sent to the store"
+)
+ngx.shared.corvus_wr_state:delete("p:shop")
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+eq(redis.connects - calls, 1, "the next request probes")
+eq(wr._breaker_state({ name = "shop" }), "closed", "a successful probe closes the breaker")
+
+-- an unreachable store opens the breaker as down: the room's fail policy applies
+redis.down = true
+at(now + 120)
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+st, why = wr._breaker_state({ name = "shop" })
+eq(st .. ":" .. tostring(why), "open:down", "a connection failure opens the breaker as down")
+eq(ngx.ctx.corvus_wr, "fail-open", "store down: fail policy")
+calls = redis.connects
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+eq(redis.connects - calls .. ":" .. ngx.ctx.corvus_wr, "0:fail-open", "breaker open (down): no connection, fail policy")
+redis.down = false
+at(now + 124)
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+eq(wr._breaker_state({ name = "shop" }), "closed", "the store is back: the probe closes the breaker")
+
+-- Requests already sent when the breaker opens (here: another worker opened it while
+-- this one waited for the store) neither lengthen nor close it.
+local function opened_meanwhile()
+  local d = ngx.shared.corvus_wr_state
+  d:set("o:shop", "slow", 3)
+  d:set("h:shop", "slow", 600)
+  d:set("n:shop", 1, 600)
+end
+at(now + 130)
+redis.on_eval, redis.reply_err = opened_meanwhile, "timeout"
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+redis.on_eval, redis.reply_err = nil, nil
+at(now + 134)
+eq(wr._breaker_state({ name = "shop" }), "half-open", "a failure sent before the breaker opened does not lengthen it")
+ngx.shared.corvus_wr_state:delete("h:shop")
+ngx.shared.corvus_wr_state:delete("n:shop")
+at(now + 140)
+redis.on_eval = opened_meanwhile
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+redis.on_eval = nil
+at(now + 144)
+eq(wr._breaker_state({ name = "shop" }), "half-open", "an answer sent before the breaker opened does not close it")
+request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.access()
+eq(wr._breaker_state({ name = "shop" }), "closed", "the probe closes it")
 redis.reply_err = nil
 
 -- ---------------------------------------------------------------- fail-closed room, network binding, AUTH
@@ -476,7 +590,7 @@ ENV.CORVUS_REDIS_PASSWORD, ENV.CORVUS_REDIS_HOST, ENV.CORVUS_REDIS_PORT = "pw", 
 ENV.CORVUS_DEBUG_KEY = "debug-key-0123456789"
 POLICY = {
   waitrooms = {
-    shop = { capacity = 1, refresh = 15, max_new_per_ip = 3 },
+    shop = { capacity = 1, refresh = 15, max_new_per_ip = 3, shuffle_window = 0 },
     ["vip-room"] = { capacity = 1, fail = "closed", bind_ip = true, max_new_per_ip = 0 },
   },
 }
@@ -493,6 +607,7 @@ eq(q_v ~= nil, true, "cookie name uses the room name with underscores")
 request({ room = "vip-room", uri = "/", ip = "2001:db8:1:2::9", cookies = { corvus_q_vip_room = q_v } })
 wr.access()
 eq(ngx.ctx.corvus_wr, "admit", "network-bound room admits from the same network")
+eq(redis.argv[12], "10000", "the line forms in random order for 10 s by default")
 eq(redis.host .. ":" .. redis.port .. ":" .. redis.user, "127.0.0.1:6390:corvus", "configured store address, AUTH as corvus")
 eq(redis.auths > 0, true, "AUTH sent on a fresh connection")
 local a_v = set_cookies().corvus_a_vip_room
@@ -514,6 +629,17 @@ request({ room = "vip-room", uri = "/", ip = "2001:db8:1:2::9", cookies = { corv
 wr.access()
 eq(redis.auths, auths, "a pooled connection is not authenticated again")
 redis.reused = 0
+
+-- A store too busy to answer AUTH on a new connection is overloaded, not down: the
+-- queue is busy (429), not the fail policy.
+redis.auth_err = "timeout"
+at(now + 200)
+request({ room = "vip-room", uri = "/", ip = "2001:db8:1:2::9", cookies = { corvus_q_vip_room = q_v } })
+wr.access()
+eq(ngx.ctx.corvus_wr .. ":" .. out.status, "full:429", "AUTH timeout: busy, not the fail policy")
+local st2, why2 = wr._breaker_state({ name = "vip-room" })
+eq(st2 .. ":" .. tostring(why2), "open:slow", "AUTH timeout opens the breaker as slow")
+redis.auth_err = nil
 
 redis.bad_auth = true
 errors = 0
@@ -573,7 +699,7 @@ eq(
 )
 request({ uri = "/__corvus/wr/shop/reset", method = "POST", debug_key = "debug-key-0123456789" })
 wr.endpoint()
-eq(out.status .. ":" .. out.body.status .. ":" .. #redis.deleted, "200:reset:6", "reset wipes the six keys of the room")
+eq(out.status .. ":" .. out.body.status .. ":" .. #redis.deleted, "200:reset:7", "reset wipes the seven keys of the room")
 redis.reply_err = "ERR boom"
 request({ uri = "/__corvus/wr/shop/stats", debug_key = "debug-key-0123456789" })
 wr.endpoint()

@@ -37,7 +37,7 @@ func TestForget(t *testing.T) {
 	if err := l.Forget(ctx, wr.Name); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := l.rdb.Exists(ctx, p+"active", p+"queue", p+"seen", p+"seq", p+"rate", p+"granted").Result(); n != 0 {
+	if n, _ := l.rdb.Exists(ctx, p+"active", p+"queue", p+"seen", p+"seq", p+"rate", p+"granted", p+"meta").Result(); n != 0 {
 		t.Fatalf("%d keys left", n)
 	}
 	if err := (*Live)(nil).Forget(ctx, "x"); err != nil {
