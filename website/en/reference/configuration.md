@@ -43,6 +43,7 @@ services:
 | `CORVUS_ADMIN_ALLOW_ANY=1` | Recovery switch if you locked yourself out with the admin allowlist |
 | `CORVUS_RESOLVER` | DNS server for forward hosts. Default: Docker's DNS, or the first `nameserver` of `/etc/resolv.conf` with host networking. The `gateway network` startup log line shows the resolver in use |
 | `CORVUS_LOOPBACK=container` | Make `127.0.0.1`/`localhost` forward hosts point at the container itself instead of the Docker host |
+| `CORVUS_SUPERVISOR` | `auto` (default): when Corvus is the container's first process (PID 1), a small supervisor runs in its place and starts the control plane as its child. If the control plane stops unexpectedly (a crash, or the kernel ends it for lack of memory), the gateway keeps serving with its bans, counters and login sessions in memory, and the control plane starts again within seconds and takes it over; see [The control plane restarted](troubleshooting.md#control-plane-restarted) · `on`: also when Corvus is not PID 1 (for example under `docker run --init`) · `off`: no supervisor, the control plane is PID 1 as in earlier versions |
 | `CORVUS_IPV6` | `auto` (default): also listen on IPv6 when the system has it · `off`: IPv4 only · `on`: always listen on IPv6 and resolve forward hosts to IPv6 addresses too |
 | `PUID` / `PGID` | User and group the container runs as and that owns `./data` (default `10001`), e.g. your NAS user |
 | `CORVUS_ACME_DIRECTORY` | ACME directory URL of another CA instead of Let's Encrypt, e.g. a private step-ca `https://ca.internal/acme/acme/directory` |

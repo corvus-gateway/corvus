@@ -86,6 +86,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "アクセスキューがありません", noRoomsDesc: "アクセスキューを作成すると、ここにリアルタイムの状態が表示されます。",
   systemHealth: "システムの状態", controlPlane: "コントロールサーバー",
   redisDown: "キャッシュDBに接続できません。アクセスキューは各自の障害時ポリシー（fail-open / fail-closed）に従って動作します。",
+  logDropsNote: "直近1時間にアクセスログ {n} 件を corvus-control に渡せませんでした。その中のセキュリティイベント（攻撃検知、ログイン失敗）は自動ブロックと通知に集計されていません。",
   cacheDb: "キャッシュDB",
   recentActivity: "最近のアクティビティ", noActivity: "アクティビティはまだありません", expiringCerts: "期限間近の証明書", noExpiring: "期限間近の証明書はありません",
   noExpiringDesc: "30 日以内に期限切れとなる証明書をここに表示します。", daysLeft: "残り {n} 日", expired: "期限切れ", manageCerts: "証明書を管理",
@@ -254,12 +255,13 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   rule_acme_failed: "証明書の発行失敗", ruled_acme_failed: "ACME による発行または更新が失敗したときに通知します。",
   rule_deploy_failed: "デプロイ失敗", ruled_deploy_failed: "ゲートウェイが生成された設定を拒否したときに通知します。",
   rule_login_failed: "管理者ログインの失敗", ruled_login_failed: "集計期間内のログイン失敗数がしきい値を超えたときに通知します。",
+  rule_log_dropped: "アクセスログの欠落", ruled_log_dropped: "ゲートウェイがアクセスログを corvus-control に渡せないときに通知します。その中のセキュリティイベントは自動ブロックや他の通知に集計されません。",
   thrl_error_rate: "5xx 率 ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "平均比", thrl_rate_limited: "ブロック数 ≥", thrl_exploit: "検知数 ≥",
   thrl_waitroom_queue: "待機人数 ≥", thrl_cert_expiry: "残り日数 ≤", thrl_login_failed: "失敗数 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx エラー率の急増 · {s}", alt_latency_p95: "レイテンシの悪化 · {s}", alt_traffic_spike: "トラフィック急増", alt_rate_limited: "レート制限の急増 · {s}", alt_exploit: "エクスプロイトの試行が増加 · {s}",
   alt_security_events: "セキュリティイベント増加 · {s}", alt_attack_source: "繰り返し攻撃する IP · {s}", alt_scan_suspect: "スキャナーの疑い · {s}", alt_waitroom_queue: "アクセスキューの待機 · {s}", alt_redis_down: "キャッシュDB切断",
-  alt_cert_expiry: "証明書の期限切れ間近 · {s}", alt_acme_failed: "証明書の発行・更新失敗 · {s}", alt_deploy_failed: "設定のデプロイが拒否されました · バージョン #{s}", alt_login_failed: "管理者ログインの失敗が続いています",
+  alt_cert_expiry: "証明書の期限切れ間近 · {s}", alt_acme_failed: "証明書の発行・更新失敗 · {s}", alt_deploy_failed: "設定のデプロイが拒否されました · バージョン #{s}", alt_login_failed: "管理者ログインの失敗が続いています", alt_log_dropped: "アクセスログの欠落",
   // users
   navUsers: "ユーザー", usersDesc: "コンソールにアクセスできるユーザーとその権限を管理します。",
   roleAdmin: "管理者", roleOperator: "オペレーター", roleViewer: "閲覧者",

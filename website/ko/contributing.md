@@ -23,7 +23,7 @@ Corvus는 컨테이너 하나에서 세 부분이 함께 동작합니다.
                       │   ▲ policy.json을 읽음, 대기열 상태는 내장 Redis(127.0.0.1)
        접근 로그 ─────┘   │ nginx.conf + hosts/*.conf + policy.json 생성, 리로드
      (Unix 소켓)      ▼   │
-                    control/        corvus-control(Go, PID 1): API, 설정 컴파일러, 배포,
+                    control/        corvus-control(Go): API, 설정 컴파일러, 배포,
                       ▲             ACME, 트래픽 통계, 알림, 자동 차단, SQLite(또는 PostgreSQL)
                       │ :9443의 JSON API
                     web/            관리 콘솔(React + TypeScript), Go 바이너리에 내장

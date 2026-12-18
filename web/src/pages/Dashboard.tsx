@@ -175,6 +175,7 @@ export default function Dashboard() {
             </>)}
           </dl>
           {overview && !overview.redis && <p className="mx-4 mb-4 rounded-lg bg-warn/10 px-3 py-2 text-xs text-fg-muted">{t("redisDown")}</p>}
+          {!!overview?.gateway?.log_dropped_1h && <p role="status" className="mx-4 mb-4 rounded-lg bg-warn/10 px-3 py-2 text-xs text-fg-muted">{t("logDropsNote", { n: fmtNum(overview.gateway.log_dropped_1h) })}</p>}
         </Card>
 
         <Card>

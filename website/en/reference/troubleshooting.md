@@ -225,6 +225,29 @@ fix it; Corvus does not restart the container in a loop.
 - The most common cause is a port that another program on the server took while Corvus was
   stopped — often a stream port. `docker compose logs corvus` shows the full error.
 
+## The control plane restarted { #control-plane-restarted }
+
+The container log shows `supervisor: corvus-control exited unexpectedly; the gateway keeps running
+and corvus-control restarts`, followed by `gateway adopted`. The control plane (console, API,
+statistics) stopped unexpectedly, for example because it ran out of memory, and was started again.
+
+- The gateway kept serving the whole time. Connections stayed open, and bans, bad-behaviour
+  counters, login sessions and under-attack activations in its memory were kept.
+- While the control plane was down (a few seconds), the console was unavailable, new sign-ins on
+  [login pages](../security/login-page.md) were refused, and access log records could not be
+  delivered: they are counted as [dropped records](../operations/traffic.md#dropped-access-log-records).
+  The built-in access-queue store starts empty again, so visitors waiting in an access queue get a
+  new place.
+- Statistics of the last hour that were not saved yet are lost, as after any crash.
+- If the control plane stops again within a minute of starting five times in a row, Corvus stops the
+  gateway too and the container exits, so the container's restart policy applies. The same happens
+  when the gateway is not running at that moment.
+
+Look for the cause just before the first message (a Go `panic:` with a stack trace, or `Killed`
+from the out-of-memory killer in `dmesg` on the host), and please
+[report it](https://github.com/corvus-gateway/corvus/issues). `CORVUS_SUPERVISOR=off` turns the
+supervisor off ([Configuration](configuration.md)).
+
 ## Outbound connections fail { #outbound-errors }
 
 List feeds, the country database, managed rules updates, alert channels, Cloudflare ranges, SSO

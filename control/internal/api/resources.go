@@ -74,6 +74,12 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if s.Traffic != nil {
+		// access log records the gateway could not deliver: their security events were
+		// not counted (automatic bans, alerts)
+		recent, total := s.Traffic.GatewayLogDrops(time.Hour, time.Now())
+		gw["log_dropped_1h"], gw["log_dropped_total"] = recent, total
+	}
 	writeJSON(w, 200, map[string]any{
 		"proxy_hosts": len(hosts), "proxy_hosts_enabled": enabled,
 		"waitrooms": len(rooms), "certificates": len(certList), "certificates_expiring": expiring,

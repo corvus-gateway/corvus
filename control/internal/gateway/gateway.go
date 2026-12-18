@@ -32,10 +32,15 @@ type OpenResty struct {
 	CurrentConf string
 	Env         []string // extra environment (secrets, Redis address)
 	StatusURL   string   // e.g. http://127.0.0.1:9180/version
-	procRoot    string   // procfs mount, "/proc" when empty (tests use a fake one)
+	// Stderr (optional) receives the gateway's stderr instead of corvus-control's own
+	// stderr: the pipe of the supervisor, which outlives corvus-control (adopt.go).
+	Stderr   *os.File
+	procRoot string // procfs mount, "/proc" when empty (tests use a fake one)
 
 	mu         sync.Mutex
-	cmd        *exec.Cmd
+	cmd        *exec.Cmd   // the process started here (nil when adopted)
+	process    *os.Process // the running master: cmd.Process, or the adopted one
+	pid        int
 	exited     chan struct{} // closed when the process has exited
 	exitErr    error
 	running    bool
@@ -109,10 +114,13 @@ func (o *OpenResty) Start() error {
 		o.errs = newErrLog(os.Stderr)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stdout, o.errs
+	if o.Stderr != nil {
+		cmd.Stderr = o.Stderr // kept by FeedLog from the supervisor's copy
+	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	o.cmd = cmd
+	o.cmd, o.process, o.pid = cmd, cmd.Process, cmd.Process.Pid
 	o.started = time.Now()
 	o.version = confVersion(o.CurrentConf)
 	o.running = true
@@ -173,7 +181,7 @@ func (o *OpenResty) Supervise(ctx context.Context, onBootFailure func(failures i
 		}
 		var reason, version string
 		early := false
-		if err := o.Start(); err != nil {
+		if err := o.startUnlessRunning(); err != nil {
 			reason = "cannot start the gateway: " + err.Error()
 		} else {
 			o.mu.Lock()
@@ -223,6 +231,18 @@ func (o *OpenResty) Supervise(ctx context.Context, onBootFailure func(failures i
 	}
 }
 
+// startUnlessRunning starts the gateway unless one runs already (adopted before
+// Supervise was called).
+func (o *OpenResty) startUnlessRunning() error {
+	o.mu.Lock()
+	running := o.running
+	o.mu.Unlock()
+	if running {
+		return nil
+	}
+	return o.Start()
+}
+
 func (o *OpenResty) isStopping() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -270,7 +290,7 @@ func (o *OpenResty) Reload() error {
 		o.mu.Lock()
 	}
 	defer o.mu.Unlock()
-	if o.cmd == nil {
+	if o.process == nil {
 		return nil // not started yet: it will load the current configuration when it starts
 	}
 	if !o.running {
@@ -288,12 +308,12 @@ func (o *OpenResty) Reload() error {
 	// the workers that serve the configuration being replaced: WaitActive waits until
 	// they stop accepting connections (workers.go). Without procfs it only waits for
 	// /version.
-	ws, err := acceptingWorkers(o.proc(), o.cmd.Process.Pid)
+	ws, err := acceptingWorkers(o.proc(), o.pid)
 	if err != nil {
 		slog.Debug("cannot list gateway worker processes", "err", err)
 	}
 	o.oldWorkers, o.unwaited = ws, true
-	return o.cmd.Process.Signal(syscall.SIGHUP)
+	return o.process.Signal(syscall.SIGHUP)
 }
 
 // unwaitedReloadTimeout bounds how long Reload waits for a previous reload nobody waited
@@ -311,19 +331,19 @@ func (o *OpenResty) proc() string {
 // not restarted afterwards.
 func (o *OpenResty) Stop(timeout time.Duration) {
 	o.mu.Lock()
-	cmd, exited := o.cmd, o.exited
-	if cmd != nil {
+	p, exited := o.process, o.exited
+	if p != nil {
 		o.stopping = true
 	}
 	o.mu.Unlock()
-	if cmd == nil || cmd.Process == nil {
+	if p == nil {
 		return
 	}
-	_ = cmd.Process.Signal(syscall.SIGQUIT)
+	_ = p.Signal(syscall.SIGQUIT)
 	select {
 	case <-exited:
 	case <-time.After(timeout):
-		_ = cmd.Process.Kill()
+		_ = p.Kill()
 	}
 }
 

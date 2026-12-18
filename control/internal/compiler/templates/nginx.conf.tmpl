@@ -127,6 +127,7 @@ http {
     lua_shared_dict corvus_ua 1m;         # "under attack" auto activations and exemptions (pushed by corvus-control)
     lua_shared_dict corvus_signin 4m;     # login page session versions (pushed by corvus-control)
     lua_shared_dict corvus_lim 10m;       # per-client budgets for body inspection and challenge pages (corvus/limiter.lua)
+    lua_shared_dict corvus_stats 1m;      # access log records dropped (read by corvus-control, /log-drops)
     resolver {{.P.Resolver}} ipv6={{if .P.ResolverIPv6}}on{{else}}off{{end}} valid=30s;
     resolver_timeout 5s;
 
@@ -323,6 +324,11 @@ http {
         location = /bad-behaviour {
             default_type application/json;
             content_by_lua_block { require("corvus.rules").bad_behaviour_hits() }
+        }
+        # Access log records the gateway could not send, polled by corvus-control (loopback only).
+        location = /log-drops {
+            default_type application/json;
+            content_by_lua_block { require("corvus.accesslog").drops() }
         }
         location / { return 404; }
     }

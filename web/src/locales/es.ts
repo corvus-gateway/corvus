@@ -85,6 +85,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "No hay colas de acceso", noRoomsDesc: "Cree una cola de acceso para ver aquí su estado en vivo.",
   systemHealth: "Estado del sistema", controlPlane: "Servidor de control",
   redisDown: "No se puede conectar con la base de caché. Las colas de acceso aplican su propia política de fallo (fail-open / fail-closed).",
+  logDropsNote: "En la última hora no se pudieron entregar {n} registros de acceso a corvus-control. Sus eventos de seguridad (ataques detectados, inicios de sesión fallidos) no se contaron para los bloqueos automáticos ni las alertas.",
   cacheDb: "Base de caché",
   recentActivity: "Actividad reciente", noActivity: "Aún no hay actividad", expiringCerts: "Certificados por vencer", noExpiring: "Ningún certificado vence pronto",
   noExpiringDesc: "Se marcarán los certificados que venzan en los próximos 30 días.", daysLeft: "Quedan {n} días", expired: "Vencido", manageCerts: "Gestionar certificados",
@@ -253,12 +254,13 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   rule_acme_failed: "Error en la emisión del certificado", ruled_acme_failed: "Alerta cuando falla la emisión o renovación ACME.",
   rule_deploy_failed: "Error en la implementación", ruled_deploy_failed: "Alerta cuando el gateway rechaza la configuración generada.",
   rule_login_failed: "Inicios de sesión de administrador fallidos", ruled_login_failed: "Alerta cuando los inicios de sesión fallidos en la ventana superan el umbral.",
+  rule_log_dropped: "Registros de acceso perdidos", ruled_log_dropped: "Alerta cuando la puerta de enlace no puede entregar registros de acceso a corvus-control. Sus eventos de seguridad no cuentan para los bloqueos automáticos ni para las demás alertas.",
   thrl_error_rate: "Tasa 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "vs. media", thrl_rate_limited: "Bloqueadas ≥", thrl_exploit: "Detectados ≥",
   thrl_waitroom_queue: "En espera ≥", thrl_cert_expiry: "Días restantes ≤", thrl_login_failed: "Fallos ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Pico de la tasa de errores 5xx · {s}", alt_latency_p95: "Latencia degradada · {s}", alt_traffic_spike: "Pico de tráfico", alt_rate_limited: "Aumento de limitaciones de tasa · {s}", alt_exploit: "Aumento de intentos de exploit · {s}",
   alt_security_events: "Aumento de eventos de seguridad · {s}", alt_attack_source: "Ataques repetidos desde {s}", alt_scan_suspect: "Posible escáner · {s}", alt_waitroom_queue: "Espera en la cola de acceso · {s}", alt_redis_down: "Base de caché desconectada",
-  alt_cert_expiry: "Certificado por vencer · {s}", alt_acme_failed: "Error en la emisión/renovación del certificado · {s}", alt_deploy_failed: "Configuración rechazada · versión #{s}", alt_login_failed: "Inicios de sesión de administrador fallidos repetidos",
+  alt_cert_expiry: "Certificado por vencer · {s}", alt_acme_failed: "Error en la emisión/renovación del certificado · {s}", alt_deploy_failed: "Configuración rechazada · versión #{s}", alt_login_failed: "Inicios de sesión de administrador fallidos repetidos", alt_log_dropped: "Registros de acceso perdidos",
   // users
   navUsers: "Usuarios", usersDesc: "Gestione quién puede acceder a la consola y con qué permisos.",
   roleAdmin: "Administrador", roleOperator: "Operador", roleViewer: "Lector",

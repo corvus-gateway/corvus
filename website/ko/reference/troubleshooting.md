@@ -217,6 +217,27 @@ IP 주소, `localhost`, `nas.lan` 같은 내부 이름은 안 됩니다. 공개 
 - 가장 흔한 원인은 Corvus가 멈춰 있는 동안 서버의 다른 프로그램이 포트를 차지한 경우이며, 스트림 포트인
   경우가 많습니다. 전체 오류는 `docker compose logs corvus`로 볼 수 있습니다.
 
+## 컨트롤 플레인이 다시 시작되었습니다 { #control-plane-restarted }
+
+컨테이너 로그에 `supervisor: corvus-control exited unexpectedly; the gateway keeps running and
+corvus-control restarts`가 보이고 이어서 `gateway adopted`가 나옵니다. 컨트롤 플레인(콘솔, API, 통계)이
+메모리 부족 같은 이유로 예기치 않게 멈췄다가 다시 시작된 것입니다.
+
+- 게이트웨이는 그동안 계속 서비스했습니다. 연결은 끊기지 않았고, 메모리에 있던 차단 목록, 나쁜 행동
+  카운터, 로그인 세션, 공격 대응 모드 자동 전환 상태도 그대로입니다.
+- 컨트롤 플레인이 멈춘 몇 초 동안에는 콘솔을 쓸 수 없었고, [로그인 페이지](../security/login-page.md)의
+  새 로그인은 거부되었으며, 접근 로그를 전달하지 못했습니다. 이 기록은
+  [접근 로그 유실](../operations/traffic.md#dropped-access-log-records)로 집계됩니다. 내장 접속 대기열
+  저장소는 비어 있는 상태로 다시 시작하므로, 접속 대기열에서 기다리던 방문자는 새 순번을 받습니다.
+- 아직 저장되지 않은 최근 1시간 통계는 다른 비정상 종료 때와 같이 사라집니다.
+- 컨트롤 플레인이 시작 후 1분 안에 다시 멈추는 일이 다섯 번 이어지면, Corvus는 게이트웨이도 멈추고
+  컨테이너를 종료해 컨테이너 재시작 정책이 적용되게 합니다. 그 시점에 게이트웨이가 실행 중이 아니어도
+  마찬가지입니다.
+
+첫 메시지 바로 앞에서 원인(Go `panic:`과 스택 추적, 또는 호스트 `dmesg`의 메모리 부족 `Killed`)을 찾아
+[알려 주세요](https://github.com/corvus-gateway/corvus/issues). `CORVUS_SUPERVISOR=off`로 감독 프로세스를
+끌 수 있습니다([설정](configuration.md)).
+
 ## 외부 연결에 실패합니다 { #outbound-errors }
 
 목록 피드, 국가 데이터베이스, 관리형 규칙 업데이트, 알림 채널, Cloudflare 대역, SSO 디스커버리, NPM

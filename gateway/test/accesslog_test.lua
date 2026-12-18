@@ -29,8 +29,29 @@ _G.ngx = {
     log_levels[#log_levels + 1] = level
   end,
   NOTICE = 6,
+  WARN = 5,
   ERR = 4,
 }
+-- minimal ngx.shared dict (incr with init, get, add)
+local function dict()
+  local data = {}
+  return {
+    data = data,
+    get = function(_, k) return data[k] end,
+    add = function(_, k, v)
+      if data[k] ~= nil then return false, "exists" end
+      data[k] = v
+      return true
+    end,
+    incr = function(_, k, n, init)
+      if data[k] == nil then data[k] = init end
+      data[k] = data[k] + n
+      return data[k]
+    end,
+  }
+end
+local stats = dict()
+ngx.shared = { corvus_stats = stats }
 local al = require("corvus.accesslog")
 
 -- nginx escape=json
@@ -175,11 +196,85 @@ logged, sock_err = 0, "send"
 al3.record()
 tick(false)
 eq(logged, 1, "dropped records are noted")
+eq(log_levels[#log_levels], ngx.WARN, "at WARN, the level error_log shows")
+eq(stats.data.log_dropped, 1, "dropped record counted for corvus-control")
 sock_err = "peer"
+al3.record()
 al3.record()
 tick(false)
 eq(logged, 1, "at most once a minute")
+eq(stats.data.log_dropped, 3, "every dropped record counted, also when not logged")
 eq(#deliveries, 2, "nothing delivered while corvus-control is not listening")
+sock_err = nil
+
+-- no timer can be created for a full or flushed batch (too many pending timers): the
+-- batch is dropped, which is counted instead of ignored
+ngx.timer.at = function() return nil, "too many pending timers" end
+stats.data.log_dropped = nil
+al3.record()
+al3.record()
+tick(false)
+eq(stats.data.log_dropped, 2, "records of a batch without a timer counted")
+eq(#deliveries, 2, "nothing delivered without a timer")
+ngx.timer.at = function(_, fn, data)
+  fn(false, data)
+  return true
+end
+
+-- the first drop of each minute is logged again after a minute, with the records dropped
+-- since the previous message
+local t0 = 1762243516.123
+local function log_capture()
+  local msgs = {}
+  ngx.log = function(level, ...) msgs[#msgs + 1] = { level = level, text = table.concat({ ... }) } end
+  return msgs
+end
+local msgs = log_capture()
+ngx.now = function() return t0 + 120 end
+al3._dropped("c1\tx\nc1\ty\n", "would block") -- 4 dropped unlogged above, 2 here
+eq(#msgs, 1, "logged again after a minute")
+eq(msgs[1] and msgs[1].level, ngx.WARN, "at WARN")
+eq(
+  msgs[1] and msgs[1].text,
+  "corvus access log: 6 records dropped (would block); their security events are not counted by corvus-control",
+  "message counts the records dropped since the last message"
+)
+ngx.now = function() return t0 + 130 end
+al3._dropped("c1\tz\n", "would block")
+eq(#msgs, 1, "not again within the minute")
+ngx.now = function() return t0 + 181 end
+al3._dropped("c1\tz\n", "would block")
+eq(msgs[2] and msgs[2].text:match("^corvus access log: (%d+) records"), "2", "count carried to the next message")
+ngx.log = function(level)
+  logged = logged + 1
+  log_levels[#log_levels + 1] = level
+end
+ngx.now = function() return t0 end
+
+-- status port: the count for corvus-control, with the shared-memory epoch
+do
+  local said, status
+  package.loaded["corvus.rules"] = {
+    status_key_ok = function()
+      if status then return true end
+      ngx.status = 403
+      return false
+    end,
+  }
+  ngx.header = {}
+  ngx.say = function(s) said = s end
+  ngx.worker = { pid = function() return 42 end }
+  al3.drops()
+  eq(said, nil, "refused without the status key")
+  status = true
+  stats.data.log_dropped = 7
+  al3.drops()
+  eq(said, '{"dropped":7,"epoch":"1762243516.123-42"}', "count and epoch")
+  stats.data.log_dropped = nil
+  al3.drops()
+  eq(said, '{"dropped":0,"epoch":"1762243516.123-42"}', "nothing dropped yet; same epoch")
+  package.loaded["corvus.rules"] = nil
+end
 
 -- The two faults have separate once-a-minute limits: a timer failure in this
 -- minute must not silence a dropped-records notice in the same minute.
@@ -201,10 +296,10 @@ al4.record() -- first record: ngx.timer.every fails once -> ERR
 eq(logged, 1, "timer failure logged")
 sock_err = "send"
 al4.record()
-tick(false) -- flush fails to deliver -> NOTICE, same minute
+tick(false) -- flush fails to deliver -> WARN, same minute
 eq(logged, 2, "dropped records are noted even after a timer failure")
 eq(log_levels[1], ngx.ERR, "first message is the timer error")
-eq(log_levels[2], ngx.NOTICE, "second message is the dropped-records notice")
+eq(log_levels[2], ngx.WARN, "second message is the dropped-records warning")
 al4.record()
 tick(false)
 eq(logged, 2, "each message still at most once a minute")
