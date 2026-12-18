@@ -70,7 +70,9 @@ Database migrations only go forward: when a new version starts, it applies datab
   or no claim with **The identity provider verifies email addresses** on). SSO settings saved
   before this release keep creating users as before: **Create users from unverified emails** is
   shown turned on. Turn it off unless your provider needs it
-  (see [Users](../operations/users.md)).
+  (see [Users](../operations/users.md)). A token with `email_verified: false` no longer creates a
+  user, even with that option on: if your provider marks some addresses as unverified, those people
+  need a verified address (or a user created in the console) to sign in.
 - **Login page PIN:** new PINs need at least 6 characters. Existing shorter PINs keep working; the
   host form marks them with a warning so you can set a longer one.
 - **Login page lock-out:** each login page now has a failure budget of its own (30 failures in 10

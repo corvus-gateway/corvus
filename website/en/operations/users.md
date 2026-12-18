@@ -57,8 +57,10 @@ e-mail address:
 - A user created automatically on the first SSO sign-in is linked to that provider account.
   **Create users automatically** only creates a user when the e-mail address is verified, the
   same rule as for linking below. To also create users from addresses the provider does not mark
-  as verified, turn on **Create users from unverified emails**; with a provider that lets account
-  owners choose their address, this lets anyone get around the allowed domains.
+  as verified (a token without an `email_verified` claim), turn on **Create users from unverified
+  emails**; with a provider that lets account owners choose their address, this lets anyone get
+  around the allowed domains. A token with `email_verified: false` never creates a user, even
+  with this option on.
 - An existing user (for example one created with a password) is linked on their first SSO sign-in
   only if the provider marks the e-mail address as verified (`email_verified: true`, from the ID
   token or the userinfo endpoint). Otherwise the sign-in is refused; ask the provider to send
