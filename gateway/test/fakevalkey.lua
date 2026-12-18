@@ -113,8 +113,25 @@ function cmd.HSET(k, ...)
 end
 function cmd.PEXPIRE() return 1 end
 
-local fake =
-  { call = function(name, ...) return assert(cmd[name:upper()], name)(...) end, error_reply = function(e) return { err = e } end }
+-- Stand-in for redis.sha1hex: not SHA-1, but a deterministic 40-digit hex digest that
+-- changes with every byte of the input, which is all the script relies on.
+local function sha1hex(str)
+  local out = {}
+  for round = 1, 5 do
+    local h = 2166136261 + round
+    for i = 1, #str do
+      h = (bit.bxor(h, str:byte(i)) * 16777619) % 4294967296
+    end
+    out[round] = ("%08x"):format(h)
+  end
+  return table.concat(out)
+end
+
+local fake = {
+  call = function(name, ...) return assert(cmd[name:upper()], name)(...) end,
+  error_reply = function(e) return { err = e } end,
+  sha1hex = sha1hex,
+}
 
 M.db = db
 M.zset = zset

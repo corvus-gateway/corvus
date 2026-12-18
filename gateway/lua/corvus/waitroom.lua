@@ -4,8 +4,9 @@
 --   * valid admission token, younger than `refresh` s  → local HMAC check only (no Redis)
 --   * older token                                      → 1 Redis heartbeat, token re-issued
 --   * no/invalid token                                 → 1 Redis "enter" (admit or queue)
--- Redis failure follows the room's fail policy ("open" | "closed"); a holder of a
--- still-valid admission token is always let through.
+-- An unreachable Redis follows the room's fail policy ("open" | "closed"); a slow one
+-- is treated as overload ("busy"). A holder of a still-valid admission token is always
+-- let through.
 
 local redis = require("resty.redis")
 local cjson = require("cjson.safe")
@@ -16,7 +17,7 @@ local ipkey = require("corvus.ipkey")
 local ngx = ngx
 local _M = {}
 
-local NOT_FOUND, ACTIVE, _WAITING, FULL = 0, 1, 2, 4 -- result codes of gateway/redis/waitroom.lua
+local NOT_FOUND, ACTIVE, _WAITING, FULL, LIMITED = 0, 1, 2, 4, 5 -- result codes of gateway/redis/waitroom.lua
 local PROMOTE_MAX = 200
 local COOKIE_PREFIX = "corvus_"
 
@@ -36,7 +37,8 @@ local DEFAULTS = {
   poll_min = 3, -- s; suggested poll interval near the front of the line
   poll_max = 30, -- s; suggested poll interval far back in the line
   max_queue = 100000, -- waiters per room; beyond this new visitors get 429 (protects Redis memory)
-  max_new_per_ip = 60, -- new queue entries per client IP per minute (0 = unlimited)
+  max_new_per_ip = 60, -- new queue entries per client IP per minute, across all gateways (0 = unlimited)
+  shuffle_window = 10, -- s; visitors arriving this soon after the line forms are put in random order (0 = off)
   bind_ip = false, -- also bind queue and admission tokens to the client's network (/24, IPv6 /48)
 }
 
@@ -263,10 +265,19 @@ end
 
 -- ---------------------------------------------------------------- redis
 
--- Circuit breaker: after a Redis failure, skip Redis for BREAKER_S seconds so
--- requests take the room's fail policy immediately instead of each waiting for
--- a connect timeout. Shared by all workers (lua_shared_dict corvus_wr_state).
-local BREAKER_S = 3
+-- Circuit breaker, per room (lua_shared_dict corvus_wr_state, shared by all workers).
+-- After a failure, Redis is skipped for a while so requests get an answer at once
+-- instead of each waiting for a timeout: 3 s after the first failure, doubling up to
+-- 30 s while it keeps failing. When that time is up the breaker is half-open: one
+-- request (the probe) tries Redis while the others still get the breaker's answer; a
+-- successful probe closes the breaker, a failed one opens it again for longer.
+-- The reason decides the answer while it is open:
+--   "down": Redis cannot be reached (connect or connection failure) → the room's fail
+--           policy (open: let visitors through; closed: 503)
+--   "slow": Redis was reached but did not answer in time → overload: new visitors are
+--           told the queue is busy (429), never let through, so slowing Redis down
+--           cannot switch a fail-open room to letting everyone in.
+local BREAKER_MIN, BREAKER_MAX, PROBE_S = 3, 30, 2
 
 -- Connect and authenticate (H12). Pooled connections are already authenticated,
 -- so AUTH is sent only on a fresh connection.
@@ -283,58 +294,101 @@ local function redis_connect(red)
   return true
 end
 
-local function breaker_open()
-  local d = ngx.shared.corvus_wr_state
-  return d and d:get("redis_down")
+local function state_dict() return ngx.shared.corvus_wr_state end
+
+-- nil when Redis may be used (closed, or this request is the half-open probe), else
+-- the reason the breaker is open ("down" | "slow").
+local function breaker_check(room)
+  local d = state_dict()
+  if not d then return nil end
+  local name = room.name
+  local reason = d:get("o:" .. name)
+  if reason then return reason end
+  reason = d:get("h:" .. name)
+  if not reason then return nil end
+  if d:add("p:" .. name, true, PROBE_S) then return nil end -- this request is the probe
+  return reason
 end
 
-local function trip(err)
-  local d = ngx.shared.corvus_wr_state
-  if d and d:add("redis_down", true, BREAKER_S) then
-    ngx.log(ngx.ERR, "corvus waitroom: redis unavailable, circuit open for ", BREAKER_S, "s: ", tostring(err))
+local function trip(room, reason, err)
+  local d = state_dict()
+  if not d then return end
+  local name = room.name
+  local n = d:incr("n:" .. name, 1, 0, 600) or 1
+  local open_s = math.min(BREAKER_MAX, BREAKER_MIN * 2 ^ (n - 1))
+  d:set("o:" .. name, reason, open_s)
+  d:set("h:" .. name, reason, 600)
+  d:delete("p:" .. name)
+  ngx.log(ngx.ERR, "corvus waitroom ", name, ": redis ", reason, ", circuit open for ", open_s, "s: ", tostring(err))
+end
+
+local function recovered(room)
+  local d = state_dict()
+  if not d then return end
+  local name = room.name
+  if d:get("h:" .. name) then
+    d:delete("h:" .. name)
+    d:delete("n:" .. name)
+    d:delete("p:" .. name)
+    ngx.log(ngx.WARN, "corvus waitroom ", name, ": redis answers again, circuit closed")
   end
 end
 
-local function run(room, op, sid)
-  if breaker_open() then return nil, "circuit open" end
-  local red = redis:new()
-  red:set_timeouts(200, 300, 300)
-  local ok, err = redis_connect(red)
-  if not ok then
-    trip(err)
-    return nil, "connect: " .. tostring(err)
-  end
+-- "closed" | "open" | "half-open", and the reason it was opened ("down" | "slow").
+local function breaker_state(room)
+  local d = state_dict()
+  if not d then return "closed" end
+  local name = room.name
+  local reason = d:get("o:" .. name)
+  if reason then return "open", reason end
+  reason = d:get("h:" .. name)
+  if reason then return "half-open", reason end
+  return "closed"
+end
+_M._breaker_state = breaker_state -- tests
+
+local function busy_result() return { code = FULL, rank = 0, ticket = 0, waiting = 0, active = 0, slow = true } end
+
+-- The room's keys (see gateway/redis/waitroom.lua). The last one counts new entries
+-- of this client's address (ipkey.client) for the per-IP limit.
+local function room_keys(room)
   local p = "corvus:wr:{" .. room.name .. "}:"
-  local res
-  res, err = red:evalsha(
-    SCRIPT_SHA,
-    6,
-    p .. "active",
+  return p .. "active",
     p .. "queue",
     p .. "seen",
     p .. "seq",
     p .. "rate",
     p .. "granted",
-    op,
-    sid or "",
-    room.capacity,
-    room.active_ttl * 1000,
-    room.grant_ttl * 1000,
-    room.queue_ttl * 1000,
-    room.admit_rate,
-    PROMOTE_MAX,
-    room.max_queue
-  )
-  if not res and err and err:find("NOSCRIPT", 1, true) then
-    res, err = red:eval(
-      SCRIPT,
-      6,
-      p .. "active",
-      p .. "queue",
-      p .. "seen",
-      p .. "seq",
-      p .. "rate",
-      p .. "granted",
+    p .. "meta",
+    p .. "ipnew:" .. (client_key() or "")
+end
+
+-- iat: issue time of the admission token (heartbeat only; see the script).
+local function run(room, op, sid, iat)
+  local open = breaker_check(room)
+  if open == "slow" then return busy_result() end
+  if open then return nil, "circuit open" end
+  local red = redis:new()
+  red:set_timeouts(200, 300, 300)
+  local ok, err = redis_connect(red)
+  if not ok then
+    trip(room, "down", err)
+    return nil, "connect: " .. tostring(err)
+  end
+  local k1, k2, k3, k4, k5, k6, k7, k8 = room_keys(room)
+  local function call(method, script)
+    return red[method](
+      red,
+      script,
+      8,
+      k1,
+      k2,
+      k3,
+      k4,
+      k5,
+      k6,
+      k7,
+      k8,
       op,
       sid or "",
       room.capacity,
@@ -343,23 +397,42 @@ local function run(room, op, sid)
       room.queue_ttl * 1000,
       room.admit_rate,
       PROMOTE_MAX,
-      room.max_queue
+      room.max_queue,
+      iat or "",
+      room.max_new_per_ip,
+      room.shuffle_window * 1000
     )
+  end
+  local res
+  res, err = call("evalsha", SCRIPT_SHA)
+  if not res and err and err:find("NOSCRIPT", 1, true) then
+    res, err = call("eval", SCRIPT)
   end
   if not res then
     -- Redis out of memory is overload, not an outage: answer "busy" instead of the
     -- fail-open/closed path, so filling Redis cannot switch a room to fail-open.
     if err and err:find("^OOM") then
       red:set_keepalive(10000, 512)
+      recovered(room)
       ngx.log(ngx.ERR, "corvus waitroom ", room.name, ": redis out of memory")
       return { code = FULL, rank = 0, ticket = 0, waiting = 0, active = 0 }
     end
     red:close()
-    -- Transport failures (timeout/closed) open the breaker; Redis error replies do not.
-    if err and not err:find("^%u+ ") then trip(err) end
+    -- Transport failures open the breaker; Redis error replies do not. Redis was
+    -- reached, so a timeout here is overload ("slow"), not an outage.
+    if err == "timeout" then
+      trip(room, "slow", err)
+      return busy_result()
+    end
+    if err and not err:find("^%u+ ") then
+      trip(room, "down", err)
+    else
+      recovered(room)
+    end
     return nil, err
   end
   red:set_keepalive(10000, 512)
+  recovered(room)
   return { code = res[1], rank = res[2], ticket = res[3], waiting = res[4], active = res[5], new = res[6] == 1 }
 end
 
@@ -446,6 +519,8 @@ end
 -- Returns false when over the limit; sids already seen are not counted again.
 local function allow_new_entry(room, sid)
   local d = ngx.shared.corvus_wr_ip
+  -- A first, gateway-local check that bounds the store work one address can cause;
+  -- the store counts new entries per address across all gateways (see run()).
   if not d or room.max_new_per_ip <= 0 then return true end
   if d:get("s:" .. sid) then return true end
   local n = d:incr("n:" .. room.name .. ":" .. client_key(), 1, 0, 60)
@@ -515,7 +590,7 @@ function _M.access()
   end
 
   if tok then
-    local res = run(room, "heartbeat", tok.sid)
+    local res = run(room, "heartbeat", tok.sid, tok.iat)
     if not res or res.code == FULL then
       ngx.ctx.corvus_wr = "pass-stale"
       return -- valid token holders are never blocked by a Redis outage or a full store
@@ -546,6 +621,7 @@ function _M.access()
   local res, err = run(room, "enter", sid)
   if not res then return fail(room, err) end
   if res.code == FULL then return send_busy(room) end
+  if res.code == LIMITED then return send_too_many(room) end
 
   if res.code == ACTIVE then
     -- The queue cookie (signed sid, 24 h) is kept: a visitor idle for longer than
@@ -598,7 +674,7 @@ function _M.endpoint()
         res, err = run(room, "enter", q.sid)
       end
     elseif tok then
-      res, err = run(room, "heartbeat", tok.sid)
+      res, err = run(room, "heartbeat", tok.sid, tok.iat)
       if res and res.code == FULL then res = { code = ACTIVE, active = 0 } end
       if res and res.code == NOT_FOUND then
         if not allow_new_entry(room, tok.sid) then return send_too_many(room) end
@@ -610,6 +686,7 @@ function _M.endpoint()
       return send_json(200, { status = "waiting", room = room.name, rank = 0, ticket = 0, waiting = 0, pending = true, poll = 1 })
     end
     if res and res.code == FULL then return send_busy(room) end
+    if res and res.code == LIMITED then return send_too_many(room) end
     if not res then
       ngx.log(ngx.ERR, "corvus waitroom ", room.name, ": status failed: ", tostring(err))
       if room.fail == "open" then return send_json(200, { status = "active", room = room.name, degraded = true }) end
@@ -641,7 +718,8 @@ function _M.endpoint()
     if sid and session_over_budget(sid) then return send_too_many(room) end
     if sid then
       local res = run(room, "release", sid)
-      if not res then return send_json(503, { status = "unavailable" }) end
+      -- a slow store may not have released the place: keep the cookies
+      if not res or res.slow then return send_json(503, { status = "unavailable" }) end
     end
     clear_cookie("a", room)
     clear_cookie("q", room)
@@ -659,8 +737,8 @@ function _M.endpoint()
     red:set_timeouts(200, 300, 300)
     local ok, err = redis_connect(red)
     if not ok then return send_json(503, { status = "unavailable", error = tostring(err) }) end
-    local p = "corvus:wr:{" .. room.name .. "}:"
-    red:del(p .. "active", p .. "queue", p .. "seen", p .. "seq", p .. "rate", p .. "granted")
+    local k1, k2, k3, k4, k5, k6, k7 = room_keys(room)
+    red:del(k1, k2, k3, k4, k5, k6, k7)
     red:set_keepalive(10000, 512)
     return send_json(200, { status = "reset", room = room.name })
   end
@@ -668,9 +746,17 @@ function _M.endpoint()
   if action == "stats" and method == "GET" then
     if not debug_ok then return send_json(403, { status = "forbidden" }) end
     local res, err = run(room, "stats", "")
-    if not res then return send_json(503, { status = "unavailable", error = tostring(err) }) end
+    local circuit, circuit_reason = breaker_state(room)
+    if not res or res.slow then
+      return send_json(
+        503,
+        { status = "unavailable", error = tostring(err or "slow"), circuit = circuit, circuit_reason = circuit_reason }
+      )
+    end
     return send_json(200, {
       room = room.name,
+      circuit = circuit,
+      circuit_reason = circuit_reason,
       capacity = room.capacity,
       active = res.active,
       waiting = res.waiting,
