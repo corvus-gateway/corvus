@@ -1,6 +1,7 @@
-// Command corvus-control is the Corvus control plane. In the corvus container it is
-// PID 1: it owns the configuration database, renders and deploys gateway
-// configuration, supervises the OpenResty data plane and serves the admin UI/API.
+// Command corvus-control is the Corvus control plane: it owns the configuration
+// database, renders and deploys gateway configuration, supervises the OpenResty data
+// plane and serves the admin UI/API. In the corvus container PID 1 is the same binary
+// acting as a small supervisor that runs it as a child (supervisor_linux.go).
 package main
 
 import (
@@ -211,6 +212,11 @@ func main() {
 		os.Exit(resetAdmin(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	// In the container PID 1 becomes a small supervisor that keeps the gateway running
+	// when corvus-control dies (supervisor_linux.go); corvus-control runs as its child.
+	if code, ok := superviseIfWanted(os.Args); ok {
+		os.Exit(code)
+	}
 	if err := run(); err != nil {
 		slog.Error("corvus-control stopped", "err", err)
 		os.Exit(1)
@@ -338,6 +344,8 @@ func adminCertPaths(cert, key, defaultDir string, tlsOn bool) (string, string, e
 }
 
 func run() error {
+	// before any process is started here: they must not inherit the supervisor's variables
+	supStatusKey, supConsoleKey, gwStderr, gwLog, supervised := supervisedGateway()
 	dataDir := env("CORVUS_DATA_DIR", "/data")
 	withGateway := envBool("CORVUS_GATEWAY", true)
 	tlsOn := envBool("CORVUS_ADMIN_TLS", true)
@@ -544,6 +552,10 @@ func run() error {
 	if withGateway {
 		consoleKey = auth.RandomToken(32)
 		statusKey = auth.RandomToken(32)
+		if supervised {
+			// the supervisor's keys: a gateway adopted after a restart still has them
+			consoleKey, statusKey = supConsoleKey, supStatusKey
+		}
 	}
 	dep := &deploy.Deployer{Store: st, Compiler: comp, Dir: filepath.Join(dataDir, "nginx"), Keep: 20}
 	if withGateway {
@@ -558,6 +570,16 @@ func run() error {
 				"CORVUS_REDIS_USER=" + redisUser, "CORVUS_REDIS_PASSWORD=" + redisPass,
 			},
 		}
+		if supervised {
+			or.Stderr = gwStderr
+			or.FeedLog(gwLog)
+			// the gateway kept running while corvus-control restarted (crash): take it over
+			if pid := gateway.FindAdoptable("/proc", filepath.Join(dataDir, "run", "nginx.pid"), or.Bin, os.Getppid()); pid > 0 {
+				if err := or.Adopt(pid); err != nil {
+					slog.Warn("running gateway not adopted", "pid", pid, "err", err)
+				}
+			}
+		}
 		runner = or
 	}
 	dep.Runner = runner
@@ -569,7 +591,7 @@ func run() error {
 		slog.Info("access list IP rules converted to security rules", "rules", n)
 	}
 
-	// Degraded mode: whatever goes wrong with the gateway, the control plane (PID 1) and
+	// Degraded mode: whatever goes wrong with the gateway, the control plane and
 	// its console keep running so the operator can fix it.
 	if err := dep.EnsureCurrent(ctx); err != nil {
 		slog.Error("DEGRADED: the configuration could not be deployed at startup; falling back to an earlier one", "err", err)

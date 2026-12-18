@@ -42,6 +42,7 @@ services:
 | `CORVUS_ADMIN_ALLOW_ANY=1` | 관리 콘솔 접근 허용 목록 때문에 접속이 막혔을 때 쓰는 복구 스위치 |
 | `CORVUS_RESOLVER` | 전달 대상 호스트 이름을 조회할 DNS 서버. 기본값: Docker의 DNS, 호스트 네트워크에서는 `/etc/resolv.conf`의 첫 번째 `nameserver`. 시작 시 `gateway network` 로그에 사용 중인 DNS 서버가 표시됩니다 |
 | `CORVUS_LOOPBACK=container` | 전달 대상 `127.0.0.1`/`localhost`가 Docker 호스트 대신 컨테이너 자신을 가리키게 합니다 |
+| `CORVUS_SUPERVISOR` | `auto`(기본값): Corvus가 컨테이너의 첫 프로세스(PID 1)이면 작은 감독 프로세스가 대신 실행되고 컨트롤 플레인을 자식으로 시작합니다. 컨트롤 플레인이 예기치 않게 멈추면(비정상 종료, 메모리 부족으로 커널이 종료) 게이트웨이는 메모리에 있는 차단 목록, 카운터, 로그인 세션을 그대로 유지한 채 계속 서비스하고, 컨트롤 플레인은 몇 초 안에 다시 시작해 게이트웨이를 이어받습니다. [컨트롤 플레인이 다시 시작되었습니다](troubleshooting.md#control-plane-restarted) 참고 · `on`: Corvus가 PID 1이 아닐 때도(예: `docker run --init`) 사용 · `off`: 감독 프로세스 없이 이전 버전처럼 컨트롤 플레인이 PID 1 |
 | `CORVUS_IPV6` | `auto`(기본값): 시스템에 IPv6가 있으면 IPv6로도 수신 · `off`: IPv4만 · `on`: 항상 IPv6로 수신하고 전달 대상도 IPv6 주소로 조회 |
 | `PUID` / `PGID` | 컨테이너를 실행하고 `./data`를 소유할 사용자와 그룹(기본값 `10001`). 예: NAS 사용자 |
 | `CORVUS_ACME_DIRECTORY` | Let's Encrypt 대신 쓸 다른 CA의 ACME 디렉터리 URL. 예: 사설 step-ca `https://ca.internal/acme/acme/directory` |

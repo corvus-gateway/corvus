@@ -17,7 +17,7 @@ and a control plane that stores the configuration and drives the data plane.
 └───────────────────▲──────────────────────────────────────────────┘
       writes config │ SIGHUP / reload          ▲ access log (Unix socket)
 ┌───────────────────┴──────────────────────────┴───────────────────┐
-│ Control plane: corvus-control (Go, PID 1)                        │
+│ Control plane: corvus-control (Go; PID 1 is its supervisor)      │
 │   api       HTTPS admin console + JSON API (9443)                │
 │   compiler  configuration → nginx.conf + policy.json             │
 │   deploy    test → switch → reload → verify → commit / rollback  │
@@ -34,7 +34,7 @@ and a control plane that stores the configuration and drives the data plane.
 
 | Path | Language | Role |
 |---|---|---|
-| `control/cmd/corvus-control` | Go | Entry point. Starts Redis and OpenResty as child processes, supervises them and serves the console |
+| `control/cmd/corvus-control` | Go | Entry point. Starts Redis and OpenResty as child processes, supervises them and serves the console. As PID 1 it first becomes a small supervisor that runs corvus-control as its child and keeps OpenResty running when corvus-control dies (see below) |
 | `control/internal/api` | Go | Admin console and HTTP API ([docs/API.md](API.md)): sessions, role checks, input validation |
 | `control/internal/auth`, `sso`, `recovery` | Go | Console sign-in: passwords, two-step verification, API tokens, OpenID Connect single sign-on, and access recovery from inside the container |
 | `control/internal/validate` | Go | Allowlist validation of every stored field before it can reach the nginx configuration |
@@ -74,6 +74,28 @@ The order of the checks is documented for users in
 exploit-path and body checks → under-attack challenge → login page → rate limit, password
 protection and access queue → proxy to the service. Each request is logged once to the control plane over a Unix
 datagram socket; if the control plane is slow, log lines are dropped instead of delaying traffic.
+
+## When the control plane dies
+
+The data plane must not depend on the control plane staying up. PID 1 of the container is a small
+supervisor in the corvus-control binary (`supervisor_linux.go`, `CORVUS_SUPERVISOR`). It starts
+corvus-control as its child, and corvus-control starts OpenResty and the built-in Valkey as before.
+If corvus-control exits unexpectedly (a panic, the OOM killer) while OpenResty runs, OpenResty is
+re-parented to the supervisor and keeps serving with its shared memory (bans, bad-behaviour
+counters, login sessions, access log drop counts). The supervisor ends the other left-over processes
+(Valkey), starts corvus-control again after a short pause (1 s, doubling up to 30 s), and the new
+corvus-control adopts the running OpenResty master (`gateway.Adopt`: found through the nginx pid file,
+checked to be the supervisor's child running the OpenResty binary; reloads and stops are signals,
+its exit is noticed through procfs). The status-port and console-proxy keys are made by the
+supervisor so they survive the restart, and OpenResty's stderr is a pipe the supervisor holds and
+copies to the container log and to the current corvus-control. With nothing to keep (OpenResty not
+running) or after five quick failures in a row, the supervisor stops everything and exits with
+corvus-control's status, so the container's restart policy applies as before. A full container
+restart still starts the gateway with empty shared memory; the ban list is then loaded from the
+seed file corvus-control writes (`/data/run/bans-seed.json`, where present).
+
+The gateway counts access log records it could not deliver (`corvus_stats` shared dict,
+`/log-drops` on the status port); the control plane shows them, exports them and alerts on them.
 
 ## Data
 

@@ -22,7 +22,7 @@ Corvus runs as one container with three parts:
                         │   ▲ reads policy.json, queue state in the built-in Redis (127.0.0.1)
           access log ───┘   │ writes nginx.conf + hosts/*.conf + policy.json, reloads
      (Unix socket)      ▼   │
-                      control/        corvus-control (Go, PID 1): API, config compiler, deploy,
+                      control/        corvus-control (Go): API, config compiler, deploy,
                         ▲             ACME, traffic stats, alerts, auto-ban; SQLite (or PostgreSQL)
                         │ JSON API on :9443
                       web/            Admin console (React + TypeScript), embedded in the Go binary
