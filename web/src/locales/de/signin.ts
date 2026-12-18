@@ -67,7 +67,7 @@ export const signinStrings: Record<SigninKey, string> = {
   hlModePinDesc: "Alle Besucher verwenden dieselbe PIN oder dasselbe Passwort. Keine Konten nötig.",
   hlModeUsersDesc: "Anmeldebenutzer der erlaubten Gruppen melden sich mit eigenem Namen und Passwort an.",
   hlPin: "PIN oder Passwort",
-  hlPinHint: "Mindestens 4 Zeichen. Nach dem Speichern nicht mehr einsehbar.",
+  hlPinHint: "Mindestens 6 Zeichen. Nach dem Speichern nicht mehr einsehbar.",
   hlPinSet: "Festgelegt",
   hlPinChange: "Ändern",
   hlPinChangeHint: "Besucher, die mit der alten PIN angemeldet sind, müssen sich erneut anmelden. Leer lassen, um die aktuelle PIN zu behalten.",

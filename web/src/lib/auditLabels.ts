@@ -25,6 +25,7 @@ export const verbLabels: Partial<Record<Lang, Record<string, string>>> = {
     acme_requested: "ACME 발급 요청", acme_renew: "ACME 갱신", replace: "교체", files_viewed: "설정 파일 조회", npm: "NPM에서 가져오기", check: "업데이트 확인",
     cloudflare_refresh: "Cloudflare IP 갱신", log_download: "로그 다운로드", logs_viewed: "로그 조회", activate: "켜짐", deactivate: "꺼짐",
     mfa_reset: "MFA 초기화", password_reset: "비밀번호 재설정", sso_unlinked: "SSO 연결 해제", reset_local: "서버에서 비밀번호 재설정", end_sessions: "로그인 끊기", reset_mfa: "2단계 인증 초기화",
+    totp_enrolled: "2단계 인증 등록", recovery_code_used: "복구 코드로 로그인", enroll_code: "등록 코드 발급",
   },
   en: {
     create: "created", update: "updated", delete: "deleted", upload: "uploaded", apply: "applied", rollback: "rolled back", login: "signed in", logout: "signed out",
@@ -35,5 +36,6 @@ export const verbLabels: Partial<Record<Lang, Record<string, string>>> = {
     acme_requested: "ACME requested", acme_renew: "ACME renewal", replace: "replaced", files_viewed: "files viewed", npm: "from NPM", check: "update check",
     cloudflare_refresh: "Cloudflare IPs refreshed", log_download: "logs downloaded", logs_viewed: "logs viewed", activate: "turned on", deactivate: "turned off",
     mfa_reset: "MFA reset", password_reset: "password reset", sso_unlinked: "SSO unlinked", reset_local: "password reset on the server", end_sessions: "signed out everywhere", reset_mfa: "two-step reset",
+    totp_enrolled: "two-step enrolled", recovery_code_used: "signed in with a recovery code", enroll_code: "enrolment code issued",
   },
 };

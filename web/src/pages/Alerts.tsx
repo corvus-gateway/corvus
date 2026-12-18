@@ -35,9 +35,9 @@ const SEV: AlertSeverity[] = ["info", "warning", "critical"];
 const sevTone: Record<string, Tone> = { info: "info", warning: "warn", critical: "danger" };
 const sevKey: Record<AlertSeverity, Key> = { info: "sevInfo", warning: "sevWarning", critical: "sevCritical" };
 
-const RULE_IDS = ["error_rate", "latency_p95", "traffic_spike", "rate_limited", "exploit", "security_events", "attack_source", "scan_suspect", "waitroom_queue", "redis_down", "cert_expiry", "acme_failed", "deploy_failed", "login_failed", "under_attack"];
+const RULE_IDS = ["error_rate", "latency_p95", "traffic_spike", "rate_limited", "exploit", "security_events", "attack_source", "scan_suspect", "waitroom_queue", "redis_down", "cert_expiry", "acme_failed", "deploy_failed", "login_failed", "under_attack", "signin_failed", "signin_2fa"];
 const THR_UNIT: Record<string, Key | ""> = {
-  error_rate: "", latency_p95: "", traffic_spike: "unitTimes", rate_limited: "unitCount", exploit: "unitCount", waitroom_queue: "unitPeopleShort", cert_expiry: "unitDays", login_failed: "unitCount",
+  error_rate: "", latency_p95: "", traffic_spike: "unitTimes", rate_limited: "unitCount", exploit: "unitCount", waitroom_queue: "unitPeopleShort", cert_expiry: "unitDays", login_failed: "unitCount", signin_failed: "unitCount",
 };
 const THR_SUFFIX: Record<string, string> = { error_rate: "%", latency_p95: "ms" };
 // rules counted per client IP: the server keeps one hour of per-IP counts

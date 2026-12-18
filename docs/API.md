@@ -199,9 +199,9 @@ host with both on; send them explicitly. `http2`, `enabled` and `gzip` default t
 
 `login` is the login page in front of the host (console: *Protection → Require sign-in → Login
 page*; user guide: <https://corvusgateway.org/docs/security/login-page/>): `{ "enabled", "mode": "pin" | "users", "pin", "group_ids", "session_hours",
-"exclude_paths", "pass_user" }`. `pin` is write-only (at least 4 characters; omitted or `""` keeps the
+"exclude_paths", "pass_user" }`. `pin` is write-only (at least 6 characters; omitted or `""` keeps the
 current PIN, a new one ends the sessions signed in with the old one); responses report `pin_set`
-instead. `users` mode needs at least one existing sign-in group. `session_hours` is 1-720 (default
+instead, and `pin_short` when the stored PIN was set while 4 characters were enough. `users` mode needs at least one existing sign-in group. `session_hours` is 1-720 (default
 168). `exclude_paths` (at most 20 prefixes starting with `/`, not `/` itself or `/__corvus`) need no
 sign-in. `pass_user` sends the signed-in user name to the app as `X-Corvus-User` (users mode). A
 host cannot have the login page and password protection (`basic_auth`) at the same time
@@ -474,7 +474,8 @@ directory returns `409` (`invalid_version_dir`).
 | GET / POST | `/api/signin-users` | viewer / operator | Sign-in users of login pages |
 | PUT / DELETE | `/api/signin-users/{id}` | operator | Update / delete |
 | POST | `/api/signin-users/{id}/end-sessions` | operator | Sign the user out everywhere |
-| POST | `/api/signin-users/{id}/reset-mfa` | operator | Remove the user's authenticator (enrolled again at the next sign-in) and sign out |
+| POST | `/api/signin-users/{id}/reset-mfa` | operator | Remove the user's authenticator and recovery codes, issue a new enrolment code and sign out |
+| POST | `/api/signin-users/{id}/enroll-code` | operator | Issue a new two-step enrolment code (`422 not_pending` unless two-step is required and not set up) |
 | GET / POST | `/api/signin-groups` | viewer / operator | Groups of sign-in users; `hosts` counts the login pages that allow the group |
 | PUT / DELETE | `/api/signin-groups/{id}` | operator | Update / delete (`409` while a proxy host allows the group) |
 
@@ -506,8 +507,12 @@ while a proxy host uses the list.
 **Sign-in user fields** (`/api/signin-users`): `username` (1-64 of `a-z 0-9 . _ @ -`, stored
 lower-case), `password` (write-only, at least 8 bytes; required for new users, omitted or `""` keeps
 it), `totp_required` (two-step verification, enrolled by the user at the first sign-in),
-`enabled`, `note`, `group_ids`; read-only `totp_enrolled`, `last_login_at` (null before first
-sign-in), `created_at`, `updated_at`. A new password, disabling the user or no longer requiring
+`enabled`, `note`, `group_ids`; read-only `totp_enrolled`, `enroll_code_expires` (until when the
+pending enrolment code works; null when none was issued), `recovery_codes_left`, `last_login_at`
+(null before first sign-in), `created_at`, `updated_at`. `enroll_code` (a new one-time enrolment
+code, in clear) is only in the response that issued it: creating a user with `totp_required`,
+turning `totp_required` on, `reset-mfa` and `enroll-code`. The user needs it to register an
+authenticator; only a keyed hash is stored. A new password, disabling the user or no longer requiring
 two-step verification signs the user out. Repeated IDs in `group_ids` are saved once; responses list
 them in ascending order.
 

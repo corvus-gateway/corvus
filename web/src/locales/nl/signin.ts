@@ -67,7 +67,7 @@ export const signinStrings: Record<SigninKey, string> = {
   hlModePinDesc: "Elke bezoeker gebruikt dezelfde pincode of hetzelfde wachtwoord. Er zijn geen accounts nodig.",
   hlModeUsersDesc: "Aanmeldgebruikers uit de toegestane groepen gebruiken hun eigen naam en wachtwoord.",
   hlPin: "Pincode of wachtwoord",
-  hlPinHint: "Minimaal 4 tekens. Na het opslaan kan deze niet meer worden getoond.",
+  hlPinHint: "Minimaal 6 tekens. Na het opslaan kan deze niet meer worden getoond.",
   hlPinSet: "Ingesteld",
   hlPinChange: "Wijzigen",
   hlPinChangeHint: "Bezoekers die met de oude pincode zijn aangemeld, moeten zich opnieuw aanmelden. Leeg laten om de huidige pincode te behouden.",

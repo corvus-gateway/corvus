@@ -279,6 +279,36 @@ func (l *Limiter) fail(key string, now time.Time) {
 	l.lastFail[key] = l.seq
 }
 
+// Refund takes back the newest attempt recorded for key (by Allow or Fail): the attempt
+// turned out to be no failure. Unlike Reset, earlier failures still count.
+func (l *Limiter) Refund(key string) {
+	key = limiterKey(key)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	list := l.fails[key]
+	switch {
+	case len(list) == 0:
+	case len(list) == 1:
+		l.forget(key)
+	default:
+		l.fails[key] = list[:len(list)-1]
+	}
+}
+
+// AllowFor is Allow that also reports, when the attempt is refused, how long until
+// the oldest counted failure expires.
+func (l *Limiter) AllowFor(key string) (bool, time.Duration) {
+	k := limiterKey(key)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if list := l.prune(k, now); len(list) >= l.Max {
+		return false, l.Window - now.Sub(list[0])
+	}
+	l.fail(k, now)
+	return true, 0
+}
+
 func (l *Limiter) Reset(key string) {
 	key = limiterKey(key)
 	l.mu.Lock()

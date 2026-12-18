@@ -161,12 +161,20 @@ export type LoginMode = "pin" | "users";
 export interface HostLogin {
   enabled: boolean; mode: LoginMode | ""; group_ids: number[]; session_hours: number; exclude_paths: string[]; pass_user: boolean;
   pin_set?: boolean; pin?: string;
+  /** Read-only: the PIN was set when shorter PINs were accepted. */
+  pin_short?: boolean;
 }
 
 /** A person who can sign in to the login page of proxy hosts (GET /api/signin-users). */
 export interface SigninUser {
   id: number; username: string; totp_required: boolean; totp_enrolled: boolean; enabled: boolean; note: string;
   group_ids: number[]; last_login_at: string | null; created_at: string; updated_at: string;
+  /** Until when the pending two-step enrolment code works (null: none issued). */
+  enroll_code_expires?: string | null;
+  /** Unused recovery codes. */
+  recovery_codes_left?: number;
+  /** A newly issued enrolment code: only in the answer that issued it. */
+  enroll_code?: string;
 }
 /** A group of sign-in users; hosts = proxy hosts whose login page allows it. */
 export interface SigninGroup { id: number; name: string; user_ids: number[]; hosts: number; created_at: string; updated_at: string }

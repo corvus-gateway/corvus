@@ -55,7 +55,8 @@ func TestHostLoginValidation(t *testing.T) {
 }
 
 func TestPINAndSigninUserValidation(t *testing.T) {
-	if PIN("4711") != nil || PIN("123") == nil || PIN(strings.Repeat("x", 73)) == nil {
+	// new PINs need 6 characters (4 were enough before; such PINs keep working)
+	if PIN("471108") != nil || PIN("4711") == nil || PIN("12345") == nil || PIN("123") == nil || PIN(strings.Repeat("x", 73)) == nil {
 		t.Fatal("PIN rules")
 	}
 	u := &store.SigninUser{Username: " Anna.B@Example.com "}

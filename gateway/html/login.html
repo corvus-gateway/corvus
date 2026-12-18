@@ -31,9 +31,14 @@
   .qr { display: block; width: 200px; height: 200px; margin: 0 auto 12px; background: #fff; border-radius: 12px; padding: 8px; image-rendering: pixelated; }
   .qr[src=""] { display: none; }
   .key { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; background: var(--tile); border-radius: 10px; padding: 8px 12px; margin: 0 0 16px; overflow-wrap: anywhere; user-select: all; }
-  .s, .m { display: none; }
+  .codes { white-space: pre-line; font-size: 15px; letter-spacing: .04em; }
+  .s, .m, .ec { display: none; }
+  main[data-enrollcode="1"] .ec { display: block; }
+  details { margin: 16px 0 0; }
+  summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  details form { margin-top: 12px; }
   main[data-state="signin"] .s-signin, main[data-state="totp"] .s-totp, main[data-state="enroll"] .s-enroll,
-  main[data-state="signedin"] .s-signedin, main[data-state="unavailable"] .s-unavailable { display: block; }
+  main[data-state="signedin"] .s-signedin, main[data-state="unavailable"] .s-unavailable, main[data-state="recovery"] .s-recovery { display: block; }
   main[data-mode="pin"] .m-pin, main[data-mode="users"] .m-users { display: block; }
   main[data-error="fail"] .e-fail, main[data-error="expired"] .e-expired, main[data-error="limited"] .e-limited,
   main[data-error="unavailable"] .e-unavailable, main[data-error="code"] .e-code { display: block; }
@@ -41,7 +46,7 @@
 </style>
 </head>
 <body>
-  <main class="card" id="main" data-mode="{{MODE}}" data-state="{{STATE}}" data-error="{{ERROR}}">
+  <main class="card" id="main" data-mode="{{MODE}}" data-state="{{STATE}}" data-error="{{ERROR}}" data-enrollcode="{{ENROLLCODE}}">
     <span class="pill" data-t="0">Private site</span>
     <h1 data-t="1">Sign in</h1>
     <div class="site">{{HOST}}</div>
@@ -72,15 +77,28 @@
       </form>
     </div>
 
-    <form class="s s-totp" method="post" action="/__corvus/login">
-      <input type="hidden" name="csrf" value="{{CSRF}}">
-      <input type="hidden" name="r" value="{{RETURN}}">
-      <input type="hidden" name="step" value="{{STEP}}">
-      <p data-t="7">Enter the 6-digit code from your authenticator app.</p>
-      <label for="t-code" data-t="8">Code</label>
-      <input type="text" id="t-code" name="code" inputmode="numeric" pattern="[0-9 ]{6,8}" autocomplete="one-time-code" maxlength="8" required>
-      <button type="submit" data-t="9">Verify</button>
-    </form>
+    <div class="s s-totp">
+      <form method="post" action="/__corvus/login">
+        <input type="hidden" name="csrf" value="{{CSRF}}">
+        <input type="hidden" name="r" value="{{RETURN}}">
+        <input type="hidden" name="step" value="{{STEP}}">
+        <p data-t="7">Enter the 6-digit code from your authenticator app.</p>
+        <label for="t-code" data-t="8">Code</label>
+        <input type="text" id="t-code" name="code" inputmode="numeric" pattern="[0-9 ]{6,8}" autocomplete="one-time-code" maxlength="8" required>
+        <button type="submit" data-t="9">Verify</button>
+      </form>
+      <details>
+        <summary data-t="22">Lost your authenticator? Use a recovery code.</summary>
+        <form method="post" action="/__corvus/login">
+          <input type="hidden" name="csrf" value="{{CSRF}}">
+          <input type="hidden" name="r" value="{{RETURN}}">
+          <input type="hidden" name="step" value="{{STEP}}">
+          <label for="t-rec" data-t="23">Recovery code</label>
+          <input type="text" id="t-rec" name="recovery" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required>
+          <button type="submit" class="quiet" data-t="9">Verify</button>
+        </form>
+      </details>
+    </div>
 
     <form class="s s-enroll" method="post" action="/__corvus/login">
       <input type="hidden" name="csrf" value="{{CSRF}}">
@@ -90,10 +108,22 @@
       <img class="qr" src="{{QR}}" alt="QR code" width="200" height="200">
       <div class="lbl" id="e-key-l" data-t="11">Key</div>
       <div class="key" role="group" aria-labelledby="e-key-l">{{KEY}}</div>
+      <div class="ec">
+        <label for="e-enroll" data-t="20">Enrolment code</label>
+        <p data-t="21">Enter the enrolment code your administrator gave you.</p>
+        <input type="text" id="e-enroll" name="enroll_code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32">
+      </div>
       <label for="e-code" data-t="8">Code</label>
       <input type="text" id="e-code" name="code" inputmode="numeric" pattern="[0-9 ]{6,8}" autocomplete="one-time-code" maxlength="8" required>
       <button type="submit" data-t="9">Verify</button>
     </form>
+
+    <div class="s s-recovery">
+      <p data-t="24">Two-step sign-in is set up. Save these recovery codes in a safe place: each one signs you in once if you lose your authenticator. They are shown only now.</p>
+      <div class="lbl" id="r-codes-l" data-t="23">Recovery code</div>
+      <div class="key codes" role="group" aria-labelledby="r-codes-l">{{RECOVERY}}</div>
+      <a class="btn" href="{{RETURN}}" data-t="13">Continue</a>
+    </div>
 
     <div class="s s-signedin">
       <p data-t="12">You are signed in.</p>
@@ -110,14 +140,14 @@
 // Texts in the browser's language; the page works without this (English, plain forms).
 (function () {
   var L = {
-    ko: ["비공개 사이트", "로그인", "이 사이트를 이용하려면 로그인하세요.", "사용자 이름", "비밀번호", "PIN 또는 비밀번호", "로그인", "인증 앱에 표시된 6자리 코드를 입력하세요.", "코드", "확인", "2단계 인증이 필요합니다. 인증 앱으로 이 QR 코드를 스캔하거나 키를 입력한 다음, 앱에 표시된 코드를 입력하세요.", "키", "로그인되어 있습니다.", "계속", "로그아웃", "로그인 정보가 올바르지 않습니다.", "입력 시간이 지났습니다. 다시 시도하세요.", "시도 횟수가 너무 많습니다. %s초 후에 다시 시도하세요.", "지금은 로그인할 수 없습니다. 잠시 후 다시 시도하세요.", "코드가 올바르지 않습니다. 다시 입력하세요."],
-    zh: ["私密网站", "登录", "请登录以继续访问本网站。", "用户名", "密码", "PIN 或密码", "登录", "请输入身份验证器应用中显示的 6 位代码。", "代码", "验证", "需要两步验证。请用身份验证器应用扫描此二维码（或输入密钥），然后输入应用显示的代码。", "密钥", "您已登录。", "继续", "退出登录", "登录信息不正确。", "表单已过期，请重试。", "尝试次数过多。请在 %s 秒后重试。", "目前无法登录，请稍后再试。", "代码不正确，请重试。"],
-    ja: ["非公開サイト", "サインイン", "このサイトを利用するにはサインインしてください。", "ユーザー名", "パスワード", "PIN またはパスワード", "サインイン", "認証アプリに表示されている 6 桁のコードを入力してください。", "コード", "確認", "2 段階認証が必要です。認証アプリでこの QR コードを読み取るか、キーを入力してから、アプリに表示されたコードを入力してください。", "キー", "サインインしています。", "続ける", "サインアウト", "サインイン情報が正しくありません。", "フォームの有効期限が切れました。もう一度お試しください。", "試行回数が多すぎます。%s 秒後にもう一度お試しください。", "現在サインインできません。しばらくしてからもう一度お試しください。", "コードが正しくありません。もう一度お試しください。"],
-    ru: ["Закрытый сайт", "Вход", "Войдите, чтобы продолжить.", "Имя пользователя", "Пароль", "PIN-код или пароль", "Войти", "Введите 6-значный код из приложения-аутентификатора.", "Код", "Подтвердить", "Требуется двухэтапный вход. Отсканируйте этот QR-код приложением-аутентификатором (или введите ключ), затем введите показанный код.", "Ключ", "Вы вошли.", "Продолжить", "Выйти", "Неверные данные для входа.", "Срок действия формы истёк. Попробуйте ещё раз.", "Слишком много попыток. Повторите через %s с.", "Сейчас войти невозможно. Попробуйте позже.", "Неверный код. Попробуйте ещё раз."],
-    fr: ["Site privé", "Connexion", "Connectez-vous pour accéder à ce site.", "Nom d'utilisateur", "Mot de passe", "PIN ou mot de passe", "Se connecter", "Saisissez le code à 6 chiffres affiché par votre application d'authentification.", "Code", "Vérifier", "La connexion en deux étapes est requise. Scannez ce code QR avec une application d'authentification (ou saisissez la clé), puis saisissez le code affiché.", "Clé", "Vous êtes connecté.", "Continuer", "Se déconnecter", "Les informations de connexion sont incorrectes.", "Le formulaire a expiré. Veuillez réessayer.", "Trop de tentatives. Réessayez dans %s secondes.", "La connexion est impossible pour le moment. Réessayez plus tard.", "Le code est incorrect. Veuillez réessayer."],
-    de: ["Privater Bereich", "Anmelden", "Melden Sie sich an, um diese Website zu nutzen.", "Benutzername", "Passwort", "PIN oder Passwort", "Anmelden", "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.", "Code", "Bestätigen", "Die Zwei-Schritt-Anmeldung ist erforderlich. Scannen Sie diesen QR-Code mit einer Authenticator-App (oder geben Sie den Schlüssel ein) und geben Sie dann den angezeigten Code ein.", "Schlüssel", "Sie sind angemeldet.", "Weiter", "Abmelden", "Die Anmeldedaten sind nicht korrekt.", "Das Formular ist abgelaufen. Bitte versuchen Sie es erneut.", "Zu viele Versuche. Bitte versuchen Sie es in %s Sekunden erneut.", "Die Anmeldung ist gerade nicht möglich. Bitte versuchen Sie es später erneut.", "Der Code ist nicht korrekt. Bitte versuchen Sie es erneut."],
-    es: ["Sitio privado", "Iniciar sesión", "Inicie sesión para continuar en este sitio.", "Nombre de usuario", "Contraseña", "PIN o contraseña", "Iniciar sesión", "Introduzca el código de 6 dígitos de su aplicación de autenticación.", "Código", "Verificar", "Se requiere el inicio de sesión en dos pasos. Escanee este código QR con una aplicación de autenticación (o introduzca la clave) y luego introduzca el código que muestra.", "Clave", "Ha iniciado sesión.", "Continuar", "Cerrar sesión", "Los datos de inicio de sesión no son correctos.", "El formulario ha caducado. Inténtelo de nuevo.", "Demasiados intentos. Inténtelo de nuevo en %s segundos.", "Ahora no es posible iniciar sesión. Inténtelo más tarde.", "El código no es correcto. Inténtelo de nuevo."],
-    nl: ["Besloten website", "Aanmelden", "Meld je aan om deze website te gebruiken.", "Gebruikersnaam", "Wachtwoord", "Pincode of wachtwoord", "Aanmelden", "Voer de 6-cijferige code uit je authenticator-app in.", "Code", "Bevestigen", "Tweestapsverificatie is verplicht. Scan deze QR-code met een authenticator-app (of voer de sleutel in) en voer daarna de code in die de app toont.", "Sleutel", "Je bent aangemeld.", "Doorgaan", "Afmelden", "De aanmeldgegevens zijn onjuist.", "Het formulier is verlopen. Probeer het opnieuw.", "Te veel pogingen. Probeer het over %s seconden opnieuw.", "Aanmelden is op dit moment niet mogelijk. Probeer het later opnieuw.", "De code is onjuist. Probeer het opnieuw."]
+    ko: ["비공개 사이트", "로그인", "이 사이트를 이용하려면 로그인하세요.", "사용자 이름", "비밀번호", "PIN 또는 비밀번호", "로그인", "인증 앱에 표시된 6자리 코드를 입력하세요.", "코드", "확인", "2단계 인증이 필요합니다. 인증 앱으로 이 QR 코드를 스캔하거나 키를 입력한 다음, 앱에 표시된 코드를 입력하세요.", "키", "로그인되어 있습니다.", "계속", "로그아웃", "로그인 정보가 올바르지 않습니다.", "입력 시간이 지났습니다. 다시 시도하세요.", "시도 횟수가 너무 많습니다. %s초 후에 다시 시도하세요.", "지금은 로그인할 수 없습니다. 잠시 후 다시 시도하세요.", "코드가 올바르지 않습니다. 다시 입력하세요.", "등록 코드", "관리자에게 받은 등록 코드를 입력하세요.", "인증 앱을 쓸 수 없나요? 복구 코드를 사용하세요.", "복구 코드", "2단계 인증을 설정했습니다. 이 복구 코드를 안전한 곳에 보관하세요. 인증 앱을 잃어버렸을 때 코드 하나로 한 번 로그인할 수 있습니다. 지금만 표시됩니다."],
+    zh: ["私密网站", "登录", "请登录以继续访问本网站。", "用户名", "密码", "PIN 或密码", "登录", "请输入身份验证器应用中显示的 6 位代码。", "代码", "验证", "需要两步验证。请用身份验证器应用扫描此二维码（或输入密钥），然后输入应用显示的代码。", "密钥", "您已登录。", "继续", "退出登录", "登录信息不正确。", "表单已过期，请重试。", "尝试次数过多。请在 %s 秒后重试。", "目前无法登录，请稍后再试。", "代码不正确，请重试。", "注册码", "请输入管理员提供的注册码。", "无法使用身份验证器？请使用恢复码。", "恢复码", "两步验证已设置。请将这些恢复码保存在安全的地方：丢失身份验证器时，每个恢复码可登录一次。它们只显示这一次。"],
+    ja: ["非公開サイト", "サインイン", "このサイトを利用するにはサインインしてください。", "ユーザー名", "パスワード", "PIN またはパスワード", "サインイン", "認証アプリに表示されている 6 桁のコードを入力してください。", "コード", "確認", "2 段階認証が必要です。認証アプリでこの QR コードを読み取るか、キーを入力してから、アプリに表示されたコードを入力してください。", "キー", "サインインしています。", "続ける", "サインアウト", "サインイン情報が正しくありません。", "フォームの有効期限が切れました。もう一度お試しください。", "試行回数が多すぎます。%s 秒後にもう一度お試しください。", "現在サインインできません。しばらくしてからもう一度お試しください。", "コードが正しくありません。もう一度お試しください。", "登録コード", "管理者から受け取った登録コードを入力してください。", "認証アプリを使えない場合は、リカバリーコードを使ってください。", "リカバリーコード", "2 段階認証を設定しました。これらのリカバリーコードを安全な場所に保管してください。認証アプリをなくしたとき、各コードで 1 回サインインできます。表示されるのは今回だけです。"],
+    ru: ["Закрытый сайт", "Вход", "Войдите, чтобы продолжить.", "Имя пользователя", "Пароль", "PIN-код или пароль", "Войти", "Введите 6-значный код из приложения-аутентификатора.", "Код", "Подтвердить", "Требуется двухэтапный вход. Отсканируйте этот QR-код приложением-аутентификатором (или введите ключ), затем введите показанный код.", "Ключ", "Вы вошли.", "Продолжить", "Выйти", "Неверные данные для входа.", "Срок действия формы истёк. Попробуйте ещё раз.", "Слишком много попыток. Повторите через %s с.", "Сейчас войти невозможно. Попробуйте позже.", "Неверный код. Попробуйте ещё раз.", "Код регистрации", "Введите код регистрации, полученный от администратора.", "Нет доступа к аутентификатору? Используйте код восстановления.", "Код восстановления", "Двухэтапный вход настроен. Сохраните эти коды восстановления в надёжном месте: каждый позволяет войти один раз, если вы потеряете аутентификатор. Они показываются только сейчас."],
+    fr: ["Site privé", "Connexion", "Connectez-vous pour accéder à ce site.", "Nom d'utilisateur", "Mot de passe", "PIN ou mot de passe", "Se connecter", "Saisissez le code à 6 chiffres affiché par votre application d'authentification.", "Code", "Vérifier", "La connexion en deux étapes est requise. Scannez ce code QR avec une application d'authentification (ou saisissez la clé), puis saisissez le code affiché.", "Clé", "Vous êtes connecté.", "Continuer", "Se déconnecter", "Les informations de connexion sont incorrectes.", "Le formulaire a expiré. Veuillez réessayer.", "Trop de tentatives. Réessayez dans %s secondes.", "La connexion est impossible pour le moment. Réessayez plus tard.", "Le code est incorrect. Veuillez réessayer.", "Code d'enregistrement", "Saisissez le code d'enregistrement fourni par votre administrateur.", "Plus accès à votre application d'authentification ? Utilisez un code de récupération.", "Code de récupération", "La connexion en deux étapes est configurée. Conservez ces codes de récupération en lieu sûr : chacun permet de se connecter une fois si vous perdez votre application d'authentification. Ils ne sont affichés que maintenant."],
+    de: ["Privater Bereich", "Anmelden", "Melden Sie sich an, um diese Website zu nutzen.", "Benutzername", "Passwort", "PIN oder Passwort", "Anmelden", "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.", "Code", "Bestätigen", "Die Zwei-Schritt-Anmeldung ist erforderlich. Scannen Sie diesen QR-Code mit einer Authenticator-App (oder geben Sie den Schlüssel ein) und geben Sie dann den angezeigten Code ein.", "Schlüssel", "Sie sind angemeldet.", "Weiter", "Abmelden", "Die Anmeldedaten sind nicht korrekt.", "Das Formular ist abgelaufen. Bitte versuchen Sie es erneut.", "Zu viele Versuche. Bitte versuchen Sie es in %s Sekunden erneut.", "Die Anmeldung ist gerade nicht möglich. Bitte versuchen Sie es später erneut.", "Der Code ist nicht korrekt. Bitte versuchen Sie es erneut.", "Registrierungscode", "Geben Sie den Registrierungscode ein, den Sie von Ihrem Administrator erhalten haben.", "Kein Zugriff auf die Authenticator-App? Verwenden Sie einen Wiederherstellungscode.", "Wiederherstellungscode", "Die Zwei-Schritt-Anmeldung ist eingerichtet. Bewahren Sie diese Wiederherstellungscodes sicher auf: Jeder ermöglicht eine Anmeldung, falls Sie Ihre Authenticator-App verlieren. Sie werden nur jetzt angezeigt."],
+    es: ["Sitio privado", "Iniciar sesión", "Inicie sesión para continuar en este sitio.", "Nombre de usuario", "Contraseña", "PIN o contraseña", "Iniciar sesión", "Introduzca el código de 6 dígitos de su aplicación de autenticación.", "Código", "Verificar", "Se requiere el inicio de sesión en dos pasos. Escanee este código QR con una aplicación de autenticación (o introduzca la clave) y luego introduzca el código que muestra.", "Clave", "Ha iniciado sesión.", "Continuar", "Cerrar sesión", "Los datos de inicio de sesión no son correctos.", "El formulario ha caducado. Inténtelo de nuevo.", "Demasiados intentos. Inténtelo de nuevo en %s segundos.", "Ahora no es posible iniciar sesión. Inténtelo más tarde.", "El código no es correcto. Inténtelo de nuevo.", "Código de registro", "Introduzca el código de registro que le dio su administrador.", "¿No tiene acceso a su aplicación de autenticación? Use un código de recuperación.", "Código de recuperación", "El inicio de sesión en dos pasos está configurado. Guarde estos códigos de recuperación en un lugar seguro: cada uno permite iniciar sesión una vez si pierde su aplicación de autenticación. Solo se muestran ahora."],
+    nl: ["Besloten website", "Aanmelden", "Meld je aan om deze website te gebruiken.", "Gebruikersnaam", "Wachtwoord", "Pincode of wachtwoord", "Aanmelden", "Voer de 6-cijferige code uit je authenticator-app in.", "Code", "Bevestigen", "Tweestapsverificatie is verplicht. Scan deze QR-code met een authenticator-app (of voer de sleutel in) en voer daarna de code in die de app toont.", "Sleutel", "Je bent aangemeld.", "Doorgaan", "Afmelden", "De aanmeldgegevens zijn onjuist.", "Het formulier is verlopen. Probeer het opnieuw.", "Te veel pogingen. Probeer het over %s seconden opnieuw.", "Aanmelden is op dit moment niet mogelijk. Probeer het later opnieuw.", "De code is onjuist. Probeer het opnieuw.", "Registratiecode", "Voer de registratiecode in die je van je beheerder hebt gekregen.", "Geen toegang tot je authenticator-app? Gebruik een herstelcode.", "Herstelcode", "Tweestapsverificatie is ingesteld. Bewaar deze herstelcodes op een veilige plek: met elke code kun je één keer aanmelden als je je authenticator-app kwijt bent. Ze worden alleen nu getoond."]
   };
   var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
   for (var i = 0; i < langs.length; i++) {

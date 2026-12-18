@@ -109,6 +109,8 @@ threshold.
 | Deployment failed | The gateway rejected a configuration | `warning` · on each failure |
 | Admin login failures | Many failed sign-ins to the console | `warning` · 10 failed sign-ins (MFA included) in 10 min |
 | Under attack | [Under attack mode](../security/challenge.md) turned on or off automatically | `warning` · on each switch |
+| Repeated login page failures | Many failed or refused sign-ins on one host's [login page](../security/login-page.md#failed-sign-ins), counted across all client addresses (the service keeps one hour) | `warning` · 20 in 10 min |
+| Sign-in user two-step sign-in | A sign-in user registered an authenticator app or signed in with a recovery code ([login page](../security/login-page.md#two-step-verification)) | `warning` · on each event |
 
 All rules are on by default. Thresholds and windows can be changed per rule: a window must be
 between 60 seconds and 24 hours (86400 s), and values can't be negative. **Repeated attack source**

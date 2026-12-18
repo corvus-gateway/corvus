@@ -96,6 +96,43 @@ eq(lg.session_cookie("T", 1, true), "__corvus_login=T; Path=/; Max-Age=3600; Htt
 eq(lg.clear_cookie(true), "__corvus_login=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure", "logout clears the cookie")
 
 -- ---------------------------------------------------------------- pushed state
+-- ---------------------------------------------------------------- session ids (sign-out)
+lg.set_secrets(A)
+local SID = string.rep("5a", 16)
+local t2 = lg.make_session(3, 7, 2, 24, "photos.example.com", now, SID)
+eq(t2:match("^s2%.%x+%.3%.7%.2%.%d+%.(%x+)%.[%w_-]+$"), SID, "session format s2.<kid>.<host>.<user>.<version>.<exp>.<sid>.<mac>")
+local p2 = lg.parse_session(t2, 3, "photos.example.com", now)
+eq(p2 and (p2.uid .. ":" .. p2.ver .. ":" .. p2.sid), "7:2:" .. SID, "s2 round trip with the session id")
+eq(
+  select(2, lg.parse_session(t2:gsub(SID, string.rep("6b", 16)), 3, "photos.example.com", now)),
+  "signature",
+  "session id cannot be changed"
+)
+eq(select(2, lg.parse_session(t2:gsub(SID, SID:upper()), 3, "photos.example.com", now)), "malformed", "upper-case session id")
+eq(lg.parse_session(lg.make_session(3, 7, 2, 24, "photos.example.com", now), 3, "photos.example.com", now).sid, nil, "s1: no id")
+local rst = lg.normalize_state({ users = { ["7"] = 2 }, hosts = {}, access = { ["3"] = { 7 } }, revoked = { SID, "bad", 5 } })
+eq(lg.session_ok(p2, 3, "users", rst), false, "signed-out session refused")
+eq(
+  lg.session_ok({ uid = 7, ver = 2, sid = string.rep("6b", 16) }, 3, "users", rst),
+  true,
+  "other sessions of the user still valid"
+)
+eq(lg.session_ok({ uid = 7, ver = 2 }, 3, "users", rst), true, "s1 session (no id) not affected")
+local n = 0
+for _ in pairs(rst.revoked) do
+  n = n + 1
+end
+eq(n, 1, "unusable revoked entries dropped")
+eq(
+  lg.device_cookie("abc.1.x", true),
+  "__corvus_ld=abc.1.x; Path=/__corvus/login; Max-Age=2592000; HttpOnly; SameSite=Strict; Secure",
+  "known-device cookie: login page only"
+)
+eq(lg.safe_device("aB_-3.1700000000.x-Y_z"), "aB_-3.1700000000.x-Y_z", "device token")
+eq(lg.safe_device("a;b") .. lg.safe_device(string.rep("a", 161)) .. lg.safe_device(nil), "", "device token: unusable refused")
+eq(lg.safe_recovery({ "ABCDE-FGHJK", "23456-789AB" }), "ABCDE-FGHJK\n23456-789AB", "recovery codes, one per line")
+eq(lg.safe_recovery({ "ABCDE", "<b>" }) .. lg.safe_recovery({}) .. lg.safe_recovery("x"), "", "recovery codes: unusable refused")
+
 eq(lg.normalize_state(nil), nil, "no state")
 eq(lg.normalize_state({ users = {} }), nil, "state without hosts refused")
 local st = lg.normalize_state({

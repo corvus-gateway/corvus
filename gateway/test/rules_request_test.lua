@@ -61,6 +61,7 @@ local function dict()
     self.data[k], self.exp[k] = v, ttl and ttl > 0 and (ngx.time() + ttl) or nil
     return true
   end
+  function d:safe_set(k, v, ttl) return self:set(k, v, ttl) end
   function d:add(k, v, ttl)
     if self:get(k) ~= nil then return false, "exists" end
     return self:set(k, v, ttl)
@@ -292,8 +293,10 @@ CFG.geo = write("geo.bin", geo)
 CFG.block_page = write("block.html", "<p>{{STATUS}}|{{RID}}|{{HOST}}|{{IP}}|{{TIME}}|{{NOPE}}</p>")
 CFG.error_page = write("error.html", "<p>error {{STATUS}} {{HOST}}</p>")
 CFG.challenge_page = write("challenge.html", "{{MODE}}|{{BITS}}|{{TOKEN}}|{{RETURN}}")
-CFG.login_page =
-  write("login.html", "{{MODE}}|{{STATE}}|{{ERROR}}|{{CSRF}}|{{RETURN}}|{{USER}}|{{STEP}}|{{QR}}|{{KEY}}|{{RETRY}}")
+CFG.login_page = write(
+  "login.html",
+  "{{MODE}}|{{STATE}}|{{ERROR}}|{{CSRF}}|{{RETURN}}|{{USER}}|{{STEP}}|{{QR}}|{{KEY}}|{{RETRY}}|{{ENROLLCODE}}|{{RECOVERY}}"
+)
 JSON.RULES = CFG
 local rules_path = write("rules.json", "RULES")
 
@@ -700,7 +703,9 @@ eq(out.exit .. ":" .. out.headers["Allow"], "405:GET, POST", "other methods refu
 request({ uri = "/__corvus/login", query = { r = { "/app", "/x" } } })
 rules.login_page(5)
 local function view()
-  return { (out.body or ""):match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$") }
+  return {
+    (out.body or ""):match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$"),
+  }
 end
 local v = view()
 eq(ngx.status .. ":" .. v[1] .. ":" .. v[2] .. ":" .. v[5], "200:pin:signin:/app", "GET: the sign-in form")
@@ -763,8 +768,10 @@ eq(
   "/__corvus/signin-check:1234::203.0.113.7:5",
   "what corvus-control is asked (no user name on a PIN host)"
 )
-local sess = out.headers["Set-Cookie"]:match("^__corvus_login=([^;]+); Path=/; Max%-Age=7200; HttpOnly; SameSite=Lax; Secure$")
+local sess = out.headers["Set-Cookie"][1]:match("^__corvus_login=([^;]+); Path=/; Max%-Age=7200; HttpOnly; SameSite=Lax; Secure$")
 eq(sess ~= nil, true, "session cookie for the answered lifetime")
+eq(sess:match("^s2%.%x+%.5%.0%.4%.%d+%.%x+%.") ~= nil, true, "new sessions carry a session id (s2)")
+eq(#out.headers["Set-Cookie"], 1, "no known-device cookie without a token in the answer")
 request({ uri = "/app", cookies = { __corvus_login = sess } })
 rules.rewrite(5)
 eq(out.exit, nil, "the new session is valid")
@@ -821,10 +828,29 @@ post(5, { secret = "1234" }, { result = "ok", user_id = 0 })
 eq(ngx.status, 503, "an answer without a version is refused")
 post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4, hours = 99999 }, { scheme = "http" })
 eq(
-  out.headers["Set-Cookie"]:match("Max%-Age=(%d+)") .. ":" .. tostring(out.headers["Set-Cookie"]:find("Secure", 1, true)),
+  out.headers["Set-Cookie"][1]:match("Max%-Age=(%d+)") .. ":" .. tostring(out.headers["Set-Cookie"][1]:find("Secure", 1, true)),
   "86400:nil",
   "out-of-range lifetime falls back to the host's; no Secure on http"
 )
+
+-- known device: the token in the answer is kept in a login-page cookie and sent back
+post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4, device = "dev_ID-1.1700000000.mac_-x" })
+eq(
+  out.headers["Set-Cookie"][2],
+  "__corvus_ld=dev_ID-1.1700000000.mac_-x; Path=/__corvus/login; Max-Age=2592000; HttpOnly; SameSite=Strict; Secure",
+  "known-device cookie set after a sign-in"
+)
+capture = { answer = { result = "fail", event = "login_failed" } }
+request({
+  uri = "/__corvus/login",
+  method = "POST",
+  post = { secret = "0000", csrf = csrf },
+  cookies = { __corvus_lt = form_nonce, __corvus_ld = "dev_ID-1.1700000000.mac_-x" },
+})
+rules.login_page(5)
+eq(capture.req.device, "dev_ID-1.1700000000.mac_-x", "the known-device cookie is sent with the attempt")
+post(5, { secret = "1234" }, { result = "ok", user_id = 0, version = 4, device = "bad;token" })
+eq(#out.headers["Set-Cookie"], 1, "an unusable device token is not set")
 
 -- users host: two-step verification
 v = post(
@@ -865,6 +891,43 @@ v = post(
   { result = "enroll", step = "bad step!", qr_png = "javascript:alert(1)" }
 )
 eq(ngx.status .. ":" .. v[3], "401:fail", "an answer with an unusable step is treated as a failure")
+v = post(6, { username = "alice", secret = "pw", csrf = login.make_form(6, "app.example", form_nonce, now) }, {
+  result = "enroll",
+  event = "login_enroll",
+  step = "step-3",
+  qr_png = "data:image/png;base64,AAAA",
+  key = "JBSWY3DP",
+  enroll_code = true,
+})
+eq(v[2] .. ":" .. v[11], "enroll:1", "enrolment that needs the administrator's enrolment code")
+v = post(6, {
+  step = "step-3",
+  code = "123456",
+  enroll_code = "abcd-efgh-jklm",
+  recovery = "ignored?",
+  csrf = login.make_form(6, "app.example", form_nonce, now),
+}, {
+  result = "ok",
+  event = "login_succeeded",
+  user_id = 7,
+  version = 2,
+  recovery = { "ABCDE-FGHJK", "23456-789AB" },
+})
+eq(capture.req.enroll_code .. ":" .. capture.req.recovery, "abcd-efgh-jklm:ignored?", "enrolment and recovery codes are sent on")
+eq(
+  ngx.status .. ":" .. v[2] .. ":" .. v[12] .. ":" .. tostring(out.redirect),
+  "200:recovery:ABCDE-FGHJK\n23456-789AB:nil",
+  "after enrolment: the recovery codes are shown once"
+)
+eq(out.headers["Set-Cookie"][1]:match("^__corvus_login=s2%.") ~= nil, true, "signed in while the codes are shown")
+post(6, { step = "step-4", code = "123456", csrf = login.make_form(6, "app.example", form_nonce, now) }, {
+  result = "ok",
+  event = "login_succeeded",
+  user_id = 7,
+  version = 2,
+  recovery = { "<script>" },
+})
+eq(out.exit, 303, "unusable recovery codes: not shown, signed in")
 post(
   6,
   { username = string.rep("u", 200), secret = "pw", csrf = login.make_form(6, "app.example", form_nonce, now) },
@@ -918,6 +981,54 @@ eq(out.exit, 303, "sign-out button on an app page with no-referrer (Origin null,
 request({ uri = "/__corvus/logout", method = "POST" })
 rules.logout(5)
 eq(ngx.status, 403, "sign-out with neither a form token nor a browser origin refused")
+
+-- sign-out ends the session itself, not only the cookie: a copied cookie stops working
+local SID = string.rep("c3", 16)
+local live = login.make_session(5, 0, 4, 24, "app.example", now, SID)
+request({ uri = "/app", cookies = { __corvus_login = live } })
+rules.rewrite(5)
+eq(out.exit, nil, "s2 session valid before sign-out")
+capture = { answer = { result = "ok", event = "logout" } }
+request({
+  uri = "/__corvus/logout",
+  method = "POST",
+  post = { csrf = csrf },
+  cookies = { __corvus_lt = form_nonce, __corvus_login = live },
+})
+rules.logout(5)
+eq(out.exit, 303, "signed out")
+eq(
+  capture.req.op .. ":" .. capture.req.sid .. ":" .. capture.req.host_id .. ":" .. capture.req.exp,
+  "logout:" .. SID .. ":5:" .. (now + 86400),
+  "corvus-control records the sign-out"
+)
+request({ uri = "/app", cookies = { __corvus_login = live } })
+rules.rewrite(5)
+eq(ngx.status, 401, "the signed-out session is refused at once (copied cookie)")
+signin:delete("rv:" .. SID) -- as after a gateway restart: the pushed list keeps it refused
+request({ uri = "/app", cookies = { __corvus_login = live } })
+rules.rewrite(5)
+eq(out.exit, nil, "(without the local entry and the pushed list it would be valid)")
+push(
+  rules.set_signin_sessions,
+  { users = { ["7"] = 2 }, names = { ["7"] = "alice" }, hosts = { ["5"] = 4 }, access = { ["6"] = { 7 } }, revoked = { SID } }
+)
+request({ uri = "/app", cookies = { __corvus_login = live } })
+rules.rewrite(5)
+eq(ngx.status, 401, "a pushed signed-out session is refused")
+-- control not answering: still refused here
+local other = login.make_session(5, 0, 4, 24, "app.example", now, string.rep("d4", 16))
+capture = { status = 502 }
+request({
+  uri = "/__corvus/logout",
+  method = "POST",
+  post = { csrf = csrf },
+  cookies = { __corvus_lt = form_nonce, __corvus_login = other },
+})
+rules.logout(5)
+request({ uri = "/app", cookies = { __corvus_login = other } })
+rules.rewrite(5)
+eq(ngx.status, 401, "sign-out without corvus-control: refused by this gateway")
 
 -- ---------------------------------------------------------------- upstream error page
 

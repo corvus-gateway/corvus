@@ -67,7 +67,7 @@ export const signinStrings: Record<SigninKey, string> = {
   hlModePinDesc: "すべての訪問者が同じ PIN またはパスワードで入ります。アカウントは不要です。",
   hlModeUsersDesc: "許可したグループのサインインユーザーが、それぞれの名前とパスワードで入ります。",
   hlPin: "PIN またはパスワード",
-  hlPinHint: "4 文字以上。保存後は再表示できません。",
+  hlPinHint: "6 文字以上。保存後は再表示できません。",
   hlPinSet: "設定済み",
   hlPinChange: "変更",
   hlPinChangeHint: "PIN を変更すると、以前の PIN でサインインした訪問者は再度サインインが必要です。空欄なら現在の PIN を維持します。",

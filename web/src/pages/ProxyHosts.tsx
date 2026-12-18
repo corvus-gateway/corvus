@@ -553,9 +553,12 @@ function LoginFields({ value: l, onChange, error, groups, pinOpen, onPinOpen }: 
       ) : (
         <IdField label={t("hlPin")} required={!l.pin_set} hint={l.pin_set ? (pinOpen ? t("hlPinChangeHint") : undefined) : t("hlPinHint")} error={fieldErr(error, "login.pin")}>
           {(id) => l.pin_set && !pinOpen ? (
-            <div className="flex items-center gap-2">
-              <Badge tone="ok" dot>{t("hlPinSet")}</Badge>
-              <Button size="sm" onClick={onPinOpen}>{t("hlPinChange")}</Button>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Badge tone={l.pin_short ? "warn" : "ok"} dot>{t("hlPinSet")}</Badge>
+                <Button size="sm" onClick={onPinOpen}>{t("hlPinChange")}</Button>
+              </div>
+              {l.pin_short && <Callout tone="warn" icon={AlertTriangle}>{t("hlPinShort")}</Callout>}
             </div>
           ) : (
             <Input id={id} type="password" autoComplete="new-password" spellCheck={false} value={l.pin ?? ""} onChange={(e) => set({ pin: e.target.value })} invalid={!!fieldErr(error, "login.pin")} />
