@@ -53,12 +53,13 @@ const (
 	eventCap    = 500
 	pathMinutes = 60
 	pathCap     = 2000
-	ipCap       = 20000
+	ipCap       = 20000 // clients (ClientKey) with request counts per minute
 	srcStep     = 10    // seconds
 	srcSlots    = 360   // one hour
-	srcIPCap    = 20000 // client IPs tracked per slot
-	// client IPs tracked in all slots together: a client that changes its address with
-	// every request (an IPv6 /64 has plenty) could otherwise fill every slot of the hour
+	srcIPCap    = 20000 // clients (ClientKey) with detection counts per slot
+	// clients tracked in all slots together. When a limit is reached the clients with
+	// the fewest detections make room (pruneSources), so new addresses never push out
+	// a client that keeps attacking.
 	srcTotalCap = 200000
 	// per-host event counts (EventCounts): 10-second slots for the last hour (srcStep,
 	// srcSlots) and 5-minute slots for the last day, at most hostEvCap host and kind
@@ -260,10 +261,14 @@ type Collector struct {
 	// event counts per client IP in 10-second slots, for automatic bans and alerts:
 	// unlike the display ring above (eventCap entries), it keeps the full hour during a
 	// wide attack
-	src     [srcSlots]srcSlot
-	srcN    int // client IPs in all slots together (at most srcTotalCap)
-	started time.Time
-	dropped int64
+	src  [srcSlots]srcSlot
+	srcN int // client keys in all slots together (at most srcTotalCap)
+	// per-client entries dropped to make room (src and the per-minute ipst) and when
+	// that was last logged
+	srcEvicted  int64
+	evictWarned time.Time
+	started     time.Time
+	dropped     int64
 
 	// event counts per host and kind, for the host alerts (EventCounts): like src, they
 	// keep every event during a wide attack, which the display ring cannot
@@ -455,6 +460,7 @@ func (c *Collector) Add(r *Record) {
 	if r.H == "" {
 		r.H = "_"
 	}
+	r.IP = clientAddr(r.IP)
 	if len(r.U) > 200 {
 		r.U = r.U[:200]
 	}
@@ -527,18 +533,25 @@ func (c *Collector) Add(r *Record) {
 		}
 		hm[r.IP] = struct{}{}
 	}
-	st := m.ipst[r.IP]
-	if st == nil && len(m.ipst) < ipCap {
-		st = &ipStat{}
-		m.ipst[r.IP] = st
+	// request counts per client key (scanner detection): when the minute is full, the
+	// clients with the fewest requests make room
+	ck := ClientKey(r.IP)
+	if ck == "" {
+		ck = r.IP
 	}
-	if st != nil {
-		st.n++
-		if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
-			st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
+	st := m.ipst[ck]
+	if st == nil {
+		if len(m.ipst) >= ipCap {
+			c.pruneIPStats(m, time.Now())
 		}
-		st.host = r.H
+		st = &ipStat{}
+		m.ipst[ck] = st
 	}
+	st.n++
+	if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
+		st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
+	}
+	st.host = r.H
 
 	// recent log ring
 	line := r.Line()
@@ -1040,7 +1053,8 @@ type IPActivity struct {
 	Host           string // most recent host
 }
 
-// IPCounts returns per-IP request and 4xx counts over the last d (minute resolution).
+// IPCounts returns request and 4xx counts per client key (ClientKey: IPv4 address or
+// IPv6 /64) over the last d (minute resolution).
 func (c *Collector) IPCounts(d time.Duration, now time.Time) map[string]IPActivity {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -1069,8 +1083,8 @@ type SourceActivity struct {
 	Kinds map[string]bool
 }
 
-// EventsByIP sums event counts per client IP for the given kinds since t. Only
-// SourceKinds are counted per address.
+// EventsByIP sums event counts per client key (ClientKey: IPv4 address or IPv6 /64) for
+// the given kinds since t. Only SourceKinds are counted per client.
 func (c *Collector) EventsByIP(since time.Time, kinds ...string) map[string]*SourceActivity {
 	want := map[string]bool{}
 	for _, k := range kinds {
@@ -1162,11 +1176,14 @@ func (c *Collector) evictIdleHost(now int64) bool {
 // above all "banned", which a refused client could produce without end.
 var SourceKinds = []string{"blocked_exploit", "exploit_detected", "blocked_rule", "blocked_body", "body_detected", "login_failed"}
 
-// countSource adds n events of kind from ip at unix time ts to the per-IP slots (caller
-// holds c.mu). Slots older than an hour are overwritten.
+// countSource adds n events of kind from ip at unix time ts to the per-client slots,
+// keyed by ClientKey (caller holds c.mu). Slots older than an hour are overwritten.
 func (c *Collector) countSource(ts int64, kind, host, ip string, n int64) {
 	if ip == "" || n <= 0 || !slices.Contains(SourceKinds, kind) {
 		return
+	}
+	if k := ClientKey(ip); k != "" {
+		ip = k
 	}
 	start := ts - ts%srcStep
 	b := &c.src[(start/srcStep)%srcSlots]
@@ -1189,7 +1206,7 @@ func (c *Collector) countSource(ts int64, kind, host, ip string, n int64) {
 			}
 		}
 		if len(b.ips) >= srcIPCap || c.srcN >= srcTotalCap {
-			return
+			c.pruneSources(b, time.Now())
 		}
 		a = &srcAct{kinds: map[string]int64{}, hosts: map[string]bool{}}
 		b.ips[ip] = a

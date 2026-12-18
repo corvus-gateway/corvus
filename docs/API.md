@@ -971,6 +971,7 @@ format:
 | `corvus_gateway_up`, `corvus_redis_up` | Component health |
 | `corvus_requests_total` | Requests by host and status class |
 | `corvus_blocked_total` | Blocked requests by kind |
+| `corvus_client_entries_evicted_total` | Per-client detection and request counts dropped because their limit was reached |
 | `corvus_request_duration_seconds` | Request latency |
 | `corvus_security_rule_hits_24h` | Security rule matches in the last 24 hours, by `rule_id` |
 | `corvus_access_queue_waiting`, `corvus_access_queue_active` | Access queue counts |

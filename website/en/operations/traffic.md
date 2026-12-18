@@ -128,6 +128,7 @@ with the *Viewer* role and scrape with `Authorization: Bearer <token>`.
 | `corvus_redis_up` | — | Whether the cache DB (access queue state) is reachable |
 | `corvus_requests_total` | `host`, `class` (`2xx`, `3xx`, `4xx`, `5xx`) | Requests seen by the gateway |
 | `corvus_blocked_total` | `host`, `kind` (`exploit`, `rule`, `body`, `rate_limit`) | Requests blocked by the gateway |
+| `corvus_client_entries_evicted_total` | — | Per-client detection and request counts dropped to make room (see [automatic bans](../security/bans.md#how-detections-are-counted)) |
 | `corvus_request_duration_seconds` | `host`, `quantile` (`0.5`, `0.95`, `0.99`) | Request latency quantiles over the last 5 minutes |
 | `corvus_security_rule_hits_24h` | `rule_id` | Security rule matches in the last 24 hours |
 | `corvus_access_queue_waiting` | `room` | Visitors waiting in the access queue |
