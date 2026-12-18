@@ -13,7 +13,9 @@ import (
 //
 // Clients are counted only for the hosts named by TrackClients (the hosts in automatic
 // mode), in 10-second slots covering the longest window, as 64-bit hashes of the client
-// key (IPv4 address or IPv6 /64, as automatic bans). Each slot keeps at most
+// key: the IPv4 address, or the IPv6 /48. Automatic bans use the /64, but a single
+// subscriber or tunnel often holds a whole /48 (65536 /64s), which would let one sender
+// pose as as many clients as the threshold asks for. Each slot keeps at most
 // clientSlotCap clients; once full, further new clients of that slot are not counted.
 const (
 	clientSlots   = 61 // validate.MaxUnderAttackWindow / fineStep, plus the slot being filled
@@ -31,7 +33,7 @@ type clientRing struct {
 }
 
 // clientHash returns the hash of the client key of a logged address (IPv4 address, or
-// the /64 of an IPv6 address; IPv4-mapped IPv6 addresses count as the IPv4 address),
+// the /48 of an IPv6 address; IPv4-mapped IPv6 addresses count as the IPv4 address),
 // false for anything else.
 func clientHash(ip string) (uint64, bool) {
 	a, err := netip.ParseAddr(ip)
@@ -46,7 +48,7 @@ func clientHash(ip string) (uint64, bool) {
 	} else {
 		b := a.As16()
 		_, _ = h.Write([]byte{6})
-		_, _ = h.Write(b[:8])
+		_, _ = h.Write(b[:6])
 	}
 	return h.Sum64(), true
 }
@@ -116,7 +118,7 @@ type Sample struct {
 	Counted int64
 	Blocked int64 // blocked or rate-limited among Counted
 	Secs    int64
-	// Distinct clients (IPv4 address or IPv6 /64) among Counted and how many of them had
+	// Distinct clients (IPv4 address or IPv6 /48) among Counted and how many of them had
 	// at least one blocked or rate-limited request. Tracked is false while the host is not
 	// tracked (TrackClients): the client counts are then unknown.
 	Clients, BlockedClients int64

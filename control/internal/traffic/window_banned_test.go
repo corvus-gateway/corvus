@@ -23,7 +23,7 @@ func TestWindowIgnoresBanned(t *testing.T) {
 	}
 }
 
-// Distinct clients: a client weighs one however many requests it sends, an IPv6 /64 and
+// Distinct clients: a client weighs one however many requests it sends, an IPv6 /48 and
 // an IPv4-mapped address count as one client, and requests of clients the active
 // "under attack" challenge stops (BN "c") are left out of the counted share.
 func TestSampleClients(t *testing.T) {
@@ -43,6 +43,7 @@ func TestSampleClients(t *testing.T) {
 	}
 	add("2001:db8:1:2::1", 200, "")
 	add("2001:db8:1:2::2", 429, "")
+	add("2001:db8:1:ffff::3", 429, "") // another /64 of the same /48: the same client
 	add("::ffff:203.0.113.9", 200, "")
 	add("192.0.2.7", 429, "c") // challenged client
 	add("192.0.2.8", 403, "1") // banned client
@@ -50,7 +51,7 @@ func TestSampleClients(t *testing.T) {
 	if !w.Tracked || w.Clients != 2 || w.BlockedClients != 2 {
 		t.Fatalf("clients: %+v", w)
 	}
-	if w.Requests != 55 || w.Counted != 54 || w.Blocked != 51 {
+	if w.Requests != 56 || w.Counted != 55 || w.Blocked != 52 {
 		t.Fatalf("requests: %+v", w)
 	}
 	c.TrackClients(nil)

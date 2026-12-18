@@ -30,7 +30,7 @@ import (
 )
 
 // The blocked share (BlockedPct) is the share of distinct clients (IPv4 address or IPv6
-// /64) with at least one blocked or rate-limited request in the window: each client
+// /48, see traffic.Sample) with at least one blocked or rate-limited request in the window: each client
 // weighs at most one, so a few clients sending many exploit probes or rate-limited
 // requests cannot switch a quiet host into the mode for everyone. It is considered only
 //   - with at least MinRatioRequests counted requests in the window and, to turn the mode

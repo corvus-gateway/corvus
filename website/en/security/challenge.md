@@ -80,7 +80,7 @@ Automatic mode settings:
 | Stay on for | 15 minutes, extended while still above a threshold |
 
 The blocked share counts **clients**, not requests: the share of distinct clients (an IPv4
-address or an IPv6 /64) that had at least one request blocked or rate-limited in the window. A
+address, or an IPv6 /48 network) that had at least one request blocked or rate-limited in the window. A
 client counts once however many requests it sends, so a few addresses sending exploit probes
 cannot switch a quiet host into the mode. The share is only judged when at least 20 clients were
 blocked and the window has at least 50 requests; to turn the mode on, the window must also have
