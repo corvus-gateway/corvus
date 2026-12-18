@@ -68,9 +68,10 @@ Request inspection got stricter. Check these before you upgrade:
   files (Log4Shell, Java serialization and React2Shell signatures only) and every string of a JSON
   body. Hosts in **Block** mode can refuse requests that passed before; look for `header:` and
   body events under *Security rules → Rule events*, or use **Log only** first.
-- **Request body rule conditions** of Block and Challenge rules now hold when the body could not be
-  inspected (for example a compressed request body on a host whose body inspection is off or log
-  only). Allow and Log rules no longer hold for such bodies.
+- **Request body and body argument rule conditions** of Block and Challenge rules now hold when the
+  body could not be inspected (for example a compressed request body on a host whose body inspection
+  is off or log only). Allow and Log rules no longer hold for such bodies. This includes rules added
+  from the built-in virtual-patch templates.
 - **Block known exploit paths** also checks the decoded request target, and no longer blocks
   the words `information_schema` or `sleep(` on their own. If an application's ordinary requests are
   now blocked, add an [attack-pattern exemption](../proxy/proxy-hosts.md#attack-pattern-exemptions).
