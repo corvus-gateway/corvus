@@ -27,6 +27,7 @@ import { koChallenge } from "./challenge.i18n";
 import { koUnderAttack } from "./underattack.i18n";
 import { koSignin } from "./signin.i18n";
 import { koBackendTls } from "./backendtls.i18n";
+import { koSigninSec } from "./signinsec.i18n";
 import { koSecurity } from "./security";
 import { koUsers } from "./users";
 import { koAlerts } from "./alerts";
@@ -251,6 +252,7 @@ export const ko = {
   ...koUnderAttack,
   ...koSignin,
   ...koBackendTls,
+  ...koSigninSec,
   ...koConsole,
   ...koA11y,
 } as const;

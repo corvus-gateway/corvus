@@ -63,3 +63,11 @@ Database migrations only go forward: when a new version starts, it applies datab
 - Advanced configs that use `$proxy_host` now see `corvus_up_<id>`.
 - Streams on a bridge network need their ports published in `docker-compose.yml`
   (see [Streams](../proxy/streams.md)).
+
+## Sign-in and SSO hardening { #sign-in-and-sso-hardening }
+
+- **SSO:** automatic user creation now requires a verified e-mail address (`email_verified: true`,
+  or no claim with **The identity provider verifies email addresses** on). SSO settings saved
+  before this release keep creating users as before: **Create users from unverified emails** is
+  shown turned on. Turn it off unless your provider needs it
+  (see [Users](../operations/users.md)).

@@ -219,13 +219,16 @@ type ssoView struct {
 	AutoProvision   bool     `json:"auto_provision"`
 	SyncRole        bool     `json:"sync_role"`
 	TrustEmail      bool     `json:"trust_email"`
-	RedirectURI     string   `json:"redirect_uri"`
+	// ProvisionUnverified: auto-provisioning also accepts emails not known to be verified
+	ProvisionUnverified bool   `json:"provision_unverified"`
+	RedirectURI         string `json:"redirect_uri"`
 }
 
 func (s *Server) ssoViewOf(r *http.Request, c sso.Settings) ssoView {
 	return ssoView{Enabled: c.Enabled, DisplayName: c.Label(), Issuer: c.Issuer, ClientID: c.ClientID, ClientSecretSet: c.ClientSecret != "",
 		Scopes: c.Scopes, AllowedDomains: c.AllowedDomains, RoleClaim: c.RoleClaim, AdminValues: c.AdminValues, OperatorValues: c.OperatorValues,
-		DefaultRole: c.DefaultRole, AutoProvision: c.AutoProvision, SyncRole: c.SyncRole, TrustEmail: c.TrustEmail, RedirectURI: s.ssoRedirectURI(r)}
+		DefaultRole: c.DefaultRole, AutoProvision: c.AutoProvision, SyncRole: c.SyncRole, TrustEmail: c.TrustEmail,
+		ProvisionUnverified: c.ProvisionUnverified, RedirectURI: s.ssoRedirectURI(r)}
 }
 
 // publicSSO tells the sign-in page whether to show the SSO button.
@@ -267,6 +270,8 @@ type ssoInput struct {
 	AutoProvision     bool     `json:"auto_provision"`
 	SyncRole          *bool    `json:"sync_role"`
 	TrustEmail        *bool    `json:"trust_email"` // absent = keep (reset when the issuer changes)
+	// absent = keep (reset when the issuer changes)
+	ProvisionUnverified *bool `json:"provision_unverified"`
 	// read-only fields echoed back by clients are ignored
 	ClientSecretSet *bool   `json:"client_secret_set,omitempty"`
 	RedirectURI     *string `json:"redirect_uri,omitempty"`
@@ -290,9 +295,13 @@ func (s *Server) putSSOSettings(w http.ResponseWriter, r *http.Request) {
 		c.ClientSecret = "" // never send the old provider's secret to a new issuer
 	} else {
 		c.TrustEmail = prev.TrustEmail // a statement about this provider only
+		c.ProvisionUnverified = prev.ProvisionUnverified
 	}
 	if in.TrustEmail != nil {
 		c.TrustEmail = *in.TrustEmail
+	}
+	if in.ProvisionUnverified != nil {
+		c.ProvisionUnverified = *in.ProvisionUnverified
 	}
 	if in.SyncRole != nil {
 		c.SyncRole = *in.SyncRole
@@ -335,7 +344,8 @@ func (s *Server) putSSOSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.ssoRT.invalidate()
 	s.audit(r, "sso.update", c.Issuer, map[string]any{"enabled": c.Enabled, "client_id": c.ClientID, "client_secret_changed": secretChanged,
-		"role_claim": c.RoleClaim, "default_role": c.DefaultRole, "auto_provision": c.AutoProvision, "sync_role": c.SyncRole, "trust_email": c.TrustEmail, "allowed_domains": c.AllowedDomains})
+		"role_claim": c.RoleClaim, "default_role": c.DefaultRole, "auto_provision": c.AutoProvision, "sync_role": c.SyncRole, "trust_email": c.TrustEmail,
+		"provision_unverified": c.ProvisionUnverified, "allowed_domains": c.AllowedDomains})
 	writeJSON(w, 200, s.ssoViewOf(r, c))
 }
 
@@ -591,7 +601,9 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 //     the IdP states the email is verified (email_verified true, or no claim with
 //     "trust_email" set for IdPs that never send it), and only if that
 //     user is not linked to another account at the same issuer;
-//   - otherwise, with auto-provisioning, a new user is created and linked.
+//   - otherwise, with auto-provisioning, a new user is created and linked, but only
+//     when the email is verified as above (or unverified emails are explicitly allowed
+//     with provision_unverified).
 //
 // linked reports that an existing user was linked on this sign-in. On failure it
 // returns the sso_error code.
@@ -609,6 +621,11 @@ func (s *Server) ssoUser(ctx context.Context, c sso.Settings, cl sso.Claims, sub
 	case errors.Is(err, store.ErrNotFound):
 		if !c.AutoProvision {
 			return nil, false, false, "not_provisioned"
+		}
+		// The allowed-domain check above trusts the email, so a new user needs one the
+		// IdP verified (some IdPs let account owners set any address).
+		if !c.MayProvision(cl) {
+			return nil, false, false, "email_unverified"
 		}
 		u, err = s.provisionSSOUser(ctx, c.Issuer, sub, cl, role)
 		if errors.Is(err, errSSOLinkConflict) {

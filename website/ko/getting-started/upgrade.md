@@ -62,3 +62,10 @@ docker compose up -d
 - `$proxy_host`를 쓰는 고급 설정은 이제 `corvus_up_<id>` 값을 보게 됩니다.
 - 브리지 네트워크의 스트림은 `docker-compose.yml`에서 포트를 공개해야 합니다
   ([스트림](../proxy/streams.md) 참고).
+
+## 로그인과 SSO 보안 강화 { #sign-in-and-sso-hardening }
+
+- **SSO:** 사용자 자동 생성에는 이제 인증된 이메일 주소가 필요합니다(`email_verified: true`, 또는
+  **ID 공급자가 이메일 주소를 인증함**이 켜져 있고 클레임이 없는 경우). 이 버전 전에 저장된 SSO 설정은
+  **인증되지 않은 이메일로도 사용자 생성**이 켜진 상태로 보여 이전처럼 사용자를 만듭니다. 제공자에 꼭
+  필요하지 않다면 끄세요([사용자](../operations/users.md) 참고).
