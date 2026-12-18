@@ -9,11 +9,13 @@
 --   challenge → serve the challenge page (corvus/challenge.lua) and stop, unless the
 --           request carries a valid challenge pass: then continue with later rules
 -- After the rules, hosts with "block exploits" refuse requests that match the
--- attack-pattern map ($corvus_exploit), body inspection runs, and hosts in "under
--- attack" mode challenge every remaining visitor without a pass (corvus/underattack.lua).
--- Precedence: bans → block / allow / challenge rules → exploit and body blocking →
--- under-attack challenge → login page (corvus/login.lua; skipped by allow rules with
+-- attack-pattern map ($corvus_exploit), hosts in "under attack" mode challenge every
+-- remaining visitor without a pass (corvus/underattack.lua), and body inspection runs.
+-- Precedence: bans → block / allow / challenge rules → exploit blocking → under-attack
+-- challenge → body blocking → login page (corvus/login.lua; skipped by allow rules with
 -- "skip Basic auth") → (later phases) rate limiting, Basic auth, access queue.
+-- Reading bodies and serving challenge pages happen before nginx's rate limiting, so
+-- they have per-client budgets of their own (corvus/limiter.lua).
 --
 -- Expressions are in disjunctive normal form: any group whose conditions all match.
 
@@ -28,6 +30,7 @@ local page = require("corvus.page")
 local accesslog = require("corvus.accesslog")
 local ipkey = require("corvus.ipkey")
 local iplist = require("corvus.iplist")
+local limiter = require("corvus.limiter")
 local ffi = require("ffi")
 local bit = require("bit")
 
@@ -312,6 +315,14 @@ function _M.init(path)
       login = login.settings(h.login),
     }
     local hc = HOSTS[tonumber(hid) or hid]
+    hc.reads_body = hc.body ~= "off"
+    for _, rule in ipairs(list) do
+      for _, g in ipairs(rule.groups) do
+        for _, c in ipairs(g) do
+          if c.f == "http.body" then hc.reads_body = true end
+        end
+      end
+    end
     hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login
   end
   GEO = load_geo(cfg.geo)
@@ -339,6 +350,27 @@ local function under_attack_exempt()
     UNDER_ATTACK_EXEMPT_V = v
   end
   return UNDER_ATTACK_EXEMPT
+end
+
+-- ------------------------------------------------------------------ per-client budgets
+
+-- Client addresses never limited by the budgets of corvus/limiter.lua: the under-attack
+-- exemptions (automatic-ban exemptions and loopback).
+local function budget_exempt()
+  local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
+  return ex ~= nil and bin ~= nil and ip_in(ex, bin)
+end
+
+-- Whether the request's body may be read (once per request, cached in ctx): the client's
+-- body budget is charged with the size the gateway will read.
+local function body_budget(ctx, host)
+  local ok = ctx.__body_ok
+  if ok == nil then
+    ok = budget_exempt()
+      or limiter.take(ngx.shared.corvus_lim, limiter.BODY, ipkey.client(ngx.var.remote_addr), limiter.body_cost(host.body_max), ngx.now())
+    ctx.__body_ok = ok
+  end
+  return ok
 end
 
 -- ------------------------------------------------------------------ evaluate
@@ -383,7 +415,11 @@ local function field(ctx, c, host)
   elseif f == "http.header" then
     v = ngx.var[c.var]
   elseif f == "http.body" then
-    v = body.text(host.body_max) -- normalised (see corvus/body.lua)
+    if body_budget(ctx, host) then
+      v = body.text(host.body_max) -- normalised (see corvus/body.lua)
+    else
+      ctx.__over_budget = true -- answered after this rule (see _M.rewrite)
+    end
   end
   ctx[key] = (v == nil) and false or v
   return v
@@ -508,8 +544,15 @@ function _M.upstream_error(status) return send_page(ERROR_PAGE, status) end
 -- retry in a loop nor shows up as a server error in 5xx monitoring and error rates.
 -- Clients without a browser simply see a 403. Never cached (no-store); not counted
 -- as bad behaviour (ngx.ctx.corvus_no_bb, see _M.log).
+-- Challenge pages are limited per client (corvus/limiter.lua): over the budget the client
+-- gets a short 429, which counts as bad behaviour. Unsolved challenges count too (every
+-- CHALLENGE_BB-th, see _M.log).
 local function send_challenge(rule, ret)
+  if not budget_exempt() and not limiter.take(ngx.shared.corvus_lim, limiter.CHALLENGE, ipkey.client(ngx.var.remote_addr), 1, ngx.now()) then
+    return limiter.refuse()
+  end
   ngx.ctx.corvus_no_bb = true
+  ngx.ctx.corvus_challenged = true
   ngx.header["X-Corvus-Challenge"] = rule.ch.name
   ngx.header["X-Robots-Tag"] = "noindex"
   return send_page(CHALLENGE_PAGE, 403, challenge.page_vars(rule.id, rule.ch, ret))
@@ -646,7 +689,10 @@ function _M.rewrite(host_id)
     end
   end
   for _, rule in ipairs(host.rules) do
-    if matches(ctx, rule, host) then
+    local hit = matches(ctx, rule, host)
+    -- a body condition found the client over its body budget: the body was not read
+    if ctx.__over_budget then return limiter.refuse() end
+    if hit then
       local a = rule.action
       if a == "log" then
         if ngx.var.corvus_rule == "" then ngx.var.corvus_rule = rule.tag end
@@ -677,8 +723,16 @@ function _M.rewrite(host_id)
     -- a rate limit policy answering 403 maps to its "rate limited" response
     return deny(403)
   end
-  -- Request body inspection (virtual patching for body-borne exploits).
+  -- "Under attack" mode: challenge every visitor without a pass (before the body is read:
+  -- the challenge answers it whatever it sends).
+  if ua_challenge then
+    ngx.var.corvus_rule = underattack.TAG .. ":challenge"
+    return send_challenge(host.under_attack_rule, challenge.return_path())
+  end
+  -- Request body inspection (virtual patching for body-borne exploits), within the
+  -- client's body budget.
   if host.body ~= "off" then
+    if not body_budget(ctx, host) then return limiter.refuse() end
     local sig = body.inspect(host.body_max)
     -- A body that was read but cannot be inspected completely (compressed, unreadable,
     -- cut short by a normalisation limit, unsupported charset): hosts in block mode
@@ -693,11 +747,6 @@ function _M.rewrite(host_id)
         if host.body == "block" then return deny(403) end
       end
     end
-  end
-  -- "Under attack" mode: challenge every visitor without a pass.
-  if ua_challenge then
-    ngx.var.corvus_rule = underattack.TAG .. ":challenge"
-    return send_challenge(host.under_attack_rule, challenge.return_path())
   end
   -- Login page: every request needs a valid session (excluded paths aside).
   if host.login then return login_check(host_id, host.login, uri) end
@@ -725,6 +774,8 @@ function _M.challenge_verify(host_id)
   local tag = rid == underattack.RULE and underattack.TAG or rid
   if ok then
     ngx.var.corvus_rule = tag .. ":challenge_pass"
+    local d = ngx.shared.corvus_bb
+    if d then d:delete("ch|" .. ipkey.client(ngx.var.remote_addr) .. "|" .. tostring(host_id)) end
     ngx.header["Set-Cookie"] = res
     ngx.header["Cache-Control"] = "no-store"
     return ngx.redirect(ret, 303)
@@ -1184,6 +1235,11 @@ local function bb_config()
   return BB_CFG
 end
 
+-- Unsolved challenges per bad-behaviour response: a client that keeps getting challenge
+-- pages without solving them (a flood that does not run the page) is counted, a browser
+-- that needs a few tries is not. Solving a challenge resets the count (challenge_verify).
+local CHALLENGE_BB = 5
+
 -- Access queue decisions that answer the client instead of the site (waitroom.lua). The
 -- per-IP limit on new queue entries ("ip-limit") is also not bad behaviour: it hits people
 -- behind a shared address (office, mobile carrier), whose retry page reloads by itself, and
@@ -1202,9 +1258,12 @@ function _M.log(host_id, room)
   if not cfg then return end
   local status = tonumber(ngx.var.status)
   if not status or not cfg.codes[status] then return end
-  -- already banned, allowed by a security rule, answered with a challenge or held by the
-  -- access queue (cookie check, waiting, queue full): not counted
-  if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or ngx.ctx.corvus_no_bb then return end
+  -- A challenge page is not bad behaviour by itself (a browser solves it), but every
+  -- CHALLENGE_BB-th challenge a client leaves unsolved counts as one response (below).
+  local challenged = ngx.ctx.corvus_challenged
+  -- already banned, allowed by a security rule, answered otherwise without fault (login
+  -- page) or held by the access queue (cookie check, waiting, queue full): not counted
+  if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or (ngx.ctx.corvus_no_bb and not challenged) then return end
   if room and WR_HELD[ngx.ctx.corvus_wr] then return end
   local uri = ngx.var.uri or ""
   -- the gateway's own endpoints (certificate validation, access queue) never count
@@ -1220,6 +1279,10 @@ function _M.log(host_id, room)
   if not bans or not d or not q or bans:get(ip) then return end
 
   local base = ip .. "|" .. tostring(host_id)
+  if challenged then
+    local c = d:incr("ch|" .. base, 1, 0, cfg.window)
+    if not c or c % CHALLENGE_BB ~= 0 then return end
+  end
   local n = d:incr(base, 1, 0, cfg.window)
   d:incr(base .. "|" .. status, 1, 0, cfg.window)
   if not n or n < cfg.threshold then return end

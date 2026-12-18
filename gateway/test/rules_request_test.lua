@@ -162,6 +162,7 @@ local function request(o)
   })
   ngx.req = {
     get_method = function() return o.method or "GET" end,
+    http_version = function() return o.http_version or 1.1 end,
     read_body = function() end,
     get_post_args = function() return o.post end,
     get_uri_args = function() return o.query or {} end,
@@ -1070,6 +1071,87 @@ T.set_time(now + 7)
 respond(404, { ip = "192.0.2.201" })
 eq(recorded > 10, true, "without the shared dict requests are still logged")
 ngx.shared.corvus_bb_q = bb_q
+
+-- ---------------------------------------------------------------- per-client budgets
+
+-- Challenge pages and body reading happen before nginx's rate limiting: each client has a
+-- budget for them (corvus/limiter.lua), shared by all hosts.
+local limiter = require("corvus.limiter")
+local lim = dict()
+ngx.shared.corvus_lim = lim
+local CH, BD = limiter.CHALLENGE, limiter.BODY
+limiter.CHALLENGE = { name = "ch", rate = 1, burst = 2 }
+limiter.BODY = { name = "bd", rate = 1, burst = 10 }
+T.set_time(now + 100)
+for i = 1, 2 do
+  request({ uri = "/", ip = "192.0.2.150" })
+  rules.rewrite(3)
+  eq(ngx.var.corvus_rule, "ua:challenge", "challenge page " .. i .. " within the budget")
+end
+request({ uri = "/", ip = "192.0.2.150" })
+rules.rewrite(3)
+eq(ngx.status .. ":" .. out.body, '429:{"error":"rate_limited","message":"Too many requests"}', "over the challenge budget: short 429")
+eq(tostring(ngx.ctx.corvus_no_bb), "nil", "the 429 counts as bad behaviour")
+request({ uri = "/", ip = "192.0.2.151" })
+rules.rewrite(3)
+eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge", "another client has its own budget")
+T.set_time(now + 101)
+request({ uri = "/", ip = "192.0.2.150" })
+rules.rewrite(3)
+eq(ngx.var.corvus_rule, "ua:challenge", "the budget refills")
+
+request({ uri = "/upload", method = "POST", ip = "192.0.2.152", headers = { content_length = "8192" } })
+rules.rewrite(7)
+eq(out.exit, nil, "body within the budget is inspected")
+request({ uri = "/upload", method = "POST", ip = "192.0.2.152", headers = { content_length = "8192" } })
+rules.rewrite(7)
+eq(ngx.status, 429, "over the body budget: refused before the body is read")
+request({ uri = "/comment", method = "POST", ip = "192.0.2.152", headers = { content_length = "4096" } })
+rules.rewrite(1)
+eq(ngx.status .. ":" .. ngx.var.corvus_rule, "429:", "a rule's body condition does not read the body over the budget")
+request({ uri = "/upload", method = "POST", ip = "192.0.2.152", headers = { content_length = "20000000" } })
+rules.rewrite(7)
+eq(out.exit, nil, "a body above the host's limit is not read: no cost")
+request({ uri = "/upload", method = "POST", ip = "198.51.100.20", headers = { content_length = "8192" } })
+rules.rewrite(7)
+request({ uri = "/upload", method = "POST", ip = "198.51.100.20", headers = { content_length = "8192" } })
+rules.rewrite(7)
+eq(out.exit, nil, "exempt networks have no budget")
+limiter.CHALLENGE, limiter.BODY = CH, BD
+
+-- unsolved challenges count as bad behaviour: every fifth one as one response
+JSON.BANS = { ips = {}, removed = {}, bb = { enabled = true, codes = { 403 }, threshold = 2, window = 60, duration = 900 } }
+request({ method = "PUT", body = "BANS", headers = { x_corvus_status_key = STATUS_KEY } })
+rules.set_bans()
+T.set_time(now + 110)
+local function challenged(ip)
+  request({ uri = "/", ip = ip, status = "403" })
+  rules.rewrite(3)
+  ngx.var.status = tostring(ngx.status)
+  rules.log(3)
+  return out
+end
+for _ = 1, 4 do
+  challenged("192.0.2.160")
+end
+eq(bb:get("192.0.2.160|3"), nil, "a few unsolved challenges are not counted")
+local tok = challenged("192.0.2.160").body:match("^cookie|0|([^|]+)|")
+eq(bb:get("192.0.2.160|3"), 1, "the fifth unsolved challenge counts once")
+for _ = 1, 4 do
+  challenged("192.0.2.160")
+end
+eq(bans:get("192.0.2.160"), nil, "not banned yet")
+challenged("192.0.2.160")
+eq(bans:get("192.0.2.160"), "bb", "a client leaving challenges unsolved is banned")
+for _ = 1, 4 do
+  challenged("192.0.2.161")
+end
+tok = out.body:match("^cookie|0|([^|]+)|")
+request({ uri = challenge.VERIFY_PATH, method = "POST", ip = "192.0.2.161", post = { t = tok } })
+rules.challenge_verify(3)
+eq(out.exit, 303, "challenge solved")
+challenged("192.0.2.161")
+eq(bb:get("192.0.2.161|3"), nil, "solving a challenge resets the count")
 
 for _, p in ipairs(files) do
   os.remove(p)

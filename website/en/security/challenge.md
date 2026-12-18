@@ -25,6 +25,16 @@ mobile data) is challenged again.
     challenge. Put an **Allow** rule for them above the challenge, or limit the challenge to the
     paths people use in a browser.
 
+### Limits per client
+
+Challenge pages are answered before [rate limits](bans.md#rate-limits) run, so they have a limit of
+their own: one client (an IPv4 address or an IPv6 /64) gets at most 100 challenge pages at once and
+5 per second after that, across all hosts. Beyond that it gets a short `429 Too many requests`
+instead of the page. Clients that keep getting challenge pages without solving them count toward
+[bad behaviour](bans.md#automatic-bans): every fifth unsolved challenge counts as one `403`
+response, and solving a challenge starts the count again. IPs in the automatic-ban exemptions have
+no limit.
+
 ## Challenge with a rule
 
 Create a [security rule](rules.md) with the action **Challenge**, e.g. for `/login` or for a country

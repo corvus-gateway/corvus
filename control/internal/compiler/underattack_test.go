@@ -48,7 +48,7 @@ func TestRenderUnderAttack(t *testing.T) {
 	}
 	conf := readFile(t, filepath.Join(dir, "nginx.conf"))
 	// the status endpoints' handlers check the per-start key from the environment
-	for _, w := range []string{"lua_shared_dict corvus_ua 1m;", "location = /under-attack {", `require("corvus.rules").set_under_attack()`, "env CORVUS_STATUS_KEY;"} {
+	for _, w := range []string{"lua_shared_dict corvus_ua 1m;", "lua_shared_dict corvus_lim 10m;", "location = /under-attack {", `require("corvus.rules").set_under_attack()`, "env CORVUS_STATUS_KEY;"} {
 		if !strings.Contains(conf, w) {
 			t.Errorf("nginx.conf: missing %q", w)
 		}
