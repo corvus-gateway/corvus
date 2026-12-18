@@ -102,6 +102,7 @@ func ProxyHost(h *store.ProxyHost) error {
 		errs.add("upstream_timeout_s", "invalid", "upstream timeout must be 1-%d seconds", MaxUpstreamTimeoutS)
 	}
 	h.Domains = hostDomains(&errs, h.Domains)
+	underAttackCookieDomain(&errs, h)
 
 	h.ForwardScheme = strings.ToLower(strings.TrimSpace(h.ForwardScheme))
 	if h.ForwardScheme == "" {
@@ -130,6 +131,7 @@ func ProxyHost(h *store.ProxyHost) error {
 	if strings.HasPrefix(h.WaitroomPath, "/__corvus") {
 		errs.add("waitroom_path", "reserved", "/__corvus is reserved")
 	}
+	rateLimitPaths(&errs, h)
 	if h.SSLForced && h.CertificateID == nil {
 		errs.add("ssl_forced", "needs_certificate", "HTTPS redirect requires a certificate")
 	}
@@ -552,6 +554,59 @@ func RealIPHeader(h string) bool {
 	return slices.Contains(RealIPHeaders, h)
 }
 
+// MaxRequestsPerMinute bounds a per-minute rate (100000 requests per second otherwise).
+const MaxRequestsPerMinute = 6000000
+
+// MaxRateLimitPaths is the most path policies a proxy host may have.
+const MaxRateLimitPaths = 20
+
+// rateLimitPaths validates the path policies of a proxy host in place: path prefixes like
+// the access queue path (not "/": that is the host's own policy), each at most once.
+func rateLimitPaths(errs *Errors, h *store.ProxyHost) {
+	if h.RateLimitPaths == nil {
+		h.RateLimitPaths = []store.RateLimitPath{}
+	}
+	if len(h.RateLimitPaths) > MaxRateLimitPaths {
+		errs.add("rate_limit_paths", "too_many", "at most %d path rate limits", MaxRateLimitPaths)
+		return
+	}
+	seen := map[string]bool{}
+	for i := range h.RateLimitPaths {
+		p := &h.RateLimitPaths[i]
+		f := fmt.Sprintf("rate_limit_paths[%d]", i)
+		p.Path = strings.TrimSpace(p.Path)
+		if len(p.Path) > 1 {
+			p.Path = strings.TrimRight(p.Path, "/")
+		}
+		switch {
+		case p.Path == "/" || p.Path == "":
+			errs.add(f+".path", "invalid", "enter a path below / (the host's own policy covers every path)")
+		case !pathRe.MatchString(p.Path) || strings.Contains(p.Path, "//") || strings.Contains(p.Path+"/", "/../") || strings.Contains(p.Path+"/", "/./"):
+			errs.add(f+".path", "invalid", "path must start with / and contain only letters, digits and ._~/-")
+		case strings.HasPrefix(p.Path, "/__corvus"):
+			errs.add(f+".path", "reserved", "/__corvus is reserved")
+		case seen[strings.ToLower(p.Path)]:
+			errs.add(f+".path", "duplicate", "%s is listed twice", p.Path)
+		}
+		seen[strings.ToLower(p.Path)] = true
+		if p.RateLimitID < 1 {
+			errs.add(f+".rate_limit_id", "required", "choose a rate limit policy")
+		}
+	}
+}
+
+// RateLimitsCompatible reports whether the policies applied together to the requests of
+// one proxy host (its own and its path policies) can share one response status and
+// observe mode: nginx sets both per location, for every limit in it.
+func RateLimitsCompatible(list []*store.RateLimit) error {
+	for _, r := range list[min(1, len(list)):] {
+		if r.StatusCode != list[0].StatusCode || r.DryRun != list[0].DryRun {
+			return fmt.Errorf("rate limit policies %q and %q answer with different status codes or observe modes; policies used on the same host must match", list[0].Name, r.Name)
+		}
+	}
+	return nil
+}
+
 var policyNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$`)
 
 // RateLimit validates a rate limit policy in place.
@@ -561,11 +616,28 @@ func RateLimit(r *store.RateLimit) error {
 	if !policyNameRe.MatchString(r.Name) {
 		errs.add("name", "invalid", "name must be 1-64 characters (letters, digits, space, _ . -)")
 	}
-	if r.RequestsPerSecond < 1 || r.RequestsPerSecond > 100000 {
+	switch {
+	case r.RequestsPerMinute < 0 || r.RequestsPerMinute > MaxRequestsPerMinute:
+		errs.add("requests_per_minute", "range", "must be between 1 and %d", MaxRequestsPerMinute)
+	case r.RequestsPerMinute > 0:
+		r.RequestsPerSecond = 0 // the rate is per minute
+	case r.RequestsPerSecond < 1 || r.RequestsPerSecond > 100000:
 		errs.add("requests_per_second", "range", "must be between 1 and 100000")
 	}
 	if r.Burst < 0 || r.Burst > 100000 {
 		errs.add("burst", "range", "must be between 0 and 100000")
+	}
+	if r.BurstMode == "" {
+		r.BurstMode = store.BurstNoDelay
+	}
+	if r.BurstMode != store.BurstNoDelay && r.BurstMode != store.BurstDelay {
+		errs.add("burst_mode", "invalid", "burst mode must be nodelay or delay")
+	}
+	if r.BurstMode == store.BurstNoDelay {
+		r.BurstDelay = 0
+	}
+	if r.BurstMode == store.BurstDelay && r.Burst >= 0 && (r.BurstDelay < 0 || r.BurstDelay > r.Burst) {
+		errs.add("burst_delay", "range", "must be between 0 and the burst")
 	}
 	if r.MaxConnections < 0 || r.MaxConnections > 100000 {
 		errs.add("max_connections", "range", "must be between 0 and 100000")

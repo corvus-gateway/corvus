@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Window counts only complete 10-second buckets of the requested span.
+// Sample counts only complete 10-second buckets of the requested span.
 func TestWindow(t *testing.T) {
 	c := New()
 	now := time.Unix(1_000_005, 0) // 5 s into the bucket starting at 1_000_000
@@ -19,15 +19,17 @@ func TestWindow(t *testing.T) {
 	add(999_985, 5, 429)    // rate limited = blocked
 	add(999_999, 15, 200)   // last complete bucket
 	add(1_000_002, 99, 200) // current bucket: not counted yet
-	req, blocked, secs := c.Window("a.example.com", 30*time.Second, now)
+	w := c.Sample("a.example.com", 30*time.Second, now)
+	req, blocked, secs := w.Requests, w.Blocked, w.Secs
 	if req != 30 || blocked != 5 || secs != 30 {
 		t.Fatalf("window: %d requests, %d blocked over %d s", req, blocked, secs)
 	}
-	if req, _, secs := c.Window("a.example.com", 25*time.Second, now); req != 30 || secs != 30 {
+	if w := c.Sample("a.example.com", 25*time.Second, now); w.Requests != 30 || w.Secs != 30 {
+		req, secs := w.Requests, w.Secs
 		t.Fatalf("rounded window: %d over %d s", req, secs)
 	}
-	if req, _, _ := c.Window("other.example.com", 30*time.Second, now); req != 0 {
-		t.Fatalf("unknown host: %d", req)
+	if w := c.Sample("other.example.com", 30*time.Second, now); w.Requests != 0 {
+		t.Fatalf("unknown host: %d", w.Requests)
 	}
 }
 

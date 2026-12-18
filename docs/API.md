@@ -187,7 +187,9 @@ sign-in), `mfa_enabled` and `disabled`.
 Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forward_host`,
 `forward_port`, `websocket`, `ssl_forced`, `http2`, `certificate_id` or `certificate_request`,
 `client_ip` (`direct`, `cloudflare`, `trusted_proxies`), `waitroom_id`, `waitroom_path`,
-`rate_limit_id`, `access_list_id` or `basic_auth`, `block_exploits`, `body_inspection`
+`rate_limit_id`, `rate_limit_paths` (at most 20 `{"path": "/login", "rate_limit_id": 3}`: one more
+policy for paths starting with the prefix, any case; policies used on one host must share `status_code`
+and `dry_run`; omitted keeps the stored list), `access_list_id` or `basic_auth`, `block_exploits`, `body_inspection`
 (`off`, `log`, `block`; default `log`), `body_max_kb` (KiB, 16-8192, default 1024), `body_oversize`,
 `body_oversize_pass`, `exploit_exempt`, `security_headers`, `under_attack`, `under_attack_config`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
@@ -373,15 +375,19 @@ replaced:
 | `ttl_s` | `3600` | Pass lifetime (300–604800 s) |
 | `bind` | `ip` | Pass bound to the client IP (`ip`) or IP and User-Agent (`ip_ua`) |
 | `rps` | `200` | `auto`: activate above this many requests per second … |
-| `blocked_pct` | `50` | … or when at least this share (%) of the requests was blocked or rate-limited (`0` = not used; needs at least 50 requests in the window) |
+| `blocked_pct` | `50` | … or when at least this share (%) of the distinct clients (IPv4 address or IPv6 /64) had a request blocked or rate-limited (`0` = not used; needs at least 20 blocked clients and 50 counted requests in the window, and to turn on twice the host's average over the rest of the last hour; banned clients never count, and while active neither do clients without a pass) |
 | `window_s` | `30` | … measured over this window (10–600 s, complete 10-second intervals) |
 | `duration_s` | `900` | Activation period (60–86400 s) |
+| `cookie_domain` | – | Optional parent domain of every name of the host (`example.com`): the pass is set as the `__corvus_chd` cookie for it and accepted by every host with the same setting (`422` `domain` when a host name is not under it) |
 
 The challenge is the security-rule challenge (same page, `/__corvus/challenge/verify` endpoint and
 `__corvus_ch` pass cookie, virtual rule id `0`; rule log field `ua:challenge`, `ua:challenge_pass`,
 `ua:challenge_fail`, shown as `challenge_*` traffic events). Order of evaluation: IP bans → security
-rules (block, allow, challenge) → exploit and body blocking → under attack challenge → rate limiting,
-Basic auth and the access queue. Never challenged: requests an allow rule matched, certificate
+rules (block, allow, skip, challenge) → exploit blocking → under attack challenge → body blocking →
+login page → rate limiting, Basic auth and the access queue. Challenge pages and request bodies read
+for inspection have per-client budgets of their own (a client over them gets `429`
+`{"error":"rate_limited"}`). Never challenged: requests an allow rule or a skip rule with
+`challenge` matched, certificate
 validation (`/.well-known/acme-challenge/`), the gateway's own `/__corvus/` endpoints (challenge
 answers, access queue) and client addresses in the automatic-ban exemptions (`exempt` of
 `/api/settings/autoban`) and loopback.
@@ -488,7 +494,7 @@ directory returns `409` (`invalid_version_dir`).
 | GET / POST | `/api/signin-groups` | viewer / operator | Groups of sign-in users; `hosts` counts the login pages that allow the group |
 | PUT / DELETE | `/api/signin-groups/{id}` | operator | Update / delete (`409` while a proxy host allows the group) |
 
-**Rate limit fields** (`/api/rate-limits`): `name` (1–64 characters of `A-Z a-z 0-9`, space, `_ . -`, unique; duplicate returns `422` with code `duplicate`), `requests_per_second` (1–100000), `burst` (0–100000), `max_connections` (0–100000), `status_code` (`429`, `503` or `403`; `0` defaults to `429`), `dry_run`, `exempt_cidrs`, `enabled` (omitted means `true`); read-only `hosts` (proxy hosts using the policy). `PUT /api/rate-limits/{id}` replaces the whole policy, and `DELETE` is refused with `409 conflict` while any proxy host references it.
+**Rate limit fields** (`/api/rate-limits`): `name` (1–64 characters of `A-Z a-z 0-9`, space, `_ . -`, unique; duplicate returns `422` with code `duplicate`), `requests_per_second` (1–100000) or `requests_per_minute` (1–6000000; when set, `requests_per_second` is stored as `0`), `burst` (0–100000), `burst_mode` (`nodelay`, the default: the burst is served at once; `delay`: the first `burst_delay` excess requests at once, the rest slowed down to the rate), `burst_delay` (0–`burst`, `delay` only), `max_connections` (0–100000), `status_code` (`429`, `503` or `403`; `0` defaults to `429`), `dry_run`, `exempt_cidrs`, `enabled` (omitted means `true`); read-only `hosts` (proxy hosts using the policy). `PUT /api/rate-limits/{id}` replaces the whole policy, and `DELETE` is refused with `409 conflict` while any proxy host references it.
 
 **Ban fields** (`POST /api/bans`): `ip` (one IPv4 or IPv6 address, or an IPv6 `/64` written as a CIDR
 such as `2001:db8:1:2::/64`, the form automatic bans and alerts use for IPv6 clients; an
@@ -571,8 +577,12 @@ in `user_ids` are saved once; responses list them in ascending order.
 | `user_ids` | `not_found` | Referenced user does not exist |
 
 **Security rule fields**: `name`, `description`, `enabled`, `action` (`block`, `allow`, `log`,
-`challenge`), `status_code` (block only: `401`, `403`, `404`, `410`, `429`, `444`), `skip_basic_auth`
-(allow only), `scope` (`all` or `hosts` with `host_ids`), `expression` (`{ "groups": [[condition, …], …] }`:
+`challenge`, `skip`), `status_code` (block only: `401`, `403`, `404`, `410`, `429`, `444`), `skip_basic_auth`
+(allow only), `skip` (skip only: the checks a matching request leaves out, 1–50 of `challenge`,
+`exploits`, `exploits:<category>` with a category of `traversal`, `dotfile`, `scanner`, `sqli`, `xss`,
+`lfi`, `php-cgi`, `php-code`, `log4shell`, `body`, `body:<signature id>`; other actions store `[]`;
+a skip rule does not stop evaluation, and an invalid entry returns `422` on `skip[<i>]`), `scope`
+(`all` or `hosts` with `host_ids`), `expression` (`{ "groups": [[condition, …], …] }`:
 any group whose conditions all match), and for `challenge`:
 
 | Field | Default | Description |
@@ -592,7 +602,10 @@ limit on a host whose `body_oversize` is `pass` (or under one of its `body_overs
 matched as far as they were read.
 
 A **challenge** answers matching requests with a challenge page (status `403`, `Cache-Control: no-store`,
-`X-Corvus-Challenge: js|cookie`, localized client-side in 9 languages, no external resources). The page
+`X-Corvus-Challenge: js|cookie`, localized client-side in 9 languages, no external resources). Requests
+that are not page loads (`OPTIONS`, `X-Requested-With: XMLHttpRequest`, a `Sec-Fetch-Mode` other than
+`navigate`, or without `Sec-Fetch-Mode` an `Accept` without `text/html`) get the same status and headers
+with the JSON body `{"error":"challenge_required","message":"Open this page in a browser to continue"}`. The page
 posts its answer to `/__corvus/challenge/verify` (POST only, at most 4 KB, rate-limited per IP); on success
 the gateway sets the `__corvus_ch` cookie (HttpOnly, SameSite=Lax, Secure on HTTPS) and redirects (303) back
 to the original URL — same-host paths only, and `/` for requests other than GET/HEAD, whose body cannot be

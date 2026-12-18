@@ -136,11 +136,11 @@ local body = require("corvus.body")
 local norm, params = body._normalise, body._parse_params
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
-local function inspect(b, ct)
+local function inspect(b, ct, skip)
   ngx.ctx = {}
   REQ.body = b
   ngx.var = { http_content_length = tostring(#b), content_length = tostring(#b), content_type = ct }
-  return body.inspect(1048576)
+  return body.inspect(1048576, skip)
 end
 
 local function lines(text)
@@ -639,6 +639,13 @@ eq(headers({ ["user-agent"] = "Mozilla/5.0", cookie = "sid=abc" }), nil, "ordina
 eq(headers({}), nil, "no headers")
 body.set_signatures({ { id = "heavy", pattern = "LIMIT" } })
 eq(headers({ ["user-agent"] = "x" }), "regex-error", "signature not evaluated on headers")
+
+-- signatures left out by a skip rule are not matched; the others still are
+body.set_signatures({ { id = "first", pattern = "EVIL" }, { id = "second", pattern = "BAD" } })
+eq(inspect('{"a":"EVIL"}', "application/json", { first = true }), nil, "skipped signature")
+eq(inspect('{"a":"EVIL BAD"}', "application/json", { first = true }), "second", "other signatures still match")
+eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { ["unsupported-charset"] = true }), nil, "skipped uninspected result")
+eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { first = true }), "unsupported-charset", "other results kept")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
 T.done("body_test")

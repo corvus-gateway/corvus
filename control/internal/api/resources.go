@@ -100,6 +100,8 @@ type proxyHostInput struct {
 	Enabled        *bool    `json:"enabled"`
 	ClientIP       string   `json:"client_ip"`
 	RateLimitID    *int64   `json:"rate_limit_id"`
+	// Further policies for path prefixes; omitted = unchanged (new hosts: none).
+	RateLimitPaths *[]store.RateLimitPath `json:"rate_limit_paths"`
 	AccessListID   *int64   `json:"access_list_id"`
 	BlockExploits  bool     `json:"block_exploits"`
 	BodyInspection string   `json:"body_inspection"`
@@ -188,6 +190,9 @@ func (in proxyHostInput) apply(h *store.ProxyHost) {
 	if in.Locations != nil {
 		h.Locations = *in.Locations
 	}
+	if in.RateLimitPaths != nil {
+		h.RateLimitPaths = *in.RateLimitPaths
+	}
 	if in.ExtraTargets != nil {
 		h.ExtraTargets = *in.ExtraTargets
 	}
@@ -263,9 +268,27 @@ func checkProxyHost(r *http.Request, tx *store.Store, h *store.ProxyHost) error 
 			errs = append(errs, validate.FieldError{Field: "waitroom_id", Code: "not_found", Message: "access queue does not exist"})
 		}
 	}
+	var limits []*store.RateLimit // enabled policies used together on the host
 	if h.RateLimitID != nil {
-		if _, err := tx.RateLimitByID(ctx, *h.RateLimitID); err != nil {
+		rl, err := tx.RateLimitByID(ctx, *h.RateLimitID)
+		if err != nil {
 			errs = append(errs, validate.FieldError{Field: "rate_limit_id", Code: "not_found", Message: "rate limit policy does not exist"})
+		} else if rl.Enabled {
+			limits = append(limits, rl)
+		}
+	}
+	for i, p := range h.RateLimitPaths {
+		rl, err := tx.RateLimitByID(ctx, p.RateLimitID)
+		if err != nil {
+			errs = append(errs, validate.FieldError{Field: fmt.Sprintf("rate_limit_paths[%d].rate_limit_id", i), Code: "not_found", Message: "rate limit policy does not exist"})
+			continue
+		}
+		if rl.Enabled {
+			limits = append(limits, rl)
+			if err := validate.RateLimitsCompatible(limits); err != nil {
+				errs = append(errs, validate.FieldError{Field: fmt.Sprintf("rate_limit_paths[%d].rate_limit_id", i), Code: "incompatible", Message: err.Error()})
+				limits = limits[:len(limits)-1]
+			}
 		}
 	}
 	if h.AccessListID != nil {

@@ -35,13 +35,24 @@ type Record struct {
 	R  string  `json:"r"`  // security rule match "<id>:<action>" ($corvus_rule; challenge, challenge_pass, challenge_fail for challenges)
 	CC string  `json:"cc"` // client country used by rules ($corvus_cc)
 	BD string  `json:"bd"` // body inspection "<signature>:<log|block>" ($corvus_body)
-	BN string  `json:"bn"` // "1" when the client address is banned ($corvus_ban)
+	BN string  `json:"bn"` // client state ($corvus_ban): BanBanned, BanUnverified or
 	// Traffic sources (source.go), absent from records before 1.6.0
 	RF string `json:"rf,omitempty"` // referrer origin: scheme://host[:port] only
 	US string `json:"us,omitempty"` // utm_source
 	UM string `json:"um,omitempty"` // utm_medium
 	UC string `json:"uc,omitempty"` // utm_campaign
 }
+
+// Values of the client state field ($corvus_ban).
+const (
+	// BanBanned: the client address is banned (refused before any other check). Any
+	// value other than BanUnverified counts as banned.
+	BanBanned = "1"
+	// BanUnverified: the host's "under attack" mode was active and the client had no
+	// pass (and no exemption): the request was challenged, or refused by an earlier check
+	// before the challenge. Gateways before this field value never send it.
+	BanUnverified = "c"
+)
 
 const (
 	fineStep    = 10 // seconds
@@ -97,7 +108,10 @@ type bucket struct {
 	count, s2, s3, s4, s5, blocked, queued int64
 	bytes                                  int64
 	banned                                 int64 // refused because the client is banned (part of blocked)
-	hist                                   [nLat]uint32
+	// from clients the active "under attack" challenge stops anyway (BN "c"), and those
+	// of them that were blocked
+	unverified, unverifiedBlocked int64
+	hist                          [nLat]uint32
 }
 
 func (b *bucket) add(r *Record, blocked bool) {
@@ -115,7 +129,13 @@ func (b *bucket) add(r *Record, blocked bool) {
 	if blocked {
 		b.blocked++
 	}
-	if r.BN != "" {
+	switch {
+	case r.BN == BanUnverified:
+		b.unverified++
+		if blocked {
+			b.unverifiedBlocked++
+		}
+	case r.BN != "":
 		b.banned++
 	}
 	if r.WR == "queue" {
@@ -135,6 +155,8 @@ func (b *bucket) merge(o *bucket) {
 	b.s5 += o.s5
 	b.blocked += o.blocked
 	b.banned += o.banned
+	b.unverified += o.unverified
+	b.unverifiedBlocked += o.unverifiedBlocked
 	b.queued += o.queued
 	b.bytes += o.bytes
 	for i := range b.hist {
@@ -285,6 +307,7 @@ type Collector struct {
 	rulePos    int
 
 	counters map[string]*hostCounters // monotonic, for /metrics (counters.go)
+	clients  map[string]*clientRing   // distinct clients of the tracked hosts (clients.go)
 	// scanSkip (nil = none) reports whether a 4xx response on host (the proxy host's
 	// first domain) and path is left out of the per-IP scanner count; set by the
 	// automatic bans settings (SetScanSkip).
@@ -353,6 +376,9 @@ func (c *Collector) Ingest(msg []byte) {
 // category its proxy host exempts for the path.
 const ExploitExemptPrefix = "exempt:"
 
+// banned reports whether the client was refused because it is banned.
+func (r *Record) banned() bool { return r.BN != "" && r.BN != BanUnverified }
+
 // classify returns whether the gateway blocked the request and every notable
 // event kind it represents (a request can, e.g., match an exploit rule and a
 // dry-run rate limit at the same time).
@@ -364,7 +390,7 @@ func classify(r *Record) (blocked bool, kinds []string) {
 	case r.RL == "REJECTED_DRY_RUN":
 		kinds = append(kinds, "rate_limit_dry_run")
 	}
-	if r.BN != "" {
+	if r.banned() {
 		// refused before any other check: count it only as a ban hit, so banned
 		// clients do not keep re-triggering detections and alerts
 		return true, []string{"banned"}
@@ -504,6 +530,7 @@ func (c *Collector) Add(r *Record) {
 		}
 	}
 	hs.add(ts, r, blocked)
+	c.countClient(ts, r, blocked)
 	c.count(r, kinds)
 
 	// per-minute paths & unique IPs
@@ -554,7 +581,7 @@ func (c *Collector) Add(r *Record) {
 		m.ipst[ck] = st
 	}
 	st.n++
-	if r.S >= 400 && r.S < 500 && !isChallenge(r) && r.BN == "" && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
+	if r.S >= 400 && r.S < 500 && !isChallenge(r) && !r.banned() && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
 		st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
 	}
 	st.host = r.H
@@ -1126,36 +1153,6 @@ func (c *Collector) EventsByIP(since time.Time, kinds ...string) map[string]*Sou
 		}
 	}
 	return out
-}
-
-// Window sums the requests and blocked requests (blocks and rate limits) of host over
-// the complete 10-second buckets of the last d (rounded up to 10 s, at most 1 h); the
-// bucket still being filled is left out. secs is the time span covered.
-func (c *Collector) Window(host string, d time.Duration, now time.Time) (requests, blocked int64, secs int64) {
-	n := (int64(d.Seconds()) + fineStep - 1) / fineStep
-	if n < 1 {
-		n = 1
-	}
-	if n > fineSlots-1 {
-		n = fineSlots - 1
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	s := c.hosts[host]
-	if s == nil {
-		return 0, 0, n * fineStep
-	}
-	ts := now.Unix()
-	end := ts - ts%fineStep // start of the current, incomplete bucket
-	for start := end - n*fineStep; start < end; start += fineStep {
-		if b := &s.fine[(start/fineStep)%fineSlots]; b.start == start {
-			// banned clients are already refused at no cost: they must not keep a host
-			// in "under attack" mode for everyone else
-			requests += b.count - b.banned
-			blocked += b.blocked - b.banned
-		}
-	}
-	return requests, blocked, n * fineStep
 }
 
 // evictIdleHost makes room for a new host name (hosts renamed or removed keep their

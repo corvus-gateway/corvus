@@ -13,7 +13,7 @@ export const underAttackStrings: Record<UnderAttackKey, string> = {
   uaRps: "Anfragen pro Sekunde",
   uaRpsHint: "Schaltet ein, wenn die durchschnittliche Rate im Zeitfenster diesen Wert überschreitet.",
   uaBlocked: "Blockierter Anteil (%)",
-  uaBlockedHint: "Schaltet ein, wenn mindestens dieser Anteil der Anfragen blockiert oder begrenzt wurde (bei mindestens 50 Anfragen im Zeitfenster). 0 = nicht verwendet.",
+  uaBlockedHint: "Schaltet ein, wenn bei mindestens diesem Anteil der verschiedenen Clients (IPv4-Adresse oder IPv6-/64) eine Anfrage blockiert oder begrenzt wurde. Bewertet nur bei mindestens 20 blockierten Clients und mindestens 50 Anfragen im Zeitfenster, dem Doppelten des normalen Verkehrs oder mehr. 0 = nicht verwendet.",
   uaWindow: "Zeitfenster (Sekunden)",
   uaWindowHint: "10–600 Sekunden, gemessen in 10-Sekunden-Schritten.",
   uaDuration: "Aktiv bleiben (Minuten)",

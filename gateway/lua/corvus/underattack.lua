@@ -11,7 +11,7 @@
 -- $corvus_rule: "ua:challenge" / "ua:challenge_pass" / "ua:challenge_fail".
 --
 -- Order in the rewrite phase (corvus/rules.lua): bans, security rules (block, allow,
--- challenge), attack-pattern and body blocking, then this mode, then — in later
+-- challenge), attack-pattern blocking, then this mode, body blocking, then — in later
 -- phases — rate limiting, Basic auth and the access queue. Requests an allow rule
 -- matched never reach it. Exempt: certificate validation (/.well-known/acme-challenge/),
 -- the gateway's own /__corvus/ endpoints (challenge verify, access queue) and client
@@ -28,11 +28,12 @@ local _M = {}
 _M.RULE = 0 -- rule id inside challenge tokens
 _M.TAG = "ua" -- rule part of $corvus_rule
 
--- Host settings from rules.json ("under_attack": {on, mode, difficulty, ttl, bind}) →
--- { on = bool, ch = challenge settings } or nil when the mode is off.
+-- Host settings from rules.json ("under_attack": {on, mode, difficulty, ttl, bind,
+-- cookie_domain}) → { on = bool, ch = challenge settings, domain = parent domain of the
+-- pass cookie or nil } or nil when the mode is off.
 function _M.settings(c)
   if type(c) ~= "table" then return nil end
-  return { on = c.on == true, ch = challenge.settings(c) }
+  return { on = c.on == true, ch = challenge.settings(c), domain = challenge.cookie_domain(c.cookie_domain) }
 end
 
 -- Whether the mode is active: always for "on", for "auto" while the pushed activation

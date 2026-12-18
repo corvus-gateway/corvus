@@ -44,6 +44,8 @@ type ruleJSON struct {
 	Groups   [][]condJSON `json:"groups"`
 	// Only for action "challenge" (gateway corvus/challenge.lua).
 	Challenge *challengeJSON `json:"challenge,omitempty"`
+	// Only for action "skip": the checks a matching request leaves out.
+	Skip []string `json:"skip,omitempty"`
 }
 
 type challengeJSON struct {
@@ -106,6 +108,8 @@ type loginJSON struct {
 
 type underAttackJSON struct {
 	On bool `json:"on"`
+	// Parent domain of the pass cookie (optional, corvus/challenge.lua).
+	CookieDomain string `json:"cookie_domain,omitempty"`
 	challengeJSON
 }
 
@@ -185,6 +189,9 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		if rc.Action == "challenge" {
 			rj.Challenge = &challengeJSON{Mode: rc.ChallengeMode, Difficulty: rc.ChallengeDifficulty, TTL: rc.ChallengeTTL, Bind: rc.ChallengeBind}
 		}
+		if rc.Action == "skip" {
+			rj.Skip = rc.Skip
+		}
 		for _, g := range rc.Expression.Groups {
 			var cg []condJSON
 			for _, cond := range g {
@@ -224,7 +231,7 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		if h.UnderAttack == "on" || h.UnderAttack == "auto" {
 			uc := h.UnderAttackConfig
 			validate.UnderAttackDefaults(&uc)
-			hj.UnderAttack = &underAttackJSON{On: h.UnderAttack == "on",
+			hj.UnderAttack = &underAttackJSON{On: h.UnderAttack == "on", CookieDomain: uc.CookieDomain,
 				challengeJSON: challengeJSON{Mode: uc.Mode, Difficulty: uc.Difficulty, TTL: uc.TTL, Bind: uc.Bind}}
 		}
 		if h.Login.Enabled {

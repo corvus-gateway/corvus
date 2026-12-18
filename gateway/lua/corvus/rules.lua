@@ -6,17 +6,24 @@
 --   allow → skip later rules, attack-pattern blocking and rate limiting
 --           (optionally Basic auth too) and stop
 --   log   → record and continue
+--   skip  → leave out the named checks for this request and continue: "challenge" (the
+--           under-attack challenge and later challenge rules), "exploits" or
+--           "exploits:<category>" (attack-pattern blocking), "body" or
+--           "body:<signature>" (body inspection). Everything else still applies.
 --   challenge → serve the challenge page (corvus/challenge.lua) and stop, unless the
 --           request carries a valid challenge pass: then continue with later rules
 -- After the rules, hosts with "block exploits" refuse requests that match the
 -- attack-pattern map ($corvus_exploit) or the decoded request target
--- (corvus/exploits.lua), unless the host exempts the category for the path; body
--- inspection runs (request headers and cookies first, then the body), and hosts in
+-- (corvus/exploits.lua), unless the host exempts the category for the path; hosts in
 -- "under attack" mode challenge every remaining visitor without a pass
--- (corvus/underattack.lua).
--- Precedence: bans → block / allow / challenge rules → exploit and body blocking →
--- under-attack challenge → login page (corvus/login.lua; skipped by allow rules with
--- "skip Basic auth") → (later phases) rate limiting, Basic auth, access queue.
+-- (corvus/underattack.lua); and body inspection runs (request headers and cookies
+-- first, then the body).
+-- Precedence: bans → block / allow / challenge / skip rules → exploit blocking →
+-- under-attack challenge → header and body blocking → login page (corvus/login.lua;
+-- skipped by allow rules with "skip Basic auth") → (later phases) rate limiting, Basic
+-- auth, access queue.
+-- Reading bodies and serving challenge pages happen before nginx's rate limiting, so
+-- they have per-client budgets of their own (corvus/limiter.lua).
 --
 -- Expressions are in disjunctive normal form: any group whose conditions all match.
 
@@ -33,10 +40,11 @@ local page = require("corvus.page")
 local accesslog = require("corvus.accesslog")
 local ipkey = require("corvus.ipkey")
 local iplist = require("corvus.iplist")
+local limiter = require("corvus.limiter")
 local ffi = require("ffi")
 local bit = require("bit")
 
-local find, sub, lower, byte = string.find, string.sub, string.lower, string.byte
+local find, sub, lower, byte, match = string.find, string.sub, string.lower, string.byte, string.match
 local re_find = ngx.re.find
 local tonumber, type, pairs, ipairs = tonumber, type, pairs, ipairs
 
@@ -285,6 +293,59 @@ local function compile_cond(c)
   return cc
 end
 
+-- Checks a skip rule leaves out: { challenge = bool, exploits = true | {category = true},
+-- body = true | {signature = true} }. Unknown names are ignored (newer configurations
+-- read by an older gateway skip less, never more).
+local function compile_skip(list)
+  local out = {}
+  if type(list) ~= "table" then return out end
+  for _, f in ipairs(list) do
+    if type(f) == "string" then
+      local kind, arg = match(f, "^([a-z]+):(.+)$")
+      kind = kind or f
+      if kind == "challenge" and not arg then
+        out.challenge = true
+      elseif kind == "exploits" or kind == "body" then
+        if not arg then
+          out[kind] = true
+        elseif out[kind] ~= true then
+          out[kind] = out[kind] or {}
+          out[kind][arg] = true
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- merge_skip adds a skip rule's checks to the request's (ctx.__skip).
+local function merge_skip(ctx, s)
+  local cur = ctx.__skip
+  if not cur then
+    cur = {}
+    ctx.__skip = cur
+  end
+  if s.challenge then cur.challenge = true end
+  for _, kind in ipairs({ "exploits", "body" }) do
+    local v = s[kind]
+    if v == true then
+      cur[kind] = true
+    elseif v and cur[kind] ~= true then
+      cur[kind] = cur[kind] or {}
+      for k in pairs(v) do cur[kind][k] = true end
+    end
+  end
+end
+
+-- skipped reports whether the request's skip rules leave out check `kind` (for `name`).
+local function skipped(ctx, kind, name)
+  local s = ctx.__skip
+  if not s then return false end
+  local v = s[kind]
+  if v == true then return true end
+  return v ~= nil and name ~= nil and v[name] == true
+end
+
 function _M.init(path)
   local raw = read_file(path)
   if not raw then return end
@@ -317,6 +378,7 @@ function _M.init(path)
       tag = r.id .. ":" .. r.action,
       groups = groups,
       ch = r.action == "challenge" and challenge.settings(r.challenge) or nil,
+      skip = r.action == "skip" and compile_skip(r.skip) or nil,
     }
   end
   HOSTS = {}
@@ -344,6 +406,14 @@ function _M.init(path)
       login = login.settings(h.login),
     }
     local hc = HOSTS[tonumber(hid) or hid]
+    hc.reads_body = hc.body ~= "off"
+    for _, rule in ipairs(list) do
+      for _, g in ipairs(rule.groups) do
+        for _, c in ipairs(g) do
+          if c.f == "http.body" then hc.reads_body = true end
+        end
+      end
+    end
     hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login
   end
   GEO = load_geo(cfg.geo)
@@ -371,6 +441,60 @@ local function under_attack_exempt()
     UNDER_ATTACK_EXEMPT_V = v
   end
   return UNDER_ATTACK_EXEMPT
+end
+
+-- ------------------------------------------------------------------ per-client budgets
+
+-- Client addresses never limited by the budgets of corvus/limiter.lua: the under-attack
+-- exemptions (automatic-ban exemptions and loopback).
+local function budget_exempt()
+  local ex, bin = under_attack_exempt(), select(2, ipkey.remote())
+  return ex ~= nil and bin ~= nil and ip_in(ex, bin)
+end
+
+-- Whether the request's body may be read (once per request, cached in ctx): the client's
+-- body budget is charged with the size the gateway will read. A body of unannounced
+-- length (chunked, HTTP/2 without Content-Length: also every HTTP/2 GET) needs room in
+-- the budget and is charged with the size read afterwards (body_settle).
+local function body_budget(ctx, host)
+  local ok = ctx.__body_ok
+  if ok == nil then
+    if budget_exempt() then
+      ok = true
+    else
+      local cost, client = limiter.body_cost(host.body_max), ipkey.client(ngx.var.remote_addr)
+      if cost == nil then
+        ok = limiter.room(ngx.shared.corvus_lim, limiter.BODY, client, ngx.now())
+        if ok then ctx.__body_settle = client end
+      else
+        ok = limiter.take(ngx.shared.corvus_lim, limiter.BODY, client, cost, ngx.now())
+      end
+    end
+    ctx.__body_ok = ok
+  end
+  return ok
+end
+
+-- body_settle charges a body of unannounced length with the size read, once.
+local function body_settle(ctx)
+  local client = ctx.__body_settle
+  if not client then return end
+  ctx.__body_settle = nil
+  local n = ngx.ctx.corvus_body_len or 0
+  limiter.charge(ngx.shared.corvus_lim, limiter.BODY, client, math.ceil(n / 1024), ngx.now())
+end
+
+-- budgeted: fn(host.body_max) (a corvus/body.lua reader) within the client's body
+-- budget; nil, with the request marked over budget (answered by _M.rewrite after the
+-- rule), when the budget is spent and the body must not be read.
+local function budgeted(ctx, host, fn)
+  if not body_budget(ctx, host) then
+    ctx.__over_budget = true
+    return nil
+  end
+  local v = fn(host.body_max)
+  body_settle(ctx)
+  return v
 end
 
 -- ------------------------------------------------------------------ evaluate
@@ -420,7 +544,7 @@ local function field(ctx, c, host)
   elseif f == "http.body_arg" then
     local m = ctx["#body_args"]
     if m == nil then
-      m = body.args(host.body_max) or false -- false: body not read (too large, compressed …)
+      m = budgeted(ctx, host, body.args) or false -- false: body not read (too large, compressed …)
       ctx["#body_args"] = m
     end
     v = m and m[c.name] or nil
@@ -438,9 +562,9 @@ local function field(ctx, c, host)
   elseif f == "http.header" then
     v = ngx.var[c.var]
   elseif f == "http.body" then
-    v = body.text(host.body_max) -- normalised (see corvus/body.lua)
+    v = budgeted(ctx, host, body.text) -- normalised (see corvus/body.lua)
   elseif f == "http.body_state" then
-    v = body.state(host.body_max) -- none | complete | too_large | uninspectable
+    v = budgeted(ctx, host, body.state) -- none | complete | too_large | uninspectable
   end
   ctx[key] = (v == nil) and false or v
   return v
@@ -477,7 +601,8 @@ end
 local function body_incomplete(ctx, host)
   local st = ctx.corvus_body_state
   if st == nil then
-    st = body.state(host.body_max)
+    st = budgeted(ctx, host, body.state)
+    if st == nil then return false end -- over the body budget (see budgeted)
     ctx.corvus_body_state = st
   end
   if st == "uninspectable" then return true end
@@ -629,12 +754,33 @@ function _M.upstream_error(status) return send_page(ERROR_PAGE, status) end
 -- retry in a loop nor shows up as a server error in 5xx monitoring and error rates.
 -- Clients without a browser simply see a 403. Never cached (no-store); not counted
 -- as bad behaviour (ngx.ctx.corvus_no_bb, see _M.log).
+-- Requests that are not a page load (fetch/XHR, CORS preflight, API clients) get a JSON
+-- 403 instead of the page (challenge.wants_page).
+-- Challenge pages are limited per client (corvus/limiter.lua): over the budget the client
+-- gets a short 429, which counts as bad behaviour. Unsolved challenge pages count too
+-- (every CHALLENGE_BB-th, see _M.log); JSON answers do not: a browser sends CORS
+-- preflights and cross-site fetches without the pass cookie, and it cannot solve them.
 local function send_challenge(rule, ret)
+  if not budget_exempt() and not limiter.take(ngx.shared.corvus_lim, limiter.CHALLENGE, ipkey.client(ngx.var.remote_addr), 1, ngx.now()) then
+    return limiter.refuse()
+  end
   ngx.ctx.corvus_no_bb = true
   ngx.header["X-Corvus-Challenge"] = rule.ch.name
   ngx.header["X-Robots-Tag"] = "noindex"
+  if not challenge.wants_page(ngx.req.get_method(), ngx.var.http_sec_fetch_mode, ngx.var.http_accept, ngx.var.http_x_requested_with) then
+    -- scripts and API clients cannot solve the page: a short JSON answer instead
+    ngx.status = 403
+    ngx.header["Content-Type"] = "application/json"
+    ngx.header["Cache-Control"] = "no-store"
+    ngx.print('{"error":"challenge_required","message":"Open this page in a browser to continue"}')
+    return ngx.exit(ngx.HTTP_OK)
+  end
+  ngx.ctx.corvus_challenged = true
   return send_page(CHALLENGE_PAGE, 403, challenge.page_vars(rule.id, rule.ch, ret))
 end
+
+-- Parent domain of the host's under-attack pass cookie, or nil.
+local function ua_domain(host) return host and host.under_attack and host.under_attack.domain or nil end
 
 local function challenge_rule(host, rid)
   if not host then return nil end
@@ -748,23 +894,53 @@ function _M.rewrite(host_id)
   if is_acme(uri) then return end
 
   local ctx = {}
+  -- "Under attack" mode, decided first: a client without a pass is marked in the log
+  -- ($corvus_ban "c") whatever answers it (the challenge, or a block rule, attack-pattern
+  -- or body blocking before it), so corvus-control does not count its requests toward
+  -- keeping the mode on (control/internal/underattack): the mode already holds it off.
+  local ua_challenge = false
+  if host.under_attack then
+    local d = ngx.shared.corvus_ua
+    local until_ = d and d:get("h:" .. tostring(host_id))
+    local now = ngx.time()
+    if underattack.active(host.under_attack, until_, now) then
+      local ex, bin = under_attack_exempt(), select(2, ipkey.remote())
+      local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
+      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain)) == "challenge" then
+        ua_challenge = true
+        ngx.var.corvus_ban = "c"
+      end
+    end
+  end
   for _, rule in ipairs(host.rules) do
-    if matches(ctx, rule, host) then
+    local hit = matches(ctx, rule, host)
+    -- a body condition found the client over its body budget: the body was not read
+    if ctx.__over_budget then return limiter.refuse() end
+    if hit then
       local a = rule.action
       if a == "log" then
         if ngx.var.corvus_rule == "" then ngx.var.corvus_rule = rule.tag end
+      elseif a == "skip" then
+        if ngx.var.corvus_rule == "" then ngx.var.corvus_rule = rule.tag end
+        merge_skip(ctx, rule.skip)
+        -- no under-attack challenge: the request is no longer an unverified client's
+        if ua_challenge and rule.skip.challenge then
+          ua_challenge = false
+          ngx.var.corvus_ban = ""
+        end
       elseif a == "challenge" then
         -- the verify endpoint itself is never challenged (block rules still apply)
-        if uri ~= challenge.VERIFY_PATH and not challenge.passed(ctx, rule.ch) then
+        if uri ~= challenge.VERIFY_PATH and not skipped(ctx, "challenge") and not challenge.passed(ctx, rule.ch, ua_domain(host)) then
           ngx.var.corvus_rule = rule.tag
           return send_challenge(rule, challenge.return_path())
         end
       else
         ngx.var.corvus_rule = rule.tag
         if a == "block" then return deny(rule.status) end
-        -- allow: skip later rules, attack-pattern blocking and rate limiting; with "skip
-        -- Basic auth" also the login page
+        -- allow: skip later rules, attack-pattern blocking, the under-attack challenge and
+        -- rate limiting; with "skip Basic auth" also the login page
         ngx.var.corvus_skip = "1"
+        if ua_challenge then ngx.var.corvus_ban = "" end
         if rule.skip_auth then
           ngx.var.corvus_auth = "off"
           return
@@ -774,34 +950,59 @@ function _M.rewrite(host_id)
       end
     end
   end
+  -- Attack patterns: the raw-request map ($corvus_exploit) first; then, on hosts with
+  -- "block exploits", the decoded request target, also when the map's category is exempt
+  -- (the map names only its first match). Categories a skip rule leaves out are neither
+  -- blocked nor logged as detections ($corvus_xskip empties $corvus_x). What the access
+  -- log shows ($corvus_exploit_log) is $corvus_x unless set here in $corvus_exploit_d: a
+  -- category only the decoded check found, or "exempt:<category>" for a request that
+  -- passed only because of an exemption (not a detection: it does not count toward
+  -- automatic bans or security alerts).
+  local x = (host.exploits or ctx.__skip) and ngx.var.corvus_exploit or ""
+  local xskipped = x ~= "" and skipped(ctx, "exploits", x)
+  if xskipped then ngx.var.corvus_xskip = "1" end
   if host.exploits then
-    -- The raw-request map ($corvus_exploit) first; then the decoded request target, also
-    -- when the map's category is exempt (the map names only its first match). What the
-    -- access log shows ($corvus_exploit_log) is $corvus_exploit unless set here in
-    -- $corvus_exploit_d: a category only the decoded check found, or "exempt:<category>"
-    -- for a request that passed only because of an exemption (not a detection: it does
-    -- not count toward automatic bans or security alerts).
     local raw_uri = ngx.var.request_uri
     local ex = host.exploit_exempt
     local exempt = ex and function(c) return exploits.exempt(ex, c, uri, raw_uri, login.excluded) end
-    local cat = ngx.var.corvus_exploit
-    if cat ~= "" and not (exempt and exempt(cat)) then
+    if x ~= "" and not xskipped and not (exempt and exempt(x)) then
       -- the block page itself: a bare 403 would go through the host's error_page, which
       -- a rate limit policy answering 403 maps to its "rate limited" response
       return deny(403)
     end
-    local found, skipped = exploits.check(raw_uri, exempt or nil)
+    local pass
+    if exempt or ctx.__skip then
+      pass = function(c) return skipped(ctx, "exploits", c) or (exempt ~= nil and exempt(c)) end
+    end
+    local found, passed = exploits.check(raw_uri, pass)
     if found then
       ngx.var.corvus_exploit_d = found
       return deny(403)
     end
-    if cat ~= "" or skipped then ngx.var.corvus_exploit_d = "exempt:" .. (cat ~= "" and cat or skipped) end
+    -- logged as exempt: a detection that passed because of an exemption, not a skip rule
+    if x ~= "" and not xskipped then
+      ngx.var.corvus_exploit_d = "exempt:" .. x
+    elseif passed and not skipped(ctx, "exploits", passed) then
+      ngx.var.corvus_exploit_d = "exempt:" .. passed
+    end
   end
-  -- Request header and body inspection (virtual patching for request-borne exploits).
-  if host.body ~= "off" then
-    local sig, too_large = body.inspect_headers(), false
+  -- "Under attack" mode: challenge every visitor without a pass (before the body is read:
+  -- the challenge answers it whatever it sends).
+  if ua_challenge then
+    ngx.var.corvus_rule = underattack.TAG .. ":challenge"
+    return send_challenge(host.under_attack_rule, challenge.return_path())
+  end
+  -- Request header and body inspection (virtual patching for request-borne exploits),
+  -- within the client's body budget. Signatures a skip rule leaves out are not matched.
+  if host.body ~= "off" and not skipped(ctx, "body") then
+    local s = ctx.__skip
+    local skip_sigs = s and s.body or nil
+    if skip_sigs == true then skip_sigs = nil end
+    local sig, too_large = body.inspect_headers(skip_sigs), false
     if not sig then
-      sig, too_large = body.inspect(host.body_max)
+      if not body_budget(ctx, host) then return limiter.refuse() end
+      sig, too_large = body.inspect(host.body_max, skip_sigs)
+      body_settle(ctx)
     end
     if too_large then
       -- Above the host's size limit: not read, or only its start inspected. A signature
@@ -831,21 +1032,6 @@ function _M.rewrite(host_id)
       end
     end
   end
-  -- "Under attack" mode: challenge every visitor without a pass.
-  if host.under_attack then
-    local d = ngx.shared.corvus_ua
-    local until_ = d and d:get("h:" .. tostring(host_id))
-    local now = ngx.time()
-    if underattack.active(host.under_attack, until_, now) then
-      local ex = under_attack_exempt()
-      local _, bin = ipkey.remote()
-      local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
-      if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
-        ngx.var.corvus_rule = underattack.TAG .. ":challenge"
-        return send_challenge(host.under_attack_rule, challenge.return_path())
-      end
-    end
-  end
   -- Login page: every request needs a valid session (excluded paths aside).
   if host.login then return login_check(host_id, host.login, uri) end
 end
@@ -865,13 +1051,17 @@ function _M.challenge_verify(host_id)
   local args = ngx.req.get_post_args(8)
   if type(args) ~= "table" then args = {} end
   local host = HOSTS[host_id]
-  local ok, rid, res = challenge.verify(args, function(id) return challenge_rule(host, id) ~= nil end)
+  local ok, rid, res = challenge.verify(args, function(id) return challenge_rule(host, id) ~= nil end, function(id)
+    if id == underattack.RULE then return ua_domain(host) end
+  end)
   local r = args.r
   if type(r) == "table" then r = r[1] end
   local ret = challenge.safe_return(r)
   local tag = rid == underattack.RULE and underattack.TAG or rid
   if ok then
     ngx.var.corvus_rule = tag .. ":challenge_pass"
+    local d = ngx.shared.corvus_bb
+    if d then d:delete("ch|" .. ipkey.client(ngx.var.remote_addr) .. "|" .. tostring(host_id)) end
     ngx.header["Set-Cookie"] = res
     ngx.header["Cache-Control"] = "no-store"
     return ngx.redirect(ret, 303)
@@ -1397,6 +1587,11 @@ local function bb_config()
   return BB_CFG
 end
 
+-- Unsolved challenges per bad-behaviour response: a client that keeps getting challenge
+-- pages without solving them (a flood that does not run the page) is counted, a browser
+-- that needs a few tries is not. Solving a challenge resets the count (challenge_verify).
+local CHALLENGE_BB = 5
+
 -- Access queue decisions that answer the client instead of the site (waitroom.lua). The
 -- per-IP limit on new queue entries ("ip-limit") is also not bad behaviour: it hits people
 -- behind a shared address (office, mobile carrier), whose retry page reloads by itself, and
@@ -1415,9 +1610,12 @@ function _M.log(host_id, room)
   if not cfg then return end
   local status = tonumber(ngx.var.status)
   if not status or not cfg.codes[status] then return end
-  -- already banned, allowed by a security rule, answered with a challenge or held by the
-  -- access queue (cookie check, waiting, queue full): not counted
-  if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or ngx.ctx.corvus_no_bb then return end
+  -- A challenge page is not bad behaviour by itself (a browser solves it), but every
+  -- CHALLENGE_BB-th challenge a client leaves unsolved counts as one response (below).
+  local challenged = ngx.ctx.corvus_challenged
+  -- already banned, allowed by a security rule, answered otherwise without fault (login
+  -- page) or held by the access queue (cookie check, waiting, queue full): not counted
+  if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or (ngx.ctx.corvus_no_bb and not challenged) then return end
   if room and WR_HELD[ngx.ctx.corvus_wr] then return end
   local uri = ngx.var.uri or ""
   -- the gateway's own endpoints (certificate validation, access queue) never count
@@ -1433,6 +1631,10 @@ function _M.log(host_id, room)
   if not bans or not d or not q or bans:get(ip) then return end
 
   local base = ip .. "|" .. tostring(host_id)
+  if challenged then
+    local c = d:incr("ch|" .. base, 1, 0, cfg.window)
+    if not c or c % CHALLENGE_BB ~= 0 then return end
+  end
   local n = d:incr(base, 1, 0, cfg.window)
   d:incr(base .. "|" .. status, 1, 0, cfg.window)
   if not n or n < cfg.threshold then return end

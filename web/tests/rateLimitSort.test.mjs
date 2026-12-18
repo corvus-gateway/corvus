@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sortRateLimits } from "../src/lib/rateLimitSort.ts";
+import { ratePerSecond, rateLabel, sortRateLimits } from "../src/lib/rateLimitSort.ts";
 
 const policy = (id, name, rps, hosts) => ({ id, name, requests_per_second: rps, hosts });
 
@@ -37,5 +37,19 @@ describe("sortRateLimits", () => {
   it("keeps two policies without a host count in their original order", () => {
     assert.equal(sortRateLimits(fresh, spare, { key: "hosts", dir: 1 }), 0);
     assert.equal(sortRateLimits(spare, fresh, { key: "hosts", dir: -1 }), 0);
+  });
+});
+
+describe("per-minute rates", () => {
+  const perMinute = { id: 5, name: "login", requests_per_second: 0, requests_per_minute: 30, hosts: 1 };
+  const slow = { id: 6, name: "slow", requests_per_second: 1, hosts: 1 };
+  it("sort by their rate per second", () => {
+    const rows = [slow, perMinute, login].sort((a, b) => sortRateLimits(a, b, { key: "rps", dir: 1 }));
+    assert.deepEqual(rows.map((x) => x.id), [5, 6, 2]);
+  });
+  it("show their unit", () => {
+    assert.equal(rateLabel(perMinute), "30 r/m");
+    assert.equal(rateLabel(slow), "1 r/s");
+    assert.equal(ratePerSecond(perMinute), 0.5);
   });
 });

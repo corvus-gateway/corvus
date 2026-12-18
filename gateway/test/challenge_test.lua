@@ -346,4 +346,23 @@ do
   os.getenv, ngx.log = getenv, log
 end
 
+-- wants_page: page loads get the challenge page, scripts and API clients a JSON answer
+eq(ch.wants_page("GET", "navigate", "*/*", nil), true, "navigation")
+eq(ch.wants_page("POST", "Navigate", nil, nil), true, "form submission")
+eq(ch.wants_page("GET", "cors", "text/html", nil), false, "fetch request")
+eq(ch.wants_page("GET", "no-cors", nil, nil), false, "subresource")
+eq(ch.wants_page("OPTIONS", "navigate", "text/html", nil), false, "CORS preflight")
+eq(ch.wants_page("GET", nil, "text/html", "XMLHttpRequest"), false, "XHR")
+eq(ch.wants_page("GET", nil, "text/html,application/xhtml+xml", nil), true, "older browser")
+eq(ch.wants_page("GET", nil, "application/json", nil), false, "API client")
+eq(ch.wants_page("GET", nil, nil, nil), false, "no headers")
+eq(ch.wants_page("GET", "", "TEXT/HTML", nil), true, "empty Sec-Fetch-Mode: Accept decides")
+
+-- cookie_domain: lower-case DNS names with at least two labels
+eq(ch.cookie_domain("Example.COM"), "example.com", "parent domain lower-cased")
+eq(ch.cookie_domain("a-b.example.co.uk"), "a-b.example.co.uk", "longer name")
+for _, bad in ipairs({ "com", ".example.com", "example.com.", "ex ample.com", "a..b", "-a.com", "a.com;x=1", 1, nil, string.rep("a.", 130) .. "com" }) do
+  eq(ch.cookie_domain(bad), nil, "rejected parent domain " .. tostring(bad))
+end
+
 T.done("challenge_test")

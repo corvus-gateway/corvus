@@ -16,10 +16,17 @@ Each request goes through these checks in order. The first one that blocks wins.
 |---|---|---|
 | 1 | **IP bans**: banned addresses are refused at once | [Bans & rate limits](bans.md) |
 | 2 | **Security rules**: block, allow, log or challenge, top to bottom | [Security rules](rules.md) |
-| 3 | **Exploit-path blocking** and **request body inspection** | Proxy host → *Protection* |
+| 3 | **Exploit-path blocking** | Proxy host → *Protection* |
 | 4 | **Under attack mode**: every visitor must pass a challenge | [Challenge & under attack](challenge.md) |
-| 5 | **Login page**: visitors without a session are sent to sign in | [Login page](login-page.md) |
-| 6 | **Rate limit**, **password protection** and the **access queue** | Proxy host → *Protection*, [Access queue](../access-queue.md) |
+| 5 | **Request body inspection** | Proxy host → *Protection* |
+| 6 | **Login page**: visitors without a session are sent to sign in | [Login page](login-page.md) |
+| 7 | **Rate limit**, **password protection** and the **access queue** | Proxy host → *Protection*, [Access queue](../access-queue.md) |
+
+Challenge pages and reading request bodies come before the rate limit, so each client also has a
+budget for them of its own: at most 100 challenge pages at once and 5 per second after that, and at
+most 16 MiB of request bodies read for inspection at once and 2 MiB per second after that. A client
+over a budget gets a short `429 Too many requests`. IPs in the automatic-ban exemptions have no
+budget.
 
 An **allow** rule skips the remaining rules, exploit blocking and rate limits for that request, but
 not the access queue. Password protection and the login page are skipped only by allow rules with

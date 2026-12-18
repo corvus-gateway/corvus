@@ -3,8 +3,6 @@ package compiler
 import (
 	"slices"
 	"testing"
-
-	"corvus/control/internal/store"
 )
 
 func TestHtpasswdHash(t *testing.T) {
@@ -32,16 +30,16 @@ func TestHtpasswdHash(t *testing.T) {
 func TestErrorCodes(t *testing.T) {
 	all := []int{502, 503, 504}
 	for name, tc := range map[string]struct {
-		rl   *store.RateLimit
+		rl   *limitView
 		want []int
 	}{
 		"no rate limit":                {nil, all},
-		"429 is not an upstream error": {&store.RateLimit{StatusCode: 429}, all},
-		"503 is left out":              {&store.RateLimit{StatusCode: 503}, []int{502, 504}},
-		"502 is left out":              {&store.RateLimit{StatusCode: 502}, []int{503, 504}},
-		"504 is left out":              {&store.RateLimit{StatusCode: 504}, []int{502, 503}},
-		"403 is not an upstream error": {&store.RateLimit{StatusCode: 403}, all},
-		"zero status code":             {&store.RateLimit{}, all},
+		"429 is not an upstream error": {&limitView{StatusCode: 429}, all},
+		"503 is left out":              {&limitView{StatusCode: 503}, []int{502, 504}},
+		"502 is left out":              {&limitView{StatusCode: 502}, []int{503, 504}},
+		"504 is left out":              {&limitView{StatusCode: 504}, []int{502, 503}},
+		"403 is not an upstream error": {&limitView{StatusCode: 403}, all},
+		"zero status code":             {&limitView{}, all},
 	} {
 		if got := errorCodes(tc.rl); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: errorCodes = %v, want %v", name, got, tc.want)
@@ -51,7 +49,7 @@ func TestErrorCodes(t *testing.T) {
 	if !slices.Equal(UpstreamErrorCodes, all) {
 		t.Errorf("UpstreamErrorCodes = %v, want %v", UpstreamErrorCodes, all)
 	}
-	got := errorCodes(&store.RateLimit{StatusCode: 503})
+	got := errorCodes(&limitView{StatusCode: 503})
 	got[0] = 999
 	if !slices.Equal(UpstreamErrorCodes, all) {
 		t.Errorf("errorCodes result aliases UpstreamErrorCodes: now %v", UpstreamErrorCodes)

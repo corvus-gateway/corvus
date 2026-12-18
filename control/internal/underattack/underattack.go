@@ -25,18 +25,35 @@ import (
 
 	"corvus/control/internal/autoban"
 	"corvus/control/internal/store"
+	"corvus/control/internal/traffic"
 	"corvus/control/internal/validate"
 )
 
-// MinRatioRequests is the least number of requests in the window before the blocked
-// share is considered (a handful of blocked requests on an idle host is no attack).
-const MinRatioRequests = 50
+// The blocked share (BlockedPct) is the share of distinct clients (IPv4 address or IPv6
+// /48, see traffic.Sample) with at least one blocked or rate-limited request in the window: each client
+// weighs at most one, so a few clients sending many exploit probes or rate-limited
+// requests cannot switch a quiet host into the mode for everyone. It is considered only
+//   - with at least MinRatioRequests counted requests in the window and, to turn the mode
+//     on, at least NormalFactor times the host's normal volume (its average per window
+//     over the rest of the last hour): an attack the mode should answer adds traffic;
+//   - with at least MinBlockedClients distinct blocked clients.
+//
+// Requests of banned clients never count, and while the mode is active neither do those
+// of clients without a pass (the challenge stops them anyway): blocked requests of
+// clients the mode already holds off cannot keep it on.
+const (
+	MinRatioRequests  = 50
+	MinBlockedClients = 20
+	NormalFactor      = 2
+)
 
 const metaKey = "under_attack"
 
-// Sampler provides per-host traffic (traffic.Collector.Window).
+// Sampler provides per-host traffic (traffic.Collector).
 type Sampler interface {
-	Window(host string, d time.Duration, now time.Time) (requests, blocked, secs int64)
+	// TrackClients names the hosts whose distinct clients are counted.
+	TrackClients(hosts []string)
+	Sample(host string, d time.Duration, now time.Time) traffic.Sample
 }
 
 // Activation is an automatic activation of a host's mode.
@@ -138,22 +155,33 @@ func (s *Service) save(ctx context.Context) {
 	}
 }
 
-// over reports whether the host exceeds a threshold, and why.
-func (s *Service) over(h *store.ProxyHost, c store.UnderAttackConfig, now time.Time) (bool, string) {
+// over reports whether the host exceeds a threshold, and why. active: the host's mode is
+// already on (automatically), so the volume needs no comparison with normal traffic.
+func (s *Service) over(h *store.ProxyHost, c store.UnderAttackConfig, now time.Time, active bool) (bool, string) {
 	if s.Traffic == nil {
 		return false, ""
 	}
-	req, blocked, secs := s.Traffic.Window(h.Domains[0], time.Duration(c.WindowS)*time.Second, now)
-	if secs <= 0 {
+	w := s.Traffic.Sample(h.Domains[0], time.Duration(c.WindowS)*time.Second, now)
+	if w.Secs <= 0 {
 		return false, ""
 	}
-	if rps := float64(req) / float64(secs); rps > c.RPS {
-		return true, fmt.Sprintf("%.0f requests/s over %d s (threshold %g)", rps, secs, c.RPS)
+	if rps := float64(w.Requests) / float64(w.Secs); rps > c.RPS {
+		return true, fmt.Sprintf("%.0f requests/s over %d s (threshold %g)", rps, w.Secs, c.RPS)
 	}
-	if pct := *c.BlockedPct; pct > 0 && req >= MinRatioRequests {
-		if share := float64(blocked) * 100 / float64(req); share >= pct {
-			return true, fmt.Sprintf("%.0f%% of %d requests blocked or rate-limited over %d s (threshold %g%%)", share, req, secs, pct)
-		}
+	pct := *c.BlockedPct
+	if pct <= 0 || !w.Tracked || w.Clients == 0 || w.BlockedClients < MinBlockedClients {
+		return false, ""
+	}
+	min := float64(MinRatioRequests)
+	if !active && w.Normal*NormalFactor > min {
+		min = w.Normal * NormalFactor
+	}
+	if float64(w.Counted) < min {
+		return false, ""
+	}
+	if share := float64(w.BlockedClients) * 100 / float64(w.Clients); share >= pct {
+		return true, fmt.Sprintf("%.0f%% of %d clients blocked or rate-limited over %d s (%d requests, threshold %g%%)",
+			share, w.Clients, w.Secs, w.Counted, pct)
 	}
 	return false, ""
 }
@@ -172,6 +200,15 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []Transition {
 	changed := false
 	seen := map[int64]bool{}
 	var out []Transition
+	var track []string
+	for i := range hosts {
+		if h := &hosts[i]; h.Enabled && h.UnderAttack == "auto" && len(h.Domains) > 0 {
+			track = append(track, h.Domains[0])
+		}
+	}
+	if s.Traffic != nil {
+		s.Traffic.TrackClients(track)
+	}
 	for i := range hosts {
 		h := &hosts[i]
 		if !h.Enabled || h.UnderAttack != "auto" || len(h.Domains) == 0 {
@@ -181,8 +218,8 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []Transition {
 		c := h.UnderAttackConfig
 		validate.UnderAttackDefaults(&c)
 		period := time.Duration(c.DurationS) * time.Second
-		hot, why := s.over(h, c, now)
 		a := s.st.Active[h.ID]
+		hot, why := s.over(h, c, now, a != nil)
 		switch {
 		case a != nil && hot:
 			a.Until, a.Host = now.Add(period).UTC(), h.Domains[0]

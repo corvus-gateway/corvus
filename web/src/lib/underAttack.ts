@@ -17,5 +17,6 @@ export function uaConfig(c?: Partial<UnderAttackConfig> | null): UnderAttackConf
     blocked_pct: x.blocked_pct ?? UA_DEFAULTS.blocked_pct,
     window_s: x.window_s || UA_DEFAULTS.window_s,
     duration_s: x.duration_s || UA_DEFAULTS.duration_s,
+    ...(x.cookie_domain ? { cookie_domain: x.cookie_domain } : {}),
   };
 }

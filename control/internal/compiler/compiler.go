@@ -207,9 +207,9 @@ type hostView struct {
 	Host            target // the host's forward host
 	Root            target // what `location /` (and the access queue location) proxies to
 	Locations       []target
-	LocUpstreams    []target // upstream blocks of the custom locations (including "/")
-	OwnAccessLog    bool     // the advanced configuration sets access_log (keep it working)
-	RateLimit       *store.RateLimit
+	LocUpstreams    []target   // upstream blocks of the custom locations (including "/")
+	OwnAccessLog    bool       // the advanced configuration sets access_log (keep it working)
+	RateLimit       *limitView // nil = no rate limit
 	AccessFile      string
 	BackendCAFile   string // CAs a verified HTTPS backend must chain to
 	Cloudflare      []string
@@ -257,7 +257,7 @@ type target struct {
 	// UpstreamTimeoutS is the host's upstream read/send timeout (nil = default).
 	UpstreamTimeoutS *int
 	ErrorCodes       []int
-	RateLimit        *store.RateLimit
+	RateLimit        *limitView
 	Advanced         string // location advanced configuration
 	// OwnConnectTimeout: the host's advanced configuration sets proxy_connect_timeout.
 	OwnConnectTimeout bool
@@ -491,9 +491,73 @@ func consoleAddr(host, addr, hostGW string, self func(string) bool) bool {
 // itself sends with these codes are passed through unchanged (no proxy_intercept_errors).
 var UpstreamErrorCodes = []int{502, 503, 504}
 
+// limitView is what the rate limit policies of a proxy host render: its own policy and
+// its path policies, all in every location of the host (a path policy's key is empty
+// for other paths, so it counts nothing there). They share one response status and
+// observe mode (nginx sets both per location; validate.RateLimitsCompatible).
+type limitView struct {
+	StatusCode int
+	DryRun     bool
+	Reqs       []limitReq  // limit_req directives
+	Conns      []limitConn // limit_conn directives
+	Paths      []limitPath // path policies (zones declared in the host file)
+}
+
+type limitReq struct{ Zone, Args string }
+
+type limitConn struct {
+	Zone string
+	Max  int
+}
+
+// limitPath is a path policy: its key ($corvus_rlp<host>_<n>_key) is the client for
+// requests under Path (case-insensitive, at a segment boundary, ";" parameters too, as
+// the access queue path) not exempt from the policy and not allowed by a security rule.
+type limitPath struct {
+	N      int
+	Path   string
+	Policy *store.RateLimit
+}
+
+// rateLimitView builds the host's limitView (nil without an enabled policy). Policies
+// that are not enabled limit nothing.
+func rateLimitView(h *store.ProxyHost, byID map[int64]*store.RateLimit) (*limitView, error) {
+	var list []*store.RateLimit
+	v := &limitView{}
+	if h.RateLimitID != nil {
+		if rl := byID[*h.RateLimitID]; rl != nil {
+			list = append(list, rl)
+			v.Reqs = append(v.Reqs, limitReq{Zone: fmt.Sprintf("corvus_rl%d", rl.ID), Args: rl.BurstArgs()})
+			if rl.MaxConnections > 0 {
+				v.Conns = append(v.Conns, limitConn{Zone: fmt.Sprintf("corvus_cl%d", rl.ID), Max: rl.MaxConnections})
+			}
+		}
+	}
+	for i, p := range h.RateLimitPaths {
+		rl := byID[p.RateLimitID]
+		if rl == nil {
+			continue
+		}
+		list = append(list, rl)
+		v.Paths = append(v.Paths, limitPath{N: i, Path: p.Path, Policy: rl})
+		v.Reqs = append(v.Reqs, limitReq{Zone: fmt.Sprintf("corvus_rlp%d_%d", h.ID, i), Args: rl.BurstArgs()})
+		if rl.MaxConnections > 0 {
+			v.Conns = append(v.Conns, limitConn{Zone: fmt.Sprintf("corvus_clp%d_%d", h.ID, i), Max: rl.MaxConnections})
+		}
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	if err := validate.RateLimitsCompatible(list); err != nil {
+		return nil, err
+	}
+	v.StatusCode, v.DryRun = list[0].StatusCode, list[0].DryRun
+	return v, nil
+}
+
 // errorCodes leaves out a code a rate limit policy answers with: that status keeps
 // its own error_page (@corvus_limited).
-func errorCodes(rl *store.RateLimit) []int {
+func errorCodes(rl *limitView) []int {
 	var out []int
 	for _, c := range UpstreamErrorCodes {
 		if rl == nil || rl.StatusCode != c {
@@ -740,8 +804,8 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 				}
 			}
 		}
-		if hc.RateLimitID != nil {
-			v.RateLimit = limitByID[*hc.RateLimitID]
+		if v.RateLimit, err = rateLimitView(&hc, limitByID); err != nil {
+			return fmt.Errorf("proxy host %d: %w", hc.ID, err)
 		}
 		// Advanced configuration with its own error_page (common in NPM setups) keeps
 		// it: a location-level error_page would override the server-level one.

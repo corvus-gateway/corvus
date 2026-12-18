@@ -29,16 +29,22 @@
 -- difficulty or extend the lifetime, and a token only verifies from the client (and
 -- host) it was issued to. Nonces are not tracked: replaying a solved challenge from
 -- the same client within its 5-minute lifetime only yields another pass for it.
+--
+-- Under-attack passes of hosts with a parent-domain cookie (under_attack.cookie_domain,
+-- e.g. "example.com" for a.example.com and b.example.com) are set as a second cookie,
+-- `__corvus_chd` with Domain=<domain>, bound to "." .. domain instead of the host: every
+-- host with the same setting accepts it, hosts without it never read it.
 
 local crypto = require("corvus.crypto")
 local ipkey = require("corvus.ipkey")
 
-local byte, find, sub, match = string.byte, string.find, string.sub, string.match
+local byte, find, sub, match, lower = string.byte, string.find, string.sub, string.match, string.lower
 local tonumber, type = tonumber, type
 
 local _M = {}
 
 _M.COOKIE = "__corvus_ch"
+_M.DOMAIN_COOKIE = "__corvus_chd"
 _M.VERIFY_PATH = "/__corvus/challenge/verify"
 _M.TOKEN_TTL = 300 -- s; time to solve a challenge
 _M.MIN_BITS, _M.MAX_BITS, _M.DEFAULT_BITS = 12, 24, 16
@@ -216,16 +222,28 @@ end
 -- Client key (IPv4 address or IPv6 /64), host and User-Agent of the request.
 local function client() return ipkey.client(ngx.var.remote_addr), ngx.var.host or "", ngx.var.http_user_agent or "" end
 
--- The request's valid pass (see parse_pass) or nil. The cookie is verified once per
--- request (cache: the rule engine's per-request ctx table).
-function _M.pass(ctx)
+-- cookie_domain normalises a parent-domain setting: a lower-case DNS name with at least
+-- two labels, or nil.
+function _M.cookie_domain(d)
+  if type(d) ~= "string" or #d > 253 then return nil end
+  d = lower(d)
+  if not find(d, "^[a-z0-9][a-z0-9.-]*[a-z0-9]$") or not find(d, ".", 1, true) or find(d, "..", 1, true) then return nil end
+  return d
+end
+
+-- The request's valid pass (see parse_pass) or nil: the host's pass cookie, or with
+-- `domain` (the host's parent-domain setting) the parent-domain cookie. Cookies are
+-- verified once per request (cache: the rule engine's per-request ctx table).
+function _M.pass(ctx, domain)
   local p = ctx.__corvus_ch
   if p == nil then
     local tok = ngx.var["cookie_" .. _M.COOKIE]
     p = false
-    if tok then
-      local ip, host, ua = client()
-      p = _M.parse_pass(tok, ip, host, ua, ngx.time()) or false
+    local ip, host, ua = client()
+    if tok then p = _M.parse_pass(tok, ip, host, ua, ngx.time()) or false end
+    if not p and domain then
+      local dt = ngx.var["cookie_" .. _M.DOMAIN_COOKIE]
+      if dt then p = _M.parse_pass(dt, ip, "." .. domain, ua, ngx.time()) or false end
     end
     ctx.__corvus_ch = p
   end
@@ -233,9 +251,22 @@ function _M.pass(ctx)
 end
 
 -- Whether the request carries a pass satisfying rule settings s.
-function _M.passed(ctx, s) return _M.satisfies(_M.pass(ctx), s) end
+function _M.passed(ctx, s, domain) return _M.satisfies(_M.pass(ctx, domain), s) end
 
 -- Placeholder values for the challenge page (see corvus/rules.lua send_page).
+-- wants_page reports whether the request is a page load a browser can show the challenge
+-- page for: not a CORS preflight (OPTIONS) or a script request (X-Requested-With, or a
+-- Sec-Fetch-Mode other than "navigate"); without Sec-Fetch-Mode (older browsers, other
+-- clients), only when Accept names text/html.
+function _M.wants_page(method, fetch_mode, accept, requested_with)
+  if method == "OPTIONS" then return false end
+  if type(requested_with) == "string" and lower(requested_with) == "xmlhttprequest" then return false end
+  if type(fetch_mode) == "string" and fetch_mode ~= "" then
+    return lower(fetch_mode) == "navigate"
+  end
+  return type(accept) == "string" and find(lower(accept), "text/html", 1, true) ~= nil
+end
+
 function _M.page_vars(rid, s, ret)
   local nonce = crypto.random_hex(16)
   local ip, host = client()
@@ -258,8 +289,9 @@ end
 -- Verifies a POSTed challenge. Returns
 --   true,  rid, cookie            — solved: set `cookie` and redirect
 --   false, rid|nil, reason        — failed (rid when the token names a rule)
--- `rule_ok(rid)` reports whether rid is a challenge rule of the current host.
-function _M.verify(args, rule_ok)
+-- `rule_ok(rid)` reports whether rid is a challenge rule of the current host;
+-- `domain_of(rid)` (optional) returns the parent domain its pass is set for, or nil.
+function _M.verify(args, rule_ok, domain_of)
   local t, c = args.t, args.c
   if type(t) == "table" then t = t[1] end
   if type(c) == "table" then c = c[1] end
@@ -274,12 +306,25 @@ function _M.verify(args, rule_ok)
   if not rule_ok(tok.rid) then return false, nil, "rule" end
   if tok.mode == "j" and not _M.pow_ok(tok.nonce, c, tok.bits) then return false, tok.rid, "work" end
   local level = tok.mode == "j" and tok.bits or 0
-  local cookie = _M.COOKIE
-    .. "="
-    .. _M.make_pass(level, tok.bind, tok.ttl, ip, host, ua, now)
-    .. "; Path=/; Max-Age="
-    .. tok.ttl
-    .. "; HttpOnly; SameSite=Lax"
+  local domain = domain_of and domain_of(tok.rid) or nil
+  local cookie
+  if domain then
+    cookie = _M.DOMAIN_COOKIE
+      .. "="
+      .. _M.make_pass(level, tok.bind, tok.ttl, ip, "." .. domain, ua, now)
+      .. "; Domain="
+      .. domain
+      .. "; Path=/; Max-Age="
+      .. tok.ttl
+      .. "; HttpOnly; SameSite=Lax"
+  else
+    cookie = _M.COOKIE
+      .. "="
+      .. _M.make_pass(level, tok.bind, tok.ttl, ip, host, ua, now)
+      .. "; Path=/; Max-Age="
+      .. tok.ttl
+      .. "; HttpOnly; SameSite=Lax"
+  end
   if ngx.var.scheme == "https" then cookie = cookie .. "; Secure" end
   return true, tok.rid, cookie
 end

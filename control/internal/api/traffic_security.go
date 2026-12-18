@@ -1,10 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,7 +26,10 @@ import (
 type rateLimitInput struct {
 	Name              string   `json:"name"`
 	RequestsPerSecond int      `json:"requests_per_second"`
+	RequestsPerMinute int      `json:"requests_per_minute"` // > 0: per minute instead
 	Burst             int      `json:"burst"`
+	BurstMode         string   `json:"burst_mode"` // nodelay (default) | delay
+	BurstDelay        int      `json:"burst_delay"`
 	MaxConnections    int      `json:"max_connections"`
 	StatusCode        int      `json:"status_code"`
 	DryRun            bool     `json:"dry_run"`
@@ -33,6 +39,7 @@ type rateLimitInput struct {
 
 func (in rateLimitInput) build(r *store.RateLimit) error {
 	r.Name, r.RequestsPerSecond, r.Burst, r.MaxConnections = in.Name, in.RequestsPerSecond, in.Burst, in.MaxConnections
+	r.RequestsPerMinute, r.BurstMode, r.BurstDelay = in.RequestsPerMinute, in.BurstMode, in.BurstDelay
 	r.StatusCode, r.DryRun = in.StatusCode, in.DryRun
 	r.Enabled = in.Enabled == nil || *in.Enabled
 	cidrs, err := netcfg.NormalizeTrustedCIDRs(in.ExemptCIDRs)
@@ -98,7 +105,10 @@ func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 		if err := in.build(rl); err != nil {
 			return err
 		}
-		return tx.SaveRateLimit(r.Context(), rl)
+		if err := tx.SaveRateLimit(r.Context(), rl); err != nil {
+			return err
+		}
+		return rateLimitHostsCompatible(r.Context(), tx, id)
 	})
 	if err != nil {
 		fail(w, err)
@@ -106,6 +116,63 @@ func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "rate_limit.update", fmt.Sprintf("rate_limit:%d", id), map[string]any{"before": before, "after": rl})
 	writeJSON(w, 200, map[string]any{"rate_limit": rl, "version": v})
+}
+
+// rateLimitHostsCompatible checks, after policy id changed, that every proxy host using it
+// together with other policies (its own and its path policies) can still render them:
+// they must share one status code and observe mode (validate.RateLimitsCompatible).
+// Without this check the change would only fail when the configuration is rendered.
+func rateLimitHostsCompatible(ctx context.Context, tx *store.Store, id int64) error {
+	hosts, err := tx.ListProxyHosts(ctx)
+	if err != nil {
+		return err
+	}
+	byID := map[int64]*store.RateLimit{}
+	policy := func(pid int64) (*store.RateLimit, error) {
+		if rl, ok := byID[pid]; ok {
+			return rl, nil
+		}
+		rl, err := tx.RateLimitByID(ctx, pid)
+		if errors.Is(err, store.ErrNotFound) {
+			rl, err = nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		byID[pid] = rl
+		return rl, nil
+	}
+	for i := range hosts {
+		h := &hosts[i]
+		ids := []int64{}
+		if h.RateLimitID != nil {
+			ids = append(ids, *h.RateLimitID)
+		}
+		for _, p := range h.RateLimitPaths {
+			ids = append(ids, p.RateLimitID)
+		}
+		if !slices.Contains(ids, id) {
+			continue
+		}
+		var list []*store.RateLimit
+		for _, pid := range ids {
+			rl, err := policy(pid)
+			if err != nil {
+				return err
+			}
+			if rl != nil && rl.Enabled {
+				list = append(list, rl)
+			}
+		}
+		if err := validate.RateLimitsCompatible(list); err != nil {
+			name := fmt.Sprintf("#%d", h.ID)
+			if len(h.Domains) > 0 {
+				name = h.Domains[0]
+			}
+			return validate.Errors{{Field: "status_code", Code: "incompatible", Message: fmt.Sprintf("proxy host %s: %s", name, err.Error())}}
+		}
+	}
+	return nil
 }
 
 func (s *Server) deleteRateLimit(w http.ResponseWriter, r *http.Request) {

@@ -134,6 +134,8 @@ export interface ProxyHost {
   websocket: boolean; certificate_id: number | null; ssl_forced: boolean; http2: boolean;
   waitroom_id: number | null; waitroom_path: string; advanced_config: string; enabled: boolean;
   client_ip?: ClientIPMode; rate_limit_id?: number | null; access_list_id?: number | null; block_exploits?: boolean;
+  /** Further rate limit policies for path prefixes (on top of rate_limit_id). */
+  rate_limit_paths?: RateLimitPath[];
   body_inspection?: "off" | "log" | "block"; body_max_kb?: number;
   /** Bodies above body_max_kb: refused (with body inspection in block mode) or let through. */
   body_oversize?: BodyOversize;
@@ -215,6 +217,8 @@ export type UnderAttackMode = "off" | "on" | "auto";
 export interface UnderAttackConfig {
   mode: "js" | "cookie"; difficulty: number; ttl_s: number; bind: "ip" | "ip_ua";
   rps: number; blocked_pct: number; window_s: number; duration_s: number;
+  /** Parent domain the pass cookie is set for (optional): shared by hosts with the same setting. */
+  cookie_domain?: string;
 }
 /** GET /api/under-attack */
 export interface UnderAttackStatus {
@@ -303,7 +307,14 @@ export interface Overview {
 export interface RateLimit {
   id: number; name: string; requests_per_second: number; burst: number; max_connections: number; status_code: number;
   dry_run: boolean; exempt_cidrs: string[]; enabled: boolean; hosts?: number;
+  /** > 0: the rate is per minute (requests_per_second is then 0). Absent from servers before it existed. */
+  requests_per_minute?: number;
+  /** nodelay: requests within the burst are served at once; delay: the first burst_delay of them, the others slowed down to the rate. */
+  burst_mode?: "nodelay" | "delay"; burst_delay?: number;
 }
+
+/** A further rate limit policy for the requests of a proxy host under a path prefix. */
+export interface RateLimitPath { path: string; rate_limit_id: number }
 
 /** Extra gateway listeners that expect a PROXY protocol header (ports 80/443 are unchanged).
  *  trusted: tunnels / load balancers whose header is believed (not the X-Forwarded-For trusted proxies). */
@@ -331,7 +342,7 @@ export type RuleOperator =
   | "in" | "not_in" | "eq" | "ne" | "contains" | "not_contains" | "starts_with" | "ends_with"
   | "matches" | "not_matches" | "exists" | "not_exists";
 export interface RuleCondition { field: RuleField; name?: string; operator: RuleOperator; value: string[]; ci?: boolean }
-export type RuleAction = "block" | "allow" | "log" | "challenge";
+export type RuleAction = "block" | "allow" | "log" | "challenge" | "skip";
 /** Rule event actions: rule actions plus the outcome of a challenge answer. */
 export type RuleEventAction = RuleAction | "challenge_pass" | "challenge_fail";
 export type ChallengeMode = "js" | "cookie";
@@ -340,6 +351,8 @@ export interface SecurityRule {
   id: number; name: string; description: string; enabled: boolean; position: number;
   action: RuleAction; status_code: number; skip_basic_auth: boolean;
   challenge_mode: ChallengeMode; challenge_difficulty: number; challenge_ttl_s: number; challenge_bind: ChallengeBind;
+  /** Action "skip": checks left out ("challenge", "exploits[:category]", "body[:signature]"). */
+  skip?: string[];
   scope: "all" | "hosts"; host_ids: number[];
   expression: { groups: RuleCondition[][] };
   hits_24h?: number; last_hit_at?: string | null; created_at?: string; updated_at?: string;

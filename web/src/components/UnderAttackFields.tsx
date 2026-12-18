@@ -5,7 +5,7 @@ import { CH_DIFFICULTY, CH_TTLS, ttlLabel } from "../lib/challenge";
 import { fmtDateTime } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Callout } from "./ui/display";
-import { Field, FormSection, IdField, NumberInput, Segmented, Select, fieldErr } from "./ui/form";
+import { Field, FormSection, IdField, Input, NumberInput, Segmented, Select, fieldErr } from "./ui/form";
 
 // "Under attack" mode of a proxy host: mode select, challenge settings and auto thresholds.
 
@@ -69,6 +69,10 @@ export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeacti
               <option value="ip">{t("chBindIp")}</option><option value="ip_ua">{t("chBindIpUa")}</option>
             </Select>
           )}
+        </IdField>
+        <IdField label={t("uaCookieDomain")} hint={t("uaCookieDomainHint")} error={err("cookie_domain")}>
+          {(id) => <Input id={id} className="font-mono" value={cfg.cookie_domain ?? ""} placeholder="example.com" invalid={!!err("cookie_domain")}
+            onChange={(e) => set({ cookie_domain: e.target.value })} />}
         </IdField>
       </>)}
       {mode === "auto" && (

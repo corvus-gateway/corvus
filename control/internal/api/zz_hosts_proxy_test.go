@@ -10,6 +10,7 @@ import (
 
 	"corvus/control/internal/auth"
 	"corvus/control/internal/store"
+	"corvus/control/internal/traffic"
 	"corvus/control/internal/underattack"
 )
 
@@ -474,8 +475,10 @@ func TestZZHBasicAuth(t *testing.T) {
 
 type zzhSampler struct{ req int64 }
 
-func (s zzhSampler) Window(string, time.Duration, time.Time) (int64, int64, int64) {
-	return s.req, 0, 30
+func (s zzhSampler) TrackClients([]string) {}
+
+func (s zzhSampler) Sample(string, time.Duration, time.Time) traffic.Sample {
+	return traffic.Sample{Requests: s.req, Counted: s.req, Secs: 30}
 }
 
 func TestZZHUnderAttack(t *testing.T) {

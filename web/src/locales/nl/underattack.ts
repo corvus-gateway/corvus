@@ -13,7 +13,7 @@ export const underAttackStrings: Record<UnderAttackKey, string> = {
   uaRps: "Verzoeken per seconde",
   uaRpsHint: "Gaat aan als het gemiddelde over het tijdvenster deze waarde overschrijdt.",
   uaBlocked: "Geblokkeerd aandeel (%)",
-  uaBlockedHint: "Gaat aan als minstens dit aandeel van de verzoeken is geblokkeerd of begrensd (bij minstens 50 verzoeken in het tijdvenster). 0 = niet gebruikt.",
+  uaBlockedHint: "Gaat aan als bij minstens dit aandeel van de verschillende clients (IPv4-adres of IPv6-/64) een verzoek is geblokkeerd of begrensd. Alleen beoordeeld bij minstens 20 geblokkeerde clients en minstens 50 verzoeken in het tijdvenster, het dubbele van het normale verkeer of meer. 0 = niet gebruikt.",
   uaWindow: "Tijdvenster (seconden)",
   uaWindowHint: "10–600 seconden, gemeten in stappen van 10 seconden.",
   uaDuration: "Aan laten gedurende (minuten)",

@@ -126,6 +126,7 @@ http {
     lua_shared_dict corvus_ctl 1m;        # bad-behaviour settings and the shared-memory epoch (never evicted by client records)
     lua_shared_dict corvus_ua 1m;         # "under attack" auto activations and exemptions (pushed by corvus-control)
     lua_shared_dict corvus_signin 4m;     # login page session versions (pushed by corvus-control)
+    lua_shared_dict corvus_lim 10m;       # per-client budgets for body inspection and challenge pages (corvus/limiter.lua)
     resolver {{.P.Resolver}} ipv6={{if .P.ResolverIPv6}}on{{else}}off{{end}} valid=30s;
     resolver_timeout 5s;
 
@@ -180,15 +181,16 @@ http {
     # Hosts with "block exploits" also check the decoded request target in Lua
     # (gateway corvus/exploits.lua: "union%09select", "union/**/select", "<svg onload=",
     # SQL timing functions and catalogue reads). The access log records
-    # $corvus_exploit_log: this map's category, unless the Lua check set
-    # $corvus_exploit_d (a category only it found, or "exempt:<category>" for a request
-    # that passed because the host exempts the category: not counted as a detection).
+    # $corvus_exploit_log: this map's category ($corvus_x, empty when a skip rule left it
+    # out), unless the Lua check set $corvus_exploit_d (a category only it found, or
+    # "exempt:<category>" for a request that passed because the host exempts the category:
+    # not counted as a detection).
     map $request_method $corvus_exploit_d {
         default "";
     }
     map $corvus_exploit_d $corvus_exploit_log {
         volatile;
-        ""      $corvus_exploit;
+        ""      $corvus_x;
         default $corvus_exploit_d;
     }
     map "$request_uri $uri" $corvus_exploit {
@@ -206,8 +208,14 @@ http {
         "~*(?:<|%3c)(?:\?|%3f)(?:php|=|%3d)"                                                "php-code";
         "~*(?:\$\{jndi:|%24%7bjndi)"                                                         "log4shell";
     }
+    # The detection as logged: empty when a security rule with a skip action left the
+    # request's category out ($corvus_xskip, set by corvus/rules.lua).
+    map $corvus_xskip $corvus_x {
+        ""      $corvus_exploit;
+        default "";
+    }
 {{range .RateLimits}}
-    # Rate limit policy #{{.ID}} "{{.Name}}": {{.RequestsPerSecond}} r/s, burst {{.Burst}}{{if .DryRun}} (dry run){{end}}
+    # Rate limit policy #{{.ID}} "{{.Name}}": {{.Rate}}, burst {{.Burst}}{{if .DryRun}} (dry run){{end}}
     geo $corvus_rl{{.ID}}_exempt {
         default 0;
 {{- range .ExemptCIDRs}}
@@ -221,7 +229,7 @@ http {
         "0"     "$corvus_host $corvus_client";
         default "";
     }
-    limit_req_zone $corvus_rl{{.ID}}_key zone=corvus_rl{{.ID}}:10m rate={{.RequestsPerSecond}}r/s;
+    limit_req_zone $corvus_rl{{.ID}}_key zone=corvus_rl{{.ID}}:10m rate={{.Rate}};
 {{- if gt .MaxConnections 0}}
     limit_conn_zone $corvus_rl{{.ID}}_key zone=corvus_cl{{.ID}}:10m;
 {{- end}}
@@ -284,6 +292,7 @@ http {
         set $corvus_cc "";
         set $corvus_body "";
         set $corvus_ban "";
+        set $corvus_xskip "";
         set $corvus_skip "";
         set $corvus_auth "off";
         location = /version { default_type text/plain; return 200 "{{.Name}}"; }
@@ -355,6 +364,7 @@ http {
         set $corvus_cc "";
         set $corvus_body "";
         set $corvus_ban "";
+        set $corvus_xskip "";
 
         location ^~ /.well-known/acme-challenge/ {
             proxy_http_version 1.1;

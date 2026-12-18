@@ -8,6 +8,8 @@ import { BackendTlsFields, defaultBackendTls, legacyBackendTls } from "../compon
 import { UnderAttackFields } from "../components/UnderAttackFields";
 import { ExploitExemptFields } from "../components/ExploitExemptFields";
 import { LocationsBadge, LocationsFields } from "../components/LocationsFields";
+import { RateLimitPathsFields } from "../components/RateLimitPathsFields";
+import { rateLabel } from "../lib/rateLimitSort";
 import { StaticPageFields, blankPage, hostSearchText, pageLabel, pageOf } from "../components/StaticPageFields";
 import { NoteLine, NotesSection } from "../components/NotesField";
 import { MoreDomains, SortTh, SslBadge, useCertificates, useHostList } from "../components/hosts";
@@ -52,7 +54,7 @@ type Form = Omit<ProxyHost, "id" | "created_at" | "updated_at">;
 const blank: Form = {
   domains: [], forward_scheme: "http", forward_host: "", forward_port: 80, websocket: true, certificate_id: null,
   ssl_forced: false, http2: true, waitroom_id: null, waitroom_path: "/", advanced_config: "", enabled: true,
-  client_ip: "direct", rate_limit_id: null, access_list_id: null, block_exploits: true,
+  client_ip: "direct", rate_limit_id: null, rate_limit_paths: [], access_list_id: null, block_exploits: true,
   body_inspection: "log", body_max_kb: 1024, security_headers: "off",
   // a new host refuses bodies above the inspection limit in block mode (hosts from before
   // the setting let them pass, which the API reports)
@@ -67,7 +69,7 @@ const MAX_TARGETS = 32;
 
 function toForm(h: ProxyHost): Form {
   const { id: _i, created_at: _c, updated_at: _u, ...rest } = h;
-  return { ...blank, ...rest, under_attack: rest.under_attack ?? "off", under_attack_config: uaConfig(rest.under_attack_config), locations: rest.locations ?? [], extra_targets: rest.extra_targets ?? [],
+  return { ...blank, ...rest, under_attack: rest.under_attack ?? "off", under_attack_config: uaConfig(rest.under_attack_config), locations: rest.locations ?? [], rate_limit_paths: rest.rate_limit_paths ?? [], extra_targets: rest.extra_targets ?? [],
     content: rest.content ?? "forward", page: pageOf(rest.page), login: loginOf(rest.login), backend_tls: { ...legacyBackendTls, ...rest.backend_tls },
     // a page host without a forward target: the form starts with the defaults for switching
     ...(rest.content === "page" && !rest.forward_host ? { forward_port: 80, forward_scheme: "http" } : {}) };
@@ -119,6 +121,7 @@ export default function ProxyHosts() {
   const showContent = has("content");
   const showTuning = has("gzip");
   const showLimits = !limits.missing && has("rate_limit_id");
+  const showLimitPaths = showLimits && has("rate_limit_paths");
   const showLists = !lists.missing && has("access_list_id");
   const showLogin = has("login");
   const signinGroups = useResource<SigninGroup[]>(showLogin ? "/api/signin-groups" : null);
@@ -175,6 +178,7 @@ export default function ProxyHosts() {
       body.page = editing.htmlMissing && !page.html ? { ...page, html: undefined } : page;
     }
     if (!showLimits) { delete body.rate_limit_id; }
+    if (!showLimitPaths) { delete body.rate_limit_paths; }
     if (!showLists) { delete body.basic_auth; }
     // login: pin is write-only ("" keeps the stored one), pin_set is read-only
     const hl = form.login;
@@ -423,11 +427,12 @@ export default function ProxyHosts() {
                   {(id) => (
                     <Select id={id} value={f.rate_limit_id ?? ""} onChange={(e) => set({ rate_limit_id: e.target.value ? Number(e.target.value) : null })}>
                       <option value="">{t("noneUnlimited")}</option>
-                      {limits.data?.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.requests_per_second} r/s</option>)}
+                      {limits.data?.map((r) => <option key={r.id} value={r.id}>{r.name} · {rateLabel(r)}</option>)}
                     </Select>
                   )}
                 </IdField>
               )}
+              {showLimitPaths && <RateLimitPathsFields value={f.rate_limit_paths ?? []} onChange={(v) => set({ rate_limit_paths: v })} limits={limits.data ?? []} error={error} />}
               {(showLists || showLogin) && editing && (
                 <div className="space-y-3">
                   <Field label={t("hlAccess")} error={fieldErr(error, "login")}>

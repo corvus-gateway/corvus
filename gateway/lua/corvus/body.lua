@@ -115,6 +115,9 @@ local function read_raw(max)
     f:close()
     data = data or ""
   end
+  -- bytes taken in for inspection (at most max + 1), for the per-client body budget of a
+  -- body without announced length (corvus/limiter.lua, corvus/rules.lua body_budget)
+  ngx.ctx.corvus_body_len = math.min(#data, max + 1)
   if #data > max then return sub(data, 1, max), true end
   return data, false
 end
@@ -809,12 +812,12 @@ function _M.state(max)
   return "complete"
 end
 
--- match: the id of the first signature (of those keep accepts, when given) that matches
--- text, or nil and whether a signature could not be evaluated.
-local function match(text, keep)
+-- match: the id of the first signature (of those keep accepts, when given, and not in
+-- the set skip) that matches text, or nil and whether a signature could not be evaluated.
+local function match(text, keep, skip)
   local regex_err = false
   for _, s in ipairs(SIGNATURES) do
-    if not keep or keep[s[1]] then
+    if (not keep or keep[s[1]]) and not (skip and skip[s[1]]) then
       -- nil, nil, err when the match could not be completed (PCRE match limit): the
       -- text was not checked against this signature, which is not "no match"
       local from, _, rerr = re_find(text, s[2], s[3])
@@ -825,27 +828,30 @@ local function match(text, keep)
   return nil, regex_err
 end
 
--- inspect(max): returns a signature id when the body matches, an id from UNINSPECTED
+-- inspect(max, skip): returns a signature id when the body matches, an id from UNINSPECTED
 -- when the body was read but could not be inspected completely, "multipart-anomaly" for
 -- a malformed multipart body, or nil; and, second, true when the body is above the limit
 -- (not read, or only its start inspected; for such a body the first result is only ever
 -- a signature that matched that start, an id from UNINSPECTED or the anomaly).
-function _M.inspect(max)
+-- skip (optional): set of ids left out (security rules with a skip action): those
+-- signatures are not matched and those results are not returned.
+local function inspect(max, skip)
   local text, err, meta = _M.text(max)
   if not text then
     if err == "too_large" then return nil, true end
     return err, false
   end
   local partial = meta.partial == true
-  if meta.anomaly then return "multipart-anomaly", partial end
+  -- a skipped anomaly does not end the inspection: the signatures still run
+  if meta.anomaly and not (skip and skip["multipart-anomaly"]) then return "multipart-anomaly", partial end
   local regex_err = false
   if text ~= "" then
-    local id, rerr = match(text)
+    local id, rerr = match(text, nil, skip)
     if id then return id, partial end
     regex_err = rerr
   end
   if meta.files then
-    local id, rerr = match(meta.files, FILE_SIGNATURES)
+    local id, rerr = match(meta.files, FILE_SIGNATURES, skip)
     if id then return id, partial end
     regex_err = regex_err or rerr
   end
@@ -854,6 +860,12 @@ function _M.inspect(max)
   if meta.unparsed then return "unparsed-json", partial end
   if regex_err then return "regex-error", partial end
   return nil, partial
+end
+
+function _M.inspect(max, skip)
+  local sig, too_large = inspect(max, skip)
+  if sig and skip and skip[sig] then return nil, too_large end
+  return sig, too_large
 end
 
 -- header_items: the request headers as items (one per line), cookies split into names
@@ -896,14 +908,20 @@ end
 -- inspect_headers(): "header:<signature id>" when a request header or cookie matches a
 -- signature (Log4Shell payloads are usually sent in the User-Agent, Referer or
 -- X-Forwarded-For; serialized objects in cookies), "regex-error" when a signature could
--- not be evaluated, or nil.
-function _M.inspect_headers()
+-- not be evaluated, or nil. skip: as for inspect.
+function _M.inspect_headers(skip)
   local text = header_items()
   if text == "" then return nil end
-  local id, rerr = match(text)
+  local id, rerr = match(text, nil, skip)
   if id then return "header:" .. id end
-  if rerr then return "regex-error" end
+  if rerr and not (skip and skip["regex-error"]) then return "regex-error" end
   return nil
+end
+
+function _M.inspect(max, skip)
+  local sig = inspect(max, skip)
+  if sig and skip and skip[sig] then return nil end
+  return sig
 end
 
 -- set_signatures replaces the signature list with the active rule bundle's
