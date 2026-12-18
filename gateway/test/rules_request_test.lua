@@ -981,7 +981,14 @@ eq(bb:get("192.0.2.200|1"), nil, "no settings pushed: nothing counted")
 JSON.BANS = {
   ips = {},
   removed = {},
-  bb = { enabled = true, codes = { 404, "403", "x" }, threshold = 3, window = 60, duration = 900, exempt = { "c6336400/24", "20010db8000700080000000000000005/128" } },
+  bb = {
+    enabled = true,
+    codes = { 404, "403", "x" },
+    threshold = 3,
+    window = 60,
+    duration = 900,
+    exempt = { "c6336400/24", "20010db8000700080000000000000005/128" },
+  },
 }
 request({ method = "PUT", body = "BANS", headers = { x_corvus_status_key = STATUS_KEY } })
 rules.set_bans()

@@ -11,9 +11,7 @@ local ZERO10 = string.rep("\0", 10)
 -- IPv4 address of an IPv4-mapped IPv6 address in binary form (16 bytes, ::ffff:a.b.c.d),
 -- as 4 bytes; nil for any other address.
 local function mapped_v4(bin)
-  if #bin == 16 and byte(bin, 11) == 255 and byte(bin, 12) == 255 and sub(bin, 1, 10) == ZERO10 then
-    return sub(bin, 13, 16)
-  end
+  if #bin == 16 and byte(bin, 11) == 255 and byte(bin, 12) == 255 and sub(bin, 1, 10) == ZERO10 then return sub(bin, 13, 16) end
   return nil
 end
 
@@ -80,9 +78,7 @@ function _M.unmap(ip)
 end
 
 -- unmap_bin: the binary form of unmap (16-byte IPv4-mapped address → 4 bytes).
-function _M.unmap_bin(bin)
-  return bin and mapped_v4(bin) or bin
-end
+function _M.unmap_bin(bin) return bin and mapped_v4(bin) or bin end
 
 -- remote returns the client address of the current request in text and binary form
 -- ($remote_addr, $binary_remote_addr), IPv4-mapped addresses as IPv4. Use it wherever
