@@ -92,7 +92,8 @@ local function v4num(bin)
 end
 
 local function ip_matcher(nets)
-  local m = { [4] = { lens = {}, sets = {}, masks = {} }, [16] = { lens = {}, sets = {} } }
+  -- p64: the /64s of IPv6 networks narrower than a /64 (see key_exempt)
+  local m = { [4] = { lens = {}, sets = {}, masks = {} }, [16] = { lens = {}, sets = {} }, p64 = {} }
   for _, n in ipairs(nets) do
     local hex, p = n:match("^(%x+)/(%d+)$")
     p = tonumber(p)
@@ -108,11 +109,13 @@ local function ip_matcher(nets)
       if #hex == 8 then
         set[band(v4num(unhex(hex)), fam.masks[p])] = true
       else
-        set[mask(unhex(hex), p)] = true
+        local net = mask(unhex(hex), p)
+        set[net] = true
+        if p > 64 then m.p64[sub(net, 1, 8)] = true end
       end
     end
   end
-  for _, fam in pairs(m) do
+  for _, fam in ipairs({ m[4], m[16] }) do
     table.sort(fam.lens, function(a, b) return a > b end)
   end
   return m
@@ -164,6 +167,15 @@ local function ip_in(m, bin)
     if sets[p][mask(bin, p)] then return true end
   end
   return false
+end
+
+-- key_exempt reports whether a client key (an IPv4 address, or the /64 of an IPv6
+-- address) overlaps a network of m: the address is inside one, or one lies inside the
+-- client's /64. Bans cover the whole /64, so an exempt IPv6 host must keep its /64 from
+-- being banned, as corvus-control's exempt check does.
+local function key_exempt(m, bin)
+  if ip_in(m, bin) then return true end
+  return #bin == 16 and m.p64[sub(bin, 1, 8)] == true
 end
 
 -- ------------------------------------------------------------------ country
@@ -353,7 +365,8 @@ local function field(ctx, c, host)
     return v
   end
   if f == "ip.src" then
-    v = ngx.var.binary_remote_addr
+    local _, bin = ipkey.remote()
+    v = bin
   elseif f == "ip.country" then
     -- Cloudflare's country header is trusted only when this host takes the client
     -- address from Cloudflare and real-IP processing actually replaced the peer address.
@@ -361,7 +374,10 @@ local function field(ctx, c, host)
       local h = ngx.var.http_cf_ipcountry
       if h and find(h, "^%u%u$") then v = h end
     end
-    if not v then v = geo_lookup(ngx.var.binary_remote_addr or "") end
+    if not v then
+      local _, bin = ipkey.remote()
+      v = geo_lookup(bin or "")
+    end
     if v then ngx.var.corvus_cc = v end
   elseif f == "http.host" then
     v = ngx.var.host
@@ -484,7 +500,7 @@ local function send_page(tpl, status, vars)
     elseif k == "HOST" then
       v = ngx.var.host
     elseif k == "IP" then
-      v = ngx.var.remote_addr
+      v = ipkey.remote()
     elseif k == "TIME" then
       v = ngx.http_time(ngx.time())
     end
@@ -615,7 +631,7 @@ function _M.rewrite(host_id)
   -- Banned client addresses (automatic or manual bans pushed by corvus-control).
   -- Certificate validation is never blocked.
   local bans = ngx.shared.corvus_bans
-  if bans and banned(bans, ngx.var.remote_addr) then
+  if bans and banned(bans, (ipkey.remote())) then
     if is_acme(ngx.var.uri) then return end
     ngx.var.corvus_ban = "1"
     return deny(403)
@@ -681,7 +697,8 @@ function _M.rewrite(host_id)
     local until_ = d and d:get("h:" .. tostring(host_id))
     local now = ngx.time()
     if underattack.active(host.under_attack, until_, now) then
-      local ex, bin = under_attack_exempt(), ngx.var.binary_remote_addr
+      local ex = under_attack_exempt()
+      local _, bin = ipkey.remote()
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
       if underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx)) == "challenge" then
         ngx.var.corvus_rule = underattack.TAG .. ":challenge"
@@ -1202,10 +1219,10 @@ function _M.log(host_id, room)
   -- hosts and paths left out of the count (only looked up for a counted status code)
   local ex = cfg.exclude
   if ex and bb_excluded(ex, lower(ngx.var.host or ""), uri) then return end
-  local bin = ngx.var.binary_remote_addr
-  if not bin or ip_in(cfg.exempt, bin) then return end
+  local addr, bin = ipkey.remote()
+  if not bin or key_exempt(cfg.exempt, bin) then return end
   -- counted and banned per client key: an IPv6 host can switch addresses inside its /64
-  local ip = ipkey.client(ngx.var.remote_addr)
+  local ip = ipkey.client(addr)
   local bans, d, q = ngx.shared.corvus_bans, ngx.shared.corvus_bb, ngx.shared.corvus_bb_q
   if not bans or not d or not q or bans:get(ip) then return end
 

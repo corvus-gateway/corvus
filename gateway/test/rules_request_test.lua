@@ -118,6 +118,15 @@ local function v4(s)
   return string.char(tonumber(a), tonumber(b), tonumber(c), tonumber(d))
 end
 
+-- An IPv4-mapped IPv6 client as nginx sees it behind a dual-stack proxy (text and binary)
+local function mapped(s) return { ip = "::ffff:" .. s, bin = string.rep("\0", 10) .. "\255\255" .. v4(s) } end
+local function with(o, extra)
+  for k, x in pairs(extra) do
+    o[k] = x
+  end
+  return o
+end
+
 -- One request. o: method, uri, request_uri, ip, bin (binary address; from ip when IPv4),
 -- host, scheme, args, headers (name → value, as $http_ variables), cookies, post, query,
 -- body (raw request body), vars (other variables).
@@ -362,6 +371,17 @@ request({ uri = "/admin/users", ip = "198.51.100.77" })
 rules.rewrite(1)
 eq(out.exit, nil, "client in the referenced IP list passes")
 eq(ngx.var.corvus_rule, "", "no country match: nothing logged")
+request(with({ uri = "/admin/users" }, mapped("203.0.113.50")))
+rules.rewrite(1)
+eq(out.exit, nil, "IPv4-mapped client inside the allowed IPv4 network passes")
+eq(ngx.var.corvus_cc, "KR", "IPv4-mapped client: IPv4 country lookup")
+request(with({ uri = "/admin/users" }, mapped("198.51.100.77")))
+rules.rewrite(1)
+eq(out.exit, nil, "IPv4-mapped client in the referenced IP list passes")
+request(with({ uri = "/admin/users" }, mapped("192.0.2.10")))
+rules.rewrite(1)
+eq(ngx.status, 403, "IPv4-mapped client outside the networks is blocked")
+eq(out.body:find("|192.0.2.10|", 1, true) ~= nil, true, "block page shows the IPv4 address")
 request({ uri = "/admin", ip = "2001:db8:1::5", bin = v6_de })
 rules.rewrite(1)
 eq(out.exit, nil, "client inside the allowed IPv6 network passes")
@@ -452,6 +472,13 @@ eq(out.exit, nil, "certificate validation is never blocked by a ban")
 request({ uri = "/", ip = "2001:db8:aa:bb::99" })
 rules.rewrite(2)
 eq(ngx.status, 403, "IPv6 client banned by its /64")
+-- a trusted proxy on a dual-stack socket reports IPv4 clients as ::ffff:a.b.c.d
+request(with({ uri = "/" }, mapped("192.0.2.66")))
+rules.rewrite(2)
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_ban), "403:1", "IPv4-mapped client matches its IPv4 ban")
+request(with({ uri = "/" }, mapped("192.0.2.67")))
+rules.rewrite(2)
+eq(out.exit, nil, "another IPv4-mapped client is not banned")
 request({ uri = "/", ip = "2001:db8:aa:cc::99" })
 rules.rewrite(2)
 eq(out.exit, nil, "another /64 is not banned")
@@ -572,6 +599,9 @@ eq(ngx.var.corvus_rule, "ua:challenge", "activated host challenges")
 request({ uri = "/", ip = "198.51.100.20" })
 rules.rewrite(4)
 eq(out.exit, nil, "exempt network is not challenged")
+request(with({ uri = "/" }, mapped("198.51.100.20")))
+rules.rewrite(4)
+eq(out.exit, nil, "IPv4-mapped client in an exempt network is not challenged")
 T.set_time(now + 601)
 request({ uri = "/" })
 rules.rewrite(4)
@@ -946,7 +976,7 @@ eq(bb:get("192.0.2.200|1"), nil, "no settings pushed: nothing counted")
 JSON.BANS = {
   ips = {},
   removed = {},
-  bb = { enabled = true, codes = { 404, "403", "x" }, threshold = 3, window = 60, duration = 900, exempt = { "c6336400/24" } },
+  bb = { enabled = true, codes = { 404, "403", "x" }, threshold = 3, window = 60, duration = 900, exempt = { "c6336400/24", "20010db8000700080000000000000005/128" } },
 }
 request({ method = "PUT", body = "BANS", headers = { x_corvus_status_key = STATUS_KEY } })
 rules.set_bans()
@@ -955,6 +985,9 @@ respond(200)
 eq(bb:get("192.0.2.200|1"), nil, "other status codes are not counted")
 respond(404, { ip = "198.51.100.9" })
 eq(bb:get("198.51.100.9|1"), nil, "exempt networks are not counted")
+respond(404, mapped("198.51.100.9"))
+eq(bb:get("198.51.100.9|1"), nil, "IPv4-mapped clients in exempt networks are not counted")
+eq(bb:get("::ffff:198.51.100.9|1"), nil, "... under either form")
 respond(404, { uri = "/__corvus/wr/shop/status" })
 respond(404, { uri = "/.well-known/acme-challenge/x" })
 respond(404, { ctx = { corvus_no_bb = true } })
@@ -994,6 +1027,23 @@ for i = 1, 3 do
   respond(404, { ip = "2001:db8:5:6::" .. i, bin = "\32\1\13\184\0\5\0\6" .. string.rep("\0", 7) .. string.char(i) })
 end
 eq(bans:get("2001:0db8:0005:0006"), "bb", "IPv6 clients are counted and banned by their /64")
+-- bans cover the /64: one exempt IPv6 address keeps its whole /64 from being banned
+local function v6_78(net, i) return "\32\1\13\184\0\7\0" .. string.char(net) .. string.rep("\0", 7) .. string.char(i) end
+for i = 1, 4 do
+  respond(404, { ip = "2001:db8:7:8::" .. (i + 5), bin = v6_78(8, i + 5) })
+end
+eq(bb:get("2001:0db8:0007:0008|1"), nil, "the /64 of an exempt IPv6 address is not counted")
+eq(bans:get("2001:0db8:0007:0008"), nil, "nor banned")
+for i = 1, 3 do
+  respond(404, { ip = "2001:db8:7:9::" .. i, bin = v6_78(9, i) })
+end
+eq(bans:get("2001:0db8:0007:0009"), "bb", "the neighbouring /64 still is")
+for _ = 1, 3 do
+  respond(404, mapped("192.0.2.220"))
+end
+eq(bans:get("192.0.2.220"), "bb", "IPv4-mapped clients are counted and banned by their IPv4 address")
+eq(JSON[bb_q:get("p:192.0.2.220")].ip, "192.0.2.220", "pending record names the IPv4 address")
+eq(bans:get("::ffff:192.0.2.220"), nil, "no ban under the mapped form")
 
 -- #902: hosts and path prefixes left out of the count (bad_behaviour_exclude), matched
 -- against the host the request names ($host), not the proxy host's first domain
