@@ -104,6 +104,13 @@ type proxyHostInput struct {
 	BlockExploits  bool     `json:"block_exploits"`
 	BodyInspection string   `json:"body_inspection"`
 	BodyMaxKB      int      `json:"body_max_kb"`
+	// Bodies above body_max_kb (pass | block, block applies with body inspection in block
+	// mode) and the upload paths that let them pass; omitted = unchanged (new hosts:
+	// block, no paths).
+	BodyOversize          *string   `json:"body_oversize"`
+	BodyOversizePassPaths *[]string `json:"body_oversize_pass"`
+	// Attack-pattern categories not blocked; omitted = unchanged (new hosts: none).
+	ExploitExempt *[]store.ExploitExemption `json:"exploit_exempt"`
 
 	SecurityHeaders string `json:"security_headers"` // off | basic | strict
 	// Under attack mode; omitted = unchanged (new hosts: off, default parameters).
@@ -163,6 +170,15 @@ func (in proxyHostInput) apply(h *store.ProxyHost) {
 	h.MaxUploadMB, h.UpstreamTimeoutS = in.MaxUploadMB, in.UpstreamTimeoutS
 	h.ClientIP, h.RateLimitID, h.AccessListID, h.BlockExploits = in.ClientIP, in.RateLimitID, in.AccessListID, in.BlockExploits
 	h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders = in.BodyInspection, in.BodyMaxKB, in.SecurityHeaders
+	if in.BodyOversize != nil {
+		h.BodyOversize = *in.BodyOversize
+	}
+	if in.BodyOversizePassPaths != nil {
+		h.BodyOversizePassPaths = *in.BodyOversizePassPaths
+	}
+	if in.ExploitExempt != nil {
+		h.ExploitExempt = *in.ExploitExempt
+	}
 	if in.UnderAttack != nil {
 		h.UnderAttack = *in.UnderAttack
 	}
@@ -343,8 +359,10 @@ func (s *Server) createProxyHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A new host verifies the certificate of an HTTPS backend unless the request says
-	// otherwise (hosts from before the setting keep "off", see migration 0037).
-	h := &store.ProxyHost{BackendTLS: store.BackendTLS{Verify: true}}
+	// otherwise (hosts from before the setting keep "off", see migration 0037). With body
+	// inspection in block mode it refuses bodies above the inspection limit unless the
+	// request says otherwise (hosts from before the setting let them pass, migration 0038).
+	h := &store.ProxyHost{BackendTLS: store.BackendTLS{Verify: true}, BodyOversize: store.BodyOversizeBlock}
 	in.apply(h)
 	var cert *store.Certificate
 	var newCred *store.DNSCredential

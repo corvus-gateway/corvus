@@ -87,6 +87,8 @@ func ProxyHost(h *store.ProxyHost) error {
 	}
 	underAttack(&errs, h)
 	hostLogin(&errs, &h.Login)
+	bodyOversize(&errs, h)
+	exploitExempt(&errs, h)
 	if h.BodyMaxKB == 0 {
 		h.BodyMaxKB = 1024
 	}
