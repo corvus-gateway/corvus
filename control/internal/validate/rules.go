@@ -167,8 +167,6 @@ const (
 	MaxChallengeTTL        = 7 * 86400
 )
 
-// challengeSettings validates the challenge fields of a challenge rule and resets them
-// to the defaults for other actions.
 // ExploitCategories are the attack-pattern categories of the gateway's request-line
 // check ($corvus_exploit in nginx.conf.tmpl), which a skip rule can leave out one by one.
 var ExploitCategories = []string{"traversal", "dotfile", "scanner", "sqli", "xss", "lfi", "php-cgi", "php-code", "log4shell"}
@@ -199,7 +197,7 @@ func skipFeatures(r *store.SecurityRule, errs *Errors) {
 	}
 	whole := map[string]bool{}
 	for _, f := range r.Skip {
-		if f == "challenge" || f == "exploits" || f == "body" {
+		if f = strings.TrimSpace(f); f == "challenge" || f == "exploits" || f == "body" {
 			whole[f] = true
 		}
 	}
@@ -230,6 +228,8 @@ func skipFeatures(r *store.SecurityRule, errs *Errors) {
 	r.Skip = out
 }
 
+// challengeSettings validates the challenge fields of a challenge rule and resets them
+// to the defaults for other actions.
 func challengeSettings(r *store.SecurityRule, errs *Errors) {
 	if r.Action != "challenge" {
 		r.ChallengeMode, r.ChallengeDifficulty = store.DefaultChallengeMode, store.DefaultChallengeDifficulty

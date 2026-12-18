@@ -25,7 +25,7 @@ func TestSkipRuleValidation(t *testing.T) {
 	}
 	// a whole check makes its parts redundant
 	r = rule(cond)
-	r.Action, r.Skip = "skip", []string{"exploits:xss", "exploits", "body", "body:php-object"}
+	r.Action, r.Skip = "skip", []string{"exploits:xss", " exploits ", "body", "body:php-object"}
 	if err := SecurityRule(r, nil, nil); err != nil || !slices.Equal(r.Skip, []string{"exploits", "body"}) {
 		t.Fatalf("whole checks: %v %q", err, r.Skip)
 	}
