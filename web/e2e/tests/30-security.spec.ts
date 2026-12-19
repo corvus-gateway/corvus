@@ -287,14 +287,14 @@ test("security exceptions: two-step editor, confirmation, list", async ({ page, 
   await d.getByRole("button", { name: "Save & deploy" }).click();
   await expect(d.getByText("Give a reason.")).toBeVisible();
   await expect(d.getByText("Choose at least one check to skip.").first()).toBeVisible();
-  await d.getByLabel("Name").fill("Search box");
+  await d.getByRole("textbox", { name: "Name", exact: true }).fill("Search box");
   await d.getByRole("radio", { name: "Every host" }).click();
-  await d.getByRole("textbox", { name: "Path" }).fill("/search");
-  await d.getByRole("checkbox", { name: /SQL injection exploits:sqli/ }).check();
+  await d.getByRole("textbox", { name: "Path", exact: true }).fill("/search");
+  await d.getByRole("checkbox", { name: /SQL injection\s*exploits:sqli/ }).check();
   await d.getByRole("checkbox", { name: /Access queue/ }).check();
   // results of bodies that could not be inspected are shown, never selectable
   await expect(d.getByRole("checkbox", { name: /body:regex-error/ })).toBeDisabled();
-  await d.getByLabel("Reason").fill("Search queries look like SQL");
+  await d.getByRole("textbox", { name: "Reason", exact: true }).fill("Search queries look like SQL");
   await d.getByRole("button", { name: "Save & deploy" }).click();
   // scope all and the access queue: confirmed first
   const c = dialog(page);
@@ -310,7 +310,7 @@ test("security exceptions: two-step editor, confirmation, list", async ({ page, 
   // edit: the form comes back as saved
   await rowAction(page, "Search box", "Edit");
   d = dialog(page);
-  await expect(d.getByRole("textbox", { name: "Path" })).toHaveValue("/search");
+  await expect(d.getByRole("textbox", { name: "Path", exact: true })).toHaveValue("/search");
   await d.getByRole("radio", { name: "Selected hosts" }).click();
   await d.getByRole("checkbox", { name: /Access queue/ }).uncheck();
   await d.getByRole("button", { name: "Save & deploy" }).click();
@@ -319,6 +319,51 @@ test("security exceptions: two-step editor, confirmation, list", async ({ page, 
   await d.getByRole("button", { name: "Save & deploy" }).click();
   await dialog(page).getByRole("button", { name: "Confirm and save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // every kind of condition, with dates: a header condition is confirmed as client-controlled
+  d = await openDialog(page, "Add exception");
+  await d.getByRole("textbox", { name: "Name", exact: true }).fill("Webhook");
+  await d.getByRole("radio", { name: "Every host" }).click();
+  await d.getByRole("combobox", { name: "Path" }).selectOption("eq");
+  await d.getByRole("textbox", { name: "Path", exact: true }).fill("/hook");
+  await d.getByRole("group", { name: "Methods" }).getByRole("button", { name: "POST" }).click();
+  await d.getByRole("radio", { name: "Not in" }).click();
+  await d.getByRole("textbox", { name: "Client IP" }).fill("192.0.2.0/24");
+  await d.getByRole("textbox", { name: "Countries" }).fill("kr");
+  await d.getByRole("textbox", { name: "Host names" }).fill("a.example b.example");
+  await d.getByText("Advanced conditions").click();
+  await d.getByRole("textbox", { name: "Path regular expression" }).fill("x".repeat(600));
+  await d.getByRole("textbox", { name: "Request header" }).fill("X-Token");
+  await d.getByRole("combobox", { name: "Header condition" }).selectOption("eq");
+  await d.getByRole("textbox", { name: "Header value" }).fill("secret");
+  await d.getByRole("checkbox", { name: /autoban/ }).check();
+  await d.getByRole("textbox", { name: "Reason", exact: true }).fill("Partner webhook");
+  await d.getByLabel("Expires").fill("2099-01-01T10:00");
+  await d.getByLabel("Review on").fill("2000-01-01T10:00");
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  // the regular expression is over its limit: shown before anything is sent
+  await expect(d.getByText("At most 512 bytes.")).toBeVisible();
+  await d.getByRole("textbox", { name: "Path regular expression" }).fill("^/hook/[0-9]+$");
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  const c2 = dialog(page);
+  await expect(c2.getByText("Client-controlled")).toBeVisible();
+  await c2.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // header names are stored in lower case
+  const hook = row(page, "Webhook");
+  await expect(hook).toContainText("IP not in 192.0.2.0/24");
+  await expect(hook).toContainText("header x-token is secret");
+  await expect(hook).toContainText("Review due");
+  await page.getByRole("switch", { name: "Webhook Enabled" }).click();
+  await expect(page.getByRole("switch", { name: "Webhook Enabled" })).not.toBeChecked();
+  await rowAction(page, "Webhook", "Edit");
+  d = dialog(page);
+  await expect(d.getByRole("textbox", { name: "Request header" })).toHaveValue("x-token");
+  await expect(d.getByRole("textbox", { name: "Countries" })).toHaveValue("KR");
+  await d.getByRole("button", { name: "Cancel" }).click();
+  await rowAction(page, "Webhook", "Delete");
+  await dialog(page).getByRole("button", { name: "Delete" }).click();
+  await expect(row(page, "Webhook")).toHaveCount(0);
 
   // the other exemptions link to their pages
   await expect(page.getByRole("link", { name: "Skip rules" })).toHaveAttribute("href", "/security-rules");
