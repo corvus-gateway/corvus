@@ -2137,6 +2137,7 @@ JSON.BOTS = {
   rules = {
     { id = 81, action = "allow", groups = { { cond("http.path", "eq", { "/allowed" }) } } },
     { id = 82, action = "block", groups = { { cond("http.path", "starts_with", { "/admin" }) } } },
+    { id = 83, action = "skip", skip = { "challenge" }, groups = { { cond("http.path", "starts_with", { "/skipch" }) } } },
   },
   exceptions = {
     { id = 91, m = { { cond("http.path_normalized", "under", { "/seo" }) } }, skip = { "bot" } },
@@ -2150,6 +2151,9 @@ JSON.BOTS = {
     ["74"] = { rules = {}, fake = "log" },
     ["75"] = { rules = {}, fake = "challenge" }, -- no challenge settings: off
     ["76"] = { rules = {}, fake = "ban" }, -- unknown mode: off
+    -- a "Skip checks: challenge" rule, on hosts without and with exceptions
+    ["77"] = { rules = { 3 }, fake = "challenge", bot_ch = { mode = "cookie", ttl = 600 } },
+    ["78"] = { rules = { 3 }, fake = "challenge", bot_ch = { mode = "cookie", ttl = 600 }, ex = { 2 }, exf = 4 },
   },
   bots = bots_cfg(),
 }
@@ -2248,6 +2252,13 @@ bot_req(75, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::", "fake_bots=challenge without settings: off")
 bot_req(76, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::", "an unknown mode: off")
+-- a skip rule for the challenge skips the fake-bot challenge, exceptions on the host or not
+bot_req(77, { ip = FAKE_IP, uri = "/skipch/hook", headers = { user_agent = GOOGLE } })
+eq(res(), "nil:83:skip:f:googlebot", "fake_bots=challenge: a challenge skip rule skips it (host without exceptions)")
+bot_req(78, { ip = FAKE_IP, uri = "/skipch/hook", headers = { user_agent = GOOGLE } })
+eq(res(), "nil:83:skip:f:googlebot", "fake_bots=challenge: a challenge skip rule skips it (host with exceptions)")
+bot_req(77, { ip = FAKE_IP, uri = "/other", headers = { user_agent = GOOGLE } })
+eq(res(), "403:bot:challenge:f:googlebot", "fake_bots=challenge: other paths are still challenged")
 -- an allow rule skips fake-bot handling and the verdict
 bot_req(72, { ip = FAKE_IP, uri = "/allowed", headers = { user_agent = GOOGLE } })
 eq(res(), "nil:81:allow:", "an allow rule skips fake-bot handling")

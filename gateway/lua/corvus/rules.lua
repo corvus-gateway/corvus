@@ -533,11 +533,12 @@ end
 
 -- fake_bot: fake-bot handling of the host (log | challenge | block): a request whose
 -- User-Agent claims a verified bot from outside its networks (verdict "f"). Skipped by
--- an exception for "bot"; the challenge also by one for "challenge". true when it
--- answered the request (challenge, block).
-local function fake_bot(ctx, host, hex, uri)
+-- an exception or a skip rule for "bot"; the challenge also by one for "challenge"
+-- (skip rules count on hosts without exceptions too: skipped_at). true when it answered
+-- the request (challenge, block).
+local function fake_bot(ctx, host, uri)
   if goodbot.check(ctx) ~= "f" then return end
-  if hex and skipped_at(ctx, host, ST_CHALLENGE, "bot") then
+  if skipped_at(ctx, host, ST_CHALLENGE, "bot") then
     used(ctx, { "bot" })
     return
   end
@@ -550,7 +551,7 @@ local function fake_bot(ctx, host, hex, uri)
     if uri == challenge.VERIFY_PATH then return end
     local rule = host.bot_rule
     if challenge.passed(ctx, rule.ch, rule.domain) then return end
-    if hex and skipped_at(ctx, host, ST_CHALLENGE, "challenge") then
+    if skipped_at(ctx, host, ST_CHALLENGE, "challenge") then
       used(ctx, { "challenge" }, "c")
       return
     end
@@ -864,7 +865,7 @@ function _M.rewrite(host_id)
     if nx then ngx.var.corvus_exploit_d = nx end
   end
   -- Fake bots: a claim from outside the bot's networks (allow rules returned above).
-  if host.fake and fake_bot(ctx, host, hex, uri) then return end
+  if host.fake and fake_bot(ctx, host, uri) then return end
   -- "Under attack" mode: challenge every visitor without a pass (before the body is read:
   -- the challenge answers it whatever it sends).
   if ua_challenge == "retry" then return send_retry() end
