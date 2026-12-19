@@ -45,6 +45,8 @@ func TestResolverSetting(t *testing.T) {
 		{raw: "[::1]:53", want: "[::1]:53"},
 		{raw: "dns.example.com", want: "dns.example.com"},
 		{raw: "DNS.example.com:5353", want: "DNS.example.com:5353"},
+		{raw: "my_dns", want: "my_dns"}, // a Compose service name
+		{raw: "app_dns_1:5353", want: "app_dns_1:5353"},
 		{raw: "1.1.1.1,8.8.8.8", want: "1.1.1.1 8.8.8.8"},
 		{raw: "1.1.1.1 ,  ::1\t[::1]:53", want: "1.1.1.1 [::1] [::1]:53"},
 
@@ -52,7 +54,7 @@ func TestResolverSetting(t *testing.T) {
 		{raw: "1.1.1.1;", want: def, wantWarn: true},
 		{raw: "1.1.1.1{}", want: def, wantWarn: true},
 		{raw: "1.1.1.1 valid=10s", want: def, wantWarn: true},
-		{raw: "bad_one bad_two", want: def, wantWarn: true}, // still one warning
+		{raw: "bad/one bad/two", want: def, wantWarn: true}, // still one warning
 		{raw: "1.1.1.1:", want: def, wantWarn: true},
 		{raw: "1.1.1.1:0", want: def, wantWarn: true},
 		{raw: "1.1.1.1:99999", want: def, wantWarn: true},

@@ -163,7 +163,10 @@ func validResolver(s string) bool {
 		// ends in a number: an IPv4 address, or a typo of one such as 1.1.1.999
 		return net.ParseIP(host) != nil
 	}
-	return !strings.HasPrefix(host, "*") && validate.Domain(strings.ToLower(host))
+	// Compose service and container names may contain underscores, which validate.Domain
+	// does not allow
+	name := strings.ReplaceAll(strings.ToLower(host), "_", "-")
+	return !strings.HasPrefix(name, "*") && validate.Domain(name)
 }
 
 // ipv6Settings turns CORVUS_IPV6 into the gateway's IPv6 behaviour:
