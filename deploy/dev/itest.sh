@@ -43,6 +43,7 @@ cleanup() {
   for id in $(c $A/api/rate-limits | js "' '.join(str(x['id']) for x in d if x['name'].startswith('itest'))"); do c -o /dev/null -X DELETE $A/api/rate-limits/$id; done
   for id in $(c $A/api/signin-users | js "' '.join(str(x['id']) for x in d if x['username'].startswith('itest'))"); do c -o /dev/null -X DELETE $A/api/signin-users/$id; done
   for id in $(c $A/api/signin-groups | js "' '.join(str(x['id']) for x in d if x['name'].startswith('itest'))"); do c -o /dev/null -X DELETE $A/api/signin-groups/$id; done
+  for id in $(c $A/api/security-exceptions | js "' '.join(str(x['id']) for x in d if x['name'].startswith('itest'))" 2>/dev/null); do c -o /dev/null -X DELETE $A/api/security-exceptions/$id; done
 }
 cleanup
 AUTOBAN=$(c $A/api/settings/autoban)
@@ -1036,6 +1037,80 @@ chk "$(c "$A/api/traffic/events?range=1h" | js "any(e['kind'] in ('rate_limited'
 put_host ',"waitroom_id":null' >/dev/null
 c -o /dev/null -X DELETE $A/api/waitrooms/$WR
 rm -f "$WQ"
+
+echo "[security exceptions]"
+# exc NAME SKIPS MATCH [EXTRA]: create an exception on the test host and print its id
+exc() { c -X POST $A/api/security-exceptions -d "{\"name\":\"$1\",\"reason\":\"itest\",\"host_ids\":[$HOST1],\"skips\":$2,\"match\":{\"groups\":[[$3]]}${4:-}}" | js "d['exception']['id']"; }
+under() { echo "{\"field\":\"http.path_normalized\",\"operator\":\"under\",\"value\":[\"$1\"]}"; }
+put_host ',"block_exploits":true' >/dev/null
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions -d "{\"name\":\"itest-x\",\"host_ids\":[$HOST1],\"skips\":[\"exploits:sqli\"],\"match\":{\"groups\":[[$(under /x)]]}}")" 422 "exception without a reason rejected"
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions -d "{\"name\":\"itest-x\",\"reason\":\"r\",\"host_ids\":[$HOST1],\"skips\":[\"body:regex-error\"],\"match\":{\"groups\":[[$(under /x)]]}}")" 422 "evasion result not skippable"
+chk "$(c -X POST $A/api/security-exceptions -d "{\"name\":\"itest-x\",\"reason\":\"r\",\"host_ids\":[$HOST1],\"skips\":[\"waitroom\"],\"match\":{\"groups\":[[$(under /x)]]}}" | js "[f['message'] for f in d['fields'] if f['code']=='confirm_required']")" "['capacity_hole']" "access queue skip needs confirming"
+EX1=$(exc itest-search '["exploits:sqli"]' "$(under /itest-search)")
+sleep 2
+chk "$(code "$G/itest-search?q=union%20select%201")" 200 "exception: SQL pattern on /itest-search passes"
+chk "$(code "$G/itest-other?q=union%20select%201")" 403 "same query elsewhere still refused"
+chk "$(code "$G/itest-search?q=%3Cscript%3Ealert(1)")" 403 "another category on the same path still refused"
+chk "$(code "$G/itest-search%2f..%2fadmin?q=union%20select%201")" 403 "path hiding separators: exception not applied"
+sleep 2
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-search" | js "[l.get('exc') for l in d['items'] if l['status']==200][:1]")" "[':$EX1>exploits:sqli']" "request log names the exception used"
+# reference on the block page finds the logged request
+RID=$(curl -s "$G/itest-other?q=union%20select%202" | sed -n 's/.*Request ID<\/dt><dd>\([0-9a-f]\{32\}\)<.*/\1/p')
+sleep 2
+chk "$(c "$A/api/traffic/logs/ref/$RID?t=$(date +%s)" | js "(d['item']['rid'], d['item']['path'], d['item']['status'])")" "('$RID', '/itest-other', 403)" "block page reference finds the request"
+chk "$(c "$A/api/traffic/logs?q=$RID" | js "len(d['items'])")" 1 "searching the reference shows that request only"
+# under attack: /itest-api skips the challenge
+EX2=$(exc itest-api '["challenge"]' "$(under /itest-api)")
+put_host ',"block_exploits":true,"under_attack":"on","under_attack_config":{"mode":"cookie"}' >/dev/null
+sleep 2
+chk "$(code "$G/itest-api/v1")" 200 "under attack: exception skips the challenge on /itest-api"
+chk "$(code "${NAV[@]}" "$G/itest-page")" 403 "under attack: other paths challenged"
+J403=$(curl -s -H 'Accept: application/json' "$G/itest-page")
+chk "$(echo "$J403" | js "len(d.get('request_id',''))")" 32 "JSON challenge answer carries request_id"
+put_host ',"block_exploits":true,"under_attack":"off"' >/dev/null
+# access queue: a webhook from an allowed address skips it, another address queues
+WR2=$(c -X POST $A/api/waitrooms -d '{"name":"itest-queue-x","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
+put_host ",\"block_exploits\":true,\"waitroom_id\":$WR2,\"waitroom_path\":\"/\"" >/dev/null
+EX3=$(exc itest-hook '["waitroom"]' "$(under /itest-hook),{\"field\":\"ip.src\",\"operator\":\"in\",\"value\":[\"$ip\"]}" ',"confirm":["capacity_hole"]')
+sleep 2
+chk "$(code -H 'Accept: application/json' "$G/itest-hook/pay")" 200 "webhook from the allowed address skips the access queue"
+chk "$(code -H 'Accept: application/json' "$G/itest-nohook")" 429 "other paths still go through the queue"
+c -o /dev/null -X PUT $A/api/security-exceptions/$EX3 -d "{\"name\":\"itest-hook\",\"reason\":\"itest\",\"host_ids\":[$HOST1],\"skips\":[\"waitroom\"],\"match\":{\"groups\":[[$(under /itest-hook),{\"field\":\"ip.src\",\"operator\":\"in\",\"value\":[\"192.0.2.1\"]}]]},\"confirm\":[\"capacity_hole\"]}"
+sleep 2
+chk "$(code -H 'Accept: application/json' "$G/itest-hook/pay")" 429 "webhook path from another address queues"
+sleep 2
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-hook/pay" | js "sorted({l.get('wr') for l in d['items']})")" "['cookie-check', 'exempt']" "queue decision logged as exempt"
+put_host ',"block_exploits":true,"waitroom_id":null' >/dev/null
+c -o /dev/null -X DELETE $A/api/waitrooms/$WR2
+# autoban: refusals on a path with an autoban exception do not ban
+BBX=$(rule "$(cond itest-bb-block block '' '{"field":"http.path","operator":"starts_with","value":["/itest-nb"]}')")
+EX4=$(exc itest-nb '["autoban"]' "$(under /itest-nb)")
+c -o /dev/null -X PUT $A/api/settings/autoban -d '{"enabled":true,"threshold":3,"window_s":60,"duration_s":120,"include_scans":false,"scan_threshold":200,"exempt":[],"bad_behaviour":true,"bad_behaviour_codes":[403],"bad_behaviour_threshold":3,"bad_behaviour_window_s":60}'
+sleep 11
+for i in 1 2 3 4 5 6; do code "$G/itest-nb/x$i?q=union%20select" >/dev/null; done
+sleep 6
+chk "$(code "$G/itest-after-nb")" 200 "refusals with an autoban exception create no ban"
+chk "$(c $A/api/bans | js "[b['source'] for b in d if b['ip']=='$ip']")" "[]" "no automatic ban listed"
+c -o /dev/null -X PUT $A/api/settings/autoban -d '{"enabled":false,"threshold":20,"window_s":600,"duration_s":900,"include_scans":false,"scan_threshold":200,"exempt":[],"bad_behaviour":false}'
+for id in $(c $A/api/bans | js "' '.join(str(b['id']) for b in d if b['ip']=='$ip')"); do c -o /dev/null -X DELETE $A/api/bans/$id; done
+c -o /dev/null -X DELETE $A/api/security-rules/$BBX
+# expiry: the gateway stops applying an expired exception on its own (corvus-control
+# redeploys too, within 30 s; checked right after the expiry, before that can happen)
+EXP=$(date -u -d "@$(( $(date +%s) + 25 ))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || $PY -c 'import datetime,sys; print((datetime.datetime.utcnow()+datetime.timedelta(seconds=25)).strftime("%Y-%m-%dT%H:%M:%SZ"))')
+EX5=$(exc itest-exp '["exploits:sqli"]' "$(under /itest-exp)" ",\"expires_at\":\"$EXP\"")
+sleep 3
+chk "$(code "$G/itest-exp?q=union%20select%201")" 200 "exception applies before its expiry"
+sleep 24
+chk "$(code "$G/itest-exp?q=union%20select%201")" 403 "expired exception no longer applies"
+# error_page: the skip state survives the internal redirect to the error page
+EH2=$(c -X POST $A/api/proxy-hosts -d '{"domains":["excerr.corvus.test"],"forward_scheme":"http","forward_host":"demo","forward_port":1,"block_exploits":true}' | js "d.get('id') or d.get('proxy_host',{}).get('id')")
+EX6=$(c -X POST $A/api/security-exceptions -d "{\"name\":\"itest-err\",\"reason\":\"itest\",\"host_ids\":[$EH2],\"skips\":[\"exploits:sqli\",\"autoban\"],\"match\":{\"groups\":[[$(under /)]]}}" | js "d['exception']['id']")
+sleep 2
+chk "$(code -H 'Host: excerr.corvus.test' "$G/e?q=union%20select%201")" 502 "skipped detection reaches the backend (502 error page)"
+sleep 2
+chk "$(c "$A/api/traffic/logs?limit=20&q=/e" | js "[ (l['status'], (l.get('exc') or '').split(':')[0]) for l in d['items'] if l['host']=='excerr.corvus.test'][:1]")" "[(502, 'a')]" "exceptions field kept across the error page"
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$EH2
+for id in $EX1 $EX2 $EX3 $EX4 $EX5 $EX6; do c -o /dev/null -X DELETE $A/api/security-exceptions/$id; done
 
 echo "[ipv6]"
 # IPv4 keeps working whatever CORVUS_IPV6 decided; IPv6 is checked only when the server

@@ -87,6 +87,9 @@ HID=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"$DOM\"],\"forward_host\
 # is a per-host setting that existing hosts get as "off").
 TID=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"tls-$DOM\"],\"forward_scheme\":\"https\",\"forward_host\":\"$P-gw\",\"forward_port\":9443}" | js "d['proxy_host']['id']")
 RID=$(c -X POST "$A/api/security-rules" -d '{"name":"upgrade-block","action":"block","status_code":410,"expression":{"groups":[[{"field":"http.path","operator":"starts_with","value":["/upgrade-blocked"]}]]}}' | js "d['rule']['id']")
+# A Skip rule naming a result of a body that could not be inspected: older images accepted
+# it; from 1.11.0 the rule is kept as stored but deployed without that id.
+KID=$(c -X POST "$A/api/security-rules" -d '{"name":"upgrade-skip","action":"skip","skip":["exploits:sqli","body:regex-error"],"expression":{"groups":[[{"field":"http.path","operator":"starts_with","value":["/upgrade-skip"]}]]}}' | $PY -c 'import sys,json; print(json.load(sys.stdin).get("rule",{}).get("id",""))')
 SID=$(c -X POST "$A/api/streams" -d '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}' | js "d['stream']['id']")
 RET='{"log_mode":"notable","log_days":21,"log_max_mb":512,"stats_days":40,"events_days":45}'
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT "$A/api/settings/retention" -d "$RET")" 200 "retention settings saved"
@@ -115,6 +118,14 @@ case "$(migrations old)" in
      chk "$(c "$A/api/proxy-hosts/$HID" | js "d['backend_tls']['verify']")" False "existing HTTP host: the same" ;;
 esac
 chk "$(c "$A/api/security-rules" | js "[(r['name'], r['action'], r['status_code']) for r in d if r['id']==$RID]")" "[('upgrade-block', 'block', 410)]" "security rule kept"
+if [ -n "$KID" ]; then
+  chk "$(c "$A/api/security-rules" | js "[r['skip'] for r in d if r['id']==$KID]")" "[['exploits:sqli', 'body:regex-error']]" "skip rule with an evasion id kept as stored"
+  chk "$(c -o /dev/null -w '%{http_code}' -X PATCH "$A/api/security-rules/$KID" -d '{"enabled":true}')" 200 "configuration with that rule still deploys"
+fi
+case "$(c -o /dev/null -w '%{http_code}' "$A/api/security-exceptions")" in
+  404) echo "  this image has no security exceptions" ;;
+  *) chk "$(c "$A/api/security-exceptions" | js "len(d)")" 0 "no security exceptions after the upgrade" ;;
+esac
 chk "$(c "$A/api/streams" | js "[(s['incoming_port'], s['forward_host'], s['forward_port']) for s in d if s['id']==$SID]")" "[(8090, 'demo', 80)]" "stream kept"
 chk "$(c "$A/api/settings/retention" | js "(d['settings']['log_days'], d['settings']['stats_days'], d['settings']['events_days'])")" "(21, 40, 45)" "retention settings kept"
 chk "$(c "$A/api/settings/network" | js "d['trusted_proxies']")" "['10.123.0.0/16']" "network settings kept"
