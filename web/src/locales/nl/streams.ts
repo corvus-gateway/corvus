@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "Elke verbinding moet beginnen met een PROXY protocol-header (FRP, HAProxy, load balancers). Het client-IP uit de header wordt alleen gebruikt voor verbindingen vanaf de vertrouwde PROXY protocol-bronnen op de pagina Netwerk.",
   streamPPOut: "PROXY protocol naar de backend sturen",
   streamPPOutDesc: "De backend ontvangt het client-IP in een header (v1). De backend moet het PROXY protocol verwachten, anders mislukken verbindingen.",
+  secStreamBans: "IP-blokkades",
+  streamBansApply: "IP-blokkades toepassen",
+  streamBansApplyDesc: "Verbindingen van geblokkeerde adressen (handmatige, automatische en wangedrag-blokkades) worden gesloten voordat er gegevens worden doorgestuurd. TLS-clients krijgen een TLS-waarschuwing in plaats van het certificaat; UDP-datagrammen worden weggegooid. Beveiligingsregels, IP-lijsten, landen en snelheidslimieten gelden niet voor streams.",
+  streamBansOff: "Blokkades uit",
+  streamBansRefused: "{n} geweigerd",
+  streamBansRefusedTip: "Verbindingen van geblokkeerde adressen geweigerd sinds corvus-control is gestart",
 };

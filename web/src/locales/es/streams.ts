@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "Cada conexión debe empezar con una cabecera PROXY protocol (FRP, HAProxy, balanceadores). La IP del cliente de la cabecera solo se usa para las conexiones desde los orígenes de PROXY protocol de confianza de la página Red.",
   streamPPOut: "Enviar PROXY protocol al backend",
   streamPPOutDesc: "El backend recibe la IP del cliente en una cabecera (v1). El backend debe esperar el PROXY protocol; si no, las conexiones fallan.",
+  secStreamBans: "Bloqueos de IP",
+  streamBansApply: "Aplicar bloqueos de IP",
+  streamBansApplyDesc: "Las conexiones de direcciones bloqueadas (bloqueos manuales, automáticos y por mal comportamiento) se cierran antes de reenviar datos. Los clientes TLS reciben una alerta TLS en lugar del certificado; los datagramas UDP se descartan. Las reglas de seguridad, listas de IP, países y límites de tasa no se aplican a los streams.",
+  streamBansOff: "Bloqueos desactivados",
+  streamBansRefused: "{n} rechazadas",
+  streamBansRefusedTip: "Conexiones de direcciones bloqueadas rechazadas desde que se inició corvus-control",
 };

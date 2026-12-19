@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "每个连接都必须以 PROXY protocol 头开始（FRP、HAProxy、负载均衡器）。只有来自网络页面中“受信任的 PROXY protocol 来源”的连接才会使用头中的客户端 IP。",
   streamPPOut: "向后端发送 PROXY protocol",
   streamPPOutDesc: "后端通过头（v1）获得客户端 IP。后端必须配置为接受 PROXY protocol，否则连接会失败。",
+  secStreamBans: "IP 封禁",
+  streamBansApply: "应用 IP 封禁",
+  streamBansApplyDesc: "来自被封禁地址(手动、自动和不良行为封禁)的连接会在转发任何数据之前关闭。TLS 客户端收到 TLS 警报而不是证书;UDP 数据报被丢弃。安全规则、IP 列表、国家和速率限制不适用于流转发。",
+  streamBansOff: "封禁已关闭",
+  streamBansRefused: "已拒绝 {n} 个",
+  streamBansRefusedTip: "自 corvus-control 启动以来拒绝的被封禁地址连接数",
 };

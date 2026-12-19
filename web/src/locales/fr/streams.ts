@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "Chaque connexion doit commencer par un en-tête PROXY protocol (FRP, HAProxy, répartiteurs de charge). L'IP client de l'en-tête n'est utilisée que pour les connexions venant des sources PROXY protocol de confiance de la page Réseau.",
   streamPPOut: "Envoyer le PROXY protocol au backend",
   streamPPOutDesc: "Le backend reçoit l'IP client dans un en-tête (v1). Le backend doit attendre le PROXY protocol, sinon les connexions échouent.",
+  secStreamBans: "Bannissements IP",
+  streamBansApply: "Appliquer les bannissements IP",
+  streamBansApplyDesc: "Les connexions des adresses bannies (bannissements manuels, automatiques et pour mauvais comportement) sont fermées avant toute transmission de données. Les clients TLS reçoivent une alerte TLS au lieu du certificat ; les datagrammes UDP sont ignorés. Les règles de sécurité, listes d'IP, pays et limites de débit ne s'appliquent pas aux flux.",
+  streamBansOff: "Bannissements désactivés",
+  streamBansRefused: "{n} refusées",
+  streamBansRefusedTip: "Connexions d'adresses bannies refusées depuis le démarrage de corvus-control",
 };

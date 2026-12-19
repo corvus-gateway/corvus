@@ -24,6 +24,12 @@ export const koStreams = {
   streamPPInDesc: "모든 연결이 PROXY protocol 헤더로 시작해야 합니다(FRP, HAProxy, 로드밸런서). 네트워크 페이지의 '신뢰할 PROXY protocol 출처'에서 온 연결만 헤더의 클라이언트 IP를 사용합니다.",
   streamPPOut: "백엔드에 PROXY protocol 보내기",
   streamPPOutDesc: "백엔드가 클라이언트 IP를 헤더(v1)로 받습니다. 백엔드가 PROXY protocol을 기대하도록 설정되어 있어야 하며, 아니면 연결이 실패합니다.",
+  secStreamBans: "IP 차단",
+  streamBansApply: "IP 차단 적용",
+  streamBansApplyDesc: "차단된 주소(수동, 자동, 불량 행위 차단)의 연결은 데이터를 전달하기 전에 닫힙니다. TLS 클라이언트는 인증서 대신 TLS 경고를 받고, UDP 데이터그램은 버려집니다. 보안 규칙, IP 목록, 국가, 요청 제한은 스트림에 적용되지 않습니다.",
+  streamBansOff: "차단 꺼짐",
+  streamBansRefused: "{n}건 거부",
+  streamBansRefusedTip: "corvus-control이 시작된 뒤 차단된 주소에서 온 연결을 거부한 수",
 };
 
 export type StreamKey = keyof typeof koStreams;

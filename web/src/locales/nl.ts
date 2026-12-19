@@ -256,12 +256,13 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   rule_deploy_failed: "Uitrollen mislukt", ruled_deploy_failed: "Meldt wanneer de gateway de gegenereerde configuratie weigert.",
   rule_login_failed: "Mislukte beheerdersaanmeldingen", ruled_login_failed: "Meldt wanneer het aantal mislukte aanmeldingen binnen het tijdvenster de drempelwaarde overschrijdt.",
   rule_log_dropped: "Verloren toegangslogs", ruled_log_dropped: "Meldt wanneer de gateway toegangslogregels niet aan corvus-control kan doorgeven. Beveiligingsgebeurtenissen daarin tellen niet mee voor automatische blokkades en andere meldingen.",
+  rule_stream_bans_snapshot: "IP-blokkades niet actief op streams", ruled_stream_bans_snapshot: "Meldt wanneer streams die IP-blokkades toepassen geblokkeerde clients niet met de huidige blokkadelijst kunnen weigeren (het lijstbestand ontbreekt of is beschadigd, of de streamstatus wordt niet meer bijgewerkt).",
   thrl_error_rate: "5xx-percentage ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "t.o.v. gemiddelde", thrl_rate_limited: "Geblokkeerd ≥", thrl_exploit: "Gedetecteerd ≥",
   thrl_waitroom_queue: "Wachtend ≥", thrl_cert_expiry: "Resterende dagen ≤", thrl_login_failed: "Mislukte pogingen ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Toename van 5xx-foutpercentage · {s}", alt_latency_p95: "Verhoogde latentie · {s}", alt_traffic_spike: "Verkeerspiek", alt_rate_limited: "Toename van snelheidslimieten · {s}", alt_exploit: "Meer exploitpogingen · {s}",
   alt_security_events: "Toename van beveiligingsgebeurtenissen · {s}", alt_attack_source: "Herhaalde aanvallen vanaf {s}", alt_scan_suspect: "Vermoedelijke scanner · {s}", alt_waitroom_queue: "Wachtende bezoekers in wachtrij · {s}", alt_redis_down: "Cachedatabase niet verbonden",
-  alt_cert_expiry: "Certificaat verloopt · {s}", alt_acme_failed: "Aanvraag/vernieuwing van certificaat mislukt · {s}", alt_deploy_failed: "Configuratie geweigerd · versie #{s}", alt_login_failed: "Herhaaldelijk mislukte beheerdersaanmeldingen", alt_log_dropped: "Toegangslogregels verloren",
+  alt_cert_expiry: "Certificaat verloopt · {s}", alt_acme_failed: "Aanvraag/vernieuwing van certificaat mislukt · {s}", alt_deploy_failed: "Configuratie geweigerd · versie #{s}", alt_login_failed: "Herhaaldelijk mislukte beheerdersaanmeldingen", alt_log_dropped: "Toegangslogregels verloren", alt_stream_bans_snapshot: "IP-blokkades niet actief op streams",
   // users
   navUsers: "Gebruikers", usersDesc: "Beheer wie met welke rechten toegang heeft tot de console.",
   roleAdmin: "Beheerder", roleOperator: "Operator", roleViewer: "Kijker",

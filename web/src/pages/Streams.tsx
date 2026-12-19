@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, AlertTriangle, ArrowRight, Cable, Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, Ban, Cable, Eye, Lock, Pencil, Plus, ShieldOff, Trash2 } from "lucide-react";
 import { api, type Certificate, type NetworkSettings, type Stream } from "../api";
 import { ppTrustedError } from "../components/ErrorHint";
 import { NoteLine, NotesSection, notesMatch } from "../components/NotesField";
@@ -15,16 +15,16 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { toggleSort } from "../lib/sort";
 import { sortStreams, type StreamSort } from "../lib/streamSort";
-import { protoFields, protoLabel, protoOf, streamCertBadge, type Proto } from "../lib/streams";
+import { appliesBans, banFields, protoFields, protoLabel, protoOf, streamCertBadge, type Proto } from "../lib/streams";
 import { useI18n } from "../i18n";
-import { fmtDateTime, relTime } from "../lib/utils";
+import { fmtDateTime, fmtNum, relTime } from "../lib/utils";
 
-type Form = Omit<Stream, "id" | "created_at" | "updated_at">;
+type Form = Omit<Stream, "id" | "created_at" | "updated_at" | "ban_rejects">;
 
-const blank: Form = { incoming_port: NaN, tcp_forwarding: true, udp_forwarding: false, forward_host: "", forward_port: NaN, certificate_id: null, enabled: true, notes: "", proxy_protocol_in: false, proxy_protocol_out: false };
+const blank: Form = { incoming_port: NaN, tcp_forwarding: true, udp_forwarding: false, forward_host: "", forward_port: NaN, certificate_id: null, enabled: true, notes: "", proxy_protocol_in: false, proxy_protocol_out: false, ignore_bans: false };
 
 function toForm(s: Stream): Form {
-  const { id: _i, created_at: _c, updated_at: _u, ...rest } = s;
+  const { id: _i, created_at: _c, updated_at: _u, ban_rejects: _r, ...rest } = s;
   return { ...blank, ...rest };
 }
 
@@ -130,6 +130,11 @@ export default function Streams() {
                           <Switch checked={s.enabled} onCheckedChange={(v) => toggle(s, v)} label={`${s.incoming_port} ${t("enabled")}`} disabled={rowAction.busy || !can} />
                           <span className="hidden text-xs text-fg-muted xl:inline">{s.enabled ? t("enabled") : t("disabled")}</span>
                         </div>
+                        {!appliesBans(s) ? (
+                          <div className="mt-1"><Badge icon={ShieldOff}>{t("streamBansOff")}</Badge></div>
+                        ) : !!s.ban_rejects && (
+                          <Tip label={t("streamBansRefusedTip")}><span tabIndex={0} aria-label={`${t("streamBansRefused", { n: fmtNum(s.ban_rejects) })}: ${t("streamBansRefusedTip")}`} className={`mt-1 inline-flex ${tipTrigger}`}><Badge tone="warn" icon={Ban}>{t("streamBansRefused", { n: fmtNum(s.ban_rejects) })}</Badge></span></Tip>
+                        )}
                       </Td>
                       <Td className="text-right">
                         <RowMenu label={t("actionsFor", { name: `${s.incoming_port} ${protoLabel(s)}` })} items={[
@@ -202,6 +207,10 @@ export default function Streams() {
                 )}
               </FormSection>
             )}
+
+            <FormSection title={t("secStreamBans")}>
+              <SwitchRow label={t("streamBansApply")} description={t("streamBansApplyDesc")} checked={appliesBans(f)} onChange={(v) => set(banFields(v))} />
+            </FormSection>
 
             <NotesSection value={f.notes ?? ""} onChange={(v) => set({ notes: v })} error={error} disabled={!can} />
 

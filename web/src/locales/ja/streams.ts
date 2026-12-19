@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "すべての接続は PROXY protocol ヘッダーで始まる必要があります（FRP、HAProxy、ロードバランサー）。ネットワークページの「信頼する PROXY protocol の送信元」からの接続だけが、ヘッダーのクライアント IP を使います。",
   streamPPOut: "バックエンドに PROXY protocol を送る",
   streamPPOutDesc: "バックエンドはクライアント IP をヘッダー（v1）で受け取ります。バックエンドが PROXY protocol を受け付ける設定でないと接続は失敗します。",
+  secStreamBans: "IP ブロック",
+  streamBansApply: "IP ブロックを適用",
+  streamBansApplyDesc: "ブロックされたアドレス(手動、自動、不正行為によるブロック)からの接続は、データを転送する前に閉じられます。TLS クライアントには証明書の代わりに TLS アラートが返され、UDP データグラムは破棄されます。セキュリティルール、IP リスト、国、レート制限はストリームには適用されません。",
+  streamBansOff: "ブロック無効",
+  streamBansRefused: "{n} 件拒否",
+  streamBansRefusedTip: "corvus-control の起動以降、ブロックされたアドレスから拒否した接続の数",
 };

@@ -256,12 +256,13 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   rule_deploy_failed: "Ошибка развёртывания", ruled_deploy_failed: "Оповещение, когда шлюз отклоняет сгенерированную конфигурацию.",
   rule_login_failed: "Неудачные входы администраторов", ruled_login_failed: "Оповещение, когда число неудачных входов в окне превышает порог.",
   rule_log_dropped: "Потеря журнала доступа", ruled_log_dropped: "Оповещение, когда шлюз не может передать записи журнала доступа в corvus-control. События безопасности в них не учитываются автоматическими блокировками и другими оповещениями.",
+  rule_stream_bans_snapshot: "Блокировка IP не применяется к потокам", ruled_stream_bans_snapshot: "Оповещение, когда потоки с блокировкой IP не могут отклонять заблокированных клиентов по текущему списку (файл списка отсутствует или повреждён, либо состояние потоков перестало обновляться).",
   thrl_error_rate: "Доля 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "к среднему", thrl_rate_limited: "Заблокировано ≥", thrl_exploit: "Обнаружено ≥",
   thrl_waitroom_queue: "Ожидают ≥", thrl_cert_expiry: "Осталось дней ≤", thrl_login_failed: "Неудач ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Рост доли ошибок 5xx · {s}", alt_latency_p95: "Рост задержки · {s}", alt_traffic_spike: "Всплеск трафика", alt_rate_limited: "Рост ограниченных запросов · {s}", alt_exploit: "Рост попыток эксплойтов · {s}",
   alt_security_events: "Рост событий безопасности · {s}", alt_attack_source: "Повторяющиеся атаки с {s}", alt_scan_suspect: "Подозрение на сканер · {s}", alt_waitroom_queue: "Ожидание в очереди доступа · {s}", alt_redis_down: "Кеш-БД отключена",
-  alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов", alt_log_dropped: "Потеряны записи журнала доступа",
+  alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов", alt_log_dropped: "Потеряны записи журнала доступа", alt_stream_bans_snapshot: "Блокировка IP не применяется к потокам",
   // users
   navUsers: "Пользователи", usersDesc: "Управляйте тем, кто и с какими правами может работать в консоли.",
   roleAdmin: "Администратор", roleOperator: "Оператор", roleViewer: "Наблюдатель",

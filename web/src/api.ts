@@ -266,6 +266,10 @@ export interface Stream {
   certificate_id: number | null; enabled: boolean; notes?: string; created_at: string; updated_at: string;
   /** PROXY protocol on the TCP listener: accept it (trusted sources on the Network page) / send it to the upstream. */
   proxy_protocol_in?: boolean; proxy_protocol_out?: boolean;
+  /** Banned clients are not refused on this stream (bans apply by default). */
+  ignore_bans?: boolean;
+  /** Connections refused from banned addresses since corvus-control started (list only). */
+  ban_rejects?: number;
 }
 
 export interface LiveStats { name: string; available: boolean; active: number; waiting: number; capacity: number }

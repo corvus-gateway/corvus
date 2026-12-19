@@ -104,7 +104,12 @@ test("streams", async ({ page, a11y }) => {
   await dialog(page).getByLabel("Host / IP").fill("10.0.0.53");
   await dialog(page).getByRole("spinbutton", { name: "Port", exact: true }).fill("53");
   await dialog(page).getByRole("radio", { name: "UDP", exact: true }).click();
+  // IP bans apply by default; this stream opts out
+  await expect(dialog(page).getByRole("switch", { name: "Apply IP bans" })).toBeChecked();
+  await dialog(page).getByRole("switch", { name: "Apply IP bans" }).click();
   await saveDialog(page);
+  await expect(row(page, "15353")).toContainText("Bans off");
+  await expect(row(page, "15432")).not.toContainText("Bans off");
 
   await page.getByRole("searchbox").fill("15432");
   await expect(row(page, "15353")).toHaveCount(0);

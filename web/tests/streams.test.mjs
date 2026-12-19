@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { protoFields, protoLabel, protoOf, streamCertBadge } from "../src/lib/streams.ts";
+import { readFileSync } from "node:fs";
+import { appliesBans, banFields, protoFields, protoLabel, protoOf, streamCertBadge } from "../src/lib/streams.ts";
 
 const stream = (tcp_forwarding, udp_forwarding) => ({ tcp_forwarding, udp_forwarding });
 
@@ -87,5 +88,29 @@ describe("streamCertBadge", () => {
         ariaLabel: "db.example.com · Error: Error",
       },
     );
+  });
+});
+
+describe("IP bans on streams", () => {
+  it("applies the bans unless the stream ignores them (also when the field is missing)", () => {
+    assert.equal(appliesBans({}), true);
+    assert.equal(appliesBans({ ignore_bans: false }), true);
+    assert.equal(appliesBans({ ignore_bans: true }), false);
+  });
+
+  it("maps the switch onto the inverted flag", () => {
+    assert.deepEqual(banFields(true), { ignore_bans: false });
+    assert.deepEqual(banFields(false), { ignore_bans: true });
+  });
+
+  const page = readFileSync(new URL("../src/pages/Streams.tsx", import.meta.url), "utf8");
+  it("the edit sheet has the switch and the form starts with bans on", () => {
+    assert.match(page, /checked=\{appliesBans\(f\)\} onChange=\{\(v\) => set\(banFields\(v\)\)\}/);
+    assert.match(page, /const blank: Form = \{[^}]*ignore_bans: false/);
+  });
+
+  it("the list shows the refused count and never sends it back", () => {
+    assert.match(page, /t\("streamBansRefused", \{ n: fmtNum\(s\.ban_rejects\) \}\)/);
+    assert.match(page, /ban_rejects: _r, \.\.\.rest/);
   });
 });

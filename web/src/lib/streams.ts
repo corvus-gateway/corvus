@@ -38,3 +38,7 @@ export function protoFields(p: Proto): Partial<Pick<Stream,
     ...(p === "udp" ? { certificate_id: null, proxy_protocol_in: false, proxy_protocol_out: false } : {}),
   };
 }
+
+/** The "Apply IP bans" switch is the inverse of the stored ignore_bans flag. */
+export const appliesBans = (s: Pick<Stream, "ignore_bans">): boolean => !s.ignore_bans;
+export const banFields = (apply: boolean): Pick<Stream, "ignore_bans"> => ({ ignore_bans: !apply });

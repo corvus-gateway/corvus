@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "Every connection must start with a PROXY protocol header (FRP, HAProxy, load balancers). The client IP in the header is used only for connections from the Trusted PROXY protocol sources on the Network page.",
   streamPPOut: "Send PROXY protocol to the backend",
   streamPPOutDesc: "The backend receives the client IP in a header (v1). The backend must expect the PROXY protocol, otherwise connections fail.",
+  secStreamBans: "IP bans",
+  streamBansApply: "Apply IP bans",
+  streamBansApplyDesc: "Connections from banned addresses (manual, automatic and bad-behaviour bans) are closed before any data is forwarded. TLS clients get a TLS alert instead of the certificate; UDP datagrams are dropped. Security rules, IP lists, countries and rate limits do not apply to streams.",
+  streamBansOff: "Bans off",
+  streamBansRefused: "{n} refused",
+  streamBansRefusedTip: "Connections from banned addresses refused since corvus-control started",
 };

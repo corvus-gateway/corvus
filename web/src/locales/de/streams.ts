@@ -25,4 +25,10 @@ export const streamsStrings: Record<StreamKey, string> = {
   streamPPInDesc: "Jede Verbindung muss mit einem PROXY-protocol-Header beginnen (FRP, HAProxy, Load Balancer). Die Client-IP aus dem Header wird nur für Verbindungen von den vertrauenswürdigen PROXY-protocol-Quellen auf der Seite Netzwerk verwendet.",
   streamPPOut: "PROXY protocol an das Backend senden",
   streamPPOutDesc: "Das Backend erhält die Client-IP in einem Header (v1). Das Backend muss das PROXY protocol erwarten, sonst schlagen Verbindungen fehl.",
+  secStreamBans: "IP-Sperren",
+  streamBansApply: "IP-Sperren anwenden",
+  streamBansApplyDesc: "Verbindungen gesperrter Adressen (manuelle, automatische und Fehlverhaltens-Sperren) werden geschlossen, bevor Daten weitergeleitet werden. TLS-Clients erhalten statt des Zertifikats eine TLS-Warnung; UDP-Datagramme werden verworfen. Sicherheitsregeln, IP-Listen, Länder und Ratenlimits gelten nicht für Streams.",
+  streamBansOff: "Sperren aus",
+  streamBansRefused: "{n} abgewiesen",
+  streamBansRefusedTip: "Seit dem Start von corvus-control abgewiesene Verbindungen gesperrter Adressen",
 };
