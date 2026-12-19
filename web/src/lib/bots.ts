@@ -1,5 +1,5 @@
 // Verified bots (ADR-011 M1): per-host settings and the log field helpers.
-import type { BotsStatus, FakeBots } from "../api";
+import type { BotsStatus, FakeBots, UnderAttackMode } from "../api";
 
 export const FAKE_BOTS: readonly FakeBots[] = ["off", "log", "challenge", "block"];
 
@@ -11,6 +11,14 @@ export function fakeBotsOf(v: unknown): FakeBots {
 /** Verified bots pass the under-attack challenge unless turned off (unset = on). */
 export function verifiedBotsOn(v: boolean | null | undefined): boolean {
   return v !== false;
+}
+
+/**
+ * Whether the host form shows the challenge settings of under attack mode: they also
+ * apply to the fake-bot challenge, with under attack mode off too.
+ */
+export function challengeSettingsShown(mode: UnderAttackMode, fake: FakeBots | undefined): boolean {
+  return mode !== "off" || fake === "challenge";
 }
 
 /**

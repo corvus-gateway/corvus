@@ -505,7 +505,7 @@ export default function ProxyHosts() {
           )}
 
           {showUA && (
-            <UnderAttackFields mode={f.under_attack ?? "off"} cfg={uaConfig(f.under_attack_config)} error={error}
+            <UnderAttackFields mode={f.under_attack ?? "off"} cfg={uaConfig(f.under_attack_config)} error={error} fakeBots={fakeBotsOf(f.fake_bots)}
               onChange={(mode, cfg) => set({ under_attack: mode, under_attack_config: cfg })}
               status={editing?.id ? uaOf(editing.id) : undefined} onDeactivate={() => editing?.id && deactivate(editing.id)} busy={rowAction.busy} can={can} />
           )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FAKE_BOTS, botVerdict, fakeBotsHint, fakeBotsOf, snapshotAgeDays, verifiedBotsOn } from "../src/lib/bots.ts";
+import { FAKE_BOTS, botVerdict, challengeSettingsShown, fakeBotsHint, fakeBotsOf, snapshotAgeDays, verifiedBotsOn } from "../src/lib/bots.ts";
 
 const st = (over = {}) => ({
   generated: "2026-12-19T12:00:00Z", age_days: 0, max_age_days: 30, stale: false, bots: [],
@@ -17,6 +17,15 @@ describe("verified bots form defaults", () => {
     assert.equal(verifiedBotsOn(null), true);
     assert.equal(verifiedBotsOn(true), true);
     assert.equal(verifiedBotsOn(false), false);
+  });
+});
+
+describe("challengeSettingsShown", () => {
+  it("shows the challenge settings under attack mode and for the fake-bot challenge", () => {
+    assert.equal(challengeSettingsShown("on", "off"), true);
+    assert.equal(challengeSettingsShown("auto", undefined), true);
+    assert.equal(challengeSettingsShown("off", "challenge"), true);
+    for (const fb of ["off", "log", "block", undefined]) assert.equal(challengeSettingsShown("off", fb), false);
   });
 });
 
