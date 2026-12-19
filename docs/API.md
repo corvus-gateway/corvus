@@ -191,12 +191,12 @@ Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forwar
 policy for paths starting with the prefix, any case; policies used on one host must share `status_code`
 and `dry_run`; omitted keeps the stored list), `access_list_id` or `basic_auth`, `block_exploits`, `body_inspection`
 (`off`, `log`, `block`; default `log`), `body_max_kb` (KiB, 16-8192, default 1024), `body_oversize`,
-`body_oversize_pass`, `exploit_exempt`, `security_headers`, `under_attack`, `under_attack_config`,
+`body_oversize_pass`, `exploit_exempt`, `security_headers`, `under_attack`, `under_attack_config`, `fake_bots`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
 `content`, `page`, `notes`, `login`, `backend_tls`, `enabled`.
 `websocket` and `block_exploits` are `false` when omitted, unlike in the console, which starts a new
 host with both on; send them explicitly. `http2`, `enabled` and `gzip` default to `true` when omitted.
-`under_attack`, `under_attack_config`, `locations`, `extra_targets`, `content`, `page`, `notes`,
+`under_attack`, `under_attack_config`, `fake_bots`, `locations`, `extra_targets`, `content`, `page`, `notes`,
 `login`, `backend_tls`, `body_oversize`, `body_oversize_pass` and `exploit_exempt` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
 `"extra_targets": []` all extra backends).
 
@@ -378,6 +378,7 @@ replaced:
 | `blocked_pct` | `50` | … or when at least this share (%) of the distinct clients (IPv4 address or IPv6 /64) had a request blocked or rate-limited (`0` = not used; needs at least 20 blocked clients and 50 counted requests in the window, and to turn on twice the host's average over the rest of the last hour; banned clients never count, and while active neither do clients without a pass) |
 | `window_s` | `30` | … measured over this window (10–600 s, complete 10-second intervals) |
 | `duration_s` | `900` | Activation period (60–86400 s) |
+| `verified_bots` | `true` | Verified search engines and monitors (**Verified bots** under Protection) skip the challenge: a request whose User-Agent claims a bot of the catalogue and that comes from that bot's published networks. Rules, attack patterns, body inspection, rate limits, bans and the access queue still apply. Hosts stored before the field existed read as `true` |
 | `cookie_domain` | – | Optional parent domain of every name of the host (`example.com`): the pass is set as the `__corvus_chd` cookie for it and accepted by every host with the same setting (`422` `domain` when a host name is not under it) |
 
 The challenge is the security-rule challenge (same page, `/__corvus/challenge/verify` endpoint and
@@ -478,6 +479,8 @@ directory returns `409` (`invalid_version_dir`).
 | GET / PUT / DELETE | `/api/security-exceptions/{id}` | viewer / operator | One exception / replace / delete |
 | PATCH | `/api/security-exceptions/{id}` | operator | Turn on or off: `{"enabled": bool, "confirm": [...]}` |
 | GET | `/api/managed-rules` | viewer | Active managed rule bundle |
+| GET | `/api/bots` | viewer | Verified bots (below): the catalogue and network list built into this version, global settings |
+| PUT | `/api/settings/bots` | admin | Verified-bot settings: `{"reverse_dns": bool}` |
 | PUT | `/api/settings/managed-rules` | admin | Managed-rule update settings |
 | POST | `/api/managed-rules/check`, `/upload` | admin | Check for / upload a signed bundle; upload body limited to 9 MB (larger uploads return `413 too_large`) |
 | GET / POST | `/api/ip-lists` | viewer / operator | IP and User-Agent lists |
@@ -633,6 +636,34 @@ engine crawlers) cannot pass — put an allow rule above the challenge for them.
 rule events (`challenge`, `challenge_pass`, `challenge_fail`) and traffic events (`challenge_issued`,
 `challenge_passed`, `challenge_failed`); they are not counted as blocked requests, security detections,
 scanner 4xx responses or bad behaviour. The challenge page cannot be customized yet.
+
+**Verified bots**: corvus-control carries a catalogue of search engines and
+uptime monitors (Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot, Pingdom) and a snapshot of
+the networks they publish, built into each release; it downloads nothing at runtime. A request
+whose User-Agent contains one of a bot's tokens (case-insensitive) is **verified** when the client
+address is in that bot's networks, and **fake** when it is not and the snapshot is at most 30 days
+old (older: **unknown**, nothing is treated as fake). With `reverse_dns` on, a miss for a bot with
+reverse DNS names (Googlebot, Bingbot, Applebot) is checked with forward-confirmed reverse DNS
+through `CORVUS_RESOLVER` (an IP address; otherwise the check is unavailable, `resolver_usable`
+false) instead: the request is **pending** until the check finishes (the under-attack challenge
+answers `503` with `Retry-After: 120`, rule field `ua:bot_retry`). The checks are bounded per node:
+20 new lookups per second, 32 at a time, one per client and 5 minutes, 2 s timeout; verdicts are
+cached (verified 24 h, fake 6 h, unknown 5 min); over a limit the verdict is unknown.
+
+`GET /api/bots` returns `{ "generated", "age_days", "max_age_days", "stale", "bots": [ { "id",
+"name", "category" ("search" | "monitoring"), "tokens", "networks_v4", "networks_v6", "rdns" } ],
+"settings": { "reverse_dns" }, "resolver", "resolver_usable", "error"? }`. `PUT /api/settings/bots`
+deploys at once, is audited (`bots.update`) and returns `{ "bots": <status>, "version" }`.
+
+A proxy host's `fake_bots` decides what happens to fake claims: `off` (default, also for hosts
+stored before the field existed), `log` (traffic event `bot_fake`), `challenge` (the under-attack
+challenge with the host's `under_attack_config`, rule field `bot:challenge`) or `block` (`403`,
+rule field `bot:block`, traffic event `blocked_bot`, which counts toward automatic bans and security
+alerts and `corvus_blocked_total{kind="bot"}`). It runs after the attack-pattern checks and before
+the under-attack challenge; allow rules and security exceptions that skip `bot` skip it, and a
+challenge skip also skips the fake-bot challenge. Any other value is `422` `fake_bots`. A verified
+bot let through the under-attack challenge has rule field `ua:bot` and traffic event
+`bot_verified_pass`.
 
 **Reordering rules** (`PUT /api/security-rules/order`): body `{ "ids": [ … ] }` listing every existing rule
 ID exactly once in the desired order; returns `{ "version" }`, or `422` (`field: "ids"`, `code: "invalid"`)
@@ -903,7 +934,8 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 `c` under-attack challenge), `rid` (the request id, 32 hex digits) and `exc` (exceptions and skip
 rules used: `<flags>:<entries>`, flags from `a` autoban, `b` body not read, `c` challenge skipped,
 `r` rate limits, `w` access queue; entries `<exception id>><skip>` or `r<rule id>><skip>` joined by
-`;`, cut at 128 bytes with `+<n>`). `rule` is the same as `exploit`, kept for existing clients.
+`;`, cut at 128 bytes with `+<n>`) and `bot` (verified-bot verdict `<v|f|u|p>:<bot id>`: verified,
+fake, unknown, pending; set only for requests that claimed a catalogue bot and were checked). `rule` is the same as `exploit`, kept for existing clients.
 
 **Finding a request by reference** (`GET /api/traffic/logs/ref/{rid}?t=<unix seconds>`): looks in the
 recent log, then in the stored request log (retention log mode `notable` or `all`; blocked and
@@ -1068,7 +1100,7 @@ format:
 | `corvus_config_version` | Active configuration version |
 | `corvus_gateway_up`, `corvus_redis_up` | Component health |
 | `corvus_requests_total` | Requests by host and status class |
-| `corvus_blocked_total` | Blocked requests by kind |
+| `corvus_blocked_total` | Blocked requests by kind (`exploit`, `rule`, `body`, `rate_limit`, `bot`) |
 | `corvus_client_entries_evicted_total` | Per-client detection and request counts dropped because their limit was reached |
 | `corvus_request_duration_seconds` | Request latency |
 | `corvus_security_rule_hits_24h` | Security rule matches in the last 24 hours, by `rule_id` |

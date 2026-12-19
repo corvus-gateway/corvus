@@ -66,7 +66,16 @@ Database migrations only go forward: when a new version starts, it applies datab
   request that also matches another category (for example `scanner` behind `traversal`); on hosts
   that only log attack patterns, that other category is now logged (and counts toward automatic
   bans and security alerts).
-- **Access log records gain two trailing fields**, the request id and the exceptions field. Tools
+- **Verified search engines and monitors pass under attack mode.** On hosts with under attack mode
+  on or automatic, Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot and Pingdom are no longer
+  challenged when they come from the networks their operators publish (before, they got a
+  challenge page they could not solve). Only the under-attack challenge is skipped; rules, attack
+  patterns, rate limits and bans still apply. Turn off **Let verified search engines and monitors
+  through** on a host to keep the old behaviour. Handling of fake bots is off on every host until
+  you choose it, and Corvus makes no new outgoing connections: the bot networks ship with the
+  release. See [Verified bots](../security/bots.md).
+- **Access log records gain three trailing fields**, the request id, the exceptions field and the
+  verified-bot verdict. Tools
   that read the gateway's syslog records by position keep working; ones that take the last field as
   `utm_campaign` must take field 20 instead.
 - The JSON answer to scripts that get a challenge now includes `request_id`.

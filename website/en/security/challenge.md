@@ -29,8 +29,9 @@ mobile data) is challenged again.
 
 !!! warning "Non-browser clients can't pass"
     API clients, mobile apps, feed readers, monitoring and search engine crawlers can't solve a
-    challenge. Put a [**Skip checks → Challenge**](rules.md#skip-checks) rule for their paths above
-    the challenge (they keep every other protection), or limit the challenge to the paths people
+    challenge. Under attack mode lets [verified search engines and monitors](bots.md) through by
+    default. For the others, put a [**Skip checks → Challenge**](rules.md#skip-checks) rule for
+    their paths above the challenge (they keep every other protection), or limit the challenge to the paths people
     use in a browser. **Allow** works too, but also turns off attack-pattern blocking, body
     inspection and rate limits for them.
 
@@ -107,8 +108,9 @@ When it turns on or off you get an [alert](../operations/alerts.md), and the das
 banner. **Deactivate now** ends an automatic activation early.
 
 Never challenged: requests an allow rule matched, requests a
-[Skip checks → Challenge](rules.md#skip-checks) rule matched, certificate validation, and IPs in
-the automatic-ban exemptions.
+[Skip checks → Challenge](rules.md#skip-checks) rule matched, certificate validation, IPs in
+the automatic-ban exemptions, and [verified search engines and monitors](bots.md) (unless **Let
+verified search engines and monitors through** is turned off).
 
 ### Share the pass between hosts
 

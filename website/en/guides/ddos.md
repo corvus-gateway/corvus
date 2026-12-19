@@ -27,7 +27,9 @@ So be suspicious of any self-hosted tool that promises "DDoS protection" without
    run JavaScript or keep cookies, while people pass after a second. It filters; it does not make
    requests expensive, so keep the rate limits. Best if it turns on automatically when
    requests per second spike.
-4. **Allow your own clients** (monitoring, apps, APIs) so they keep working while the challenge is on.
+4. **Allow your own clients** (apps, APIs, self-hosted monitoring) so they keep working while the
+   challenge is on. Well-known search engines and uptime monitors that come from their published
+   networks are [let through](../security/bots.md) already.
 
 ## Against real traffic spikes
 
