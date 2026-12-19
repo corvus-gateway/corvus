@@ -185,6 +185,13 @@ type Service struct {
 	// gateway loads it when it starts with empty shared memory (rules.lua seed_bans), so
 	// bans apply before corvus-control's first push reaches it.
 	SeedFile string
+	// SnapshotDir (optional) receives the ban list for TCP/UDP streams as a range file
+	// (snapshot.go), written whatever happens to the push.
+	SnapshotDir string
+
+	snapMu    sync.Mutex
+	snap      *snapshot
+	snapRetry time.Time // a snapshot change waits until then (SnapshotMinInterval)
 
 	mu      sync.Mutex
 	trigger chan struct{}
@@ -232,6 +239,12 @@ func (s *Service) Run(ctx context.Context) {
 	s.mu.Unlock()
 	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
+	// trailing write of the stream ban file: a change within SnapshotMinInterval of the
+	// last write is written when the interval ends, not at the next round
+	snapTimer := time.NewTimer(time.Hour)
+	snapTimer.Stop()
+	snapArmed := time.Time{}
+	defer snapTimer.Stop()
 	lastPrune := time.Time{}
 	for {
 		select {
@@ -239,6 +252,13 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		case <-t.C:
 		case <-ch:
+		case <-snapTimer.C:
+			snapArmed = time.Time{}
+			if err := s.writeSnapshotNow(ctx, time.Now(), false); err != nil {
+				slog.Warn("stream ban list not written", "err", err)
+			}
+			s.armSnapshot(snapTimer, &snapArmed)
+			continue
 		}
 		now := time.Now()
 		if hits, err := s.Pull(ctx); err != nil {
@@ -248,11 +268,27 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		s.Evaluate(ctx, now)
 		_, _ = s.sync(ctx, now, false) // failures are logged by the tracker
+		s.armSnapshot(snapTimer, &snapArmed)
 		if now.Sub(lastPrune) > time.Hour {
 			_ = s.Store.PruneBans(ctx, now.Add(-maxDuration))
 			lastPrune = now
 		}
 	}
+}
+
+// armSnapshot arms the trailing-write timer when a stream ban file change waits.
+func (s *Service) armSnapshot(t *time.Timer, armed *time.Time) {
+	at := s.snapshotRetry()
+	if at.IsZero() || at.Equal(*armed) {
+		return
+	}
+	t.Stop()
+	select { // drain a fire that raced with Stop
+	case <-t.C:
+	default:
+	}
+	t.Reset(max(time.Until(at), 0))
+	*armed = at
 }
 
 // Evaluate bans clients over the thresholds (IPv4 addresses, IPv6 /64s); returns the
@@ -368,16 +404,24 @@ func (s *Service) Push(ctx context.Context, now time.Time) error {
 // (unless always) it does nothing. Unchanged lists are not pushed every round: each
 // push writes the list into the gateway's shared memory, which every request reads.
 // Reports whether a push was made.
+//
+// The stream ban file (SnapshotDir) is written first, from the same list, whether or not
+// a push is due or succeeds: streams do not depend on the gateway's status port.
 func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, error) {
-	if s.PushURL == "" {
+	if s.PushURL == "" && s.SnapshotDir == "" {
 		return false, nil
 	}
-	list, err := s.Store.ActiveBans(ctx, now)
+	list, omitted, err := s.activeCapped(ctx, now)
 	if err != nil {
 		return false, err
 	}
+	if err := s.updateSnapshot(list, now, false); err != nil {
+		slog.Warn("stream ban list not written", "dir", s.SnapshotDir, "err", err)
+	}
+	if s.PushURL == "" {
+		return false, nil
+	}
 	p := banPayload{IPs: map[string]int64{}, BB: gatewayConfig(Load(ctx, s.Store))}
-	list, omitted := capBans(list, MaxBanEntries)
 	s.tracker.NoteOmitted(now, omitted, MaxBanEntries)
 	for _, b := range list {
 		var exp int64
