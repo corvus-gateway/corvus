@@ -2190,7 +2190,13 @@ eq(res(), "nil::v:googlebot", "fake_bots=block: the real Googlebot passes")
 bot_req(72, { ip = FAKE_IP, headers = { user_agent = CHROME } })
 eq(res(), "nil::", "fake_bots=block: a browser is not judged")
 bot_req(72, { ip = FAKE_IP, uri = "/seo/crawl", headers = { user_agent = GOOGLE } })
-eq(res() .. ":" .. ngx.var.corvus_exc, "nil::::91>bot", "fake_bots=block: a bot exception skips it")
+eq(res() .. ":" .. ngx.var.corvus_exc, "nil::f:googlebot::91>bot", "fake_bots=block: a bot exception skips it")
+bot_req(72, { ip = BOT_IP, uri = "/seo/crawl", headers = { user_agent = GOOGLE } })
+eq(
+  res() .. ":" .. tostring(ngx.var.corvus_exc or ""),
+  "nil::v:googlebot:",
+  "the bot exception is used (logged) for fake claims only"
+)
 bot_req(72, { ip = FAKE_IP, uri = "/admin", headers = { user_agent = GOOGLE } })
 eq(res(), "403:82:block:", "block rules come first")
 bot_req(

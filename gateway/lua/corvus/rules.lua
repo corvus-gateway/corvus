@@ -536,11 +536,11 @@ end
 -- an exception for "bot"; the challenge also by one for "challenge". true when it
 -- answered the request (challenge, block).
 local function fake_bot(ctx, host, hex, uri)
+  if goodbot.check(ctx) ~= "f" then return end
   if hex and skipped_at(ctx, host, ST_CHALLENGE, "bot") then
     used(ctx, { "bot" })
     return
   end
-  if goodbot.check(ctx) ~= "f" then return end
   local mode = host.fake
   if mode == "block" then
     ngx.var.corvus_rule = "bot:block"
