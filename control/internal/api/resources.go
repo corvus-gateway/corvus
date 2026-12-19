@@ -369,6 +369,7 @@ func (s *Server) listProxyHosts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.withAuthUsers(r.Context(), list)
+	withBotDefaults(list)
 	listHosts(list)
 	writeJSON(w, 200, list)
 }
@@ -385,6 +386,7 @@ func (s *Server) getProxyHost(w http.ResponseWriter, r *http.Request) {
 	}
 	one := []store.ProxyHost{*h}
 	s.withAuthUsers(r.Context(), one)
+	withBotDefaults(one)
 	writeJSON(w, 200, one[0])
 }
 

@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"testing"
+
+	"corvus/control/internal/store"
 )
 
 // GET /api/bots lists the compiled-in catalogue, the snapshot's age and whether the
@@ -83,5 +85,28 @@ func TestProxyHostBotFields(t *testing.T) {
 	code, m := e.call("PUT", "/api/proxy-hosts/"+id, host(map[string]any{"fake_bots": "ban"}))
 	if code != 422 || len(fieldErrsOf(m)) != 1 || fieldErrsOf(m)[0] != (fieldErr{"fake_bots", "invalid"}) {
 		t.Fatalf("invalid fake_bots: %d %v", code, m)
+	}
+}
+
+// A host stored before the setting existed (no verified_bots in its under-attack
+// settings) reads as it behaves: verified bots are let through.
+func TestProxyHostBotDefaultsOnRead(t *testing.T) {
+	e := newFullEnv(t)
+	ctx := context.Background()
+	h := &store.ProxyHost{Domains: []string{"old.example.com"}, ForwardScheme: "http", ForwardHost: "app", ForwardPort: 80,
+		Enabled: true, UnderAttack: "on", UnderAttackConfig: store.UnderAttackConfig{Mode: "js"}}
+	if err := e.s.Store.SaveProxyHost(ctx, h); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.s.Store.ProxyHostByID(ctx, h.ID); st.UnderAttackConfig.VerifiedBots != nil {
+		t.Fatal("test setup: the stored host must have no verified_bots")
+	}
+	one := e.must(200, "GET", "/api/proxy-hosts/"+itoa(h.ID), nil)
+	if objOf(t, one, "under_attack_config")["verified_bots"] != true || one["fake_bots"] != "off" {
+		t.Fatalf("GET: %v %v", one["under_attack_config"], one["fake_bots"])
+	}
+	code, list := e.callList("GET", "/api/proxy-hosts")
+	if code != 200 || len(list) != 1 || objOf(t, list[0].(map[string]any), "under_attack_config")["verified_bots"] != true {
+		t.Fatalf("list: %v", list)
 	}
 }

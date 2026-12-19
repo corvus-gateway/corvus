@@ -99,3 +99,14 @@ func (s *Server) putBotSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"bots": st, "version": ver})
 }
+
+// withBotDefaults shows hosts stored before the setting existed as they behave: their
+// under-attack mode lets verified bots through (store.UnderAttackConfig.LetsVerifiedBots).
+func withBotDefaults(list []store.ProxyHost) {
+	for i := range list {
+		if list[i].UnderAttackConfig.VerifiedBots == nil {
+			on := true
+			list[i].UnderAttackConfig.VerifiedBots = &on
+		}
+	}
+}
