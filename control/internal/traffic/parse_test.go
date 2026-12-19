@@ -3,6 +3,8 @@ package traffic
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -94,12 +96,14 @@ func TestParseLuaRecord(t *testing.T) {
 	msg := strings.ReplaceAll(`c1|1762243516.123|shop.example.com|GET|403|1234|0.012|203.0.113.9|queue|`+
 		`sqli|REJECTED_DRY_RUN|7:block|KR|sig:log|1|/a\"b\\c\td|Mozilla/5.0 \u0001 ünïcode||||`+"\n"+
 		`c1|1762243516.123|h|GET|200|0|0|1.1.1.1|-|||||||/|||||`+"\n"+
-		`c1|1|h|GET|200|0|0|1.1.1.1|-|||||||/p|UA|https://www.google.com|ig||fall\"x\t`+"\n", "|", "\t")
+		`c1|1|h|GET|200|0|0|1.1.1.1|-|||||||/p|UA|https://www.google.com|ig||fall\"x\t||`+"\n"+
+		`c1|1|h|GET|403|0|0|1.1.1.1|-|||||||/p||||||0123456789abcdef0123456789abcdef|ac:12>autoban;r3>challenge`+"\n", "|", "\t")
 	want := []Record{
 		{T: 1762243516.123, H: "shop.example.com", M: "GET", U: "/a\"b\\c\td", S: 403, B: 1234, RT: 0.012, IP: "203.0.113.9",
 			WR: "queue", X: "sqli", RL: "REJECTED_DRY_RUN", R: "7:block", CC: "KR", BD: "sig:log", BN: "1", UA: "Mozilla/5.0 \x01 ünïcode"},
 		{T: 1762243516.123, H: "h", M: "GET", U: "/", S: 200, IP: "1.1.1.1", WR: "-"},
 		{T: 1, H: "h", M: "GET", U: "/p", S: 200, IP: "1.1.1.1", WR: "-", UA: "UA", RF: "https://www.google.com", US: "ig", UC: "fall\"x\t"},
+		{T: 1, H: "h", M: "GET", U: "/p", S: 403, IP: "1.1.1.1", WR: "-", RID: "0123456789abcdef0123456789abcdef", EXC: "ac:12>autoban;r3>challenge"},
 	}
 	var got []Record
 	if bad := parseDatagram([]byte(msg), func(r *Record) { got = append(got, *r) }); bad != 0 || len(got) != len(want) {
@@ -194,5 +198,100 @@ func TestParseTruncatedDatagram(t *testing.T) {
 		if parseDatagram([]byte(cut), func(*Record) { t.Errorf("parsed %q", cut) }) != 1 {
 			t.Errorf("%q not counted as bad", cut)
 		}
+	}
+}
+
+// Fields appended after utm_campaign (registry in parse.go) are read into their own
+// fields, and fields this version does not know are dropped: they never leak into the
+// last known field. A record of an older configuration still parses.
+func TestParseAppendedFields(t *testing.T) {
+	const rid = "0123456789abcdef0123456789abcdef"
+	base := "c1\t1.5\th\tGET\t403\t0\t0\t1.2.3.4\t-\tsqli\t\t\t\t\t\t/s\tUA\t\tsrc\tmed\tcamp"
+	for name, tc := range map[string]struct {
+		line         string
+		uc, rid, exc string
+	}{
+		"1.10.17 (21 fields)": {base, "camp", "", ""},
+		"1.11.0 (23 fields)":  {base + "\t" + rid + "\ta:12>autoban", "camp", rid, "a:12>autoban"},
+		"newer (26 fields)":   {base + "\t" + rid + "\tc:r4>challenge\tbot\tdet:1\tmore", "camp", rid, "c:r4>challenge"},
+		"no request id":       {base + "\t\t", "camp", "", ""},
+		"invalid request id":  {base + "\tNOT-HEX-0123456789abcdef01234567\t", "camp", "", ""},
+		"short request id":    {base + "\tabc\t", "camp", "", ""},
+		"trailing CR":         {base + "\t" + rid + "\tw:\r", "camp", rid, "w:"},
+	} {
+		var r Record
+		if !parseRecord([]byte(tc.line), &r) {
+			t.Fatalf("%s: not parsed", name)
+		}
+		if r.UC != tc.uc || r.RID != tc.rid || r.EXC != tc.exc || r.X != "sqli" || r.S != 403 {
+			t.Errorf("%s: UC %q RID %q EXC %q (%+v)", name, r.UC, r.RID, r.EXC, r)
+		}
+	}
+}
+
+// The registry of appended fields is the same in the nginx log format, the Lua access log
+// and this parser.
+func TestLogFieldRegistry(t *testing.T) {
+	tmpl, err := os.ReadFile("../compiler/templates/nginx.conf.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lua, err := os.ReadFile("../../../gateway/lua/corvus/accesslog.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := strings.Join(LogFieldRegistry, `\t`)
+	if !strings.Contains(string(tmpl), `$corvus_log_uc\t`+reg+`';`) {
+		t.Errorf("log_format corvus_log does not end with $corvus_log_uc and the registry %s", reg)
+	}
+	if !strings.Contains(string(tmpl), `map $request_method $corvus_log_ext {`+"\n        default \""+reg+`";`) {
+		t.Errorf("$corvus_log_ext is not the registry %s", reg)
+	}
+	if !strings.Contains(string(lua), "    .. src\n    .. \"\\t\"\n    .. (var.corvus_log_ext or \"\\t\")\n    .. \"\\n\"") {
+		t.Error("accesslog.lua does not end a record with $corvus_log_ext")
+	}
+	if logFields != 21+len(LogFieldRegistry) {
+		t.Errorf("logFields = %d, want %d", logFields, 21+len(LogFieldRegistry))
+	}
+	// every server that logs sets $corvus_exc
+	if strings.Count(string(tmpl), `set $corvus_exc "";`) != strings.Count(string(tmpl), `set $corvus_xskip "";`) {
+		t.Error("nginx.conf.tmpl: a server sets $corvus_xskip but not $corvus_exc")
+	}
+}
+
+// The longest record the gateway can write stays below the 64 KiB read buffer, so the
+// appended fields are never cut off: every client-chosen value is bounded (nginx maps and
+// accesslog.lua), and nginx's escape=json expands a byte to at most six ("\u0001").
+func TestMaxRecordLength(t *testing.T) {
+	tmpl, err := os.ReadFile("../compiler/templates/nginx.conf.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lua, err := os.ReadFile("../../../gateway/lua/corvus/accesslog.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := func(src []byte, re string) int {
+		m := regexp.MustCompile(re).FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("bound not found: %s", re)
+		}
+		n, _ := strconv.Atoi(string(m[1]))
+		return n
+	}
+	uri := max(bound(tmpl, `map \$uri \$corvus_log_uri \{ "~\(\?s\)\^\(\.\{0,(\d+)\}\)"`), bound(lua, `MAX_URI, MAX_UA = (\d+), \d+`))
+	ua := max(bound(tmpl, `map \$http_user_agent \$corvus_log_ua \{ "~\(\?s\)\^\(\.\{0,(\d+)\}\)"`), bound(lua, `MAX_URI, MAX_UA = \d+, (\d+)`))
+	utm := max(bound(tmpl, `map \$arg_utm_campaign \$corvus_log_uc \{ "~\(\?s\)\^\(\.\{0,(\d+)\}\)"`), bound(lua, `MAX_REF, MAX_UTM = \d+, (\d+)`))
+	ref := max(bound(lua, `MAX_REF, MAX_UTM = (\d+), \d+`), 32+3+200+64+6) // the $corvus_ref map: scheme, host, port
+	const escape = 6
+	client := (uri + ua + ref + 3*utm) * escape
+	// Corvus-set fields: time, host name (253), method (validated, short), numbers,
+	// address, decisions, rule tags; the request id and $corvus_exc (128 bytes of entries,
+	// the flags, a count of the entries left out).
+	fixed := 32 + 253 + 32 + 8 + 20 + 20 + 64 + 32 + 64 + 32 + 64 + 8 + 128 + 8 + 32 + (5 + 1 + 128 + 8) + 30
+	if total := client + fixed; total >= 64<<10 {
+		t.Fatalf("a record can be %d bytes, above the 64 KiB read buffer", total)
+	} else {
+		t.Logf("longest record: %d bytes", total)
 	}
 }

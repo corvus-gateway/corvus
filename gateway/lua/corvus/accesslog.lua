@@ -10,11 +10,15 @@
 -- control/internal/traffic/parse.go — keep the field order):
 --   c1 TAB msec TAB host TAB method TAB status TAB body_bytes TAB request_time TAB ip TAB wr TAB
 --   exploit TAB limit_req TAB rule TAB country TAB body TAB ban TAB uri TAB user_agent TAB
---   referrer_origin TAB utm_source TAB utm_medium TAB utm_campaign
+--   referrer_origin TAB utm_source TAB utm_medium TAB utm_campaign TAB request_id TAB exc
 -- The fields up to "ban" come from one variable, $corvus_log_fields (a map in nginx.conf
 -- that composes them in C: one variable read instead of fourteen); none of them can hold
--- client-chosen bytes. The others are escaped here like nginx's escape=json, so no value
+-- client-chosen bytes. The fields after utm_campaign are Corvus-generated too and come
+-- from $corvus_log_ext. The others are escaped here like nginx's escape=json, so no value
 -- contains a raw tab or newline.
+-- New fields are only ever appended at the end, in the order of the registry in
+-- control/internal/traffic/parse.go (the "c1" tag stays: a control plane that does not
+-- know a field ignores it).
 --
 -- Traffic sources are logged without secrets: referrer_origin is $corvus_ref (a map in
 -- nginx.conf that keeps only scheme://host[:port] of the Referer, never its path or
@@ -178,6 +182,8 @@ function _M.record()
     .. "\t"
     .. esc(var.http_user_agent, MAX_UA)
     .. src
+    .. "\t"
+    .. (var.corvus_log_ext or "\t")
     .. "\n"
   nbuf = nbuf + 1
   buf[nbuf] = line

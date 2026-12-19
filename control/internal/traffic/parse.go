@@ -17,23 +17,44 @@ import (
 //	$request_time \t $remote_addr \t $corvus_wr \t $corvus_exploit_log (attack pattern) \t $limit_req_status \t
 //	$corvus_rule \t $corvus_cc \t $corvus_body \t $corvus_ban \t $uri \t $http_user_agent \t
 //	$corvus_ref \t $arg_utm_source \t $arg_utm_medium \t $arg_utm_campaign
+//	[ \t <appended fields, registry below> ]
 //
-// The last four fields (traffic sources, see source.go) were added in 1.6.0; records
-// without them (an older configuration still running during an upgrade) or cut short in
-// them are accepted (see minFields).
+// The four fields after the User-Agent (traffic sources, see source.go) were added in
+// 1.6.0; records without them (an older configuration still running during an upgrade)
+// or cut short in them are accepted (see minFields).
 // Proxy hosts send the same records from Lua (gateway/lua/corvus/accesslog.lua), several
 // per datagram.
+//
+// Registry of appended fields. A new field is only ever appended after the last one, in
+// both log_format corvus_log and accesslog.lua ($corvus_log_ext), never inserted between
+// existing fields; the tag "c1" changes only when an existing field is removed or changes
+// meaning. A control plane ignores fields it does not know (every field is split, extras
+// are dropped), so a gateway configuration newer than the control plane loses nothing it
+// knew before. TestLogFieldRegistry checks the template, accesslog.lua and this list.
+//
+//	#1 $request_id   32 hex digits, the reference on block and challenge pages (1.11.0, ADR-010)
+//	#2 $corvus_exc   security exceptions and skip rules used: "<flags>:<entries>" (1.11.0, ADR-010)
+//	#3 bot field     (reserved, ADR-011)
+//	#4 $corvus_det   (reserved, ADR-009)
+//
+// No client value can push a record over the 64 KiB read buffer: every client-chosen field
+// is bounded (see nginx.conf.tmpl), so the appended fields are never cut off in practice
+// (TestMaxRecordLength).
 const logTag = "c1\t"
 
 const (
-	logFields = 21 // including the tag
+	logFields = 23 // including the tag: the fields this version reads
 	// Fields after the tag up to and including $uri. The ones after it (User-Agent,
-	// referrer origin, UTM values) are optional: missing in records of a configuration
-	// before 1.6.0, and missing or cut short when a datagram was longer than the receive
-	// buffer (the cut falls into the last fields; nginx bounds them, see nginx.conf.tmpl).
-	// Such a record is kept with what it has, so an oversized value cannot hide a request.
+	// referrer origin, UTM values, appended fields) are optional: missing in records of a
+	// configuration before 1.6.0, and missing or cut short when a datagram was longer than
+	// the receive buffer (the cut falls into the last fields; nginx bounds them, see
+	// nginx.conf.tmpl). Such a record is kept with what it has, so an oversized value
+	// cannot hide a request.
 	minFields = 15
 )
+
+// LogFieldRegistry names the appended fields in order (see the registry above).
+var LogFieldRegistry = []string{"$request_id", "$corvus_exc"}
 
 var syslogSep = []byte(": ")
 
@@ -81,21 +102,23 @@ func parseRecord(line []byte, r *Record) bool {
 func parseTSV(b []byte, r *Record) bool {
 	// the last field may end in "\r" (syslog adds nothing after it)
 	b = bytes.TrimRight(b, "\r")
+	// Every field is split: fields appended by a newer configuration are dropped, never
+	// read as part of the last field this version knows.
 	var f [logFields - 1][]byte
 	n := 0
-	for n < len(f)-1 {
+	for n < len(f) {
 		i := bytes.IndexByte(b, '\t')
 		if i < 0 {
+			f[n] = b
+			n++
 			break
 		}
 		f[n], b = b[:i], b[i+1:]
 		n++
 	}
-	f[n] = b
-	if n+1 < minFields {
+	if n < minFields {
 		return false
 	}
-	src := f[16:]
 	var err error
 	if r.T, err = parseFloat(f[0]); err != nil {
 		return false
@@ -125,11 +148,26 @@ func parseTSV(b []byte, r *Record) bool {
 	r.BN = unescape(f[13])
 	r.U = unescape(f[14])
 	r.UA = unescape(f[15])
-	r.RF = unescape(src[0])
-	r.US = unescape(src[1])
-	r.UM = unescape(src[2])
-	r.UC = unescape(src[3])
+	r.RF = unescape(f[16])
+	r.US = unescape(f[17])
+	r.UM = unescape(f[18])
+	r.UC = unescape(f[19])
+	r.RID = requestID(f[20])
+	r.EXC = unescape(f[21])
 	return true
+}
+
+// requestID keeps a request id only in the form nginx writes it (32 lowercase hex digits).
+func requestID(b []byte) string {
+	if len(b) != 32 {
+		return ""
+	}
+	for _, c := range b {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return ""
+		}
+	}
+	return string(b)
 }
 
 func parseFloat(b []byte) (float64, error) {

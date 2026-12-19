@@ -41,6 +41,11 @@ type Record struct {
 	US string `json:"us,omitempty"` // utm_source
 	UM string `json:"um,omitempty"` // utm_medium
 	UC string `json:"uc,omitempty"` // utm_campaign
+	// Appended fields (parse.go registry), absent from records before 1.11.0
+	RID string `json:"rid,omitempty"` // $request_id: the reference on block and challenge pages
+	// Security exceptions and skip rules the request used ($corvus_exc): "<flags>:<entries>",
+	// see ExcFlags.
+	EXC string `json:"exc,omitempty"`
 }
 
 // Values of the client state field ($corvus_ban).
