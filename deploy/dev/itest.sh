@@ -721,7 +721,8 @@ chk "$(c "$A/api/traffic/logs?q=google.com&limit=5" | js "any(i['path']=='/src-c
 chk "$(c "$A/api/traffic/logs?q=/src-unknown&limit=1" | js "(d['items'][0].get('ref'), d['items'][0].get('utm_medium'))")" "('https://news.example.org:8443', 'email')" "referrer and UTM from the nginx access log (unknown host)"
 src=""; for i in 1 2 3 4 5 6; do src=$(c "$A/api/traffic/archives/access-$TODAY.jsonl" | grep -E '"/src-(check|unknown)"'); [ "$(echo "$src" | grep -c .)" = 2 ] && break; sleep 2; done
 chk "$(echo "$src" | grep -c '"rf":"https://www.google.com","us":"ig","uc":"fall"')" 1 "request log file: referrer origin and UTM values"
-chk "$(echo "$src" | grep -cE 'secret|token|abc|key=|user|frag')" 0 "request log file: no search terms, other parameters or credentials"
+# drop the request id first: 32 random hex digits can contain "abc"
+chk "$(echo "$src" | sed -E 's/"rid":"[0-9a-f]{32}"//' | grep -cE 'secret|token|abc|key=|user|frag')" 0 "request log file: no search terms, other parameters or credentials"
 chk "$(c "$A/api/traffic/archives/access-$TODAY.jsonl?format=combined" | grep -c '"GET /src-check?utm_source=ig&utm_campaign=fall HTTP/1.1" [0-9]* [0-9]* "https://www.google.com" "curl/')" 1 "combined export of a log file"
 chk "$(c "$A/api/traffic/logs?q=/src-&format=combined" | grep -cE 'secret|token|abc')" 0 "combined export: nothing but the UTM values"
 chk "$(c "$A/api/traffic/logs?q=/src-check&format=csv&limit=1" | head -1 | cut -d, -f12-)" "referrer,utm_source,utm_medium,utm_campaign" "CSV export: source columns"
