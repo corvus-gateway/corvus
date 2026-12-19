@@ -42,6 +42,16 @@ local function dict()
     if self:get(k) ~= nil then return false, "exists" end
     return self:set(k, v, ttl)
   end
+  -- safe_add never pushes out other entries: a full store refuses the write
+  function d:safe_add(k, v, ttl)
+    if self.full then return nil, "no memory" end
+    return self:add(k, v, ttl)
+  end
+  function d:expire(k, ttl)
+    if self:get(k) == nil then return nil, "not found" end
+    self.exp[k] = ngx.time() + ttl
+    return true
+  end
   function d:delete(k)
     self.data[k], self.exp[k] = nil, nil
   end
@@ -350,6 +360,7 @@ eq(NEW[1].nameservers[1][1] .. ":" .. NEW[1].nameservers[1][2], "127.0.0.11:53",
 eq(NEW[1].timeout .. "/" .. NEW[1].retrans, "2000/2", "rdns: 2 s, one retransmission")
 eq(verdict(IP, GOOGLE), "v", "rdns: verified from the cache")
 eq(D:ttl("c:googlebot|" .. IP), 86400, "rdns: verified kept 24 h")
+eq(verdict(IP, CHROME), nil, "rdns: a browser from the address claims nothing")
 eq(D:get("n"), 0, "rdns: nothing in flight")
 eq(verdict("66.249.66.1", GOOGLE), "v", "rdns: a range hit needs no lookup")
 eq(verdict("192.0.2.20", "UptimeRobot/2.0"), "u", "rdns: a bot without suffixes with a damaged list")
@@ -363,26 +374,53 @@ eq(verdict("192.0.2.20", GOOGLE), "f", "rdns: NXDOMAIN is fake")
 eq(D:ttl("c:googlebot|192.0.2.20"), 21600, "rdns: fake kept 6 h")
 eq(verdict("192.0.2.30", GOOGLE), "p", "rdns: pending")
 run_timers()
-eq(verdict("192.0.2.30", GOOGLE), "u", "rdns: timeout is unknown")
-eq(D:ttl("c:googlebot|192.0.2.30"), 300, "rdns: unknown kept 5 min")
+eq(verdict("192.0.2.30", GOOGLE), "f", "rdns: a timeout is no answer: the verdict without reverse DNS")
+eq(D:get("c:googlebot|192.0.2.30") .. D:ttl("c:googlebot|192.0.2.30"), "u300", "rdns: no answer kept 5 min")
 DNS["40.2.0.192.in-addr.arpa/12"] = "error"
 warned = 0
 eq(verdict("192.0.2.40", GOOGLE), "p", "rdns: pending")
 run_timers()
-eq(verdict("192.0.2.40", GOOGLE) .. warned, "u1", "rdns: a failing resolver is unknown and reported")
-eq(verdict("192.0.2.41", GOOGLE), "p", "rdns: pending")
+eq(verdict("192.0.2.40", GOOGLE) .. warned, "f1", "rdns: a failing resolver is no answer and reported")
+eq(verdict("192.0.3.41", GOOGLE), "p", "rdns: pending")
 run_timers(true)
-eq(verdict("192.0.2.41", GOOGLE), "u", "rdns: a timer cut short (reload) is unknown")
+eq(verdict("192.0.3.41", GOOGLE), "f", "rdns: a timer cut short (reload) is no answer")
 eq(D:get("n"), 0, "rdns: in-flight count back to 0")
 
 -- per client key: one lookup per 5 minutes (IPv6: per /64)
-eq(verdict("192.0.2.40", GOOGLE), "u", "rdns: cached")
+eq(verdict("192.0.2.40", GOOGLE), "f", "rdns: cached")
 D:delete("c:googlebot|192.0.2.40")
-eq(verdict("192.0.2.40", GOOGLE), "u", "rdns: the same client within 5 minutes gets no new lookup")
+eq(verdict("192.0.2.40", GOOGLE), "f", "rdns: the same client within 5 minutes gets no new lookup")
 eq(#timers, 0, "rdns: no timer for it")
 eq(verdict("2001:db8:1:1::1", GOOGLE), "p", "rdns: an IPv6 client")
-eq(verdict("2001:db8:1:1::2", GOOGLE), "u", "rdns: the same /64 within 5 minutes")
+eq(verdict("2001:db8:1:1::2", GOOGLE), "p", "rdns: the same /64 waits for the same check")
+eq(#timers, 1, "rdns: one check per /64")
 run_timers()
+
+-- An IPv6 client cannot leave a fake verdict by changing the address in its /64: the
+-- verdict is kept per client key, like the lookup budget.
+DNS[gb.arpa("2001:db8:aa:bb::1") .. "/12"] = { errcode = 3 }
+eq(verdict("2001:db8:aa:bb::1", GOOGLE), "p", "rdns /64: pending")
+run_timers()
+eq(verdict("2001:db8:aa:bb::1", GOOGLE), "f", "rdns /64: fake")
+for i = 2, 5 do
+  eq(verdict("2001:db8:aa:bb::" .. i, GOOGLE), "f", "rdns /64: another address of the /64 is fake too (" .. i .. ")")
+end
+eq(#timers, 0, "rdns /64: no new lookup")
+T.set_time(NOW + 301)
+eq(verdict("2001:db8:aa:bb::9", GOOGLE), "f", "rdns /64: still fake after the per-client 5 minutes")
+eq(verdict("2001:db8:aa:bb::a", GOOGLE), "f", "rdns /64: and for the next address")
+T.set_time(NOW)
+-- A reverse zone that does not answer (the address owner's choice) is no answer, not a
+-- way past fake-bot handling: the verdict without reverse DNS.
+DNS[gb.arpa("2001:db8:cc:dd::1") .. "/12"] = "timeout"
+eq(verdict("2001:db8:cc:dd::1", GOOGLE), "p", "rdns no answer: pending")
+run_timers()
+eq(verdict("2001:db8:cc:dd::1", GOOGLE), "f", "rdns no answer: fake while the snapshot is fresh")
+eq(verdict("2001:db8:cc:dd::2", GOOGLE), "f", "rdns no answer: the whole /64")
+gb.init(cfg({ rdns = true, ns = { host = "127.0.0.11", port = 53 }, generated = NOW - 31 * 86400 }))
+eq(verdict("2001:db8:cc:dd::3", GOOGLE), "u", "rdns no answer, stale snapshot: unknown")
+eq(verdict("2001:db8:aa:bb::3", GOOGLE), "f", "rdns fake, stale snapshot: still fake (definite answer)")
+gb.init(cfg({ rdns = true, ns = { host = "127.0.0.11", port = 53 } }))
 
 -- the node's rate: 20 new lookups per second
 D.data, D.exp = {}, {}
@@ -390,31 +428,69 @@ local n = 0
 for i = 1, 25 do
   if verdict("198.51.100." .. i, GOOGLE) == "p" then n = n + 1 end
 end
-eq(n, 20, "rdns: at most 20 new lookups per second")
-eq(verdict("198.51.100.30", GOOGLE), "u", "rdns: over the rate: unknown")
-eq(D:get("c:googlebot|198.51.100.30"), nil, "rdns: an over-budget unknown is not cached")
+eq(n, 4, "rdns: at most 4 new lookups at once from one /24")
+n = 0
+for i = 1, 25 do
+  if verdict("198.51." .. i .. ".1", GOOGLE) == "p" then n = n + 1 end
+end
+eq(n, 16, "rdns: at most 20 new lookups per second per node")
+eq(verdict("198.51.100.30", GOOGLE), "f", "rdns: over the rate: the verdict without reverse DNS")
+eq(D:get("c:googlebot|198.51.100.30"), nil, "rdns: an over-budget verdict is not cached")
+eq(verdict("198.51.30.1", GOOGLE), "f", "rdns: over the node's rate")
+eq(D:get("k:198.51.30.1"), nil, "rdns: a client turned away by the node's budget keeps its own")
+T.set_time(NOW + 2)
+eq(verdict("198.51.30.1", GOOGLE), "p", "rdns: and is checked once the rate allows")
+T.set_time(NOW)
+timers = {}
+D.data, D.exp = {}, {}
+-- an IPv6 /48 has its own budget: other networks still get lookups
+n = 0
+for i = 1, 10 do
+  if verdict("2001:db8:77:" .. i .. "::1", GOOGLE) == "p" then n = n + 1 end
+end
+eq(n, 4, "rdns: at most 4 new lookups at once from one /48")
+eq(verdict("2001:db8:78:1::1", GOOGLE), "p", "rdns: another /48 is not held up")
+timers = {}
+D.data, D.exp = {}, {}
+-- a full dict: no lookup, nothing pushed out
+D.full = true
+eq(verdict("198.51.100.40", GOOGLE), "f", "rdns: a full dict starts no lookup")
+eq(D:get("n"), 0, "rdns: nothing left in flight")
+D.full = nil
 timers = {}
 D.data, D.exp = {}, {}
 
 -- in flight: at most 32
 D:set("n", 32)
-eq(verdict("198.51.100.200", GOOGLE), "u", "rdns: 32 lookups in flight: unknown")
+eq(verdict("198.51.100.200", GOOGLE), "f", "rdns: 32 lookups in flight: no lookup")
 eq(D:get("n"), 32, "rdns: the refused lookup is not counted")
 D:set("n", 31)
 eq(verdict("198.51.100.201", GOOGLE), "p", "rdns: room for one more")
 eq(D:get("n"), 32, "rdns: counted")
 timers = {}
 D.data, D.exp = {}, {}
+-- the in-flight count lives as long as lookups keep starting: it never lapses under
+-- running lookups (which would let more than 32 run)
+eq(verdict("198.51.101.1", GOOGLE), "p", "in flight: first lookup")
+T.set_time(NOW + 50)
+eq(verdict("198.51.102.1", GOOGLE), "p", "in flight: a second one 50 s later")
+T.set_time(NOW + 70)
+eq(D:get("n"), 2, "in flight: both counted 70 s after the first started")
+run_timers()
+eq(D:get("n"), 0, "in flight: both done")
+T.set_time(NOW)
+timers = {}
+D.data, D.exp = {}, {}
 
 -- a timer that cannot start
 timer_fail = "too many pending timers"
-eq(verdict("198.51.100.210", GOOGLE), "u", "rdns: no timer: unknown")
+eq(verdict("198.51.100.210", GOOGLE), "f", "rdns: no timer: no lookup")
 eq(D:get("n"), 0, "rdns: in flight not counted")
 eq(D:get("q:googlebot|198.51.100.210"), nil, "rdns: no pending marker left")
 timer_fail = nil
 -- no shared dict (a configuration without it)
 ngx.shared = {}
-eq(verdict("198.51.100.211", GOOGLE), "u", "rdns: no shared dict: unknown")
+eq(verdict("198.51.100.211", GOOGLE), "f", "rdns: no shared dict: ranges only")
 ngx.shared = { corvus_bot_dns = D }
 
 -- an IPv6 name server goes to the cosocket in brackets
@@ -430,6 +506,31 @@ NEW = {}
 verdict("198.51.100.221", GOOGLE)
 run_timers()
 eq(NEW[1].nameservers[1][1], "[2001:db8::53]", "rdns: already bracketed is kept")
+
+-- the first lookup of a worker seeds math.random (resty.dns.resolver's transaction IDs)
+-- from the random source, once
+local seeds, rs = {}, math.randomseed
+math.randomseed = function(x) seeds[#seeds + 1] = x end -- luacheck: ignore 122
+package.loaded["corvus.goodbot"] = nil
+gb = require("corvus.goodbot")
+gb.init(cfg({ rdns = true, ns = { host = "127.0.0.11", port = 53 } }))
+D.data, D.exp = {}, {}
+verdict("198.51.100.230", GOOGLE)
+verdict("198.51.100.231", GOOGLE)
+eq(#seeds, 0, "seed: not before a lookup runs")
+run_timers()
+eq(#seeds, 1, "seed: once per worker")
+eq(type(seeds[1]) == "number" and seeds[1] > 0, true, "seed: a number from the random source")
+package.loaded["corvus.goodbot"] = nil
+package.preload["resty.random"] = function() error("not here") end
+package.loaded["resty.random"] = nil
+gb = require("corvus.goodbot")
+gb.init(cfg({ rdns = true, ns = { host = "127.0.0.11", port = 53 } }))
+D.data, D.exp = {}, {}
+verdict("198.51.100.232", GOOGLE)
+run_timers()
+eq(#seeds, 2, "seed: without resty.random, from the clock and the worker")
+math.randomseed = rs -- luacheck: ignore 122
 
 os.remove(gpath)
 os.remove(upath)

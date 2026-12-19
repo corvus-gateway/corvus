@@ -9,25 +9,31 @@
 --   v  verified  the client address is in the bot's published networks, or (reverse DNS
 --               on) its reverse DNS name ends in one of the bot's domains and that name
 --               resolves back to the address (FCrDNS)
---   f  fake      definite evidence only: outside the networks of a snapshot younger than
---               its limit (30 days) with reverse DNS off, or reverse DNS answered no
---               name, a name of another domain, or a name that does not resolve back
---   u  unknown   the bot's list is unusable, the snapshot is too old, the reverse DNS
---               check failed (timeout, SERVFAIL) or was over a budget below (fail-open)
+--   f  fake      outside the networks of a snapshot younger than its limit (30 days), or
+--               reverse DNS answered no name, a name of another domain, or a name that
+--               does not resolve back
+--   u  unknown   the bot's list is unusable, or the snapshot is too old (and reverse DNS
+--               gave no definite answer)
 --   p  pending   the reverse DNS check runs in the background; ask again shortly
 -- A request whose User-Agent claims no catalogue bot gets no verdict.
 --
--- Reverse DNS (opt-in, rules.json "rdns" with a name server "ns") runs in a timer
--- (ngx.timer.at, resty.dns.resolver) and is bounded, because the client chooses which
--- name servers the PTR lookup reaches:
+-- Reverse DNS (opt-in, rules.json "rdns" with a name server "ns") can only add to the
+-- published networks: when it gives no definite answer (the PTR or forward query timed
+-- out or failed, or a budget below was used up) the verdict is the one without reverse
+-- DNS. The owner of an address controls its reverse zone, so a failing PTR query must not
+-- turn a fake claim into an unknown one. It runs in a timer (ngx.timer.at,
+-- resty.dns.resolver) and is bounded, because the client chooses which name servers the
+-- PTR lookup reaches:
 --   - 2 s per query, one retransmission; at most 2 PTR names of at most 253 bytes, at
 --     most 8 forward answers
---   - verdicts cached in lua_shared_dict corvus_bot_dns: verified 24 h, fake 6 h,
---     unknown 5 min
---   - at most RDNS_RATE new lookups per second and RDNS_INFLIGHT running per node, and
---     one lookup per client key (IPv4 address, IPv6 /64) every 5 minutes; over a budget
---     the verdict is unknown
---   - requests for an address whose lookup is running get "pending" without a new one
+--   - verdicts cached per bot and client key (IPv4 address, IPv6 /64: corvus/ipkey.lua)
+--     in lua_shared_dict corvus_bot_dns: verified 24 h, fake 6 h, no answer 5 min
+--   - at most RDNS_NET_RATE new lookups per second per network (IPv4 /24, IPv6 /48),
+--     RDNS_RATE per node and RDNS_INFLIGHT running per node, and one lookup per client
+--     key every 5 minutes (spent only when a lookup starts)
+--   - requests of a client key whose lookup is running get "pending" without a new one
+--   - transaction IDs from a math.random seeded per worker from the system's random
+--     source, so they cannot be predicted from a fresh worker's fixed sequence
 
 local iplist = require("corvus.iplist")
 local ipkey = require("corvus.ipkey")
@@ -40,13 +46,17 @@ local _M = {}
 
 -- Reverse DNS budgets and cache lifetimes (seconds).
 _M.RDNS_RATE = { name = "rdns", rate = 20, burst = 20 } -- new lookups per node (corvus/limiter.lua)
+_M.RDNS_NET_RATE = { name = "rdnsn", rate = 1, burst = 4 } -- new lookups per /24 or /48
 _M.RDNS_INFLIGHT = 32
 _M.RDNS_PER_KEY = 300
 _M.TTL = { v = 86400, f = 21600, u = 300 }
 _M.TIMEOUT_MS = 2000
 _M.MAX_PTR, _M.MAX_NAME, _M.MAX_FWD = 2, 253, 8
-local PENDING_TTL = 15 -- longer than the slowest lookup (4 queries × 2 tries × 2 s)
-local INFLIGHT_TTL = 60 -- the in-flight count's safety: a worker that died mid-lookup
+local PENDING_TTL = 15 -- longer than the slowest lookup (3 queries × 2 tries × 2 s)
+-- The in-flight count's safety (a worker that died mid-lookup): renewed by every lookup
+-- that starts, so it outlives every running lookup and only lapses once none started for
+-- this long.
+local INFLIGHT_TTL = 60
 
 local B -- rules.json "bots", compiled (see init); nil: verified bots are not in use
 
@@ -226,11 +236,31 @@ end
 
 local function dict() return ngx.shared.corvus_bot_dns end
 
--- lookup: the timer that runs one check and stores its verdict.
-local function lookup(premature, id, ip, suffixes, ns)
+-- seed: once per worker, before its first lookup. resty.dns.resolver takes transaction
+-- IDs from math.random, which every worker starts with the same sequence of; without a
+-- seed the IDs a remote resolver's answers must carry would be predictable.
+local seeded = false
+local function seed()
+  if seeded then return end
+  seeded = true
+  local ok, rnd = pcall(require, "resty.random")
+  local b = ok and rnd.bytes(4, true) or nil
+  local n
+  if b and #b == 4 then
+    n = ((byte(b, 1) * 256 + byte(b, 2)) * 256 + byte(b, 3)) * 256 + byte(b, 4)
+  else
+    n = math.floor(ngx.now() * 1000) + ngx.worker.pid()
+  end
+  math.randomseed(n % 2147483647)
+end
+
+-- lookup: the timer that runs one check of the address ip and stores its verdict under
+-- the bot and client key (key).
+local function lookup(premature, key, ip, suffixes, ns)
   local d = dict()
   local v = "u"
   if not premature then
+    seed()
     local ok, res = pcall(function()
       local resolver = require("resty.dns.resolver")
       local r, err = resolver:new({ nameservers = { ns }, retrans = 2, timeout = _M.TIMEOUT_MS, no_random = true })
@@ -243,33 +273,50 @@ local function lookup(premature, id, ip, suffixes, ns)
       ngx.log(ngx.WARN, "corvus verified bots: reverse DNS check of ", ip, " failed: ", tostring(res))
     end
   end
-  d:set("c:" .. id .. "|" .. ip, v, _M.TTL[v])
-  d:delete("q:" .. id .. "|" .. ip)
+  d:set("c:" .. key, v, _M.TTL[v])
+  d:delete("q:" .. key)
   d:incr("n", -1)
 end
 
--- rdns(bot, ip, now): the cached verdict, "p" when a check runs (started now if the
--- budgets allow), or "u" over a budget.
+-- network: the key of the per-network lookup budget (IPv4 /24, IPv6 /48).
+local function network(ip, client)
+  if find(client, ":", 1, true) then return ipkey.v6_prefix(ip, 3) or client end
+  return (client:match("^(%d+%.%d+%.%d+)%.") or client)
+end
+
+-- rdns(bot, ip, now): the cached verdict of the client key ("u": no definite answer),
+-- "p" when a check runs (started now if the budgets allow), or "u" over a budget.
 local function rdns(bot, ip, now)
   local d = dict()
   if not d then return "u" end
-  local key = bot.id .. "|" .. ip
+  local client = ipkey.client(ip)
+  local key = bot.id .. "|" .. client
   local v = d:get("c:" .. key)
   if v then return v end
   if d:get("q:" .. key) then return "p" end
-  -- one lookup per client key and 5 minutes, then the node's rate and in-flight budgets
-  if not d:add("k:" .. ipkey.client(ip), true, _M.RDNS_PER_KEY) then return "u" end
+  -- one lookup per client key and 5 minutes; then the network's and the node's rate and
+  -- the node's in-flight budgets. The client key is spent only once a lookup starts, so
+  -- a client turned away by a node budget another client used up is checked next time.
+  if d:get("k:" .. client) then return "u" end
+  if not limiter.room(d, _M.RDNS_RATE, "node", now) then return "u" end
+  if not limiter.take(d, _M.RDNS_NET_RATE, network(ip, client), 1, now) then return "u" end
   if not limiter.take(d, _M.RDNS_RATE, "node", 1, now) then return "u" end
   local n = d:incr("n", 1, 0, INFLIGHT_TTL)
   if not n or n > _M.RDNS_INFLIGHT then
     if n then d:incr("n", -1) end
     return "u"
   end
+  d:expire("n", INFLIGHT_TTL)
+  -- safe_add: a full dict refuses the key instead of pushing out cached verdicts
+  if not d:safe_add("k:" .. client, true, _M.RDNS_PER_KEY) then
+    d:incr("n", -1)
+    return "u"
+  end
   if not d:add("q:" .. key, true, PENDING_TTL) then
     d:incr("n", -1)
     return "p"
   end
-  local ok, err = ngx.timer.at(0, lookup, bot.id, ip, bot.rdns, B.ns)
+  local ok, err = ngx.timer.at(0, lookup, key, ip, bot.rdns, B.ns)
   if not ok then
     d:delete("q:" .. key)
     d:incr("n", -1)
@@ -292,6 +339,8 @@ function _M.verdict(ctx, bot)
     v = "v"
   elseif B.rdns and #bot.rdns > 0 then
     v = rdns(bot, ip, ngx.now())
+    -- no definite answer: the verdict without reverse DNS
+    if v == "u" and fresh(now) then v = "f" end
   elseif fresh(now) then
     v = "f"
   else

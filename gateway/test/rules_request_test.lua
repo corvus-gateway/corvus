@@ -83,6 +83,15 @@ local function dict()
     if self.full or self.no_room then return nil, "no memory" end
     return self:set(k, v, ttl)
   end
+  function d:safe_add(k, v, ttl)
+    if self.full or self.no_room then return nil, "no memory" end
+    return self:add(k, v, ttl)
+  end
+  function d:expire(k, ttl)
+    if self:get(k) == nil then return nil, "not found" end
+    self.exp[k] = ngx.time() + ttl
+    return true
+  end
   function d:delete(k)
     self.data[k], self.exp[k] = nil, nil
   end

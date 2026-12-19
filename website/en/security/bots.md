@@ -85,14 +85,20 @@ such names.
 
 - It uses the gateway's DNS resolver (`CORVUS_RESOLVER`, see
   [configuration](../reference/configuration.md)), which must be an IP address. The card says when
-  it isn't.
+  it isn't. Use a resolver on the same host or local network (the default, Docker's own, is):
+  answers from a resolver across the internet are easier to forge.
 - It is off by default because it makes DNS queries that a client can trigger, toward name servers
   the client may control.
-- The checks are limited per node: 20 new lookups per second, 32 at a time, one per client address
-  every 5 minutes, 2 seconds per query. Over a limit the request is *unknown* (not fake). Results
-  are kept for 24 hours (verified), 6 hours (fake) or 5 minutes (no answer).
+- The check can only confirm a crawler, never excuse a fake one: when it gets no clear answer (a
+  name server that times out or fails, which the owner of the address controls) or a limit below
+  is reached, the request is judged by the list alone, as with the check off.
+- The checks are limited per node: 20 new lookups per second, 4 at once from one network (IPv4
+  /24, IPv6 /48), 32 at a time, one per client every 5 minutes, 2 seconds per query. Results are
+  kept per client (an IPv4 address, an IPv6 /64) for 24 hours (verified), 6 hours (fake) or
+  5 minutes (no answer).
 - While a check runs, a host under attack answers the crawler `503` with `Retry-After: 120`;
-  crawlers come back. Without under attack mode the request goes on as unknown.
+  crawlers come back. Without under attack mode the request goes on, and the next requests of
+  that client get the result.
 
 ## In the logs
 
@@ -106,6 +112,12 @@ running*. The access log record has the verdict as its last field.
   providers. If such an address is handed to someone else before the list is updated, that client
   could pass as the bot. A verified bot only skips the under-attack challenge, so the risk is
   limited to that.
+- **Monitors anyone can set up.** Anyone with an UptimeRobot or Pingdom account can point a
+  monitor at any address, including your site. Its requests come from the monitor's own networks,
+  so they are verified and skip the under-attack challenge (each monitor sends a few requests a
+  minute). Challenge rules still apply to verified bots: to keep expensive pages challenged under
+  attack, add a Challenge rule for them, or turn **Let verified search engines and monitors
+  through** off.
 - Only bots that publish their networks are in the list. Bots that can only be confirmed by
   reverse DNS (Yandex, Baidu), AI crawlers and rule conditions on bots are planned for a later
   version.
