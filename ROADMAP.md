@@ -26,10 +26,24 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
   [#93](https://github.com/corvus-gateway/corvus/issues/93).
 - **Migration from Nginx Proxy Manager:** cover more of the settings people bring over, based on
   reports from real migrations.
+- **Fine-grained exceptions for false positives:** turn off one detection or one feature for one
+  path, method or address instead of allowing the whole request, and find the log entry for a
+  blocked request from the reference shown on the block page.
+- **Bans on TCP/UDP streams,** and a ban list that a firewall bouncer on the host can read, so
+  repeat offenders are dropped before they reach nginx.
+- **Verified search engines and monitors:** let real crawlers through challenges and under-attack
+  mode, and block clients that only claim to be one.
 
 ## Later
 
 - Better tuning help for security rules and the access queue, driven by false-positive reports.
+- **Behaviour-based detection:** scenarios such as path probing, sensitive-file sweeps, and
+  password guessing against apps behind Corvus, with challenge or throttling as well as bans.
+- **Generic attack detection** (SQL injection, XSS) with libinjection and a curated subset of the
+  OWASP Core Rule Set, using the same exceptions as above.
+- **Bot score and stronger challenges,** and optional integration with an existing CrowdSec.
+- **More than one Corvus with shared state** (experimental), after the work above. Until then a
+  warm standby is the supported way to run two machines.
 - A second maintainer, so that reviews and releases do not depend on one person.
 
 ## Done recently
@@ -57,5 +71,4 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 To keep Corvus small and easy to operate, these are out of scope for now: load balancing beyond
 the simple round-robin over a proxy host's backends (active health checks, weights, sticky
-sessions), forward authentication for other apps, client-certificate (mTLS) authentication, and
-running as a cluster.
+sessions), forward authentication for other apps, and client-certificate (mTLS) authentication.
