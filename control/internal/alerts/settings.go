@@ -83,6 +83,9 @@ var Catalog = []RuleInfo{
 	// access log records the gateway could not deliver: their security events were not
 	// counted (automatic bans, the other alerts)
 	{"log_dropped", Rule{true, "warning", 1, 300, 0}, []string{"threshold", "window_s"}, ""},
+	// TCP/UDP streams do not refuse banned clients with the current ban list (the list
+	// file is missing or damaged, or the stream workers stopped reporting)
+	{"stream_bans_snapshot", Rule{true, "warning", 0, 0, 0}, nil, ""},
 }
 
 func DefaultSettings() Settings {

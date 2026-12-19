@@ -263,6 +263,8 @@ func link(base, rule string) string {
 		return base + "/proxy-hosts"
 	case "signin_2fa":
 		return base + "/signin-users"
+	case "stream_bans_snapshot":
+		return base + "/streams"
 	}
 	return base + "/traffic"
 }
@@ -340,6 +342,12 @@ func (e *Engine) detect(ctx context.Context, set Settings, tr map[string]string,
 				out = append(out, finding{rule: "log_dropped", key: "gateway", title: tr["log_dropped"],
 					text: fmt.Sprintf(tr["log_droppedText"], mins(win(r)), n), fields: [][2]string{{tr["count"], fmt.Sprint(n)}}})
 			}
+		}
+	}
+
+	if c := e.Src.Traffic; c != nil {
+		if _, ok := on("stream_bans_snapshot"); ok {
+			out = append(out, e.streamBanFindings(ctx, c, tr)...)
 		}
 	}
 

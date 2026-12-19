@@ -330,7 +330,8 @@ type Collector struct {
 	started     time.Time
 	dropped     int64
 
-	drops logDrops // access log records the gateway could not deliver (logdrops.go)
+	drops      logDrops   // access log records the gateway could not deliver (logdrops.go)
+	streamBans streamBans // ban enforcement on TCP/UDP streams (streambans.go)
 
 	// event counts per host and kind, for the host alerts (EventCounts): like src, they
 	// keep every event during a wide attack, which the display ring cannot

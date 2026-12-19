@@ -128,6 +128,24 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 		_, dropped := s.Traffic.GatewayLogDrops(time.Hour, now)
 		p.family("corvus_access_log_dropped_total", "counter", "Access log records the gateway could not deliver to corvus-control since it started; their security events were not counted.")
 		p.sample("corvus_access_log_dropped_total", float64(dropped))
+		if sb := s.Traffic.StreamBans(); sb.Polled {
+			// ban enforcement on TCP/UDP streams (gateway/lua/corvus/stream.lua)
+			ids := make([]int64, 0, len(sb.Rejects))
+			for id := range sb.Rejects {
+				ids = append(ids, id)
+			}
+			sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+			p.family("corvus_stream_ban_rejects_total", "counter", "Connections refused on TCP/UDP streams because the client address is banned, by stream ID, since corvus-control started.")
+			for _, id := range ids {
+				p.sample("corvus_stream_ban_rejects_total", float64(sb.Rejects[id]), "stream", strconv.FormatInt(id, 10))
+			}
+			p.family("corvus_stream_bans_snapshot_ok", "gauge", "Whether every stream worker refuses banned clients with the current ban list (0: missing, damaged or stale status).")
+			p.sample("corvus_stream_bans_snapshot_ok", b2f(sb.OK && !sb.Stale))
+			p.family("corvus_stream_bans_entries", "gauge", "Address ranges in the ban list the stream workers use (adjacent bans are merged).")
+			p.sample("corvus_stream_bans_entries", float64(sb.Ranges))
+			p.family("corvus_stream_ban_check_errors_total", "counter", "Stream ban checks that failed; the connection was allowed.")
+			p.sample("corvus_stream_ban_check_errors_total", float64(sb.Errors))
+		}
 		p.family("corvus_request_duration_seconds", "gauge", "Request latency quantiles per host over the last 5 minutes (histogram bucket upper bounds).")
 		for _, l := range s.Traffic.Latency(5*time.Minute, now) {
 			p.sample("corvus_request_duration_seconds", l.P50, "host", l.Host, "quantile", "0.5")

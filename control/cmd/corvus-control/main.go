@@ -708,6 +708,8 @@ func run() error {
 	if withGateway {
 		// access log records the gateway could not deliver (console, /metrics, alert)
 		go tc.PollLogDrops(ctx, "http://127.0.0.1:9180/log-drops", statusKey, traffic.LogDropsPollInterval)
+		// connections refused on TCP/UDP streams and the state of their ban list
+		go tc.PollStreamBans(ctx, filepath.Join(dataDir, "run", "stream-bans-status.json"), traffic.StreamBansPollInterval)
 	}
 	go ua.Run(ctx)
 	go sessions.Run(ctx)

@@ -85,13 +85,28 @@ func checkStream(r *http.Request, tx *store.Store, p compiler.Paths, st *store.S
 	return errs.OrNil()
 }
 
+// streamItem is a stream in the list, with the connections it refused from banned
+// clients since corvus-control started (gateway/lua/corvus/stream.lua).
+type streamItem struct {
+	store.Stream
+	BanRejects int64 `json:"ban_rejects"`
+}
+
 func (s *Server) listStreams(w http.ResponseWriter, r *http.Request) {
 	list, err := s.Store.ListStreams(r.Context())
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, list)
+	var rejects map[int64]int64
+	if s.Traffic != nil {
+		rejects = s.Traffic.StreamBans().Rejects
+	}
+	out := make([]streamItem, len(list))
+	for i, st := range list {
+		out[i] = streamItem{Stream: st, BanRejects: rejects[st.ID]}
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) getStream(w http.ResponseWriter, r *http.Request) {
