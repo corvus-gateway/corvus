@@ -23,8 +23,9 @@ So be suspicious of any self-hosted tool that promises "DDoS protection" without
 
 1. **Rate limits per IP** keep one client from sending more than a person ever would.
 2. **Automatic bans** remove IPs that keep tripping limits or attack patterns.
-3. **A browser challenge** for everyone during an attack ("under attack" mode) stops bots that don't
-   run a real browser, while people pass after a second. Best if it turns on automatically when
+3. **A browser challenge** for everyone during an attack ("under attack" mode) stops clients that don't
+   run JavaScript or keep cookies, while people pass after a second. It filters; it does not make
+   requests expensive, so keep the rate limits. Best if it turns on automatically when
    requests per second spike.
 4. **Allow your own clients** (monitoring, apps, APIs) so they keep working while the challenge is on.
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { CH_DIFFICULTY, CH_TTLS, ttlLabel } from "../src/lib/challenge.ts";
 
@@ -44,4 +45,22 @@ describe("challenge settings", () => {
     ttlLabel(t, 7200);
     assert.deepEqual(calls, [{ key: "chTtlSeconds", args: { n: 7200 } }]);
   });
+});
+
+describe("challenge strings (proof of work is a filter, not a cost barrier)", () => {
+  const files = ["challenge.i18n.ts", ...["de", "en", "es", "fr", "ja", "nl", "ru", "zh"].map((l) => `${l}/challenge.ts`)];
+  const src = (f) => readFileSync(new URL(`../src/locales/${f}`, import.meta.url), "utf8");
+  // the claims the strings made before: proof of work does not make requests expensive
+  const overclaims = [/makes mass requests expensive/, /대량 요청의 비용을 높입니다/, /macht Massenanfragen teuer/, /encarece las solicitudes masivas/,
+    /rend les requêtes en masse coûteuses/, /大量リクエストのコストを高めます/, /maakt massale verzoeken duur/, /делает массовые запросы дорогими/, /提高批量请求的成本/];
+  for (const f of files) {
+    it(`${f} does not promise expensive requests and says a solver is fast`, () => {
+      const s = src(f);
+      for (const re of overclaims) assert.doesNotMatch(s, re);
+      const hint = s.match(/chDifficultyHint: "([^"]*)"/);
+      assert.ok(hint, "chDifficultyHint present");
+      assert.match(hint[1], /16/);
+      assert.match(s, /chModeJsDesc: "[^"]*(cookie|Cookie|쿠키)/);
+    });
+  }
 });

@@ -31,7 +31,7 @@ without blocking them.
    User-Agents, Tor exit nodes, community blocklists, or countries you never serve. Start in
    log-only mode to see what you would block.
 5. **Challenge what is left.** A browser challenge (a short JavaScript computation or a cookie check)
-   stops clients that don't run a real browser, without a CAPTCHA service. Use it on login pages, or
+   stops clients that don't run JavaScript or keep cookies, without a CAPTCHA service. Use it on login pages, or
    for the whole site while you are under attack.
 
 Keep non-browser clients in mind: apps, API clients, feed readers and monitoring can't solve a

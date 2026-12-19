@@ -11,8 +11,15 @@ no third-party service (no CAPTCHA provider) and stores nothing on the server.
 
 | Type | What the browser does | Stops |
 |---|---|---|
-| **JavaScript (proof of work)** | Solves a small computation, usually within a second or a few | Bots that don't run JavaScript; makes mass requests expensive |
+| **JavaScript (proof of work)** | Solves a small computation, usually within a second or a few | Clients that don't run JavaScript or don't keep cookies |
 | **Cookie check** | Accepts a cookie and sends a form back | Simple scripts and HTTP clients |
+
+!!! note "A filter, not a cost barrier"
+    The JavaScript challenge sorts out clients that don't run JavaScript or don't keep cookies. It
+    does not make requests expensive for a determined attacker: at the default 16 bits a solver
+    written for the purpose needs a few milliseconds, and a pass has no request limit until it
+    expires. Raising the bits slows down phones long before it slows down bots. Rate limits and
+    automatic bans are what limit how much one client can send.
 
 Visitors who pass get a signed cookie bound to their IP address (optionally also their browser)
 and are not challenged again until it expires (**Pass valid for**, default 24 hours for rules).
