@@ -11,18 +11,19 @@ import (
 // (maxHosts + "(other)"), so cardinality stays bounded.
 
 // BlockKinds are the label values of corvus_blocked_total{kind}.
-var BlockKinds = []string{"exploit", "rule", "body", "rate_limit"}
+var BlockKinds = []string{"exploit", "rule", "body", "rate_limit", "bot"}
 
 var blockKindOf = map[string]string{
 	"blocked_exploit": "exploit",
 	"blocked_rule":    "rule",
 	"blocked_body":    "body",
 	"rate_limited":    "rate_limit",
+	"blocked_bot":     "bot",
 }
 
 type hostCounters struct {
 	class   [4]uint64 // 2xx(and below) / 3xx / 4xx / 5xx
-	blocked [4]uint64 // indexed like BlockKinds
+	blocked [5]uint64 // indexed like BlockKinds
 }
 
 // count updates the cumulative counters; caller holds c.mu. r.H is already capped.

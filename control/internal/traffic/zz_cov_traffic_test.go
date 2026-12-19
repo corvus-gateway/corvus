@@ -24,6 +24,7 @@ func TestCovCountersAndLatency(t *testing.T) {
 	add("a.example", 429, "", "REJECTED", "", "", 0.001)
 	add("a.example", 403, "", "", "7:block", "", 0.001)
 	add("a.example", 403, "", "", "", "sqli:block", 0.001)
+	add("a.example", 403, "", "", "bot:block", "", 0.001)
 
 	cs := c.Counters()
 	if len(cs) != 2 || cs[0].Host != "a.example" || cs[1].Host != "b.example" {
@@ -36,7 +37,7 @@ func TestCovCountersAndLatency(t *testing.T) {
 		}
 	}
 	a := cs[0]
-	if a.Class["4xx"] != 4 {
+	if a.Class["4xx"] != 5 {
 		t.Errorf("a 4xx = %d", a.Class["4xx"])
 	}
 	for _, k := range BlockKinds {
