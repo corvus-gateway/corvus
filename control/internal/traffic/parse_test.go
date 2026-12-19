@@ -97,13 +97,13 @@ func TestParseLuaRecord(t *testing.T) {
 		`sqli|REJECTED_DRY_RUN|7:block|KR|sig:log|1|/a\"b\\c\td|Mozilla/5.0 \u0001 ünïcode||||`+"\n"+
 		`c1|1762243516.123|h|GET|200|0|0|1.1.1.1|-|||||||/|||||`+"\n"+
 		`c1|1|h|GET|200|0|0|1.1.1.1|-|||||||/p|UA|https://www.google.com|ig||fall\"x\t||`+"\n"+
-		`c1|1|h|GET|403|0|0|1.1.1.1|-|||||||/p||||||0123456789abcdef0123456789abcdef|ac:12>autoban;r3>challenge`+"\n", "|", "\t")
+		`c1|1|h|GET|403|0|0|1.1.1.1|-|||||||/p||||||0123456789abcdef0123456789abcdef|ac:12>autoban;r3>challenge|f:googlebot`+"\n", "|", "\t")
 	want := []Record{
 		{T: 1762243516.123, H: "shop.example.com", M: "GET", U: "/a\"b\\c\td", S: 403, B: 1234, RT: 0.012, IP: "203.0.113.9",
 			WR: "queue", X: "sqli", RL: "REJECTED_DRY_RUN", R: "7:block", CC: "KR", BD: "sig:log", BN: "1", UA: "Mozilla/5.0 \x01 ünïcode"},
 		{T: 1762243516.123, H: "h", M: "GET", U: "/", S: 200, IP: "1.1.1.1", WR: "-"},
 		{T: 1, H: "h", M: "GET", U: "/p", S: 200, IP: "1.1.1.1", WR: "-", UA: "UA", RF: "https://www.google.com", US: "ig", UC: "fall\"x\t"},
-		{T: 1, H: "h", M: "GET", U: "/p", S: 403, IP: "1.1.1.1", WR: "-", RID: "0123456789abcdef0123456789abcdef", EXC: "ac:12>autoban;r3>challenge"},
+		{T: 1, H: "h", M: "GET", U: "/p", S: 403, IP: "1.1.1.1", WR: "-", RID: "0123456789abcdef0123456789abcdef", EXC: "ac:12>autoban;r3>challenge", BOT: "f:googlebot"},
 	}
 	var got []Record
 	if bad := parseDatagram([]byte(msg), func(r *Record) { got = append(got, *r) }); bad != 0 || len(got) != len(want) {

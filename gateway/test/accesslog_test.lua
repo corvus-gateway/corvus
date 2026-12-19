@@ -72,13 +72,14 @@ ngx.var = {
     .. "REJECTED_DRY_RUN\t7:block\tKR\tsig:log\t1",
   uri = '/a"b\\c\td',
   http_user_agent = "Mozilla/5.0 \1 ünïcode",
-  -- the request id and the exceptions that applied (map in nginx.conf)
-  corvus_log_ext = "0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge",
+  -- the request id, the exceptions that applied and the verified-bot verdict (map in
+  -- nginx.conf, the registry of control/internal/traffic/parse.go)
+  corvus_log_ext = "0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\tf:googlebot",
 }
 -- The same lines are parsed by control/internal/traffic/parse_test.go (TestParseLuaRecord).
 local want = "c1\t1762243516.123\tshop.example.com\tGET\t403\t1234\t0.012\t203.0.113.9\tqueue\t"
   .. 'sqli\tREJECTED_DRY_RUN\t7:block\tKR\tsig:log\t1\t/a\\"b\\\\c\\td\tMozilla/5.0 \\u0001 ünïcode\t\t\t\t'
-  .. "\t0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\n"
+  .. "\t0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\tf:googlebot\n"
 al.record()
 eq(every, 1, "periodic flush timer started once")
 eq(timers, 0, "small batch kept in memory")

@@ -7,6 +7,7 @@
 -- control/internal/detections; cat:<category> arrives expanded):
 --   challenge        challenge rules (any position) and the under-attack challenge
 --   under_attack     the under-attack challenge only
+--   bot              fake-bot handling (corvus/goodbot.lua, exceptions only)
 --   exploits, exploits:<category>   attack-pattern blocking
 --   body, body:<signature>, body:too_large, body:encoded   header and body inspection
 --   ratelimit        limit_req / limit_conn of the host and its paths ($corvus_rlx)
@@ -49,7 +50,7 @@ local NEVER_SKIP = {
 }
 _M.NEVER_SKIP = NEVER_SKIP
 
-local WHOLE = { challenge = true, under_attack = true, ratelimit = true, waitroom = true, autoban = true }
+local WHOLE = { challenge = true, under_attack = true, bot = true, ratelimit = true, waitroom = true, autoban = true }
 
 -- compile_skip: the checks a skip list leaves out: { challenge = bool, …, exploits = true |
 -- {category = true}, body = true | {signature = true}, ids = { <id>, … } }. Unknown names

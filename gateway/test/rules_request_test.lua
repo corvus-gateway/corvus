@@ -2076,6 +2076,204 @@ for _ = 1, 200 do
 end
 eq(violations, 0, "exceptions are monotone (200 random requests)")
 
+-- ---------------------------------------------------------------- verified bots
+-- (corvus/goodbot.lua, ADR-011): under attack a verified bot is not challenged; fake-bot
+-- handling logs, challenges or blocks a claim from outside the bot's networks, after the
+-- attack-pattern checks; allow rules and a "bot" exception skip it. The golden IP list
+-- (10.0.0.0/8 …) stands in for Googlebot's networks.
+ngx.re.match = function(s, p, opt)
+  eq(opt, "joi", "claim regex options")
+  local best, bs
+  for alt in (p:match("^%(%?:(.*)%)$") .. "|"):gmatch("(.-)|") do
+    local lit = alt:gsub("\\(.)", "%1")
+    local a = s:lower():find(lit, 1, true)
+    if a and (not best or a < best) then
+      best, bs = a, s:sub(a, a + #lit - 1)
+    end
+  end
+  return best and { [0] = bs } or nil
+end
+local GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+local CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+local BOT_IP, FAKE_IP = "10.1.2.3", "203.0.113.50" -- 10.0.0.0/8 is in the golden list
+local bot_dns = dict()
+ngx.shared.corvus_bot_dns = bot_dns
+local bot_timers = {}
+ngx.timer = {
+  at = function(_, fn, ...)
+    bot_timers[#bot_timers + 1] = { fn, ... }
+    return true
+  end,
+}
+local function bots_cfg(extra)
+  local b = {
+    generated = now - 86400,
+    max_age = 30 * 86400,
+    list = {
+      {
+        id = "googlebot",
+        tokens = { "googlebot", "storebot-google" },
+        l = { p = GOLDEN, h = GOLDEN_SHA },
+        rdns = { "googlebot.com" },
+      },
+      { id = "bingbot", tokens = { "bingbot" }, l = { p = base .. "nobot.bin", h = GOLDEN_SHA } },
+    },
+  }
+  for k, x in pairs(extra or {}) do
+    b[k] = x
+  end
+  return b
+end
+JSON.BOTS = {
+  rules = {
+    { id = 81, action = "allow", groups = { { cond("http.path", "eq", { "/allowed" }) } } },
+    { id = 82, action = "block", groups = { { cond("http.path", "starts_with", { "/admin" }) } } },
+  },
+  exceptions = {
+    { id = 91, m = { { cond("http.path_normalized", "under", { "/seo" }) } }, skip = { "bot" } },
+    { id = 92, m = { { cond("http.path_normalized", "under", { "/chskip" }) } }, skip = { "challenge" } },
+  },
+  hosts = {
+    ["70"] = { rules = { 1, 2 }, under_attack = { on = true, mode = "cookie" }, vb = true, exploits = true },
+    ["71"] = { rules = {}, under_attack = { on = true, mode = "cookie" } },
+    ["72"] = { rules = { 1, 2 }, fake = "block", ex = { 1 }, exf = 4, exploits = true },
+    ["73"] = { rules = {}, fake = "challenge", bot_ch = { mode = "cookie", ttl = 600 }, ex = { 2 }, exf = 4 },
+    ["74"] = { rules = {}, fake = "log" },
+    ["75"] = { rules = {}, fake = "challenge" }, -- no challenge settings: off
+    ["76"] = { rules = {}, fake = "ban" }, -- unknown mode: off
+  },
+  bots = bots_cfg(),
+}
+warned = 0
+rules.init(write("bots.json", "BOTS"))
+eq(warned, 1, "a bot list that cannot be opened is a warning; the configuration loads")
+local function bot_req(id, o)
+  request(o)
+  ngx.var.corvus_bot = ""
+  rules.rewrite(id)
+  return ngx.status or 0
+end
+local function res() return tostring(ngx.status) .. ":" .. ngx.var.corvus_rule .. ":" .. ngx.var.corvus_bot end
+
+-- under attack
+bot_req(70, { ip = BOT_IP, headers = { user_agent = GOOGLE } })
+eq(
+  res() .. ":" .. tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_ban),
+  "nil:ua:bot:v:googlebot:nil:nil",
+  "under attack: verified Googlebot passes"
+)
+bot_req(70, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res() .. ":" .. ngx.var.corvus_ban, "403:ua:challenge:f:googlebot:c", "under attack: fake Googlebot is challenged")
+bot_req(70, { ip = BOT_IP, headers = { user_agent = CHROME } })
+eq(res(), "403:ua:challenge:", "under attack: a browser from a Googlebot address is challenged, not judged")
+bot_req(70, { ip = BOT_IP, headers = { user_agent = "bingbot/2.0" } })
+eq(res(), "403:ua:challenge:u:bingbot", "under attack: a bot whose list is unusable is challenged")
+bot_req(70, { ip = BOT_IP, uri = "/admin", headers = { user_agent = GOOGLE } })
+eq(res(), "403:82:block:v:googlebot", "under attack: a verified bot still meets block rules")
+bot_req(70, { ip = BOT_IP, uri = "/x", request_uri = "/x?q=union%20select", exploit = "sqli", headers = { user_agent = GOOGLE } })
+eq(ngx.status, 403, "under attack: a verified bot still meets attack-pattern blocking")
+bot_req(71, { ip = BOT_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "403:ua:challenge:", "under attack without verified bots: challenged, not judged")
+local bpass = challenge.make_pass(0, "i", 600, BOT_IP, "app.example", GOOGLE, now)
+bot_req(70, { ip = BOT_IP, headers = { user_agent = GOOGLE }, cookies = { [challenge.COOKIE] = bpass } })
+eq(res(), "nil::", "under attack: a request with a pass is not judged")
+
+-- fake bots: block
+bot_req(72, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(
+  res() .. ":" .. tostring(ngx.ctx.corvus_no_bb),
+  "403:bot:block:f:googlebot:nil",
+  "fake_bots=block: 403, counted as bad behaviour"
+)
+bot_req(72, { ip = BOT_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::v:googlebot", "fake_bots=block: the real Googlebot passes")
+bot_req(72, { ip = FAKE_IP, headers = { user_agent = CHROME } })
+eq(res(), "nil::", "fake_bots=block: a browser is not judged")
+bot_req(72, { ip = FAKE_IP, uri = "/seo/crawl", headers = { user_agent = GOOGLE } })
+eq(res() .. ":" .. ngx.var.corvus_exc, "nil::::91>bot", "fake_bots=block: a bot exception skips it")
+bot_req(72, { ip = FAKE_IP, uri = "/admin", headers = { user_agent = GOOGLE } })
+eq(res(), "403:82:block:", "block rules come first")
+bot_req(
+  72,
+  { ip = FAKE_IP, uri = "/x", request_uri = "/x?q=union%20select", exploit = "sqli", headers = { user_agent = GOOGLE } }
+)
+eq(res(), "403::", "attack patterns come first")
+-- fake bots: challenge (the under-attack challenge, rule 0)
+bot_req(73, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res() .. ":" .. tostring(out.headers["X-Corvus-Challenge"]), "403:bot:challenge:f:googlebot:cookie", "fake_bots=challenge")
+local fpass = challenge.make_pass(0, "i", 600, FAKE_IP, "app.example", GOOGLE, now)
+bot_req(73, { ip = FAKE_IP, headers = { user_agent = GOOGLE }, cookies = { [challenge.COOKIE] = fpass } })
+eq(res(), "nil::f:googlebot", "fake_bots=challenge: a pass satisfies it")
+bot_req(73, { ip = FAKE_IP, uri = "/chskip/x", headers = { user_agent = GOOGLE } })
+eq(res() .. ":" .. ngx.var.corvus_exc, "nil::f:googlebot:c:92>challenge", "fake_bots=challenge: a challenge exception skips it")
+bot_req(73, { ip = FAKE_IP, uri = "/__corvus/challenge/verify", headers = { user_agent = GOOGLE } })
+eq(res(), "nil::f:googlebot", "fake_bots=challenge: the verify endpoint is never challenged")
+-- the verify endpoint accepts rule 0 on a host with only the fake-bot challenge
+bot_req(73, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+local bot_token = out.body:match("^cookie|0|([^|]+)|")
+request({
+  ip = FAKE_IP,
+  uri = challenge.VERIFY_PATH,
+  method = "POST",
+  post = { t = bot_token, r = "/x" },
+  headers = { user_agent = GOOGLE },
+})
+rules.challenge_verify(73)
+eq(out.exit .. ":" .. ngx.var.corvus_rule, "303:ua:challenge_pass", "fake-bot challenge solved")
+local bot_pass = out.headers["Set-Cookie"]:match("^__corvus_ch=([^;]+)")
+bot_req(73, { ip = FAKE_IP, headers = { user_agent = GOOGLE }, cookies = { __corvus_ch = bot_pass } })
+eq(res(), "nil::f:googlebot", "fake-bot challenge: the pass from the verify endpoint works")
+request({ ip = FAKE_IP, uri = challenge.VERIFY_PATH, method = "POST", post = { t = (bot_token:gsub("%.[%w_-]+$", ".AAAA")) } })
+rules.challenge_verify(73)
+eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge_fail", "fake-bot challenge: a forged token gets a fresh challenge")
+-- fake bots: log only
+bot_req(74, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::f:googlebot", "fake_bots=log: logged only")
+bot_req(75, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::", "fake_bots=challenge without settings: off")
+bot_req(76, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::", "an unknown mode: off")
+-- an allow rule skips fake-bot handling and the verdict
+bot_req(72, { ip = FAKE_IP, uri = "/allowed", headers = { user_agent = GOOGLE } })
+eq(res(), "nil:81:allow:", "an allow rule skips fake-bot handling")
+
+-- a stale snapshot: fake becomes unknown (no block)
+JSON.BOTS.bots = bots_cfg({ generated = now - 31 * 86400 })
+rules.init(write("bots2.json", "BOTS"))
+bot_req(72, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::u:googlebot", "stale snapshot: not blocked")
+
+-- reverse DNS: under attack, a claim being checked is asked to come back (503)
+JSON.BOTS.bots = bots_cfg({ rdns = true, ns = { host = "127.0.0.11", port = 53 } })
+rules.init(write("bots3.json", "BOTS"))
+bot_req(70, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(
+  res()
+    .. ":"
+    .. tostring(out.headers["Retry-After"])
+    .. ":"
+    .. out.headers["Cache-Control"]
+    .. ":"
+    .. tostring(ngx.ctx.corvus_no_bb),
+  "503:ua:bot_retry:p:googlebot:120:no-store:true",
+  "reverse DNS pending under attack: 503 with Retry-After, not bad behaviour"
+)
+eq(#bot_timers, 1, "one reverse DNS check started")
+bot_req(72, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::p:googlebot", "reverse DNS pending: fake-bot handling waits")
+bot_dns:set("c:googlebot|" .. FAKE_IP, "f", 60)
+bot_req(70, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "403:ua:challenge:f:googlebot", "reverse DNS said fake: challenged")
+bot_dns:set("c:googlebot|" .. FAKE_IP, "v", 60)
+bot_req(70, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil:ua:bot:v:googlebot", "reverse DNS confirmed: passes")
+JSON.BOTS.bots = nil
+rules.init(write("bots4.json", "BOTS"))
+bot_req(72, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "nil::", "no bots block: nothing judged")
+bot_req(70, { ip = BOT_IP, headers = { user_agent = GOOGLE } })
+eq(res(), "403:ua:challenge:", "no bots block: under attack challenges")
+
 for _, p in ipairs(files) do
   os.remove(p)
 end

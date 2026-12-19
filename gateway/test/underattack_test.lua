@@ -75,6 +75,33 @@ eq(
   "decide: pass of another host"
 )
 
+-- ---------------------------------------------------------------- verified bots
+local vb = ua.settings({ on = true, mode = "js", difficulty = 16, ttl = 600, bind = "ip" }, true)
+local novb = ua.settings({ on = true, mode = "js", difficulty = 16, ttl = 600, bind = "ip" }, false)
+eq(vb.vb, true, "settings: verified bots pass")
+eq(novb.vb, false, "settings: verified bots challenged")
+eq(ua.settings({ on = true }).vb, false, "settings: vb absent")
+local asked = 0
+local function verdict(v)
+  return function()
+    asked = asked + 1
+    return v
+  end
+end
+eq(ua.decide(vb, nil, now, "/", false, nil, verdict("v")), "bot", "decide: verified bot with vb")
+eq(ua.decide(novb, nil, now, "/", false, nil, verdict("v")), "challenge", "decide: verified bot without vb")
+eq(ua.decide(vb, nil, now, "/", false, nil, verdict("f")), "challenge", "decide: fake bot")
+eq(ua.decide(vb, nil, now, "/", false, nil, verdict("u")), "challenge", "decide: unknown bot")
+eq(ua.decide(vb, nil, now, "/", false, nil, verdict(nil)), "challenge", "decide: no bot claim")
+eq(ua.decide(vb, nil, now, "/", false, nil, verdict("p")), "retry", "decide: pending reverse DNS")
+eq(ua.decide(novb, nil, now, "/", false, nil, verdict("p")), "challenge", "decide: pending without vb")
+eq(ua.decide(vb, nil, now, "/", false, nil, nil), "challenge", "decide: no verdict function")
+asked = 0
+eq(ua.decide(vb, nil, now, "/", false, js16, verdict("v")), "pass", "decide: a pass first")
+eq(ua.decide(vb, nil, now, "/__corvus/challenge/verify", false, nil, verdict("v")), "exempt", "decide: exempt first")
+eq(ua.decide(nil, nil, now, "/", false, nil, verdict("v")), "off", "decide: mode off")
+eq(asked, 0, "decide: the verdict is only asked for a request that would be challenged")
+
 -- the virtual rule id round-trips through a challenge token
 local tok = ch.make_challenge(ua.RULE, on.ch, "0123456789abcdef0123456789abcdef", ip, host, now)
 eq(ch.parse_challenge(tok, ip, host, now).rid, 0, "challenge token carries rule id 0")
