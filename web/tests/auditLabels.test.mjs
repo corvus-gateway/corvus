@@ -29,6 +29,11 @@ function collectServerActions() {
     "signin_user.reset_mfa",
     "under_attack.activate",
     "under_attack.deactivate",
+    "exception.create",
+    "exception.update",
+    "exception.enable",
+    "exception.disable",
+    "exception.delete",
   ]);
   const apiAuditRe = /\bs\.audit\([^,]+,\s*"([a-z0-9_]+\.[a-z0-9_]+)"/g;
   const storeAuditRe = /\bAudit\([^,]+,\s*[^,]+,\s*"([a-z0-9_]+\.[a-z0-9_]+)"/g;

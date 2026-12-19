@@ -278,6 +278,55 @@ test("country picker: the list keeps the highlighted option in view", async ({ p
   await expectHighlighted(0);
 });
 
+test("security exceptions: two-step editor, confirmation, list", async ({ page, a11y }) => {
+  await gotoPage(page, "/security-exceptions", "Security exceptions");
+  await a11y("exceptions-empty");
+  let d = await openDialog(page, "Add exception");
+  await a11y("exception-dialog");
+  // nothing filled in: the form says what is missing
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  await expect(d.getByText("Give a reason.")).toBeVisible();
+  await expect(d.getByText("Choose at least one check to skip.").first()).toBeVisible();
+  await d.getByLabel("Name").fill("Search box");
+  await d.getByRole("radio", { name: "Every host" }).click();
+  await d.getByRole("textbox", { name: "Path" }).fill("/search");
+  await d.getByRole("checkbox", { name: /SQL injection exploits:sqli/ }).check();
+  await d.getByRole("checkbox", { name: /Access queue/ }).check();
+  // results of bodies that could not be inspected are shown, never selectable
+  await expect(d.getByRole("checkbox", { name: /body:regex-error/ })).toBeDisabled();
+  await d.getByLabel("Reason").fill("Search queries look like SQL");
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  // scope all and the access queue: confirmed first
+  const c = dialog(page);
+  await expect(c).toHaveAccessibleName(/turns off broad protection/);
+  await expect(c.getByText("All hosts")).toBeVisible();
+  await expect(c.getByText("Capacity hole")).toBeVisible();
+  await a11y("exception-confirm", { themes: ["light"] });
+  await c.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row(page, "Search box")).toContainText("when path is under /search");
+  await a11y("exceptions-list");
+
+  // edit: the form comes back as saved
+  await rowAction(page, "Search box", "Edit");
+  d = dialog(page);
+  await expect(d.getByRole("textbox", { name: "Path" })).toHaveValue("/search");
+  await d.getByRole("radio", { name: "Selected hosts" }).click();
+  await d.getByRole("checkbox", { name: /Access queue/ }).uncheck();
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  await expect(d.getByText("Required").or(d.getByRole("alert")).first()).toBeVisible();
+  await d.getByRole("radio", { name: "Every host" }).click();
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  await dialog(page).getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // the other exemptions link to their pages
+  await expect(page.getByRole("link", { name: "Skip rules" })).toHaveAttribute("href", "/security-rules");
+  await rowAction(page, "Search box", "Delete");
+  await dialog(page).getByRole("button", { name: "Delete" }).click();
+  await expect(row(page, "Search box")).toHaveCount(0);
+});
+
 test("managed rules and country database cards", async ({ page }) => {
   await gotoPage(page, "/security-rules");
   const url = page.getByRole("textbox", { name: "Update URL" });

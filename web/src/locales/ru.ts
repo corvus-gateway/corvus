@@ -24,6 +24,7 @@ import { pagesStrings } from "./ru/pages";
 import { consoleHostStrings } from "./ru/consolehost";
 import { challengeStrings } from "./ru/challenge";
 import { underAttackStrings } from "./ru/underattack";
+import { exceptionsStrings } from "./ru/exceptions";
 import { signinStrings } from "./ru/signin";
 import { inspectionStrings } from "./ru/inspection";
 import { signinSecStrings } from "./ru/signinsec";
@@ -353,6 +354,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
   ...signinSecStrings,
@@ -378,7 +380,7 @@ export const ruAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Прокси-хост", stream: "Поток", redirection_host: "Хост перенаправления", waitroom: "Очередь доступа", certificate: "Сертификат", dns_credential: "Учётные данные DNS", deploy: "Развёртывание", auth: "Аутентификация", setup: "Настройка",
     rate_limit: "Ограничение запросов", access_list: "Basic-аутентификация", security_rule: "Правило безопасности", ip_list: "Список IP", geoip: "База стран", settings: "Настройки", network: "Сеть", import: "Импорт", mfa: "MFA", user: "Учётная запись", ban: "Блокировка IP", autoban: "Автоблокировка", sso: "SSO", token: "API-токен", alert_channel: "Канал оповещений", alert_rules: "Правила оповещений", backup: "Резервная копия", managed_rules: "Управляемые правила", page: "Страница", retention: "Хранение данных", unknown_hosts: "Неизвестные хосты",
-    traffic: "Трафик", under_attack: "Режим «под атакой»", signin_user: "Пользователь входа", signin_group: "Группа пользователей входа",
+    traffic: "Трафик", under_attack: "Режим «под атакой»", signin_user: "Пользователь входа", signin_group: "Группа пользователей входа", exception: "Исключение безопасности",
   },
   verb: {
     create: "· создание", update: "· изменение", delete: "· удаление", upload: "· загрузка", apply: "· применение", rollback: "· откат", login: "· вход", logout: "· выход",

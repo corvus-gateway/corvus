@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fromSkip, parseSignatures, skipError, toSkip } from "../src/lib/ruleSkip.ts";
+import { evasionIn, fromSkip, parseSignatures, skipError, toSkip } from "../src/lib/ruleSkip.ts";
 
 describe("rule skip lists", () => {
   it("round-trips the stored list", () => {
@@ -26,5 +26,12 @@ describe("rule skip lists", () => {
     assert.equal(skipError({ challenge: false, exploits: "some", categories: [], body: "none", signatures: [] }), "required");
     assert.equal(skipError({ challenge: true, exploits: "none", categories: [], body: "some", signatures: ["bad id!"] }), "signature");
     assert.equal(skipError(fromSkip(["challenge"])), null);
+  });
+  it("refuses results of bodies that could not be inspected", () => {
+    const s = fromSkip(["body:regex-error", "body:php-object", "body:multipart-anomaly"]);
+    assert.equal(skipError(s), "evasion");
+    assert.deepEqual(evasionIn(s), ["regex-error", "multipart-anomaly"]);
+    assert.equal(skipError(fromSkip(["body:too_large"])), null);
+    assert.deepEqual(evasionIn(fromSkip(["body"])), []);
   });
 });

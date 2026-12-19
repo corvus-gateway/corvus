@@ -1,17 +1,18 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Activity, AlertOctagon, Ban, BadgeCheck, Copy, Download, Gauge, Hourglass, ListFilter, LogIn, Puzzle, Radio, ScrollText, ServerCrash, TimerReset, type LucideIcon } from "lucide-react";
-import { getText, type EventKind, type HostTraffic, type LogLine, type PathTraffic, type Timeseries, type TrafficEvent, type TrafficSummary } from "../api";
+import { ApiError, getText, type EventKind, type HostTraffic, type LogLine, type PathTraffic, type Timeseries, type TrafficEvent, type TrafficSummary } from "../api";
 import { ChartLegend, StackBar, TimeChart, type Series } from "../components/charts";
 import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Card, CardHeader, ComingSoon, EmptyState, Skeleton, TableSkeleton, type Tone } from "../components/ui/display";
-import { SearchInput, Segmented, Select, Switch } from "../components/ui/form";
+import { Input, SearchInput, Segmented, Select, Switch } from "../components/ui/form";
 import { RowButton, Table, THead, Td, Th, Tr, clickableRow } from "../components/ui/table";
 import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource } from "../hooks/useResource";
 import { useI18n, type Key } from "../i18n";
+import { excParts, isRequestId } from "../lib/exceptions";
 import { cn, copyText, download, fmtBytes, fmtClock, fmtCompact, fmtDateTime, fmtFixed, fmtMs, fmtNum, toMs } from "../lib/utils";
 
 const RANGES = ["5m", "15m", "1h", "6h", "24h"] as const;
@@ -211,7 +212,16 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
       setExporting(null);
     }
   };
-  const items = res.data?.items ?? [];
+  // A request reference from a block or challenge page: when the recent log does not have
+  // it, look in the stored request log of that day (the day field, default today).
+  const rid = isRequestId(dq) ? dq.trim().toLowerCase() : "";
+  const [refDay, setRefDay] = useState("");
+  const recent = res.data?.items ?? [];
+  const refT = refDay ? Math.floor(new Date(`${refDay}T12:00:00Z`).getTime() / 1000) : 0;
+  const ref = useResource<{ item: LogLine; source: string }>(
+    rid && res.data && !recent.length ? `/api/traffic/logs/ref/${rid}${refT > 0 ? `?t=${refT}` : ""}` : null);
+  const items = recent.length || !rid ? recent : ref.data ? [ref.data.item] : [];
+  const refTimeout = ref.error instanceof ApiError && ref.error.status === 504;
 
   return (
     <Card>
@@ -227,6 +237,14 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
         </div>
       </Toolbar>
       <RefreshError res={res} className="m-3" />
+      {rid && res.data && !recent.length && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2/50 px-4 py-2 text-xs text-fg-muted">
+          <label className="inline-flex items-center gap-2">{t("logRefDay")}
+            <Input type="date" className="!h-7 w-40" value={refDay} onChange={(e) => setRefDay(e.target.value)} />
+          </label>
+          <span role="status">{ref.loading ? t("logRefSearching") : ref.data ? t("logRefFound") : refTimeout ? t("logRefTimeout") : ref.missing ? t("logRefNotFound") : ""}</span>
+        </div>
+      )}
       {res.loading ? <TableSkeleton cols={6} rows={8} /> : res.error && !res.data ? <div className="p-4"><ErrorBox error={res.error} /></div> : !items.length ? (
         <EmptyState icon={ScrollText} title={t("noLogs")} description={t("noLogsDesc")} />
       ) : (
@@ -254,8 +272,14 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
                           <LogField label={t("when")}>{fmtDateTime(toMs(l.ts), lang)}</LogField>
                           <LogField label={t("request")} copy={`${l.host}${l.path}`}>{l.method} {l.host}{l.path}</LogField>
                           <LogField label="IP" copy={l.ip}>{l.ip}</LogField>
+                          {l.rid && <LogField label={t("logRid")} copy={l.rid}>{l.rid}</LogField>}
                           {l.wr && <LogField label={t("waitroom")}>{l.wr}</LogField>}
-                          {l.rule && <LogField label={t("rule")}>{l.rule}</LogField>}
+                          {(l.exploit ?? l.rule) && <LogField label={t("logExploit")}>{l.exploit ?? l.rule}</LogField>}
+                          {l.body && <LogField label={t("logBody")}>{l.body}</LogField>}
+                          {l.rl && <LogField label={t("logRateLimit")}>{l.rl}</LogField>}
+                          {l.sec_rule && <LogField label={t("logSecRule")}>{l.sec_rule}</LogField>}
+                          {l.ban && <LogField label={t("logBan")}>{l.ban}</LogField>}
+                          {l.exc && <LogField label={t("logExc")}><ExcValue exc={l.exc} /></LogField>}
                           <LogField label="User-Agent" copy={l.ua || undefined}>{l.ua || "–"}</LogField>
                           <LogField label={t("referrer")}>{l.ref || "–"}</LogField>
                           {l.utm_source && <LogField label="utm_source">{l.utm_source}</LogField>}
@@ -272,6 +296,26 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
         </Table>
       )}
     </Card>
+  );
+}
+
+/** The exceptions field of a log record: what was skipped and which exception or skip rule did it. */
+function ExcValue({ exc }: { exc: string }) {
+  const { t } = useI18n();
+  const p = excParts(exc);
+  const flags = p.flags.split("").filter(Boolean).map((f) => t(`excFlag_${f}` as Key));
+  return (
+    <span>
+      {p.entries.map((e, i) => (
+        <span key={i} className="mr-2 inline-block">
+          {e.src.startsWith("r") ? <Link to="/security-rules" className="text-brand hover:underline">{t("logSecRule")} #{e.src.slice(1)}</Link>
+            : <Link to="/security-exceptions" className="text-brand hover:underline">#{e.src}</Link>}
+          {" "}{e.skip}
+        </span>
+      ))}
+      {p.more > 0 && <span className="mr-2">+{p.more}</span>}
+      {flags.length > 0 && <span className="text-fg-subtle">({flags.join(", ")})</span>}
+    </span>
   );
 }
 

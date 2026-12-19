@@ -253,7 +253,8 @@ func skipFeatures(r *store.SecurityRule, errs *Errors) {
 		case "exploits":
 			ok = !part || slices.Contains(ExploitCategories, arg)
 		case "body":
-			ok = !part || signatureIDRe.MatchString(arg)
+			// body:too_large lets bodies over the inspection limit through (oversize=block)
+			ok = !part || signatureIDRe.MatchString(arg) || arg == "too_large"
 			// a body that could not be inspected completely is never let through
 			if ok && detections.IsEvasion(f) {
 				errs.add(fmt.Sprintf("skip[%d]", i), "not_skippable", "%s is never skipped: a body the gateway could not inspect completely is refused", f)

@@ -4,7 +4,7 @@
 export const EXPLOIT_CATEGORIES = ["traversal", "dotfile", "scanner", "sqli", "xss", "lfi", "php-cgi", "php-code", "log4shell"] as const;
 
 /** Body signature ids (rule bundle) and results of bodies that could not be inspected. */
-export const SIGNATURE_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const SIGNATURE_RE = /^(?:[a-z0-9][a-z0-9-]{0,63}|too_large)$/;
 
 export type SkipScope = "none" | "all" | "some";
 export interface SkipState {
@@ -40,8 +40,15 @@ export function toSkip(s: SkipState): string[] {
 export const parseSignatures = (text: string): string[] =>
   [...new Set(text.split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean))];
 
-/** Problem with a skip list for the form: "required" (nothing chosen) or "signature" (an id that cannot exist). */
-export function skipError(s: SkipState): "required" | "signature" | null {
+/** Results of bodies that could not be inspected completely: never skipped, by rules or
+ * exceptions (detections.Evasion in corvus-control; possible evasion attempts). */
+export const EVASION_RESULTS = ["unreadable", "items-overflow", "unsupported-charset", "unparsed-json", "regex-error", "multipart-anomaly"] as const;
+export const evasionIn = (s: SkipState): string[] => (s.body === "some" ? s.signatures.filter((x) => (EVASION_RESULTS as readonly string[]).includes(x)) : []);
+
+/** Problem with a skip list for the form: "required" (nothing chosen), "signature" (an id
+ * that cannot exist) or "evasion" (a result that is never skipped). */
+export function skipError(s: SkipState): "required" | "signature" | "evasion" | null {
   if (s.signatures.some((x) => !SIGNATURE_RE.test(x))) return s.body === "some" ? "signature" : null;
+  if (evasionIn(s).length) return "evasion";
   return toSkip(s).length ? null : "required";
 }

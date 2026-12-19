@@ -25,6 +25,7 @@ import { pagesStrings } from "./es/pages";
 import { consoleHostStrings } from "./es/consolehost";
 import { challengeStrings } from "./es/challenge";
 import { underAttackStrings } from "./es/underattack";
+import { exceptionsStrings } from "./es/exceptions";
 import { signinStrings } from "./es/signin";
 import { inspectionStrings } from "./es/inspection";
 import { signinSecStrings } from "./es/signinsec";
@@ -353,6 +354,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
   ...signinSecStrings,
@@ -380,7 +382,7 @@ export const esAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Host proxy", stream: "Stream", redirection_host: "Host de redirección", waitroom: "Cola de acceso", certificate: "Certificado", dns_credential: "Credencial DNS", deploy: "Implementación", auth: "Autenticación", setup: "Configuración inicial",
     rate_limit: "Límite de tasa", access_list: "Autenticación Basic", security_rule: "Regla de seguridad", ip_list: "Lista de IP", geoip: "Base de datos de países", settings: "Configuración", network: "Red", import: "Importación", mfa: "MFA", user: "Cuenta", ban: "Bloqueo de IP", autoban: "Bloqueo automático", sso: "SSO", token: "Token de API", alert_channel: "Canal de alertas", alert_rules: "Reglas de alerta", backup: "Copia de seguridad", managed_rules: "Reglas gestionadas", page: "Página", retention: "Retención de datos", unknown_hosts: "Hosts desconocidos",
-    traffic: "Tráfico", under_attack: "Modo «bajo ataque»", signin_user: "Usuario de acceso", signin_group: "Grupo de acceso",
+    traffic: "Tráfico", under_attack: "Modo «bajo ataque»", signin_user: "Usuario de acceso", signin_group: "Grupo de acceso", exception: "Excepción de seguridad",
   },
   verb: {
     create: "creado", update: "actualizado", delete: "eliminado", upload: "subido", apply: "aplicado", rollback: "revertido", login: "inicio de sesión", logout: "cierre de sesión",

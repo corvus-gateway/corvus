@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { EXPLOIT_CATEGORIES, fromSkip, parseSignatures, toSkip, type SkipScope, type SkipState } from "../lib/ruleSkip";
 import { Callout } from "./ui/display";
@@ -60,7 +61,10 @@ export function RuleSkipFields({ value, onChange, disabled, error }: {
             onChange={(e) => { setSigText(e.target.value); set({ signatures: parseSignatures(e.target.value) }); }} />}
         </IdField>
       )}
-      <Callout tone="info">{t("skipNote")}</Callout>
+      <Callout tone="info">
+        {t("skipNote")}{" "}
+        <Link to="/security-exceptions" className="text-brand underline underline-offset-2">{t("skipUseExceptions")}</Link>
+      </Callout>
     </div>
   );
 }

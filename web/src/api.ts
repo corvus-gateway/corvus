@@ -397,6 +397,12 @@ export interface LogLine {
   ts: number | string; host: string; method: string; path: string; status: number; rt_ms: number; bytes: number; ip: string; wr?: string; ua?: string; rule?: string;
   // traffic sources: referrer origin (scheme://host only) and UTM values
   ref?: string; utm_source?: string; utm_medium?: string; utm_campaign?: string;
+  // 1.11.0: rule is the attack-pattern category, kept under its old name (same as exploit)
+  exploit?: string; body?: string; rl?: string; sec_rule?: string; ban?: string;
+  /** Request id: the reference block and challenge pages show. */
+  rid?: string;
+  /** Security exceptions and skip rules the request used: "<flags>:<source>><skip>;…". */
+  exc?: string;
 }
 export type EventKind = "rate_limited" | "blocked_exploit" | "server_error" | "waitroom_queue" | "waitroom_fail"
   | "exploit_detected" | "blocked_rule" | "rule_logged" | "blocked_body" | "body_detected" | "banned" | "rate_limit_dry_run"

@@ -1,6 +1,6 @@
 import type { TFn } from "../../i18n";
 import {
-  Activity, Archive, ArrowLeftRight, Ban, Bell, Cable, FileInput, FileWarning, Fingerprint, Gauge, Globe, KeySquare, LayoutDashboard, ListChecks, LogIn, ShieldBan, Network, ScrollText, ShieldCheck, Signpost, UserCog, Users, UsersRound, type LucideIcon,
+  Activity, Archive, ArrowLeftRight, Ban, Bell, Cable, FileInput, FileWarning, Fingerprint, Gauge, Globe, KeySquare, LayoutDashboard, ListChecks, LogIn, ShieldBan, ShieldOff, Network, ScrollText, ShieldCheck, Signpost, UserCog, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { Key } from "../../i18n";
 
@@ -22,6 +22,7 @@ export const groups: NavGroup[] = [
   {
     label: "navGroupSecurity", items: [
       { to: "/security-rules", label: "navSecurityRules", icon: ShieldBan },
+      { to: "/security-exceptions", label: "navExceptions", icon: ShieldOff },
       { to: "/ip-lists", label: "navIpLists", icon: ListChecks },
       { to: "/signin-users", label: "navSigninUsers", icon: LogIn },
       { to: "/bans", label: "navBans", icon: Ban },

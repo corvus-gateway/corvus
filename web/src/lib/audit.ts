@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, Cable, Signpost, FileInput, Gauge, Globe, KeyRound, ListChecks, LogIn, Network, ShieldBan, ShieldCheck, UserCog, Users, type LucideIcon } from "lucide-react";
+import { Activity, ArrowLeftRight, Cable, Signpost, FileInput, Gauge, Globe, KeyRound, ListChecks, LogIn, Network, ShieldBan, ShieldCheck, ShieldOff, UserCog, Users, type LucideIcon } from "lucide-react";
 import { localeOf, type Lang } from "../i18n";
 import type { Tone } from "../components/ui/display";
 import { areaLabels, verbLabels } from "./auditLabels";
@@ -32,7 +32,7 @@ export function actionMeta(action: string): { icon: LucideIcon; tone: Tone } {
   const icon: Record<string, LucideIcon> = {
     proxy_host: Globe, redirection_host: Signpost, stream: Cable, waitroom: Users, certificate: ShieldCheck, dns_credential: KeyRound, deploy: ArrowLeftRight, auth: LogIn, setup: UserCog,
     rate_limit: Gauge, access_list: KeyRound, security_rule: ShieldBan, ip_list: ListChecks, geoip: Globe, network: Network, settings: Network, import: FileInput, mfa: KeyRound, token: KeyRound,
-    signin_user: LogIn, signin_group: Users,
+    signin_user: LogIn, signin_group: Users, exception: ShieldOff,
   };
   return { icon: icon[area] ?? Activity, tone };
 }

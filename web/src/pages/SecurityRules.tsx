@@ -24,7 +24,7 @@ import {
   type CondRow, type RuleErrors,
 } from "../lib/rules";
 import { mapServerErrors } from "../lib/ruleErrors";
-import { fromSkip, skipError } from "../lib/ruleSkip";
+import { evasionIn, fromSkip, skipError } from "../lib/ruleSkip";
 import { RuleSkipFields } from "../components/RuleSkipFields";
 import { inRuleOrder } from "../lib/ruleOrder";
 import { cn, fmtCompact, fmtDateTime, fmtNum, relTime } from "../lib/utils";
@@ -466,7 +466,7 @@ function RuleSheet({ editing, setEditing, lists, hosts, geoipAvailable, onSaved 
   const clientErr: RuleErrors = editing && f ? validateRule(f, editing.rows, msgs) : {};
   if (f?.action === "skip") {
     const se = skipError(fromSkip(f.skip));
-    if (se) clientErr.skip = se === "required" ? t("skipRequired") : t("skipBadSignature");
+    if (se) clientErr.skip = se === "required" ? t("skipRequired") : se === "evasion" ? t("skipEvasion", { ids: evasionIn(fromSkip(f.skip)).join(", ") }) : t("skipBadSignature");
   }
   const serverErr: RuleErrors = error instanceof ApiError && editing ? mapServerErrors(error.fields, editing.rows) : {};
   const errs: RuleErrors = { ...serverErr, ...(editing?.tried ? clientErr : {}) };
