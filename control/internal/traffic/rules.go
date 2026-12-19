@@ -47,6 +47,10 @@ type RuleHit struct {
 // as challenge events but belong to no security rule.
 const UnderAttackRule = "ua"
 
+// BotRule is the rule part of $corvus_rule for a host's fake-bot handling
+// ("bot:block", "bot:challenge"); see gateway corvus/rules.lua.
+const BotRule = "bot"
+
 // ruleAction returns the action of the log field "<id>:<action>" or "ua:<action>".
 func ruleAction(v string) (string, bool) {
 	if a, ok := strings.CutPrefix(v, UnderAttackRule+":"); ok {

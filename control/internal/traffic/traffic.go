@@ -46,6 +46,9 @@ type Record struct {
 	// Security exceptions and skip rules the request used ($corvus_exc): "<flags>:<entries>",
 	// see ExcFlags.
 	EXC string `json:"exc,omitempty"`
+	// Verified-bot verdict ($corvus_bot): "<v|f|u|p>:<bot id>" (verified, fake, unknown,
+	// pending), empty when the request was not judged. Absent before 1.11.0.
+	BOT string `json:"bot,omitempty"`
 }
 
 // Values of the client state field ($corvus_ban).
@@ -258,13 +261,14 @@ type LogLine struct {
 	Ban     string `json:"ban,omitempty"`      // client state ($corvus_ban)
 	RID     string `json:"rid,omitempty"`      // request id: the reference on block and challenge pages
 	EXC     string `json:"exc,omitempty"`      // security exceptions and skip rules used (Record.EXC)
+	BOT     string `json:"bot,omitempty"`      // verified-bot verdict "<v|f|u|p>:<id>" (Record.BOT)
 }
 
 // Line returns the record as shown in the request log.
 func (r *Record) Line() LogLine {
 	l := LogLine{TS: r.T, Host: r.H, Method: r.M, Path: r.U, Status: r.S, RTms: math.Round(r.RT*10000) / 10, Bytes: r.B, IP: r.IP,
 		WR: r.WR, UA: r.UA, Rule: r.X, Ref: r.RF, UTMSrc: r.US, UTMMed: r.UM, UTMCmp: r.UC,
-		Exploit: r.X, Body: r.BD, RL: r.RL, SecRule: r.R, Ban: r.BN, RID: r.RID, EXC: r.EXC}
+		Exploit: r.X, Body: r.BD, RL: r.RL, SecRule: r.R, Ban: r.BN, RID: r.RID, EXC: r.EXC, BOT: r.BOT}
 	if l.WR == "-" {
 		l.WR = ""
 	}
@@ -459,10 +463,31 @@ func classify(r *Record) (blocked bool, kinds []string) {
 			kinds = append(kinds, "challenge_passed")
 		case "challenge_fail":
 			kinds = append(kinds, "challenge_failed")
+		// "ua:bot": a verified bot let through without the under-attack challenge;
+		// "ua:bot_retry": asked to come back while its reverse DNS check runs
+		case "bot":
+			kinds = append(kinds, "bot_verified_pass")
+		case "bot_retry":
+			kinds = append(kinds, "bot_retry")
 		}
 	}
 	if k, ok := loginKind(r.R); ok {
 		kinds = append(kinds, k)
+	}
+	if action, ok := strings.CutPrefix(r.R, BotRule+":"); ok {
+		// fake-bot handling of the host (gateway corvus/rules.lua fake_bot): a block is a
+		// detection like a block rule; a challenge is a challenge like any other
+		switch action {
+		case "block":
+			blocked = true
+			kinds = append(kinds, "blocked_bot")
+		case "challenge":
+			kinds = append(kinds, "challenge_issued")
+		}
+	} else if strings.HasPrefix(r.BOT, "f:") {
+		// a request that claimed a catalogue bot from outside its networks, let through
+		// (Log only) or handled by another check: informational, never a detection
+		kinds = append(kinds, "bot_fake")
 	}
 	// "exempt:<category>": the request matched an attack pattern the host exempts for
 	// its path (gateway corvus/rules.lua). Logged with the request, but not a detection.
@@ -480,7 +505,7 @@ func classify(r *Record) (blocked bool, kinds []string) {
 	case r.WR == "queue":
 		kinds = append(kinds, "waitroom_queue")
 	}
-	if r.S >= 500 {
+	if r.S >= 500 && r.R != UnderAttackRule+":bot_retry" {
 		kinds = append(kinds, "server_error")
 	}
 	if r.autobanSkipped() {
@@ -1264,7 +1289,7 @@ func (c *Collector) evictIdleHost(now int64) bool {
 // detections that automatic bans and security alerts act on (failed sign-ins on a login
 // page included: guessing passwords is an attack). Other kinds are not kept per address,
 // above all "banned", which a refused client could produce without end.
-var SourceKinds = []string{"blocked_exploit", "exploit_detected", "blocked_rule", "blocked_body", "body_detected", "login_failed"}
+var SourceKinds = []string{"blocked_exploit", "exploit_detected", "blocked_rule", "blocked_body", "body_detected", "login_failed", "blocked_bot"}
 
 // countSource adds n events of kind from ip at unix time ts to the per-client slots,
 // keyed by ClientKey (caller holds c.mu). Slots older than an hour are overwritten.

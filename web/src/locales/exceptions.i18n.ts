@@ -126,6 +126,7 @@ export const koExceptions = {
   excFlag_w: "접속 대기열 건너뜀",
   exc_challenge: "챌린지 (규칙·공격 대응 모드)",
   exc_under_attack: "공격 대응 모드 챌린지",
+  exc_bot: "가짜 검색 엔진·모니터 처리",
   exc_exploits: "공격 패턴 검사 전체",
   exc_body: "본문 검사 전체 (본문을 읽지 않음)",
   exc_ratelimit: "Rate Limit",

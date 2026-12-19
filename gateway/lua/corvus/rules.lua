@@ -18,8 +18,11 @@
 -- "under attack" mode challenge every remaining visitor without a pass
 -- (corvus/underattack.lua); and body inspection runs (request headers and cookies
 -- first, then the body).
+-- Hosts with fake-bot handling (corvus/goodbot.lua) log, challenge or block a request
+-- whose User-Agent claims a verified bot from outside its networks, right before the
+-- under-attack challenge; under attack, verified bots are not challenged ("vb").
 -- Precedence: bans → block / allow / challenge / skip rules → exploit blocking →
--- under-attack challenge → header and body blocking → login page (corvus/login.lua;
+-- fake bots → under-attack challenge → header and body blocking → login page (corvus/login.lua;
 -- skipped by allow rules with "skip Basic auth") → (later phases) rate limiting, Basic
 -- auth, access queue.
 -- Reading bodies and serving challenge pages happen before nginx's rate limiting, so
@@ -34,6 +37,7 @@ local exploits = require("corvus.exploits")
 local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
 local underattack = require("corvus.underattack")
+local goodbot = require("corvus.goodbot")
 local login = require("corvus.login")
 local page = require("corvus.page")
 local accesslog = require("corvus.accesslog")
@@ -198,7 +202,11 @@ function _M.init(path)
       list[#list + 1] = compiled[idx]
     end
     -- keys: proxy host id (number) or "r<id>" for redirection hosts
-    local under_attack = underattack.settings(h.under_attack)
+    local under_attack = underattack.settings(h.under_attack, h.vb)
+    -- fake-bot handling: log | challenge | block (absent: off); the challenge is the
+    -- under-attack one (virtual rule 0, the host's under-attack settings)
+    local fake = (h.fake == "log" or h.fake == "block" or (h.fake == "challenge" and type(h.bot_ch) == "table")) and h.fake or nil
+    local bot_ch = fake == "challenge" and underattack.settings(h.bot_ch) or nil
     HOSTS[tonumber(hid) or hid] = {
       rules = list,
       cf = h.cf and true or false,
@@ -213,6 +221,8 @@ function _M.init(path)
       exploit_exempt = exploits.compile(h.exploit_exempt),
       under_attack = under_attack,
       under_attack_rule = under_attack and { id = underattack.RULE, ch = under_attack.ch } or nil,
+      fake = fake,
+      bot_rule = bot_ch and { id = underattack.RULE, ch = bot_ch.ch, domain = bot_ch.domain } or nil,
       login = login.settings(h.login),
     }
     local hc = HOSTS[tonumber(hid) or hid]
@@ -238,7 +248,7 @@ function _M.init(path)
       -- outcome, so the exceptions are evaluated at the start of the rewrite phase
       hc.ex_early = band(exf, 56) ~= 0
     end
-    hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login and not hc.ex
+    hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login and not hc.ex and not fake
   end
   EXPLOIT_PATTERNS = {}
   for _, p in ipairs(type(cfg.exploit_patterns) == "table" and cfg.exploit_patterns or {}) do
@@ -247,6 +257,7 @@ function _M.init(path)
     end
   end
   GEO = load_geo(cfg.geo)
+  goodbot.init(cfg.bots)
   if cfg.body_signatures then body.set_signatures(cfg.body_signatures) end
   if cfg.block_page then BLOCK_PAGE = read_file(cfg.block_page) or BLOCK_PAGE end
   if cfg.error_page then ERROR_PAGE = read_file(cfg.error_page) or ERROR_PAGE end
@@ -507,12 +518,60 @@ local function send_challenge(rule, ret)
   return send_page(CHALLENGE_PAGE, 403, challenge.page_vars(rule.id, rule.ch, ret))
 end
 
--- Parent domain of the host's under-attack pass cookie, or nil.
-local function ua_domain(host) return host and host.under_attack and host.under_attack.domain or nil end
+-- A bot claim under attack whose reverse DNS check is running (corvus/goodbot.lua):
+-- asked to come back. Not bad behaviour; nothing is cached.
+local function send_retry()
+  ngx.ctx.corvus_no_bb = true
+  ngx.var.corvus_rule = underattack.TAG .. ":bot_retry"
+  ngx.status = 503
+  ngx.header["Retry-After"] = "120"
+  ngx.header["Cache-Control"] = "no-store"
+  ngx.header["Content-Type"] = "text/plain; charset=utf-8"
+  ngx.print("Verifying the crawler; try again shortly.\n")
+  return ngx.exit(ngx.HTTP_OK)
+end
+
+-- fake_bot: fake-bot handling of the host (log | challenge | block): a request whose
+-- User-Agent claims a verified bot from outside its networks (verdict "f"). Skipped by
+-- an exception or a skip rule for "bot"; the challenge also by one for "challenge"
+-- (skip rules count on hosts without exceptions too: skipped_at). true when it answered
+-- the request (challenge, block).
+local function fake_bot(ctx, host, uri)
+  if goodbot.check(ctx) ~= "f" then return end
+  if skipped_at(ctx, host, ST_CHALLENGE, "bot") then
+    used(ctx, { "bot" })
+    return
+  end
+  local mode = host.fake
+  if mode == "block" then
+    ngx.var.corvus_rule = "bot:block"
+    deny(403)
+    return true
+  elseif mode == "challenge" then
+    if uri == challenge.VERIFY_PATH then return end
+    local rule = host.bot_rule
+    if challenge.passed(ctx, rule.ch, rule.domain) then return end
+    if skipped_at(ctx, host, ST_CHALLENGE, "challenge") then
+      used(ctx, { "challenge" }, "c")
+      return
+    end
+    ngx.var.corvus_rule = "bot:challenge"
+    send_challenge(rule, challenge.return_path())
+    return true
+  end
+end
+
+-- Parent domain of the host's under-attack pass cookie (also the fake-bot challenge's),
+-- or nil.
+local function ua_domain(host)
+  if not host then return nil end
+  if host.under_attack then return host.under_attack.domain end
+  return host.bot_rule and host.bot_rule.domain or nil
+end
 
 local function challenge_rule(host, rid)
   if not host then return nil end
-  if rid == underattack.RULE then return host.under_attack_rule end
+  if rid == underattack.RULE then return host.under_attack_rule or host.bot_rule end
   for _, rule in ipairs(host.rules) do
     if rule.id == rid and rule.ch then return rule end
   end
@@ -666,7 +725,10 @@ function _M.rewrite(host_id)
   -- ($corvus_ban "c") whatever answers it (the challenge, or a block rule, attack-pattern
   -- or body blocking before it), so corvus-control does not count its requests toward
   -- keeping the mode on (control/internal/underattack): the mode already holds it off.
-  local ua_challenge = false
+  -- A verified bot (corvus/goodbot.lua) on a host that lets them through is not
+  -- challenged ("bot"); a claim whose reverse DNS check runs is asked to come back
+  -- ("retry", answered where the challenge would be).
+  local ua_challenge, ua_bot = false, false
   if host.under_attack then
     local d = ngx.shared.corvus_ua
     local until_ = d and d:get("h:" .. tostring(host_id))
@@ -674,14 +736,16 @@ function _M.rewrite(host_id)
     if underattack.active(host.under_attack, until_, now) then
       local ex, bin = under_attack_exempt(), select(2, ipkey.remote())
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
-      if
-        underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain))
-        == "challenge"
-      then
+      local bot = host.under_attack.vb and goodbot.in_use() and function() return goodbot.check(ctx) end or nil
+      local dec =
+        underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain), bot)
+      if dec == "bot" then
+        ua_bot = true
+      elseif dec == "challenge" or dec == "retry" then
         if hex and skipped_at(ctx, host, ST_CHALLENGE, "under_attack") then
           used(ctx, { "under_attack", "challenge" }, "c")
         else
-          ua_challenge = true
+          ua_challenge = dec == "retry" and "retry" or true
           ngx.var.corvus_ban = "c"
         end
       end
@@ -800,12 +864,16 @@ function _M.rewrite(host_id)
     end)
     if nx then ngx.var.corvus_exploit_d = nx end
   end
+  -- Fake bots: a claim from outside the bot's networks (allow rules returned above).
+  if host.fake and fake_bot(ctx, host, uri) then return end
   -- "Under attack" mode: challenge every visitor without a pass (before the body is read:
   -- the challenge answers it whatever it sends).
+  if ua_challenge == "retry" then return send_retry() end
   if ua_challenge then
     ngx.var.corvus_rule = underattack.TAG .. ":challenge"
     return send_challenge(host.under_attack_rule, challenge.return_path())
   end
+  if ua_bot and ngx.var.corvus_rule == "" then ngx.var.corvus_rule = underattack.TAG .. ":bot" end
   -- Request header and body inspection (virtual patching for request-borne exploits),
   -- within the client's body budget. Signatures a skip rule leaves out are not matched.
   if host.body ~= "off" and skipped_at(ctx, host, ST_BODY, "body") then

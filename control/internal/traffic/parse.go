@@ -34,7 +34,8 @@ import (
 //
 //	#1 $request_id   32 hex digits, the reference on block and challenge pages (1.11.0, ADR-010)
 //	#2 $corvus_exc   security exceptions and skip rules used: "<flags>:<entries>" (1.11.0, ADR-010)
-//	#3 bot field     (reserved, ADR-011)
+//	#3 $corvus_bot   verified-bot verdict "<v|f|u|p>:<bot id>" (1.11.0, ADR-011); anything after
+//	                 a "|" is reserved (ADR-011 M2: score and signals) and ignored
 //	#4 $corvus_det   (reserved, ADR-009)
 //
 // No client value can push a record over the 64 KiB read buffer: every client-chosen field
@@ -43,7 +44,7 @@ import (
 const logTag = "c1\t"
 
 const (
-	logFields = 23 // including the tag: the fields this version reads
+	logFields = 24 // including the tag: the fields this version reads
 	// Fields after the tag up to and including $uri. The ones after it (User-Agent,
 	// referrer origin, UTM values, appended fields) are optional: missing in records of a
 	// configuration before 1.6.0, and missing or cut short when a datagram was longer than
@@ -54,7 +55,7 @@ const (
 )
 
 // LogFieldRegistry names the appended fields in order (see the registry above).
-var LogFieldRegistry = []string{"$request_id", "$corvus_exc"}
+var LogFieldRegistry = []string{"$request_id", "$corvus_exc", "$corvus_bot"}
 
 var syslogSep = []byte(": ")
 
@@ -154,7 +155,25 @@ func parseTSV(b []byte, r *Record) bool {
 	r.UC = unescape(f[19])
 	r.RID = requestID(f[20])
 	r.EXC = unescape(f[21])
+	r.BOT = botField(f[22])
 	return true
+}
+
+// botField keeps the verdict part of $corvus_bot ("<v|f|u|p>:<bot id>"): what follows a
+// "|" is reserved for later versions, and anything not in this form is dropped.
+func botField(b []byte) string {
+	if i := bytes.IndexByte(b, '|'); i >= 0 {
+		b = b[:i]
+	}
+	if len(b) < 3 || len(b) > 34 || b[1] != ':' || bytes.IndexByte([]byte("vfup"), b[0]) < 0 {
+		return ""
+	}
+	for _, c := range b[2:] {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
+			return ""
+		}
+	}
+	return string(b)
 }
 
 // requestID keeps a request id only in the form nginx writes it (32 lowercase hex digits).

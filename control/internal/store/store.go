@@ -303,6 +303,14 @@ func pathsJSON(p []string) string {
 	return toJSON(p)
 }
 
+// fakeBotsOrOff stores an unset fake-bot setting as off.
+func fakeBotsOrOff(v string) string {
+	if v == "" {
+		return FakeBotsOff
+	}
+	return v
+}
+
 func exemptJSON(e []ExploitExemption) string {
 	if e == nil {
 		return "[]"
@@ -706,6 +714,10 @@ type ProxyHost struct {
 	// control plane sees an attack, see internal/underattack).
 	UnderAttack       string            `json:"under_attack"`
 	UnderAttackConfig UnderAttackConfig `json:"under_attack_config"`
+	// FakeBots: what happens to a request whose User-Agent claims a verified bot
+	// (internal/bots) from an address outside its published networks: off | log |
+	// challenge | block (FakeBots*). Off for every host until chosen (migration 0044).
+	FakeBots string `json:"fake_bots"`
 
 	MaxUploadMB      *int `json:"max_upload_mb"`      // nil = global default (100 MB), 0 = unlimited
 	UpstreamTimeoutS *int `json:"upstream_timeout_s"` // upstream read/send timeout; nil = default (60 s); WebSocket hosts at least 1 h
@@ -832,9 +844,25 @@ type UnderAttackConfig struct {
 	// CookieDomain (optional): parent domain of all the host's names ("example.com").
 	// The pass is then set for it, and every host with the same setting accepts it.
 	CookieDomain string `json:"cookie_domain,omitempty"`
+	// VerifiedBots: requests of verified bots (catalogue User-Agent from the bot's
+	// published networks, internal/bots) are not challenged by the mode. nil = on, also
+	// for hosts stored before the setting existed.
+	VerifiedBots *bool `json:"verified_bots,omitempty"`
 }
 
-const phCols = `id, domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, body_oversize, body_oversize_pass, exploit_exempt, rate_limit_paths, created_at, updated_at`
+// LetsVerifiedBots reports whether the mode lets verified bots through (nil = yes).
+func (c UnderAttackConfig) LetsVerifiedBots() bool { return c.VerifiedBots == nil || *c.VerifiedBots }
+
+// What a proxy host does with requests that claim to be a verified bot and are not
+// (ProxyHost.FakeBots).
+const (
+	FakeBotsOff       = "off"
+	FakeBotsLog       = "log"
+	FakeBotsChallenge = "challenge"
+	FakeBotsBlock     = "block"
+)
+
+const phCols = `id, domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, body_oversize, body_oversize_pass, exploit_exempt, rate_limit_paths, fake_bots, created_at, updated_at`
 
 func scanProxyHost(row interface{ Scan(...any) error }) (*ProxyHost, error) {
 	h := &ProxyHost{}
@@ -842,7 +870,7 @@ func scanProxyHost(row interface{ Scan(...any) error }) (*ProxyHost, error) {
 	var ws, ssl, h2, enabled, blockExploits, gzip int
 	var cert, waitroomID, rl, accessListID, maxUploadMB, upstreamTimeout sql.NullInt64
 	if err := row.Scan(&h.ID, &domains, &h.ForwardScheme, &h.ForwardHost, &h.ForwardPort, &ws, &cert, &ssl, &h2, &waitroomID, &h.WaitroomPath, &h.AdvancedConfig, &enabled,
-		&h.ClientIP, &rl, &accessListID, &blockExploits, &h.BodyInspection, &h.BodyMaxKB, &h.SecurityHeaders, &h.UnderAttack, &uaCfg, &maxUploadMB, &upstreamTimeout, &gzip, &locs, &extra, &h.Content, &page, &h.Notes, &login, &btls, &h.BodyOversize, &oversizePass, &exempt, &rlPaths, &h.CreatedAt, &h.UpdatedAt); err != nil {
+		&h.ClientIP, &rl, &accessListID, &blockExploits, &h.BodyInspection, &h.BodyMaxKB, &h.SecurityHeaders, &h.UnderAttack, &uaCfg, &maxUploadMB, &upstreamTimeout, &gzip, &locs, &extra, &h.Content, &page, &h.Notes, &login, &btls, &h.BodyOversize, &oversizePass, &exempt, &rlPaths, &h.FakeBots, &h.CreatedAt, &h.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -950,10 +978,10 @@ func (s *Store) SaveProxyHost(ctx context.Context, h *ProxyHost) error {
 	}
 	rlPaths := toJSON(h.RateLimitPaths)
 	if h.ID == 0 {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO proxy_hosts(domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, body_oversize, body_oversize_pass, exploit_exempt, rate_limit_paths, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		res, err := s.q.ExecContext(ctx, `INSERT INTO proxy_hosts(domains, forward_scheme, forward_host, forward_port, websocket, certificate_id, ssl_forced, http2, waitroom_id, waitroom_path, advanced_config, enabled, client_ip, rate_limit_id, access_list_id, block_exploits, body_inspection, body_max_kb, security_headers, under_attack, under_attack_config, max_upload_mb, upstream_timeout_s, gzip, locations, extra_targets, content, page, notes, login, backend_tls, body_oversize, body_oversize_pass, exploit_exempt, rate_limit_paths, fake_bots, created_at, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			toJSON(h.Domains), h.ForwardScheme, h.ForwardHost, h.ForwardPort, b2i(h.Websocket), h.CertificateID, b2i(h.SSLForced), b2i(h.HTTP2),
-			h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), oversizeOrPass(h.BodyOversize), pathsJSON(h.BodyOversizePassPaths), exemptJSON(h.ExploitExempt), rlPaths, t, t)
+			h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), oversizeOrPass(h.BodyOversize), pathsJSON(h.BodyOversizePassPaths), exemptJSON(h.ExploitExempt), rlPaths, fakeBotsOrOff(h.FakeBots), t, t)
 		if err != nil {
 			return err
 		}
@@ -961,9 +989,9 @@ func (s *Store) SaveProxyHost(ctx context.Context, h *ProxyHost) error {
 		h.CreatedAt, h.UpdatedAt = t, t
 		return nil
 	}
-	res, err := s.q.ExecContext(ctx, `UPDATE proxy_hosts SET domains=?, forward_scheme=?, forward_host=?, forward_port=?, websocket=?, certificate_id=?, ssl_forced=?, http2=?, waitroom_id=?, waitroom_path=?, advanced_config=?, enabled=?, client_ip=?, rate_limit_id=?, access_list_id=?, block_exploits=?, body_inspection=?, body_max_kb=?, security_headers=?, under_attack=?, under_attack_config=?, max_upload_mb=?, upstream_timeout_s=?, gzip=?, locations=?, extra_targets=?, content=?, page=?, notes=?, login=?, backend_tls=?, body_oversize=?, body_oversize_pass=?, exploit_exempt=?, rate_limit_paths=?, updated_at=? WHERE id=?`,
+	res, err := s.q.ExecContext(ctx, `UPDATE proxy_hosts SET domains=?, forward_scheme=?, forward_host=?, forward_port=?, websocket=?, certificate_id=?, ssl_forced=?, http2=?, waitroom_id=?, waitroom_path=?, advanced_config=?, enabled=?, client_ip=?, rate_limit_id=?, access_list_id=?, block_exploits=?, body_inspection=?, body_max_kb=?, security_headers=?, under_attack=?, under_attack_config=?, max_upload_mb=?, upstream_timeout_s=?, gzip=?, locations=?, extra_targets=?, content=?, page=?, notes=?, login=?, backend_tls=?, body_oversize=?, body_oversize_pass=?, exploit_exempt=?, rate_limit_paths=?, fake_bots=?, updated_at=? WHERE id=?`,
 		toJSON(h.Domains), h.ForwardScheme, h.ForwardHost, h.ForwardPort, b2i(h.Websocket), h.CertificateID, b2i(h.SSLForced), b2i(h.HTTP2),
-		h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), oversizeOrPass(h.BodyOversize), pathsJSON(h.BodyOversizePassPaths), exemptJSON(h.ExploitExempt), rlPaths, t, h.ID)
+		h.WaitroomID, h.WaitroomPath, h.AdvancedConfig, b2i(h.Enabled), h.ClientIP, h.RateLimitID, h.AccessListID, b2i(h.BlockExploits), h.BodyInspection, h.BodyMaxKB, h.SecurityHeaders, h.UnderAttack, uaCfg, h.MaxUploadMB, h.UpstreamTimeoutS, b2i(h.Gzip), locs, extra, h.Content, page, h.Notes, login, toJSON(h.BackendTLS), oversizeOrPass(h.BodyOversize), pathsJSON(h.BodyOversizePassPaths), exemptJSON(h.ExploitExempt), rlPaths, fakeBotsOrOff(h.FakeBots), t, h.ID)
 	if err != nil {
 		return err
 	}

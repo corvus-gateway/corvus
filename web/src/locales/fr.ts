@@ -24,6 +24,7 @@ import { pagesStrings } from "./fr/pages";
 import { consoleHostStrings } from "./fr/consolehost";
 import { challengeStrings } from "./fr/challenge";
 import { underAttackStrings } from "./fr/underattack";
+import { botsStrings } from "./fr/bots";
 import { exceptionsStrings } from "./fr/exceptions";
 import { signinStrings } from "./fr/signin";
 import { inspectionStrings } from "./fr/inspection";
@@ -355,6 +356,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...botsStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -380,7 +382,7 @@ export const frRuleLabels: RuleLabels = {
 export const frAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Hôte proxy", stream: "Flux", redirection_host: "Hôte de redirection", waitroom: "File d'accès", certificate: "Certificat", dns_credential: "Identifiants DNS", deploy: "Déploiement", auth: "Authentification", setup: "Configuration",
-    rate_limit: "Limitation de débit", access_list: "Authentification Basic", security_rule: "Règle de sécurité", ip_list: "Liste d'IP", geoip: "Base des pays", settings: "Paramètres", network: "Réseau", import: "Importation", mfa: "MFA", user: "Compte", ban: "Blocage d'IP", autoban: "Blocage automatique", sso: "SSO", token: "Jeton d'API", alert_channel: "Canal d'alerte", alert_rules: "Règles d'alerte", backup: "Sauvegarde", managed_rules: "Règles gérées", page: "Page", retention: "Conservation des données", unknown_hosts: "Hôtes inconnus",
+    rate_limit: "Limitation de débit", access_list: "Authentification Basic", security_rule: "Règle de sécurité", ip_list: "Liste d'IP", geoip: "Base des pays", settings: "Paramètres", network: "Réseau", import: "Importation", mfa: "MFA", user: "Compte", ban: "Blocage d'IP", autoban: "Blocage automatique", sso: "SSO", token: "Jeton d'API", alert_channel: "Canal d'alerte", alert_rules: "Règles d'alerte", backup: "Sauvegarde", managed_rules: "Règles gérées", page: "Page", retention: "Conservation des données", unknown_hosts: "Hôtes inconnus", bots: "Robots vérifiés",
     traffic: "Trafic", under_attack: "Mode « sous attaque »", signin_user: "Utilisateur de connexion", signin_group: "Groupe de connexion", exception: "Exception de sécurité",
   },
   verb: {

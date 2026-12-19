@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "bots": [
+    {
+      "id": "googlebot",
+      "name": "Googlebot",
+      "category": "search",
+      "tokens": ["googlebot", "storebot-google", "google-inspectiontool", "googleother"],
+      "sources": [{ "url": "https://developers.google.com/static/crawling/ipranges/common-crawlers.json", "format": "google" }],
+      "rdns": ["googlebot.com"]
+    },
+    {
+      "id": "bingbot",
+      "name": "Bingbot",
+      "category": "search",
+      "tokens": ["bingbot"],
+      "sources": [{ "url": "https://www.bing.com/toolbox/bingbot.json", "format": "google" }],
+      "rdns": ["search.msn.com"]
+    },
+    {
+      "id": "applebot",
+      "name": "Applebot",
+      "category": "search",
+      "tokens": ["applebot"],
+      "sources": [{ "url": "https://search.developer.apple.com/applebot.json", "format": "google" }],
+      "rdns": ["applebot.apple.com"]
+    },
+    {
+      "id": "duckduckbot",
+      "name": "DuckDuckBot",
+      "category": "search",
+      "tokens": ["duckduckbot"],
+      "sources": [{ "url": "https://duckduckgo.com/duckduckbot.json", "format": "google" }]
+    },
+    {
+      "id": "uptimerobot",
+      "name": "UptimeRobot",
+      "category": "monitoring",
+      "tokens": ["uptimerobot/"],
+      "sources": [{ "url": "https://uptimerobot.com/inc/files/ips/IPv4andIPv6.txt", "format": "plain" }]
+    },
+    {
+      "id": "pingdom",
+      "name": "Pingdom",
+      "category": "monitoring",
+      "tokens": ["pingdom.com_bot"],
+      "sources": [
+        { "url": "https://my.pingdom.com/probes/ipv4", "format": "plain" },
+        { "url": "https://my.pingdom.com/probes/ipv6", "format": "plain" }
+      ]
+    }
+  ]
+}

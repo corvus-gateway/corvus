@@ -95,3 +95,33 @@ func TestUnderAttackCookieDomain(t *testing.T) {
 		}
 	}
 }
+
+// Fake-bot handling: off unless chosen; only the four values. Verified bots pass the
+// under-attack mode unless turned off (nil = on).
+func TestFakeBots(t *testing.T) {
+	h := validHost()
+	if err := ProxyHost(&h); err != nil || h.FakeBots != store.FakeBotsOff || h.UnderAttackConfig.VerifiedBots == nil || !*h.UnderAttackConfig.VerifiedBots {
+		t.Fatalf("defaults: %q %v %v", h.FakeBots, h.UnderAttackConfig.VerifiedBots, err)
+	}
+	for _, v := range []string{"off", "log", "challenge", "block"} {
+		h := validHost()
+		h.FakeBots = v
+		if err := ProxyHost(&h); err != nil || h.FakeBots != v {
+			t.Errorf("%s: %q %v", v, h.FakeBots, err)
+		}
+	}
+	off := false
+	h = validHost()
+	h.UnderAttackConfig.VerifiedBots = &off
+	if err := ProxyHost(&h); err != nil || *h.UnderAttackConfig.VerifiedBots {
+		t.Fatalf("verified_bots off not kept: %v", err)
+	}
+	for _, v := range []string{"Block", "ban", "on"} {
+		h := validHost()
+		h.FakeBots = v
+		err := ProxyHost(&h)
+		if fe, ok := err.(Errors); !ok || len(fe) != 1 || fe[0].Field != "fake_bots" {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}

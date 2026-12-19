@@ -1,11 +1,12 @@
-import { Siren } from "lucide-react";
-import type { UnderAttackConfig, UnderAttackMode, UnderAttackStatus } from "../api";
+import { AlertTriangle, Siren } from "lucide-react";
+import type { BotsStatus, FakeBots, UnderAttackConfig, UnderAttackMode, UnderAttackStatus } from "../api";
 import { useI18n } from "../i18n";
+import { FAKE_BOTS, challengeSettingsShown, fakeBotsHint, verifiedBotsOn } from "../lib/bots";
 import { CH_DIFFICULTY, CH_TTLS, ttlLabel } from "../lib/challenge";
 import { fmtDateTime } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Callout } from "./ui/display";
-import { Field, FormSection, IdField, Input, NumberInput, Segmented, Select, fieldErr } from "./ui/form";
+import { Field, FormSection, IdField, Input, NumberInput, Segmented, Select, SwitchRow, fieldErr } from "./ui/form";
 
 // "Under attack" mode of a proxy host: mode select, challenge settings and auto thresholds.
 
@@ -22,8 +23,10 @@ export function UnderAttackActive({ st, onDeactivate, busy, can }: { st: UnderAt
   );
 }
 
-export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeactivate, busy, can }: {
+export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeactivate, busy, can, fakeBots }: {
   mode: UnderAttackMode; cfg: UnderAttackConfig;
+  /** The host's fake-bot handling: its challenge uses these challenge settings. */
+  fakeBots?: FakeBots;
   onChange: (mode: UnderAttackMode, cfg: UnderAttackConfig) => void;
   error: unknown; status?: UnderAttackStatus; onDeactivate: () => void; busy?: boolean; can: boolean;
 }) {
@@ -37,7 +40,7 @@ export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeacti
         <Segmented<UnderAttackMode> label={t("uaMode")} value={mode} onChange={(v) => onChange(v, cfg)}
           options={[{ value: "off", label: t("uaOff") }, { value: "on", label: t("uaOn") }, { value: "auto", label: t("uaAuto") }]} />
       </Field>
-      {mode !== "off" && (<>
+      {challengeSettingsShown(mode, fakeBots) && (<>
         <Field label={t("chMode")} hint={cfg.mode === "cookie" ? t("chModeCookieDesc") : t("chModeJsDesc")} error={err("mode")}>
           <Segmented<"js" | "cookie"> label={t("chMode")} value={cfg.mode} onChange={(v) => set({ mode: v })}
             options={[{ value: "js", label: t("chModeJs") }, { value: "cookie", label: t("chModeCookie") }]} />
@@ -70,6 +73,10 @@ export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeacti
             </Select>
           )}
         </IdField>
+        {mode !== "off" && (
+          <SwitchRow label={t("uaVerifiedBots")} description={t("uaVerifiedBotsDesc")} checked={verifiedBotsOn(cfg.verified_bots)}
+            onChange={(v) => set({ verified_bots: v })} />
+        )}
         <IdField label={t("uaCookieDomain")} hint={t("uaCookieDomainHint")} error={err("cookie_domain")}>
           {(id) => <Input id={id} className="font-mono" value={cfg.cookie_domain ?? ""} placeholder="example.com" invalid={!!err("cookie_domain")}
             onChange={(e) => set({ cookie_domain: e.target.value })} />}
@@ -91,6 +98,29 @@ export function UnderAttackFields({ mode, cfg, onChange, error, status, onDeacti
           </IdField>
         </div>
       )}
+    </FormSection>
+  );
+}
+
+const FB_LABEL = { off: "fbOff", log: "fbLog", challenge: "fbChallenge", block: "fbBlock" } as const;
+const FB_DESC = { off: "fbOffDesc", log: "fbLogDesc", challenge: "fbChallengeDesc", block: "fbBlockDesc" } as const;
+
+/** Requests that claim a verified bot from outside its networks (ADR-011). */
+export function FakeBotsFields({ value, onChange, error, bots }: {
+  value: FakeBots; onChange: (v: FakeBots) => void; error: unknown; bots?: BotsStatus | null;
+}) {
+  const { t } = useI18n();
+  const hint = fakeBotsHint(value, bots);
+  return (
+    <FormSection title={t("secBots")} description={t("secBotsDesc")}>
+      <IdField label={t("fakeBots")} hint={t(FB_DESC[value])} error={fieldErr(error, "fake_bots")}>
+        {(id) => (
+          <Select id={id} value={value} onChange={(e) => onChange(e.target.value as FakeBots)}>
+            {FAKE_BOTS.map((m) => <option key={m} value={m}>{t(FB_LABEL[m])}</option>)}
+          </Select>
+        )}
+      </IdField>
+      {hint && <Callout tone="warn" icon={AlertTriangle}>{t(hint)}</Callout>}
     </FormSection>
   );
 }

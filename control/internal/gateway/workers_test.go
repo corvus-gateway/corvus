@@ -206,18 +206,20 @@ func TestWaitActiveWaitsForOldWorkers(t *testing.T) {
 	}
 	o.oldWorkers = ws
 
-	shut := make(chan time.Time, 1)
+	// closed before the titles change: WaitActive may return as soon as they have, so
+	// signalling afterwards would race with it
+	shutting := make(chan struct{})
 	go func() {
 		time.Sleep(100 * time.Millisecond) // the master's pause before it signals the old workers
+		close(shutting)
 		p.title(41, "nginx: worker process is shutting down")
 		p.title(42, "nginx: worker process is shutting down")
-		shut <- time.Now()
 	}()
 	if err := o.WaitActive(context.Background(), "v000002", 5*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	select {
-	case <-shut:
+	case <-shutting:
 	default:
 		t.Fatal("WaitActive returned while workers of the previous configuration still accepted connections")
 	}

@@ -212,6 +212,17 @@ eq(
 )
 eq(table.concat(rule.ids, ","), "challenge,exploits,exploits:sqli,body:x", "ids kept for the log")
 eq(next(exc.compile_skip(nil).ids), nil, "no list")
+-- bot (fake-bot handling, ADR-011): exceptions only, a whole check
+local bot = exc.compile_skip({ "bot", "bot:googlebot" })
+eq(tostring(bot.bot) .. ":" .. table.concat(bot.ids, ","), "true:bot", "exceptions: bot is compiled, bot:<id> is not (reserved)")
+eq(exc.compile_skip({ "bot" }, true).bot, nil, "skip rules: no bot")
+local bctx = {}
+exc.merge(bctx, bot, "7")
+eq(
+  tostring(exc.has(bctx, "bot")) .. ":" .. tostring(exc.has(bctx, "challenge")),
+  "true:false",
+  "bot skips only fake-bot handling"
+)
 ctx = {}
 exc.merge(ctx, rule, "r4")
 exc.merge(ctx, exc.compile_skip({ "challenge", "body" }), "9")

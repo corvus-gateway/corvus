@@ -25,6 +25,7 @@ import { pagesStrings } from "./de/pages";
 import { consoleHostStrings } from "./de/consolehost";
 import { challengeStrings } from "./de/challenge";
 import { underAttackStrings } from "./de/underattack";
+import { botsStrings } from "./de/bots";
 import { exceptionsStrings } from "./de/exceptions";
 import { signinStrings } from "./de/signin";
 import { inspectionStrings } from "./de/inspection";
@@ -355,6 +356,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...botsStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -382,7 +384,7 @@ export const deRuleLabels: RuleLabels = {
 export const deAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Proxy-Host", stream: "Stream", redirection_host: "Weiterleitungs-Host", waitroom: "Zugriffswarteschlange", certificate: "Zertifikat", dns_credential: "DNS-Zugangsdaten", deploy: "Bereitstellung", auth: "Authentifizierung", setup: "Einrichtung",
-    rate_limit: "Ratenbegrenzung", access_list: "Basic-Authentifizierung", security_rule: "Sicherheitsregel", ip_list: "IP-Liste", geoip: "Länderdatenbank", settings: "Einstellungen", network: "Netzwerk", import: "Import", mfa: "MFA", user: "Konto", ban: "IP-Sperre", autoban: "Automatische Sperre", sso: "SSO", token: "API-Token", alert_channel: "Alarmkanal", alert_rules: "Alarmregeln", backup: "Sicherung", managed_rules: "Verwaltete Regeln", page: "Seite", retention: "Datenaufbewahrung", unknown_hosts: "Unbekannte Hosts",
+    rate_limit: "Ratenbegrenzung", access_list: "Basic-Authentifizierung", security_rule: "Sicherheitsregel", ip_list: "IP-Liste", geoip: "Länderdatenbank", settings: "Einstellungen", network: "Netzwerk", import: "Import", mfa: "MFA", user: "Konto", ban: "IP-Sperre", autoban: "Automatische Sperre", sso: "SSO", token: "API-Token", alert_channel: "Alarmkanal", alert_rules: "Alarmregeln", backup: "Sicherung", managed_rules: "Verwaltete Regeln", page: "Seite", retention: "Datenaufbewahrung", unknown_hosts: "Unbekannte Hosts", bots: "Verifizierte Bots",
     traffic: "Traffic", under_attack: "Angriffsmodus", signin_user: "Anmeldebenutzer", signin_group: "Anmeldegruppe", exception: "Sicherheitsausnahme",
   },
   verb: {

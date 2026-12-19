@@ -119,3 +119,63 @@ func TestPruneUnusedListFiles(t *testing.T) {
 		t.Fatalf("after pruning: old manual file %v, feed file %v", exists(manualHash), exists(feedHash))
 	}
 }
+
+// The range files of verified bots (rules.json "bots") are referenced like IP list files:
+// they stay while a retained version refers to them, also when old, and go once no host
+// uses verified bots and the versions that referred to them are pruned.
+func TestPruneKeepsBotLists(t *testing.T) {
+	d, _, dir := setup(t)
+	d.Keep = 2
+	ctx := context.Background()
+	lists := filepath.Join(dir, "lists")
+	host := &store.ProxyHost{Domains: []string{"shop.example.com"}, ForwardScheme: "http", ForwardHost: "app", ForwardPort: 8080,
+		Enabled: true, FakeBots: store.FakeBotsBlock}
+	if _, err := d.Apply(ctx, nil, "host", func(tx *store.Store) error { return tx.SaveProxyHost(ctx, host) }); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(readCurrent(t, d, "rules.json"), `"bots":`) {
+		t.Fatal("rules.json has no bots")
+	}
+	files := func() []string {
+		entries, _ := os.ReadDir(lists)
+		var out []string
+		for _, e := range entries {
+			if ipset.FileName.MatchString(e.Name()) {
+				out = append(out, e.Name())
+			}
+		}
+		return out
+	}
+	botFiles := files()
+	if len(botFiles) < 6 {
+		t.Fatalf("bot range files: %v", botFiles)
+	}
+	old := time.Now().Add(-time.Hour)
+	for _, f := range botFiles {
+		_ = os.Chtimes(filepath.Join(lists, f), old, old)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := d.Apply(ctx, nil, "more", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := files(); len(got) != len(botFiles) {
+		t.Fatalf("bot files removed while in use: %v", got)
+	}
+	// no host uses them any more: removed once no retained version refers to them
+	host.FakeBots = store.FakeBotsOff
+	if _, err := d.Apply(ctx, nil, "off", func(tx *store.Store) error { return tx.SaveProxyHost(ctx, host) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range botFiles {
+		_ = os.Chtimes(filepath.Join(lists, f), old, old)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := d.Apply(ctx, nil, "more", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := files(); len(got) != 0 {
+		t.Fatalf("unused bot files kept: %v", got)
+	}
+}

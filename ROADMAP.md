@@ -26,6 +26,12 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
   [#93](https://github.com/corvus-gateway/corvus/issues/93).
 - **Migration from Nginx Proxy Manager:** cover more of the settings people bring over, based on
   reports from real migrations.
+- **HTTP/3 (QUIC)** on proxy hosts, as an option per host. It is the most requested missing
+  feature; it is left out of the build today to keep the attack surface small, so it comes with
+  its own tests, limits and an off switch.
+- **Brotli and Zstandard compression** of responses, next to the existing gzip.
+- **Published comparison benchmarks** with Traefik and plain nginx on the same machine, using the
+  existing benchmark workflow.
 - **Fine-grained exceptions for false positives:** turn off one detection or one feature for one
   path, method or address instead of allowing the whole request, and find the log entry for a
   blocked request from the reference shown on the block page.

@@ -170,6 +170,9 @@ var features = []Entry{
 	// the same capacity hole as under_attack
 	{ID: "challenge", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageChallenge, Warn: WarnCapacityHole},
 	{ID: "under_attack", Kind: KindFeature, Skippable: true, Stage: StageChallenge, Warn: WarnCapacityHole},
+	// bot: fake-bot handling (ADR-011), for the site's own SEO crawler that sends a
+	// search engine's User-Agent from the site owner's address. Exceptions only for now.
+	{ID: "bot", Kind: KindFeature, Skippable: true, Stage: StageChallenge},
 	{ID: "exploits", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageDetect},
 	{ID: "body", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageBody, Warn: WarnBodyOff},
 	{ID: "ratelimit", Kind: KindFeature, Skippable: true, Stage: StageRateLimit, Warn: WarnCapacityHole},

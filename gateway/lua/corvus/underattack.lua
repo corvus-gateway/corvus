@@ -16,6 +16,9 @@
 -- matched never reach it. Exempt: certificate validation (/.well-known/acme-challenge/),
 -- the gateway's own /__corvus/ endpoints (challenge verify, access queue) and client
 -- addresses in the automatic-ban exemptions (pushed with the activations).
+-- Verified bots (corvus/goodbot.lua: a catalogue User-Agent from the bot's published
+-- networks) pass without a challenge on hosts that let them ("vb", on by default); a
+-- claim still being confirmed by reverse DNS is asked to come back (503, "retry").
 --
 -- This module only holds the pure decision; the request plumbing is in corvus/rules.lua.
 
@@ -29,11 +32,12 @@ _M.RULE = 0 -- rule id inside challenge tokens
 _M.TAG = "ua" -- rule part of $corvus_rule
 
 -- Host settings from rules.json ("under_attack": {on, mode, difficulty, ttl, bind,
--- cookie_domain}) → { on = bool, ch = challenge settings, domain = parent domain of the
--- pass cookie or nil } or nil when the mode is off.
-function _M.settings(c)
+-- cookie_domain}; the host's "vb") → { on = bool, ch = challenge settings, domain =
+-- parent domain of the pass cookie or nil, vb = verified bots pass } or nil when the
+-- mode is off.
+function _M.settings(c, vb)
   if type(c) ~= "table" then return nil end
-  return { on = c.on == true, ch = challenge.settings(c), domain = challenge.cookie_domain(c.cookie_domain) }
+  return { on = c.on == true, ch = challenge.settings(c), domain = challenge.cookie_domain(c.cookie_domain), vb = vb == true }
 end
 
 -- Whether the mode is active: always for "on", for "auto" while the pushed activation
@@ -55,13 +59,22 @@ end
 --   "off"       — mode not active for the host
 --   "exempt"    — exempt path or client address
 --   "pass"      — the request carries a pass satisfying the host's settings
+--   "bot"       — a verified bot on a host that lets verified bots through
+--   "retry"     — a bot claim whose reverse DNS check is running (same host setting)
 --   "challenge" — serve the challenge page
 -- s: _M.settings(); until_: pushed activation end or nil; ip_exempt: client address in
--- the exempt networks; pass: the request's parsed pass cookie (challenge.parse_pass) or nil.
-function _M.decide(s, until_, now, uri, ip_exempt, pass)
+-- the exempt networks; pass: the request's parsed pass cookie (challenge.parse_pass) or
+-- nil; bot: nil or a function returning the request's verified-bot verdict (goodbot:
+-- "v", "f", "u", "p" or nil), called only for a request that would be challenged.
+function _M.decide(s, until_, now, uri, ip_exempt, pass, bot)
   if not _M.active(s, until_, now) then return "off" end
   if ip_exempt or _M.exempt_path(uri) then return "exempt" end
   if challenge.satisfies(pass, s.ch) then return "pass" end
+  if s.vb and bot then
+    local v = bot()
+    if v == "v" then return "bot" end
+    if v == "p" then return "retry" end
+  end
   return "challenge"
 end
 

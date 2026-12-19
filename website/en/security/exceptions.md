@@ -39,6 +39,7 @@ an exception that a client can switch on is a hole.
 | | `body` | Body inspection: the body is not read (needs confirming) |
 | | `ratelimit` | The host's and the path's rate limits (needs confirming) |
 | | `waitroom` | The [access queue](../access-queue.md) (needs confirming) |
+| | `bot` | [Fake search engine and monitor handling](bots.md#fake-search-engines-and-monitors), for your own SEO crawler that sends a Googlebot User-Agent |
 | | `autoban` | The request is not counted toward [automatic bans](bans.md), scanner detection and security alerts. It is still refused if something refuses it |
 | Attack-pattern categories | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | One category of **Block known exploit paths**; the others still block, and on hosts that only log attack patterns they are still logged |
 | Detection categories | `cat:sqli`, `cat:xss`, `cat:lfi`, `cat:rce`, `cat:deser`, `cat:scanner`, `cat:protocol`, `cat:other` | Every attack pattern and body signature of that category |

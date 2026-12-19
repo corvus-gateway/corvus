@@ -36,7 +36,7 @@ docker compose up -d
 사용하세요.
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.10.17'
+    image: 'ghcr.io/corvus-gateway/gateway:1.11.0'
 ```
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -64,7 +64,14 @@ docker compose up -d
   합니다. 공격 패턴 분류나 호스트 예외를 지정한 건너뛰기 규칙도 다른 분류에 함께 걸린 요청(예: `traversal`
   뒤의 `scanner`)은 더 이상 통과시키지 않습니다. 공격 패턴을 기록만 하는 호스트에서는 그 다른 분류를 이제
   기록합니다(자동 차단과 보안 알림에도 집계됩니다).
-- **액세스 로그 레코드 끝에 필드 두 개**(요청 ID, 예외 필드)가 추가됩니다. 게이트웨이의 syslog 레코드를
+- **확인된 검색 엔진·모니터가 공격 대응 모드를 통과합니다.** 공격 대응 모드가 켜짐이나 자동인
+  호스트에서 Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot, Pingdom이 운영사가 공개한 대역에서
+  오면 더 이상 챌린지를 받지 않습니다(이전에는 풀 수 없는 챌린지 페이지를 받았습니다). 공격 대응 모드
+  챌린지만 건너뛰며 규칙, 공격 패턴, Rate Limit, 차단은 그대로 적용됩니다. 이전처럼 두려면 호스트에서
+  **확인된 검색 엔진·모니터는 통과**를 끄세요. 가짜 봇 처리는 직접 고르기 전까지 모든 호스트에서
+  꺼져 있고, Corvus가 새로 외부에 연결하지도 않습니다(봇 대역은 릴리스에 포함됩니다).
+  [확인된 봇](../security/bots.md)을 참고하세요.
+- **액세스 로그 레코드 끝에 필드 세 개**(요청 ID, 예외 필드, 확인된 봇 판정)가 추가됩니다. 게이트웨이의 syslog 레코드를
   위치로 읽는 도구는 그대로 동작하지만, 마지막 필드를 `utm_campaign`으로 읽는 도구는 20번째 필드를
   읽도록 바꿔야 합니다.
 - 챌린지를 받은 스크립트에 보내는 JSON 응답에 `request_id`가 들어갑니다.

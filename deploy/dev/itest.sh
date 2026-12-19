@@ -448,6 +448,79 @@ chk "$(put_host ',"under_attack":"off"')" 200 "under attack mode off"
 chk "$(code "$G/itest-ua/page")" 200 "under attack off: no challenge"
 chk "$(c $A/api/under-attack | js "[s for s in d if s['host_id']==$HOST1]")" "[]" "host no longer listed"
 rm -f "$UJ"
+
+echo "[verified bots]"
+# The client address comes from X-Forwarded-For (trusted proxy $MYNET, set above).
+# 66.249.66.1 is in Google's published crawler networks; 192.0.2.1 is not.
+GBOT='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+BROWSER='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+GIP=66.249.66.1; FIP=192.0.2.1
+vb() { code -A "$1" -H "X-Forwarded-For: $2" "${NAV[@]}" "$G$3"; }
+# A claim from outside the networks is fake only while the built-in list is younger than
+# its limit (30 days, against the real clock): with an older list it is unknown, and is
+# neither blocked nor recorded as fake. Checked both ways, so CI does not start failing on
+# the day the list in the tree gets old (a release refreshes it: build-image.yml).
+VB_STALE=$(c $A/api/bots | js "__import__('time').time() - __import__('datetime').datetime.fromisoformat(d['generated'].replace('Z','+00:00')).timestamp() > d['max_age_days']*86400")
+if [ "$VB_STALE" = True ]; then
+  echo "  note: the built-in bot list is older than its limit: claims from outside it are unknown"
+  FV=u; FAKE_EV="['bot_verified_pass']"; BLOCK7=200; LOG7="[('u:googlebot', '')]"; BB7=False
+else
+  FV=f; FAKE_EV="['bot_fake', 'bot_verified_pass']"; BLOCK7=403; LOG7="[('f:googlebot', 'bot:block')]"; BB7=True
+fi
+chk "$(c $A/api/bots | js "(d['settings']['reverse_dns'], d['stale'], [b['networks_v4']>0 for b in d['bots'] if b['id']=='googlebot'])")" "(False, $VB_STALE, [True])" "bot list built in, reverse DNS off"
+chk "$(put_host ',"client_ip":"trusted_proxies","fake_bots":"sometimes"')" 422 "invalid fake_bots rejected"
+chk "$(c $A/api/proxy-hosts/$HOST1 | js "(d['fake_bots'], d['under_attack_config'].get('verified_bots'))")" "('off', True)" "defaults: fake bots off, verified bots let through"
+chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"on","under_attack_config":{"mode":"cookie"}')" 200 "under attack on, client address from X-Forwarded-For"
+sleep 2
+chk "$(vb "$GBOT" $GIP /itest-vb/1)" 200 "under attack: Googlebot from Google's network passes"
+chk "$(vb "$GBOT" $FIP /itest-vb/2)" 403 "under attack: Googlebot from elsewhere is challenged"
+chk "$(vb "$BROWSER" $GIP /itest-vb/3)" 403 "under attack: a browser from Google's network is still challenged"
+chk "$(vb "$BROWSER" 7.7.7.7 /itest-vb/4)" 403 "under attack: normal visitors still challenged"
+curl -s -A "$GBOT" -H "X-Forwarded-For: $FIP" "${NAV[@]}" "$G/itest-vb/5" | grep 'name="t"' >/dev/null && ok "under attack: fake Googlebot gets the challenge page" || bad "fake Googlebot: no challenge page"
+sleep 3
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-vb/" | js "sorted({(l['path'], l.get('bot',''), l.get('sec_rule','')) for l in d['items'] if l['path'] in ('/itest-vb/1','/itest-vb/2','/itest-vb/3')})")" "[('/itest-vb/1', 'v:googlebot', 'ua:bot'), ('/itest-vb/2', '$FV:googlebot', 'ua:challenge'), ('/itest-vb/3', '', 'ua:challenge')]" "request log: bot verdicts"
+chk "$(c "$A/api/traffic/events?limit=500" | js "sorted({e['kind'] for e in d if e['path'].startswith('/itest-vb/') and e['kind'].startswith('bot_')})")" "$FAKE_EV" "traffic events for verified and fake bots"
+chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"on","under_attack_config":{"mode":"cookie","verified_bots":false}')" 200 "verified bots turned off"
+sleep 2
+chk "$(vb "$GBOT" $GIP /itest-vb/6)" 403 "verified bots off: Googlebot challenged too"
+# fake bots: block, without under attack mode
+chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"off","fake_bots":"block"')" 200 "fake bots: block"
+sleep 2
+chk "$(vb "$GBOT" $FIP /itest-vb/7)" $BLOCK7 "block: Googlebot from elsewhere refused (list fresh) or let through (list old)"
+chk "$(vb "$GBOT" $GIP /itest-vb/8)" 200 "block: real Googlebot passes"
+chk "$(vb "$BROWSER" $FIP /itest-vb/9)" 200 "block: a browser from the same address passes"
+chk "$(vb "$BROWSER" 7.7.7.7 /itest-vb/10)" 200 "block: normal visitors unchanged"
+EXB=$(c -X POST $A/api/security-exceptions -d "{\"name\":\"itest-own-seo\",\"reason\":\"itest\",\"host_ids\":[$HOST1],\"skips\":[\"bot\"],\"match\":{\"groups\":[[{\"field\":\"http.path_normalized\",\"operator\":\"under\",\"value\":[\"/itest-vb-own\"]}]]}}" | js "d['exception']['id']")
+sleep 2
+chk "$(vb "$GBOT" $FIP /itest-vb-own/a)" 200 "block: a bot exception lets the own SEO crawler through"
+sleep 3
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-vb/7" | js "[(l.get('bot'), l.get('sec_rule') or '') for l in d['items']][:1]")" "$LOG7" "request log: fake bot blocked (list fresh)"
+chk "$(c "$A/api/traffic/events?limit=500" | js "any(e['kind']=='blocked_bot' and e['path']=='/itest-vb/7' and e['ip']=='$FIP' for e in d)")" $BB7 "blocked fake bot recorded as blocked_bot (list fresh)"
+c -o /dev/null -X DELETE $A/api/security-exceptions/$EXB
+# reverse DNS: an unlisted address claiming Googlebot waits for the check (503 Retry-After)
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/bots -d '{"reverse_dns":true}')" 200 "reverse DNS check on"
+chk "$(c $A/api/bots | js "(d['settings']['reverse_dns'], d['resolver_usable'])")" "(True, True)" "reverse DNS on, resolver usable"
+chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"on","under_attack_config":{"mode":"cookie"},"fake_bots":"off"')" 200 "under attack on again"
+sleep 2
+R=$(curl -s -o /dev/null -D - -A "$GBOT" -H "X-Forwarded-For: 192.0.2.77" "${NAV[@]}" "$G/itest-vb/11" | tr -d '\r')
+chk "$(echo "$R" | status)" 503 "reverse DNS: first request from an unlisted address waits for the check"
+grep -qi '^retry-after: 120' <<<"$R" && ok "reverse DNS: Retry-After 120" || bad "reverse DNS: no Retry-After"
+chk "$(vb "$GBOT" $GIP /itest-vb/12)" 200 "reverse DNS: listed address needs no lookup"
+c -o /dev/null -X PUT $A/api/settings/bots -d '{"reverse_dns":false}'
+# a damaged bot list disables that bot only: the gateway keeps serving
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  BL=$(docker exec "$CORVUS_CONTAINER" cat /data/nginx/current/rules.json | js "[b['l']['p'] for b in d['bots']['list'] if b['id']=='googlebot'][0]")
+  # replaced, not overwritten: running workers keep their mapping of the old file
+  docker exec "$CORVUS_CONTAINER" sh -c "printf 'damaged' > '$BL.tmp' && mv '$BL.tmp' '$BL' && kill -HUP \$(cat /data/run/nginx.pid)"
+  sleep 3
+  chk "$(vb "$BROWSER" 7.7.7.7 /itest-vb/13)" 403 "damaged bot list: gateway still applies under attack mode"
+  chk "$(vb "$GBOT" $GIP /itest-vb/14)" 403 "damaged bot list: Googlebot no longer verified"
+  grep -q 'verified bots.*googlebot' < <(docker logs --since 10s "$CORVUS_CONTAINER" 2>&1) && ok "damaged bot list: warning in the gateway log" || bad "damaged bot list: no warning in the gateway log"
+  chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"on","under_attack_config":{"mode":"cookie"}')" 200 "deploy with a damaged bot list succeeds"
+  sleep 2
+  chk "$(vb "$GBOT" $GIP /itest-vb/15)" 200 "deploy rewrote the bot list: Googlebot verified again"
+fi
+put_host ',"client_ip":"direct","under_attack":"off","fake_bots":"off"' >/dev/null
 for id in $UAA $UAB; do c -o /dev/null -X DELETE $A/api/security-rules/$id; done
 
 echo "[login page]"
@@ -648,7 +721,8 @@ chk "$(c "$A/api/traffic/logs?q=google.com&limit=5" | js "any(i['path']=='/src-c
 chk "$(c "$A/api/traffic/logs?q=/src-unknown&limit=1" | js "(d['items'][0].get('ref'), d['items'][0].get('utm_medium'))")" "('https://news.example.org:8443', 'email')" "referrer and UTM from the nginx access log (unknown host)"
 src=""; for i in 1 2 3 4 5 6; do src=$(c "$A/api/traffic/archives/access-$TODAY.jsonl" | grep -E '"/src-(check|unknown)"'); [ "$(echo "$src" | grep -c .)" = 2 ] && break; sleep 2; done
 chk "$(echo "$src" | grep -c '"rf":"https://www.google.com","us":"ig","uc":"fall"')" 1 "request log file: referrer origin and UTM values"
-chk "$(echo "$src" | grep -cE 'secret|token|abc|key=|user|frag')" 0 "request log file: no search terms, other parameters or credentials"
+# drop the request id first: 32 random hex digits can contain "abc"
+chk "$(echo "$src" | sed -E 's/"rid":"[0-9a-f]{32}"//' | grep -cE 'secret|token|abc|key=|user|frag')" 0 "request log file: no search terms, other parameters or credentials"
 chk "$(c "$A/api/traffic/archives/access-$TODAY.jsonl?format=combined" | grep -c '"GET /src-check?utm_source=ig&utm_campaign=fall HTTP/1.1" [0-9]* [0-9]* "https://www.google.com" "curl/')" 1 "combined export of a log file"
 chk "$(c "$A/api/traffic/logs?q=/src-&format=combined" | grep -cE 'secret|token|abc')" 0 "combined export: nothing but the UTM values"
 chk "$(c "$A/api/traffic/logs?q=/src-check&format=csv&limit=1" | head -1 | cut -d, -f12-)" "referrer,utm_source,utm_medium,utm_campaign" "CSV export: source columns"

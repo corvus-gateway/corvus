@@ -117,7 +117,7 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 				p.sample("corvus_requests_total", float64(hc.Class[cl]), "host", hc.Host, "class", cl)
 			}
 		}
-		p.family("corvus_blocked_total", "counter", "Requests blocked by the gateway, by host and reason (exploit, rule, body, rate_limit).")
+		p.family("corvus_blocked_total", "counter", "Requests blocked by the gateway, by host and reason (exploit, rule, body, rate_limit, bot).")
 		for _, hc := range counters {
 			for _, k := range traffic.BlockKinds {
 				p.sample("corvus_blocked_total", float64(hc.Blocked[k]), "host", hc.Host, "kind", k)

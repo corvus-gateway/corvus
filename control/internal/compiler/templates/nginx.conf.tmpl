@@ -128,6 +128,7 @@ http {
     lua_shared_dict corvus_signin 4m;     # login page session versions (pushed by corvus-control)
     lua_shared_dict corvus_lim 10m;       # per-client budgets for body inspection and challenge pages (corvus/limiter.lua)
     lua_shared_dict corvus_stats 1m;      # access log records dropped (read by corvus-control, /log-drops)
+    lua_shared_dict corvus_bot_dns 2m;    # verified bots: reverse DNS verdicts and lookup budgets (corvus/goodbot.lua)
     resolver {{.P.Resolver}} ipv6={{if .P.ResolverIPv6}}on{{else}}off{{end}} valid=30s;
     resolver_timeout 5s;
 
@@ -256,12 +257,14 @@ http {
     # Fields are only ever appended at the end (after $corvus_log_uc), in the order of the
     # registry in control/internal/traffic/parse.go; the "c1" tag stays. $request_id is the
     # reference the block and challenge pages show; $corvus_exc the security exceptions
-    # and skip rules a request used (set by corvus/rules.lua; Corvus ids only).
+    # and skip rules a request used (set by corvus/rules.lua; Corvus ids only); $corvus_bot
+    # the verified-bot verdict "<v|f|u|p>:<bot id>" (corvus/goodbot.lua; empty when the
+    # request was not judged).
     log_format corvus_log escape=json
         'c1\t$msec\t$corvus_host\t$request_method\t$status\t$body_bytes_sent\t$request_time\t'
         '$remote_addr\t$corvus_wr\t$corvus_exploit_log\t$limit_req_status\t$corvus_rule\t$corvus_cc\t'
         '$corvus_body\t$corvus_ban\t$corvus_log_uri\t$corvus_log_ua\t'
-        '$corvus_ref\t$corvus_log_us\t$corvus_log_um\t$corvus_log_uc\t$request_id\t$corvus_exc';
+        '$corvus_ref\t$corvus_log_us\t$corvus_log_um\t$corvus_log_uc\t$request_id\t$corvus_exc\t$corvus_bot';
     # The same fields up to $corvus_ban, composed in C for the Lua access log (one variable
     # read instead of fourteen). None of them can contain a tab or newline: method and
     # address are validated by nginx, the others are set by Corvus.
@@ -271,7 +274,7 @@ http {
     # The fields after $corvus_log_uc, for the Lua access log (Corvus-generated, never a
     # tab or newline).
     map $request_method $corvus_log_ext {
-        default "$request_id\t$corvus_exc";
+        default "$request_id\t$corvus_exc\t$corvus_bot";
     }
     access_log syslog:server=unix:{{.P.DataDir}}/run/corvus-access.sock,nohostname,tag=corvus corvus_log;
 
@@ -298,6 +301,7 @@ http {
         set $corvus_ban "";
         set $corvus_xskip "";
         set $corvus_exc "";
+        set $corvus_bot "";
         set $corvus_rlx "";
         set $corvus_skip "";
         set $corvus_auth "off";
@@ -377,6 +381,7 @@ http {
         set $corvus_ban "";
         set $corvus_xskip "";
         set $corvus_exc "";
+        set $corvus_bot "";
         set $corvus_rlx "";
 
         location ^~ /.well-known/acme-challenge/ {

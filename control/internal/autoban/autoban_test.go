@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -258,5 +259,28 @@ func TestScannerRebannedAfterBanEnds(t *testing.T) {
 	}
 	if b, _ := st.BanByIP(ctx, "203.0.113.60"); b.Offenses != 2 || !strings.HasPrefix(b.Reason, "possible scanner") {
 		t.Fatalf("second ban: %+v", b)
+	}
+}
+
+// Requests blocked by a host's fake-bot handling ("bot:block") count toward bans like
+// block rules; fake claims that were only logged and verified bots do not.
+func TestKindsIncludeBlockedBot(t *testing.T) {
+	if !slices.Contains(Kinds, "blocked_bot") {
+		t.Fatalf("Kinds = %v, want blocked_bot", Kinds)
+	}
+	s, tc, st := setup(t)
+	ctx := context.Background()
+	raw, _ := json.Marshal(DefaultSettings())
+	_ = st.SetMeta(ctx, "autoban", string(raw))
+	now := time.Now()
+	for i := 0; i < 50; i++ {
+		ts := float64(now.Unix()) - float64(i)
+		tc.Add(&traffic.Record{T: ts, H: "shop.example.com", U: "/", S: 403, IP: "203.0.113.20", R: "bot:block", BOT: "f:googlebot"})
+		tc.Add(&traffic.Record{T: ts, H: "shop.example.com", U: "/", S: 200, IP: "203.0.113.21", BOT: "f:googlebot"})
+		tc.Add(&traffic.Record{T: ts, H: "shop.example.com", U: "/", S: 200, IP: "66.249.66.1", R: "ua:bot", BOT: "v:googlebot"})
+	}
+	got := s.Evaluate(ctx, now)
+	if len(got) != 1 || got[0] != "203.0.113.20" {
+		t.Fatalf("banned %v, want only the client blocked as a fake bot", got)
 	}
 }

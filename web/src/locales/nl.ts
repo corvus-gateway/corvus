@@ -25,6 +25,7 @@ import { pagesStrings } from "./nl/pages";
 import { consoleHostStrings } from "./nl/consolehost";
 import { challengeStrings } from "./nl/challenge";
 import { underAttackStrings } from "./nl/underattack";
+import { botsStrings } from "./nl/bots";
 import { exceptionsStrings } from "./nl/exceptions";
 import { signinStrings } from "./nl/signin";
 import { inspectionStrings } from "./nl/inspection";
@@ -355,6 +356,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...botsStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -382,7 +384,7 @@ export const nlRuleLabels: RuleLabels = {
 export const nlAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Proxyhost", stream: "Stream", redirection_host: "Doorverwijzingshost", waitroom: "Wachtrij", certificate: "Certificaat", dns_credential: "DNS-inloggegevens", deploy: "Uitrol", auth: "Authenticatie", setup: "Installatie",
-    rate_limit: "Snelheidslimiet", access_list: "Basic-authenticatie", security_rule: "Beveiligingsregel", ip_list: "IP-lijst", geoip: "Landendatabase", settings: "Instellingen", network: "Netwerk", import: "Import", mfa: "MFA", user: "Account", ban: "IP-blokkade", autoban: "Automatische blokkade", sso: "SSO", token: "API-token", alert_channel: "Meldingskanaal", alert_rules: "Meldingsregels", backup: "Back-up", managed_rules: "Beheerde regels", page: "Pagina", retention: "Bewaartermijn", unknown_hosts: "Onbekende hosts",
+    rate_limit: "Snelheidslimiet", access_list: "Basic-authenticatie", security_rule: "Beveiligingsregel", ip_list: "IP-lijst", geoip: "Landendatabase", settings: "Instellingen", network: "Netwerk", import: "Import", mfa: "MFA", user: "Account", ban: "IP-blokkade", autoban: "Automatische blokkade", sso: "SSO", token: "API-token", alert_channel: "Meldingskanaal", alert_rules: "Meldingsregels", backup: "Back-up", managed_rules: "Beheerde regels", page: "Pagina", retention: "Bewaartermijn", unknown_hosts: "Onbekende hosts", bots: "Geverifieerde bots",
     traffic: "Verkeer", under_attack: "Aanvalsmodus", signin_user: "Aanmeldgebruiker", signin_group: "Aanmeldgroep", exception: "Beveiligingsuitzondering",
   },
   verb: {
