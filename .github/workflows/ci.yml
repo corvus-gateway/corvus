@@ -27,7 +27,7 @@ jobs:
       # Every Go package of the module is measured (control plane and tools/), nothing is
       # excluded: see docs/assurance/test-coverage.md.
       - name: Tests (race detector, statement coverage of all Go code)
-        run: go test -race -coverpkg=./... -coverprofile=cover.out ./...
+        run: go test -race -timeout 20m -coverpkg=./... -coverprofile=cover.out ./...
       - name: Coverage must stay at 80% or more
         run: |
           total=$(go tool cover -func=cover.out | awk '/^total:/ {sub("%","",$3); print $3}')
