@@ -50,7 +50,7 @@ var ConfirmClasses = []string{detections.WarnAllHosts, detections.WarnCapacityHo
 
 // ExceptionWarnings returns the warning classes of an exception (sorted as
 // ConfirmClasses): all_hosts for scope all, capacity_hole for skipping the rate limit,
-// the access queue or the under-attack challenge, client_controlled for a request header
+// the access queue or the under-attack challenge (also through "challenge"), client_controlled for a request header
 // condition, body_off for skipping body inspection or its size and encoding checks.
 func ExceptionWarnings(e *store.SecurityException) []string {
 	set := map[string]bool{}

@@ -43,7 +43,7 @@ const (
 // Warning classes: an exception that has one must be confirmed when it is saved.
 const (
 	WarnAllHosts         = "all_hosts"         // scope all
-	WarnCapacityHole     = "capacity_hole"     // ratelimit, waitroom, under_attack
+	WarnCapacityHole     = "capacity_hole"     // ratelimit, waitroom, under_attack, challenge (covers under_attack)
 	WarnClientControlled = "client_controlled" // a request header condition
 	WarnBodyOff          = "body_off"          // body, body:too_large, body:encoded
 )
@@ -166,7 +166,9 @@ var Reserved = []string{"det:", "ratelimit:", "bot:"}
 
 // features: the whole checks.
 var features = []Entry{
-	{ID: "challenge", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageChallenge},
+	// challenge also skips the under-attack challenge (corvus/exceptions.lua has), so it is
+	// the same capacity hole as under_attack
+	{ID: "challenge", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageChallenge, Warn: WarnCapacityHole},
 	{ID: "under_attack", Kind: KindFeature, Skippable: true, Stage: StageChallenge, Warn: WarnCapacityHole},
 	{ID: "exploits", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageDetect},
 	{ID: "body", Kind: KindFeature, Skippable: true, Rule: true, Stage: StageBody, Warn: WarnBodyOff},

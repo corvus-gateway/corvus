@@ -307,8 +307,8 @@ func (s *Server) saveIPList(w http.ResponseWriter, r *http.Request, id int64) {
 			if l.Kind == "" {
 				l.Kind = old.Kind
 			}
-			if l.Kind != old.Kind && old.Rules > 0 {
-				return validate.Errors{{Field: "kind", Code: "in_use", Message: "the kind of a list used by security rules cannot be changed"}}
+			if l.Kind != old.Kind && (old.Rules > 0 || old.Exceptions > 0) {
+				return validate.Errors{{Field: "kind", Code: "in_use", Message: "the kind of a list used by security rules or exceptions cannot be changed"}}
 			}
 		}
 		if err := validate.IPList(l); err != nil {

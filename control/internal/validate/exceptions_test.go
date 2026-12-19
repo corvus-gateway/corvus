@@ -45,7 +45,7 @@ func TestSecurityExceptionValid(t *testing.T) {
 		store.Condition{Field: "http.host", Operator: "in", Value: []string{"Shop.Example.COM."}, CI: true},
 	)
 	e.Name, e.HostIDs, e.ExpiresAt, e.ReviewAt = "  Search ", []int64{1, 2, 1}, &exp, &review
-	if err := SecurityException(e, nil, now, func(int64) string { return store.ListKindIP }, hostOK); err != nil {
+	if err := SecurityException(e, []string{"capacity_hole"}, now, func(int64) string { return store.ListKindIP }, hostOK); err != nil {
 		t.Fatal(err)
 	}
 	g := e.Match.Groups[0]
@@ -56,7 +56,8 @@ func TestSecurityExceptionValid(t *testing.T) {
 	if !slices.Equal(e.Skips, []string{"exploits:sqli", "cat:deser", "body:php-object", "challenge", "autoban", "body:custom-sig"}) {
 		t.Fatalf("skips %q", e.Skips)
 	}
-	if w := ExceptionWarnings(e); len(w) != 0 {
+	// challenge also skips the under-attack challenge
+	if w := ExceptionWarnings(e); !slices.Equal(w, []string{"capacity_hole"}) {
 		t.Fatalf("warnings %q", w)
 	}
 }
@@ -171,7 +172,7 @@ func TestSecurityExceptionConfirmations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for skip, want := range map[string]string{"waitroom": "capacity_hole", "under_attack": "capacity_hole", "body:too_large": "body_off",
-		"body:encoded": "body_off", "challenge": ""} {
+		"body:encoded": "body_off", "challenge": "capacity_hole", "autoban": "", "exploits:sqli": ""} {
 		e := exc([]string{skip}, npath("eq", "/"))
 		w := ExceptionWarnings(e)
 		if (want == "" && len(w) != 0) || (want != "" && !slices.Equal(w, []string{want})) {

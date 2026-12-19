@@ -18,7 +18,7 @@ not tested.
 | Field | Notes |
 |---|---|
 | Hosts | **Selected hosts**, or **Every host** (also hosts added later; needs confirming) |
-| Path | **Under** `/api` covers `/api` and `/api/x`, not `/apix`; **Exactly** `/search` covers that path only. Compared with the normalised path; not applied when the raw path hides `%2f`, `%5c` or `../` |
+| Path | **Under** `/api` covers `/api` and `/api/x`, not `/apix`; **Exactly** `/search` covers that path only. Compared with the normalised path, so write non-ASCII characters and spaces as they are (`/게시판`), not percent-encoded; not applied when the raw path hides `%2f`, `%5c` or `../` |
 | Methods | `GET`, `POST`, … |
 | Client IP | Addresses or CIDR ranges and [IP lists](ip-lists.md), **In** or **Not in** |
 | Countries | ISO codes, such as `KR, JP` |
@@ -33,14 +33,14 @@ an exception that a client can switch on is a hole.
 
 | Group | Ids | Effect |
 |---|---|---|
-| Features | `challenge` | Challenge rules (in any position) and the [under-attack](challenge.md) challenge |
+| Features | `challenge` | Challenge rules (in any position) and the [under-attack](challenge.md) challenge (needs confirming) |
 | | `under_attack` | The under-attack challenge only (needs confirming) |
 | | `exploits` | All attack patterns |
 | | `body` | Body inspection: the body is not read (needs confirming) |
 | | `ratelimit` | The host's and the path's rate limits (needs confirming) |
 | | `waitroom` | The [access queue](../access-queue.md) (needs confirming) |
 | | `autoban` | The request is not counted toward [automatic bans](bans.md), scanner detection and security alerts. It is still refused if something refuses it |
-| Attack-pattern categories | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | One category of **Block known exploit paths**; the others still block |
+| Attack-pattern categories | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | One category of **Block known exploit paths**; the others still block, and on hosts that only log attack patterns they are still logged |
 | Detection categories | `cat:sqli`, `cat:xss`, `cat:lfi`, `cat:rce`, `cat:deser`, `cat:scanner`, `cat:protocol`, `cat:other` | Every attack pattern and body signature of that category |
 | Body and header signatures | `body:<signature>`, for example `body:php-object` | One signature of [body inspection](../proxy/proxy-hosts.md#what-body-inspection-reads), also in headers and cookies |
 | Body inspection results | `body:too_large`, `body:encoded` | Let bodies above the inspection limit, or compressed bodies, through uninspected (needs confirming) |
@@ -60,7 +60,7 @@ Some exceptions turn off broad protection. Before saving, the console asks you t
 | Warning | When |
 |---|---|
 | **All hosts** | **Every host** is chosen |
-| **Capacity hole** | `ratelimit`, `waitroom` or `under_attack`: floods reach the backend |
+| **Capacity hole** | `ratelimit`, `waitroom`, `under_attack` or `challenge` (it covers the under-attack challenge): floods reach the backend |
 | **Client-controlled** | A request header condition |
 | **Body off** | `body`, `body:too_large` or `body:encoded` |
 
@@ -114,9 +114,9 @@ limits skipped, access queue skipped, not counted for automatic bans). See
     Confirm the capacity hole. Other addresses still queue.
 
 ??? example "An API under attack mode"
-    Path **Under** `/api`, skip **Challenge** (`challenge`). The site's pages keep the challenge;
-    the API keeps attack patterns, body inspection and rate limits. Unlike a Skip checks rule, this
-    also covers Challenge rules above it.
+    Path **Under** `/api`, skip **Challenge** (`challenge`). Confirm the capacity hole. The site's
+    pages keep the challenge; the API keeps attack patterns, body inspection and rate limits. Unlike
+    a Skip checks rule, this also covers Challenge rules above it.
 
 ## API
 

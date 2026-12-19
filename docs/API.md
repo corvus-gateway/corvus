@@ -691,7 +691,7 @@ requests, whatever the order of the security rules. Fields:
 | `skips` | 1–32 ids: `challenge`, `under_attack`, `exploits`, `exploits:<category>`, `body`, `body:<signature>`, `body:too_large`, `body:encoded`, `cat:<category>` (`sqli`, `xss`, `lfi`, `rce`, `deser`, `scanner`, `protocol`, `other`: attack patterns and signatures of that category), `ratelimit`, `waitroom`, `autoban`. Results of bodies that could not be inspected (`body:unreadable`, `body:items-overflow`, `body:unsupported-charset`, `body:unparsed-json`, `body:regex-error`, `body:multipart-anomaly`) return `not_skippable`; `det:`, `ratelimit:` and `bot:` ids are reserved (`reserved`) |
 | `expires_at`, `review_at` | Optional RFC 3339 times. After `expires_at` the gateway stops applying the exception (it checks the time itself) and corvus-control redeploys without it; an expiry that is set or changed must lie in the future. `review_at` is a reminder only and must not lie after the expiry |
 | `origin` | Optional small object with a `kind` (default `{"kind":"manual"}`) |
-| `confirm` | Warning classes the client confirms (write only): `all_hosts` (scope `all`), `capacity_hole` (`ratelimit`, `waitroom`, `under_attack`), `client_controlled` (an `http.header` condition), `body_off` (`body`, `body:too_large`, `body:encoded`). A missing one returns `422` with field `confirm`, code `confirm_required` and the class as the message, one entry per class |
+| `confirm` | Warning classes the client confirms (write only): `all_hosts` (scope `all`), `capacity_hole` (`ratelimit`, `waitroom`, `under_attack`, `challenge`), `client_controlled` (an `http.header` condition), `body_off` (`body`, `body:too_large`, `body:encoded`). A missing one returns `422` with field `confirm`, code `confirm_required` and the class as the message, one entry per class |
 
 Responses add `id`, `uid` (stable, audit target `exception:<uid>`), `created_by`, `updated_by`,
 `created_at`, `updated_at` and the read-only `sentence` (`{ "key", "args" }` for a translated summary),
@@ -751,9 +751,10 @@ host leaves the host's other domains (and, for a wildcard host, its other subdom
 `*.suffix` entry covers every subdomain of `suffix`. Use it for the same kind of client when `bad_behaviour` is on. The list is pushed to the
 gateway with the ban list, so a change applies within seconds of saving.
 
-**Lists** (`/api/ip-lists`) are referenced from security rules as `list:<id>`. Fields: `name`,
-`description`, `kind` (`ip`, default, or `user_agent`; cannot change while rules use the list),
-`items`, `source_url`, `refresh_s`; read-only: `id`, `rules` (number of rules using it), `item_count`
+**Lists** (`/api/ip-lists`) are referenced from security rules and exceptions as `list:<id>`. Fields: `name`,
+`description`, `kind` (`ip`, default, or `user_agent`; cannot change while rules or exceptions use the list),
+`items`, `source_url`, `refresh_s`; read-only: `id`, `rules` (number of rules using it), `exceptions`
+(number of security exceptions using it), `item_count`
 (number of entries), `range_count` and `data_hash` (URL-fed IP lists only, whose entries are kept in a
 file on disk), `data_missing` (only in `GET /api/ip-lists`: true when that file is missing or damaged),
 `fetched_at` (last successful fetch), `checked_at` (last attempt), `fetch_error`, `fetch_warning`,

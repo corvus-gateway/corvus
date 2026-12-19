@@ -45,7 +45,9 @@ describe("exception vocabulary", () => {
 describe("exception confirmations", () => {
   const path = { field: "http.path_normalized", operator: "under", value: ["/api"] };
   it("mirror validate.ExceptionWarnings", () => {
-    assert.deepEqual(warningsOf({ scope: "hosts", skips: ["challenge"], match: { groups: [[path]] } }), []);
+    // challenge also skips the under-attack challenge
+    assert.deepEqual(warningsOf({ scope: "hosts", skips: ["challenge"], match: { groups: [[path]] } }), ["capacity_hole"]);
+    assert.deepEqual(warningsOf({ scope: "hosts", skips: ["exploits:sqli", "autoban"], match: { groups: [[path]] } }), []);
     assert.deepEqual(warningsOf({ scope: "all", skips: ["waitroom", "body:encoded"], match: { groups: [[path, { field: "http.header", operator: "exists", value: [], name: "X-Hook" }]] } }),
       ["all_hosts", "capacity_hole", "client_controlled", "body_off"]);
     assert.deepEqual(warningsOf({ scope: "hosts", skips: ["ratelimit", "under_attack", "body"], match: { groups: [[path]] } }), ["capacity_hole", "body_off"]);

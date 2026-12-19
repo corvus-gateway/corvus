@@ -6,7 +6,8 @@
       "kind": "feature",
       "skippable": true,
       "rule": true,
-      "stage": 4
+      "stage": 4,
+      "warn": "capacity_hole"
     },
     {
       "id": "under_attack",

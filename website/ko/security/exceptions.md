@@ -17,7 +17,7 @@ description: "Corvus 보안 예외로 특정 요청에서 지정한 검사만 �
 | 항목 | 설명 |
 |---|---|
 | 호스트 | **선택한 호스트** 또는 **모든 호스트**(나중에 추가하는 호스트 포함, 확인 필요) |
-| 경로 | **아래 전체** `/api`는 `/api`와 `/api/x`에 맞고 `/apix`에는 맞지 않습니다. **정확히** `/search`는 그 경로에만 맞습니다. 정규화된 경로와 비교하며, 원본 경로가 `%2f`, `%5c`, `../`를 숨기면 적용되지 않습니다 |
+| 경로 | **아래 전체** `/api`는 `/api`와 `/api/x`에 맞고 `/apix`에는 맞지 않습니다. **정확히** `/search`는 그 경로에만 맞습니다. 정규화된 경로와 비교하므로 한글이나 공백은 퍼센트 인코딩하지 말고 그대로 적습니다(`/게시판`). 원본 경로가 `%2f`, `%5c`, `../`를 숨기면 적용되지 않습니다 |
 | 메서드 | `GET`, `POST` 등 |
 | 클라이언트 IP | 주소나 CIDR 대역과 [IP 목록](ip-lists.md), **이 중 하나** 또는 **이 밖** |
 | 국가 | `KR, JP` 같은 ISO 코드 |
@@ -32,14 +32,14 @@ description: "Corvus 보안 예외로 특정 요청에서 지정한 검사만 �
 
 | 묶음 | ID | 효과 |
 |---|---|---|
-| 기능 | `challenge` | 챌린지 규칙(위치와 무관)과 [공격 대응 모드](challenge.md) 챌린지 |
+| 기능 | `challenge` | 챌린지 규칙(위치와 무관)과 [공격 대응 모드](challenge.md) 챌린지(확인 필요) |
 | | `under_attack` | 공격 대응 모드 챌린지만(확인 필요) |
 | | `exploits` | 공격 패턴 전체 |
 | | `body` | 본문 검사. 본문을 읽지 않습니다(확인 필요) |
 | | `ratelimit` | 호스트와 경로의 Rate Limit(확인 필요) |
 | | `waitroom` | [접속 대기열](../access-queue.md)(확인 필요) |
 | | `autoban` | [자동 차단](bans.md), 스캐너 탐지, 보안 알림에 집계하지 않습니다. 다른 검사가 거부하면 요청은 여전히 거부됩니다 |
-| 공격 패턴 분류 | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | **알려진 공격 경로 차단**의 한 분류. 나머지 분류는 계속 차단합니다 |
+| 공격 패턴 분류 | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | **알려진 공격 경로 차단**의 한 분류. 나머지 분류는 계속 차단하고, 공격 패턴을 기록만 하는 호스트에서는 계속 기록합니다 |
 | 탐지 분류 | `cat:sqli`, `cat:xss`, `cat:lfi`, `cat:rce`, `cat:deser`, `cat:scanner`, `cat:protocol`, `cat:other` | 그 분류에 속한 공격 패턴과 본문 시그니처 전체 |
 | 본문·헤더 시그니처 | `body:<시그니처>`, 예: `body:php-object` | [본문 검사](../proxy/proxy-hosts.md)의 시그니처 하나. 헤더와 쿠키에도 적용됩니다 |
 | 본문 검사 결과 | `body:too_large`, `body:encoded` | 검사 한도보다 큰 본문이나 압축된 본문을 검사 없이 통과시킵니다(확인 필요) |
@@ -59,7 +59,7 @@ description: "Corvus 보안 예외로 특정 요청에서 지정한 검사만 �
 | 경고 | 조건 |
 |---|---|
 | **모든 호스트** | **모든 호스트**를 고름 |
-| **용량 보호 해제** | `ratelimit`, `waitroom`, `under_attack`: 몰리는 요청이 백엔드에 그대로 갑니다 |
+| **용량 보호 해제** | `ratelimit`, `waitroom`, `under_attack`, `challenge`(공격 대응 모드 챌린지도 건너뜀): 몰리는 요청이 백엔드에 그대로 갑니다 |
 | **클라이언트 조작 가능** | 요청 헤더 조건 |
 | **본문 검사 꺼짐** | `body`, `body:too_large`, `body:encoded` |
 
@@ -110,7 +110,7 @@ description: "Corvus 보안 예외로 특정 요청에서 지정한 검사만 �
     확인합니다. 다른 주소는 계속 대기열에 들어갑니다.
 
 ??? example "공격 대응 모드에서 API"
-    경로 **아래 전체** `/api`, **챌린지**(`challenge`) 건너뜀. 사이트 페이지는 챌린지를 유지하고 API는
+    경로 **아래 전체** `/api`, **챌린지**(`challenge`) 건너뜀. 용량 보호 해제를 확인합니다. 사이트 페이지는 챌린지를 유지하고 API는
     공격 패턴, 본문 검사, Rate Limit을 유지합니다. 검사 건너뛰기 규칙과 달리 위에 있는 챌린지 규칙에도
     적용됩니다.
 

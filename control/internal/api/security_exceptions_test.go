@@ -161,13 +161,13 @@ func TestSecurityExceptionLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	body := excBody("one more", []string{"challenge"}, map[string]any{"scope": "hosts", "host_ids": []int64{h.ID}})
+	body := excBody("one more", []string{"autoban"}, map[string]any{"scope": "hosts", "host_ids": []int64{h.ID}})
 	e.must(201, "POST", "/api/security-exceptions", body)
 	m := e.must(409, "POST", "/api/security-exceptions", body)
 	if !strings.Contains(m["message"].(string), "one proxy host") {
 		t.Fatalf("per host: %v", m)
 	}
-	m = e.must(409, "POST", "/api/security-exceptions", excBody("all", []string{"challenge"}, nil))
+	m = e.must(409, "POST", "/api/security-exceptions", excBody("all", []string{"autoban"}, nil))
 	if !strings.Contains(m["message"].(string), "one proxy host") {
 		t.Fatalf("scope all counts for every host: %v", m)
 	}
@@ -180,7 +180,7 @@ func TestSecurityExceptionLimits(t *testing.T) {
 	if err := e.s.Store.SaveProxyHost(ctx, h2); err != nil {
 		t.Fatal(err)
 	}
-	m = e.must(409, "POST", "/api/security-exceptions", excBody("x", []string{"challenge"}, map[string]any{"scope": "hosts", "host_ids": []int64{h2.ID}}))
+	m = e.must(409, "POST", "/api/security-exceptions", excBody("x", []string{"autoban"}, map[string]any{"scope": "hosts", "host_ids": []int64{h2.ID}}))
 	if !strings.Contains(m["message"].(string), "at most 500") {
 		t.Fatalf("instance limit: %v", m)
 	}
@@ -226,4 +226,29 @@ func readDeployed(t *testing.T, e *fullEnv) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// An IP list used by a security exception keeps its kind, as one used by a security rule:
+// also when no deployment renders the exception yet (no hosts), and the lists page
+// counts the exceptions that use it.
+func TestIPListKindUsedByException(t *testing.T) {
+	e := newFullEnv(t)
+	l := objOf(t, e.must(201, "POST", "/api/ip-lists", map[string]any{"name": "hooks", "items": []string{"192.0.2.0/24"}}), "ip_list")
+	lid := id(l)
+	body := excBody("hooks", []string{"autoban"}, map[string]any{
+		"match": map[string]any{"groups": [][]map[string]any{{{"field": "ip.src", "operator": "in", "value": []string{"list:" + itoa(lid)}}}}}})
+	e.must(201, "POST", "/api/security-exceptions", body)
+	m := e.must(422, "PUT", "/api/ip-lists/"+itoa(lid), map[string]any{"name": "hooks", "kind": "user_agent", "items": []string{"AhrefsBot"}})
+	if f := zsFirst(m); f.field != "kind" || f.code != "in_use" {
+		t.Fatalf("kind change: %+v", f)
+	}
+	for _, g := range e.getList("/api/ip-lists", e.cookie) {
+		if id(g) == lid && (g["exceptions"] != float64(1) || g["rules"] != float64(0)) {
+			t.Fatalf("usage: %v", g)
+		}
+	}
+	// the list still deploys with the exception
+	e.must(201, "POST", "/api/proxy-hosts", map[string]any{"domains": []string{"x.example.com"}, "forward_scheme": "http", "forward_host": "app", "forward_port": 8080})
+	// items of the same kind may change
+	e.must(200, "PUT", "/api/ip-lists/"+itoa(lid), map[string]any{"name": "hooks", "items": []string{"198.51.100.0/24"}})
 }
