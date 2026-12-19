@@ -99,8 +99,9 @@ Forgejo so the clone URLs show the published host port.
    the built-in SSH server, also set `SSH_LISTEN_PORT` to the container port
    (for example `2222`), or the listener will move too.
 
-Streams have no request log, and IP bans and security rules do not apply to
-them yet.
+Streams have no request log and security rules do not apply to them, but
+[IP bans do](../proxy/streams.md#ip-bans): a banned address cannot open new SSH
+connections.
 
 ## 4. Raise the upload size limit for big pushes { #upload-size }
 
