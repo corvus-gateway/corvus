@@ -74,6 +74,16 @@ func TestRenderSkipRules(t *testing.T) {
 			t.Errorf("%s: $corvus_xskip not set", f)
 		}
 	}
+	// every server that sets $corvus_xskip declares the variables of security exceptions
+	for _, f := range []string{"nginx.conf", "hosts/1.conf", "hosts/redirect-1.conf"} {
+		conf := readFile(t, filepath.Join(dir, f))
+		n := strings.Count(conf, `set $corvus_xskip "";`)
+		for _, v := range []string{`set $corvus_exc "";`, `set $corvus_rlx "";`} {
+			if strings.Count(conf, v) != n || n == 0 {
+				t.Errorf("%s: %d servers set $corvus_xskip, %d %s", f, n, strings.Count(conf, v), v)
+			}
+		}
+	}
 }
 
 // Skip rules stored before 1.11.0 may name body results that are never skipped (a body

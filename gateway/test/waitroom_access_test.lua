@@ -150,6 +150,7 @@ local function request(o)
     http_host = "shop.example",
     http_sec_fetch_site = o.sfs,
     http_x_corvus_debug_key = o.debug_key,
+    corvus_exc = o.exc,
   }
   for k, v in pairs(o.cookies or {}) do
     ngx.var["cookie_" .. k] = v
@@ -249,6 +250,19 @@ request({ room = "nope", uri = "/" })
 wr.access()
 eq(out.status, 500, "unknown room: 500")
 eq(errors, 1, "unknown room logged")
+
+-- ---------------------------------------------------------------- access: security exception
+-- flag "w" of $corvus_exc (set by corvus/rules.lua in the rewrite phase): past the queue,
+-- no cookie, no store; other flags or an empty value change nothing
+request({ room = "shop", uri = "/hook", method = "POST", exc = "aw:62>waitroom;62>autoban" })
+wr.access()
+eq(tostring(out.status) .. ":" .. ngx.ctx.corvus_wr .. ":" .. redis.calls, "nil:exempt:0", "waitroom exception: exempt")
+eq(next(out.headers), nil, "no queue cookie")
+for _, exc in ipairs({ "", "c:61>challenge", "w" }) do
+  request({ room = "shop", uri = "/cart", accept = "text/html", exc = exc })
+  wr.access()
+  eq(ngx.ctx.corvus_wr, "cookie-check", "no waitroom flag (" .. exc .. "): queued as usual")
+end
 
 -- ---------------------------------------------------------------- access: cookie check
 request({ room = "shop", uri = "/cart", request_uri = "/cart?x=1", accept = "text/html" })

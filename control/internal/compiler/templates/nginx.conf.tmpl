@@ -216,10 +216,11 @@ http {
         {{.}} 1;
 {{- end}}
     }
-    # Not limited: exempt networks, or requests a security rule allowed ($corvus_skip).
+    # Not limited: exempt networks, requests a security rule allowed ($corvus_skip) or a
+    # security exception lets past the rate limit ($corvus_rlx, set by corvus/rules.lua).
     # Counted per client (IPv4 address or IPv6 /64) and host: a policy shared by several
     # hosts gives each host its own budget.
-    map "$corvus_rl{{.ID}}_exempt$corvus_skip" $corvus_rl{{.ID}}_key {
+    map "$corvus_rl{{.ID}}_exempt$corvus_skip$corvus_rlx" $corvus_rl{{.ID}}_key {
         "0"     "$corvus_host $corvus_client";
         default "";
     }
@@ -297,6 +298,7 @@ http {
         set $corvus_ban "";
         set $corvus_xskip "";
         set $corvus_exc "";
+        set $corvus_rlx "";
         set $corvus_skip "";
         set $corvus_auth "off";
         location = /version { default_type text/plain; return 200 "{{.Name}}"; }
@@ -375,6 +377,7 @@ http {
         set $corvus_ban "";
         set $corvus_xskip "";
         set $corvus_exc "";
+        set $corvus_rlx "";
 
         location ^~ /.well-known/acme-challenge/ {
             proxy_http_version 1.1;

@@ -312,4 +312,23 @@ function _M.path(p)
   return r
 end
 
+-- raw_path_hides: whether a raw request path (the path of $request_uri, without the
+-- query) hides separators or dot segments behind percent-encoding or backslashes, so a
+-- backend that decodes "%2F" or "\\" itself reads another path than nginx's normalised
+-- one ("/api%2F..%2Fadmin"). Dot segments carrying a ";" path parameter count too: nginx
+-- keeps "..;" as a name, while Java servers strip the parameter and treat it as "..".
+-- Other ";" parameters (";jsessionid=") do not. Used where a path prefix lets a request
+-- skip a check (login page excluded paths, exploit exemptions, security exceptions).
+function _M.raw_path_hides(path)
+  local l = lower(path)
+  return find(l, "%2f", 1, true) ~= nil
+    or find(l, "%5c", 1, true) ~= nil
+    or find(l, "%2e", 1, true) ~= nil
+    or find(path, "\\", 1, true) ~= nil
+    or find(path, "/../", 1, true) ~= nil
+    or find(path, "/./", 1, true) ~= nil
+    or find(l, "/%.%.?;") ~= nil
+    or find(l, "/%.%.?%%3b") ~= nil
+end
+
 return _M

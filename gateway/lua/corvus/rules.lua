@@ -31,7 +31,6 @@ local cjson = require("cjson.safe")
 local body = require("corvus.body")
 local reqargs = require("corvus.args")
 local exploits = require("corvus.exploits")
-local ualist = require("corvus.ualist")
 local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
 local underattack = require("corvus.underattack")
@@ -39,12 +38,13 @@ local login = require("corvus.login")
 local page = require("corvus.page")
 local accesslog = require("corvus.accesslog")
 local ipkey = require("corvus.ipkey")
-local iplist = require("corvus.iplist")
+local cond = require("corvus.cond")
+local exceptions = require("corvus.exceptions")
 local limiter = require("corvus.limiter")
 local ffi = require("ffi")
 local bit = require("bit")
 
-local find, sub, lower, byte, match = string.find, string.sub, string.lower, string.byte, string.match
+local find, sub, lower, byte = string.find, string.sub, string.lower, string.byte
 local re_find = ngx.re.find
 local tonumber, type, pairs, ipairs = tonumber, type, pairs, ipairs
 
@@ -76,123 +76,6 @@ local function read_file(path)
   local d = f:read("*a")
   f:close()
   return d
-end
-
--- ------------------------------------------------------------------ IP matching
-
--- Networks arrive pre-encoded by the compiler as "<hex network bytes>/<prefix>"
--- (8 hex digits for IPv4, 32 for IPv6). A matcher keeps, per address family and
--- prefix length, a set of masked network byte strings: lookup cost is one table
--- probe per distinct prefix length, independent of the number of networks.
-local function unhex(h)
-  return (h:gsub("..", function(x) return string.char(tonumber(x, 16)) end))
-end
-
-local function mask(bin, p)
-  local full = math.floor(p / 8)
-  local s = sub(bin, 1, full)
-  local rem = p % 8
-  if rem > 0 then
-    local b = byte(bin, full + 1)
-    local m = 256 - 2 ^ (8 - rem)
-    s = s .. string.char(bit.band(b, m))
-  end
-  return s
-end
-
--- IPv4 networks are kept as masked 32-bit numbers (no string building per lookup).
-local band, bor, lshift = bit.band, bit.bor, bit.lshift
-local function v4mask(p) return p == 0 and 0 or lshift(-1, 32 - p) end
-local function v4num(bin)
-  local b1, b2, b3, b4 = byte(bin, 1, 4)
-  return bor(lshift(b1, 24), lshift(b2, 16), lshift(b3, 8), b4)
-end
-
-local function ip_matcher(nets)
-  -- p64: the /64s of IPv6 networks narrower than a /64 (see key_exempt)
-  local m = { [4] = { lens = {}, sets = {}, masks = {} }, [16] = { lens = {}, sets = {} }, p64 = {} }
-  for _, n in ipairs(nets) do
-    local hex, p = n:match("^(%x+)/(%d+)$")
-    p = tonumber(p)
-    if hex and p and (#hex == 8 or #hex == 32) and p <= #hex * 4 then
-      local fam = m[#hex / 2]
-      local set = fam.sets[p]
-      if not set then
-        set = {}
-        fam.sets[p] = set
-        fam.lens[#fam.lens + 1] = p
-        if fam.masks then fam.masks[p] = v4mask(p) end
-      end
-      if #hex == 8 then
-        set[band(v4num(unhex(hex)), fam.masks[p])] = true
-      else
-        local net = mask(unhex(hex), p)
-        set[net] = true
-        if p > 64 then m.p64[sub(net, 1, 8)] = true end
-      end
-    end
-  end
-  for _, fam in ipairs({ m[4], m[16] }) do
-    table.sort(fam.lens, function(a, b) return a > b end)
-  end
-  return m
-end
-
--- IP lists referenced by a condition: range files mapped once per configuration load
--- (corvus/iplist.lua), keyed by SHA-256. A file that cannot be used rejects the whole
--- configuration (init_by_lua fails: `openresty -t` reports it, a reload keeps the
--- running configuration); corvus-control checks the files before it renders them.
-local LIST_FILES = {}
-
-local function list_files(refs)
-  if type(refs) ~= "table" or #refs == 0 then return nil end
-  local out = {}
-  for i, r in ipairs(refs) do
-    local l = LIST_FILES[r.h]
-    if not l then
-      local err
-      l, err = iplist.open(r.p, r.h)
-      if not l then error("corvus rules: IP list file " .. tostring(r.p) .. ": " .. tostring(err), 0) end
-      LIST_FILES[r.h] = l
-    end
-    out[i] = l
-  end
-  return out
-end
-
-local function in_lists(ls, bin)
-  for i = 1, #ls do
-    if iplist.has(ls[i], bin) then return true end
-  end
-  return false
-end
-
-local function ip_in(m, bin)
-  local fam = m[#bin]
-  if not fam then return false end
-  local lens, sets = fam.lens, fam.sets
-  if #bin == 4 then
-    local x, masks = v4num(bin), fam.masks
-    for i = 1, #lens do
-      local p = lens[i]
-      if sets[p][band(x, masks[p])] then return true end
-    end
-    return false
-  end
-  for i = 1, #lens do
-    local p = lens[i]
-    if sets[p][mask(bin, p)] then return true end
-  end
-  return false
-end
-
--- key_exempt reports whether a client key (an IPv4 address, or the /64 of an IPv6
--- address) overlaps a network of m: the address is inside one, or one lies inside the
--- client's /64. Bans cover the whole /64, so an exempt IPv6 host must keep its /64 from
--- being banned, as corvus-control's exempt check does.
-local function key_exempt(m, bin)
-  if ip_in(m, bin) then return true end
-  return #bin == 16 and m.p64[sub(bin, 1, 8)] == true
 end
 
 -- ------------------------------------------------------------------ country
@@ -256,115 +139,8 @@ end
 
 -- ------------------------------------------------------------------ compile
 
-local function compile_cond(c)
-  local cc = { f = c.f, op = c.op, ci = c.ci and true or false }
-  if c.f == "http.header" then cc.var = "http_" .. c.n:gsub("-", "_") end
-  if c.f == "http.query_arg" or c.f == "http.body_arg" then
-    -- corvus-control stores the name normalised already; normalise again so that a
-    -- hand-written rules.json compares names the same way
-    cc.name = reqargs.name(c.n or "")
-    cc.var = c.f .. ":" .. cc.name
-  end
-  local v = c.v or {}
-  if c.f == "ip.src" then
-    cc.ip = ip_matcher(v)
-    cc.lists = list_files(c.l)
-  elseif c.f == "http.user_agent_list" then
-    cc.ua = ualist.new(v)
-  elseif c.op == "in" or c.op == "not_in" then
-    cc.set = {}
-    for _, x in ipairs(v) do
-      cc.set[cc.ci and lower(x) or x] = true
-    end
-  elseif c.op == "matches" or c.op == "not_matches" then
-    -- Patterns are validated as RE2, which reads them as UTF-8. Patterns whose meaning
-    -- depends on that (non-ASCII text, \p/\P classes, \x and octal escapes) run in checked
-    -- UTF-8 mode ("u", never the unchecked "U"): a subject that is not valid UTF-8 is an
-    -- evaluation error, handled fail-closed in test. Other patterns keep byte mode so
-    -- invalid UTF-8 does not trip them.
-    cc.re = v[1]
-    local utf = cc.re ~= nil and (find(cc.re, "[\128-\255]") or find(cc.re, "\\[pPx0-7]"))
-    cc.reopt = "jo" .. (utf and "u" or "") .. (cc.ci and "i" or "")
-    -- ngx.re.find returns nil, nil, err for a pattern PCRE rejects (pcall catches the rest)
-    local ok, r1, _, err = pcall(re_find, "", cc.re, cc.reopt)
-    if not ok or err then
-      ngx.log(ngx.ERR, "corvus rules: invalid regex ignored: ", tostring(ok and err or r1))
-      cc.re = nil
-    end
-  else
-    cc.v = cc.ci and lower(v[1] or "") or (v[1] or "")
-  end
-  return cc
-end
-
--- Body results that are never skipped, whatever a configuration names: a body the
--- gateway could not inspect completely is refused on hosts in block mode (corvus-control
--- refuses them too, control/internal/detections Evasion; this is defence in depth).
-local NEVER_SKIP = {
-  ["unreadable"] = true,
-  ["items-overflow"] = true,
-  ["unsupported-charset"] = true,
-  ["unparsed-json"] = true,
-  ["regex-error"] = true,
-  ["multipart-anomaly"] = true,
-}
-
--- Checks a skip rule leaves out: { challenge = bool, exploits = true | {category = true},
--- body = true | {signature = true} }. Unknown names are ignored (newer configurations
--- read by an older gateway skip less, never more), and so are the NEVER_SKIP results.
-local function compile_skip(list)
-  local out = {}
-  if type(list) ~= "table" then return out end
-  for _, f in ipairs(list) do
-    if type(f) == "string" then
-      local kind, arg = match(f, "^([a-z]+):(.+)$")
-      kind = kind or f
-      if kind == "body" and arg and NEVER_SKIP[arg] then -- luacheck: ignore 542
-        -- ignored
-      elseif kind == "challenge" and not arg then
-        out.challenge = true
-      elseif kind == "exploits" or kind == "body" then
-        if not arg then
-          out[kind] = true
-        elseif out[kind] ~= true then
-          out[kind] = out[kind] or {}
-          out[kind][arg] = true
-        end
-      end
-    end
-  end
-  return out
-end
-
--- merge_skip adds a skip rule's checks to the request's (ctx.__skip).
-local function merge_skip(ctx, s)
-  local cur = ctx.__skip
-  if not cur then
-    cur = {}
-    ctx.__skip = cur
-  end
-  if s.challenge then cur.challenge = true end
-  for _, kind in ipairs({ "exploits", "body" }) do
-    local v = s[kind]
-    if v == true then
-      cur[kind] = true
-    elseif v and cur[kind] ~= true then
-      cur[kind] = cur[kind] or {}
-      for k in pairs(v) do
-        cur[kind][k] = true
-      end
-    end
-  end
-end
-
--- skipped reports whether the request's skip rules leave out check `kind` (for `name`).
-local function skipped(ctx, kind, name)
-  local s = ctx.__skip
-  if not s then return false end
-  local v = s[kind]
-  if v == true then return true end
-  return v ~= nil and name ~= nil and v[name] == true
-end
+local ip_matcher, ip_in, key_exempt = cond.ip_matcher, cond.ip_in, cond.key_exempt
+local skipped, used = exceptions.skipped, exceptions.used
 
 function _M.init(path)
   local raw = read_file(path)
@@ -375,13 +151,13 @@ function _M.init(path)
     return
   end
   local compiled = {}
-  LIST_FILES = {}
+  cond.reset_lists()
   for i, r in ipairs(cfg.rules or {}) do
     local groups = {}
     for gi, g in ipairs(r.groups or {}) do
       local cs = {}
       for ci, c in ipairs(g) do
-        cs[ci] = compile_cond(c)
+        cs[ci] = cond.compile(c)
         -- outcome of a regex that cannot be evaluated (see test): fail closed
         cs[ci].on_error = r.action == "block" or r.action == "challenge"
         -- a repeated argument (see test): allow rules need every value to satisfy the
@@ -398,9 +174,10 @@ function _M.init(path)
       tag = r.id .. ":" .. r.action,
       groups = groups,
       ch = r.action == "challenge" and challenge.settings(r.challenge) or nil,
-      skip = r.action == "skip" and compile_skip(r.skip) or nil,
+      skip = r.action == "skip" and exceptions.compile_skip(r.skip, true) or nil,
     }
   end
+  local excs = exceptions.compile(cfg.exceptions)
   HOSTS = {}
   for hid, h in pairs(cfg.hosts or {}) do
     local list = {}
@@ -434,7 +211,19 @@ function _M.init(path)
         end
       end
     end
-    hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login
+    -- security exceptions of the host (corvus/exceptions.lua) and the stages they change
+    local ex = {}
+    for _, idx in ipairs(type(h.ex) == "table" and h.ex or {}) do
+      ex[#ex + 1] = excs[idx]
+    end
+    if #ex > 0 then
+      hc.ex = ex
+      local exf = tonumber(h.exf) or 0
+      -- rate limit (8), access queue (16), automatic bans (32): later phases read the
+      -- outcome, so the exceptions are evaluated at the start of the rewrite phase
+      hc.ex_early = bit.band(exf, 56) ~= 0
+    end
+    hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login and not hc.ex
   end
   EXPLOIT_PATTERNS = {}
   for _, p in ipairs(type(cfg.exploit_patterns) == "table" and cfg.exploit_patterns or {}) do
@@ -596,21 +385,6 @@ local function field(ctx, c, host)
   return v
 end
 
--- Regex evaluation errors are logged at most once a minute per worker.
-local regex_err_logged = 0
-local function regex_error(c, err)
-  local now = ngx.time()
-  if now - regex_err_logged < 60 then return end
-  regex_err_logged = now
-  ngx.log(
-    ngx.WARN,
-    "corvus rules: regex could not be evaluated (",
-    tostring(err),
-    "), rule condition treated as ",
-    c.on_error and "matching" or "not matching"
-  )
-end
-
 -- oversize_refused: a body above the host's limit is refused here (body inspection in
 -- block mode with oversize "block", and the path is not one of the upload paths that let
 -- large bodies pass). Paths are checked as the login page's excluded paths are.
@@ -636,116 +410,7 @@ local function body_incomplete(ctx, host)
   return st == "too_large" and oversize_refused(host)
 end
 
-local test_value, test_cond -- forward
-
-local function test(ctx, c, host)
-  local f = c.f
-  if (f == "http.body" or f == "http.body_arg") and body_incomplete(ctx, host) then
-    -- The body was not inspected completely: as for a regex that cannot be evaluated,
-    -- the outcome is unknown unless the inspected part already decides it. Fail closed:
-    -- block and challenge rules treat the condition as holding, allow and log rules do
-    -- not.
-    if field(ctx, c, host) ~= nil then
-      local r = test_cond(ctx, c, host)
-      if f == "http.body" then
-        -- a match for contains/matches, a match for not_contains/not_matches
-        if r == (c.op == "contains" or c.op == "matches") then return r end
-      elseif r and not c.every and c.op ~= "not_exists" then
-        -- an argument value read already satisfies an any-value condition; the unread
-        -- rest of the body can add values, not take this one away
-        return true
-      end
-    end
-    return c.on_error == true
-  end
-  return test_cond(ctx, c, host)
-end
-
--- test_cond: the condition c against the request, without the incomplete-body handling.
-test_cond = function(ctx, c, host)
-  local op = c.op
-  local v = field(ctx, c, host)
-  if op == "exists" then return v ~= nil and v ~= "" end
-  if op == "not_exists" then return v == nil or v == "" end
-  if c.f == "ip.src" then
-    local hit = v ~= nil and (ip_in(c.ip, v) or (c.lists ~= nil and in_lists(c.lists, v)))
-    if op == "in" then return hit end
-    return not hit
-  end
-  if c.f == "http.user_agent_list" then
-    local hit = ualist.match(c.ua, v) -- absent User-Agent: never "in" a list
-    if op == "in" then return hit end
-    return not hit
-  end
-  if c.f == "ip.country" and v == nil then
-    return false -- no country information: never match (avoid blocking everyone)
-  end
-  if v == nil then
-    -- absent header/value: only negative operators match
-    return op == "ne" or op == "not_contains" or op == "not_matches" or op == "not_in"
-  end
-  if type(v) == "table" then
-    -- A repeated argument (a=1&a=2): applications read different occurrences (PHP the
-    -- last, many frameworks the first, some all of them), so whichever value the
-    -- application uses must not let a request skip a rule. Block, challenge and log rules
-    -- hold when the condition holds for any value (for a negative operator: any value
-    -- that does not match); allow rules only when it holds for every value.
-    if (op == "matches" or op == "not_matches") and not c.re then return false end
-    local any = not c.every
-    for _, x in ipairs(v) do
-      local r = test_value(c, op, x)
-      if r == nil then return c.on_error == true end -- regex error: fail closed (see below)
-      if r == any then return any end
-    end
-    return not any
-  end
-  local r = test_value(c, op, v)
-  if r == nil then return c.on_error == true end
-  return r
-end
-
--- test_value: one string value against a string operator; nil when a regex could not be
--- evaluated.
-test_value = function(c, op, v)
-  if c.ci then v = lower(v) end
-  if op == "in" then return c.set[v] == true end
-  if op == "not_in" then return c.set[v] ~= true end
-  if op == "eq" then return v == c.v end
-  if op == "ne" then return v ~= c.v end
-  if op == "contains" then return find(v, c.v, 1, true) ~= nil end
-  if op == "not_contains" then return find(v, c.v, 1, true) == nil end
-  if op == "starts_with" then return sub(v, 1, #c.v) == c.v end
-  if op == "ends_with" then return #c.v <= #v and sub(v, -#c.v) == c.v end
-  if op == "matches" or op == "not_matches" then
-    if not c.re then return false end
-    local from, _, err = re_find(v, c.re, c.reopt)
-    if err then
-      -- The regex could not be evaluated (e.g. PCRE match limit): the outcome is
-      -- unknown. Fail closed: the condition holds for block and challenge rules (either
-      -- operator), and does not hold for allow and log rules, so an evaluation error
-      -- never lets a request skip a check (the caller applies c.on_error).
-      regex_error(c, err)
-      return nil
-    end
-    if op == "matches" then return from ~= nil end
-    return from == nil
-  end
-  return false
-end
-
-local function matches(ctx, rule, host)
-  for _, g in ipairs(rule.groups) do
-    local all = true
-    for _, c in ipairs(g) do
-      if not test(ctx, c, host) then
-        all = false
-        break
-      end
-    end
-    if all then return true end
-  end
-  return false
-end
+cond.hooks(field, body_incomplete)
 
 -- Serves a block, error or challenge page: {{STATUS}} {{RID}} {{HOST}} {{IP}} {{TIME}}
 -- (and the page's own `vars`) are replaced with HTML-escaped values; unknown
@@ -817,7 +482,10 @@ local function send_challenge(rule, ret)
     ngx.status = 403
     ngx.header["Content-Type"] = "application/json"
     ngx.header["Cache-Control"] = "no-store"
-    ngx.print('{"error":"challenge_required","message":"Open this page in a browser to continue"}')
+    -- the reference the page would show ($request_id: hex digits), to find the log entry
+    local rid = ngx.var.request_id
+    if type(rid) ~= "string" or find(rid, "[^%w]") then rid = "" end
+    ngx.print('{"error":"challenge_required","message":"Open this page in a browser to continue","request_id":"' .. rid .. '"}')
     return ngx.exit(ngx.HTTP_OK)
   end
   ngx.ctx.corvus_challenged = true
@@ -926,13 +594,17 @@ end
 -- another category (one only the map has, such as "scanner") must still block. A pattern
 -- that cannot be evaluated counts as a match (fail closed).
 local function map_next(uri, pass)
-  local subject
+  if #EXPLOIT_PATTERNS == 0 then return nil end
+  local subject = (ngx.var.request_uri or "") .. " " .. (uri or "")
+  local passed = {}
   for _, p in ipairs(EXPLOIT_PATTERNS) do
     local c = p[1]
-    if not pass(c) then
-      subject = subject or ((ngx.var.request_uri or "") .. " " .. (uri or ""))
+    if passed[c] == nil then
       local from, _, err = re_find(subject, p[2], "joi")
-      if from or err then return c end
+      if from or err then
+        passed[c] = pass(c) and true or false
+        if not passed[c] then return c end
+      end
     end
   end
   return nil
@@ -959,6 +631,22 @@ function _M.rewrite(host_id)
   if is_acme(uri) then return end
 
   local ctx = {}
+  -- Security exceptions (corvus/exceptions.lua): evaluated at the first check that asks,
+  -- or now when they change a later phase (rate limit, access queue, automatic bans),
+  -- which reads the outcome from $corvus_rlx and the flags of $corvus_exc.
+  local hex = host.ex
+  if hex then
+    exceptions.pending(ctx, hex, host)
+    if host.ex_early then
+      exceptions.eval(ctx)
+      if skipped(ctx, "ratelimit") then
+        ngx.var.corvus_rlx = "1"
+        used(ctx, { "ratelimit" }, "r")
+      end
+      if skipped(ctx, "waitroom") then used(ctx, { "waitroom" }, "w") end
+      if skipped(ctx, "autoban") then used(ctx, { "autoban" }, "a") end
+    end
+  end
   -- "Under attack" mode, decided first: a client without a pass is marked in the log
   -- ($corvus_ban "c") whatever answers it (the challenge, or a block rule, attack-pattern
   -- or body blocking before it), so corvus-control does not count its requests toward
@@ -975,13 +663,17 @@ function _M.rewrite(host_id)
         underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain))
         == "challenge"
       then
-        ua_challenge = true
-        ngx.var.corvus_ban = "c"
+        if hex and skipped(ctx, "under_attack") then
+          used(ctx, { "under_attack", "challenge" }, "c")
+        else
+          ua_challenge = true
+          ngx.var.corvus_ban = "c"
+        end
       end
     end
   end
   for _, rule in ipairs(host.rules) do
-    local hit = matches(ctx, rule, host)
+    local hit = cond.matches(ctx, rule, host)
     -- a body condition found the client over its body budget: the body was not read
     if ctx.__over_budget then return limiter.refuse() end
     if hit then
@@ -990,21 +682,25 @@ function _M.rewrite(host_id)
         if ngx.var.corvus_rule == "" then ngx.var.corvus_rule = rule.tag end
       elseif a == "skip" then
         if ngx.var.corvus_rule == "" then ngx.var.corvus_rule = rule.tag end
-        merge_skip(ctx, rule.skip)
+        exceptions.merge(ctx, rule.skip, "r" .. rule.id)
         -- no under-attack challenge: the request is no longer an unverified client's
         if ua_challenge and rule.skip.challenge then
           ua_challenge = false
           ngx.var.corvus_ban = ""
+          used(ctx, { "challenge" }, "c")
         end
       elseif a == "challenge" then
-        -- the verify endpoint itself is never challenged (block rules still apply)
-        if
-          uri ~= challenge.VERIFY_PATH
-          and not skipped(ctx, "challenge")
-          and not challenge.passed(ctx, rule.ch, ua_domain(host))
-        then
-          ngx.var.corvus_rule = rule.tag
-          return send_challenge(rule, challenge.return_path())
+        -- the verify endpoint itself is never challenged (block rules still apply); a
+        -- challenge skip rule above or an exception (in any position) leaves it out
+        if uri ~= challenge.VERIFY_PATH then
+          local sk = skipped(ctx, "challenge")
+          if not challenge.passed(ctx, rule.ch, ua_domain(host)) then
+            if not sk then
+              ngx.var.corvus_rule = rule.tag
+              return send_challenge(rule, challenge.return_path())
+            end
+            used(ctx, { "challenge" }, "c")
+          end
         end
       else
         ngx.var.corvus_rule = rule.tag
@@ -1030,9 +726,12 @@ function _M.rewrite(host_id)
   -- category only the decoded check found, or "exempt:<category>" for a request that
   -- passed only because of an exemption (not a detection: it does not count toward
   -- automatic bans or security alerts).
-  local x = (host.exploits or ctx.__skip) and ngx.var.corvus_exploit or ""
+  local x = (host.exploits or ctx.__skip or hex) and ngx.var.corvus_exploit or ""
   local xskipped = x ~= "" and skipped(ctx, "exploits", x)
-  if xskipped then ngx.var.corvus_xskip = "1" end
+  if xskipped then
+    ngx.var.corvus_xskip = "1"
+    used(ctx, { "exploits:" .. x, "exploits" })
+  end
   if host.exploits then
     local raw_uri = ngx.var.request_uri
     local ex = host.exploit_exempt
@@ -1043,7 +742,15 @@ function _M.rewrite(host_id)
       return deny(403)
     end
     local pass
-    if exempt or ctx.__skip then pass = function(c) return skipped(ctx, "exploits", c) or (exempt ~= nil and exempt(c)) end end
+    if exempt or ctx.__skip or ctx.__exc then
+      pass = function(c)
+        if skipped(ctx, "exploits", c) then
+          used(ctx, { "exploits:" .. c, "exploits" })
+          return true
+        end
+        return exempt ~= nil and exempt(c)
+      end
+    end
     if x ~= "" then
       -- the map's category was skipped or exempt: the next category of the map
       local nx = map_next(uri, pass)
@@ -1072,7 +779,9 @@ function _M.rewrite(host_id)
   end
   -- Request header and body inspection (virtual patching for request-borne exploits),
   -- within the client's body budget. Signatures a skip rule leaves out are not matched.
-  if host.body ~= "off" and not skipped(ctx, "body") then
+  if host.body ~= "off" and skipped(ctx, "body") then
+    used(ctx, { "body" }, "b") -- not read at all
+  elseif host.body ~= "off" then
     local s = ctx.__skip
     local skip_sigs = s and s.body or nil
     if skip_sigs == true then skip_sigs = nil end
@@ -1088,6 +797,11 @@ function _M.rewrite(host_id)
       -- the body (413), except under their upload paths, and the others let it pass
       -- (logged as skipped), as before the setting existed.
       local refuse = oversize_refused(host)
+      -- skipped size check (body:too_large): passes as a host that lets large bodies pass
+      if refuse and skipped(ctx, "body", "too_large") then
+        refuse = false
+        if not sig then used(ctx, { "body:too_large" }, "b") end
+      end
       if sig and not refuse and (body.UNINSPECTED[sig] or sig == "multipart-anomaly") then sig = nil end
       if not sig then
         if refuse then
@@ -1736,6 +1450,8 @@ function _M.log(host_id, room)
   -- already banned, allowed by a security rule, answered otherwise without fault (login
   -- page) or held by the access queue (cookie check, waiting, queue full): not counted
   if ngx.var.corvus_ban == "1" or ngx.var.corvus_skip == "1" or (ngx.ctx.corvus_no_bb and not challenged) then return end
+  -- a security exception that skips automatic bans (flag "a", corvus/exceptions.lua)
+  if exceptions.flag(ngx.var.corvus_exc, "a") then return end
   if room and WR_HELD[ngx.ctx.corvus_wr] then return end
   local uri = ngx.var.uri or ""
   -- the gateway's own endpoints (certificate validation, access queue) never count
@@ -1816,7 +1532,7 @@ function _M.bad_behaviour_hits()
 end
 
 -- Exposed for tests.
-_M._compile_cond = compile_cond
-_M._test = test
+_M._compile_cond = cond.compile
+_M._test = cond.test
 
 return _M

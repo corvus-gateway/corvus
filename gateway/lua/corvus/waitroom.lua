@@ -596,6 +596,14 @@ function _M.access()
     ngx.log(ngx.ERR, "corvus: unknown waiting room '", tostring(ngx.var.corvus_room), "'")
     return ngx.exit(500)
   end
+  -- a security exception lets the request past the queue (flag "w" of $corvus_exc, set in
+  -- the rewrite phase by corvus/rules.lua): no cookie, no Redis, logged as "exempt"
+  local exc = ngx.var.corvus_exc
+  local flags = exc and exc ~= "" and string.match(exc, "^([a-z]*):")
+  if flags and string.find(flags, "w", 1, true) then
+    ngx.ctx.corvus_wr = "exempt"
+    return
+  end
 
   local tok = admission_from_cookie(room)
   if tok and ngx.time() - tok.iat < room.refresh then

@@ -32,6 +32,7 @@
 
 local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
+local reqargs = require("corvus.args")
 
 local find, sub, match, lower = string.find, string.sub, string.match, string.lower
 local tonumber, type, pairs, ipairs = tonumber, type, pairs, ipairs
@@ -267,20 +268,7 @@ function _M.excluded(uri, raw, list)
   local q = find(raw, "?", 1, true)
   if q then path = sub(raw, 1, q - 1) end
   if sub(path, 1, #hit) ~= hit then return false end
-  local l = lower(path)
-  if
-    find(l, "%2f", 1, true)
-    or find(l, "%5c", 1, true)
-    or find(l, "%2e", 1, true)
-    or find(path, "\\", 1, true)
-    or find(path, "/../", 1, true)
-    or find(path, "/./", 1, true)
-    or find(l, "/%.%.?;")
-    or find(l, "/%.%.?%%3b")
-  then
-    return false
-  end
-  return true
+  return not reqargs.raw_path_hides(path)
 end
 
 -- Where to go after signing in: a same-host path (challenge.safe_return rules), never

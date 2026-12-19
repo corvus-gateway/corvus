@@ -198,12 +198,13 @@ map $uri $corvus_qroom_{{.ID}} {
 
 # Rate limit policy #{{.Policy.ID}} "{{.Policy.Name}}" for paths under {{.Path}}: {{.Policy.Rate}}, burst {{.Policy.Burst}}{{if .Policy.DryRun}} (dry run){{end}}.
 # Case-insensitive and ";"-parameter aware, as the access queue path. Not limited: the
-# policy's exempt networks, requests a security rule allowed ($corvus_skip), other paths.
+# policy's exempt networks, requests a security rule allowed ($corvus_skip) or a security
+# exception lets past the rate limit ($corvus_rlx), other paths.
 map $uri $corvus_rlp{{$.ID}}_{{.N}}_on {
     default "";
     "~*^{{rxpath .Path}}(?:[/;]|$)" "1";
 }
-map "$corvus_rl{{.Policy.ID}}_exempt$corvus_skip$corvus_rlp{{$.ID}}_{{.N}}_on" $corvus_rlp{{$.ID}}_{{.N}}_key {
+map "$corvus_rl{{.Policy.ID}}_exempt$corvus_skip$corvus_rlx$corvus_rlp{{$.ID}}_{{.N}}_on" $corvus_rlp{{$.ID}}_{{.N}}_key {
     "01"    "$corvus_client";
     default "";
 }
@@ -244,6 +245,7 @@ server {
     set $corvus_ban "";
     set $corvus_xskip "";
     set $corvus_exc "";
+    set $corvus_rlx "";
     set $corvus_skip "";
     set $corvus_auth "Restricted";
     set $corvus_user "";

@@ -168,7 +168,7 @@ local function request(o)
     uri = o.uri or "/",
     request_uri = o.request_uri or o.uri or "/",
     args = o.args,
-    request_id = "rid-1",
+    request_id = o.rid or "rid-1",
     corvus_rule = "",
     corvus_body = "",
     corvus_exploit = o.exploit or "",
@@ -1626,10 +1626,11 @@ eq(ngx.status .. ":" .. ngx.var.corvus_ban, "403:c", "skip body alone does not s
 BODY.sig, BODY.skip = nil, nil
 
 -- challenges for requests that are not page loads: JSON instead of the page
-host20({ uri = "/", fetch = "cors", ip = "192.0.2.171" })
+host20({ uri = "/", fetch = "cors", ip = "192.0.2.171", rid = "0123456789abcdef0123456789abcdef" })
 eq(
   ngx.status .. ":" .. out.body,
-  '403:{"error":"challenge_required","message":"Open this page in a browser to continue"}',
+  '403:{"error":"challenge_required","message":"Open this page in a browser to continue",'
+    .. '"request_id":"0123456789abcdef0123456789abcdef"}',
   "fetch request: JSON challenge answer"
 )
 eq(out.headers["Content-Type"] .. ":" .. out.headers["X-Corvus-Challenge"], "application/json:cookie", "JSON answer headers")
@@ -1749,6 +1750,274 @@ request({ uri = "/form", method = "POST" })
 rules.rewrite(41)
 eq(tostring(out.exit), "nil", "body:encoded can still be skipped")
 BODY.sig, BODY.skip = nil, nil
+
+-- ---------------------------------------------------------------- security exceptions
+-- (corvus/exceptions.lua): not ordered, evaluated lazily or at the start for later phases,
+-- never skipping bans, block rules or the login page; an allow rule still returns first.
+local API = cond("http.path_normalized", "under", { "/api" })
+JSON.EXC = {
+  rules = {
+    -- 1: challenge every request (position 1, before anything an exception could do)
+    {
+      id = 51,
+      action = "challenge",
+      challenge = { mode = "cookie" },
+      groups = { { cond("http.path", "starts_with", { "/" }) } },
+    },
+    -- 2: block requests with X-Bad
+    { id = 52, action = "block", groups = { { cond("http.header", "exists", {}, { n = "X-Bad" }) } } },
+    -- 3: allow /allowed
+    { id = 53, action = "allow", groups = { { cond("http.path", "eq", { "/allowed" }) } } },
+  },
+  exceptions = {
+    -- 1: /api skips the challenge
+    { id = 61, m = { { API } }, skip = { "challenge" } },
+    -- 2: webhooks from 192.0.2.0/24 skip the access queue
+    { id = 62, m = { { cond("ip.src", "in", { "c0000200/24" }) } }, skip = { "waitroom" } },
+    -- 3: everything that can be skipped, everywhere
+    {
+      id = 63,
+      m = { { cond("http.path_normalized", "under", { "/" }) } },
+      skip = { "challenge", "under_attack", "exploits", "body", "ratelimit", "waitroom", "autoban" },
+    },
+    -- 4: SQL injection patterns under /search
+    { id = 64, m = { { cond("http.path_normalized", "under", { "/search" }) } }, skip = { "exploits:sqli" } },
+    -- 5: under-attack only, /api
+    { id = 65, m = { { API } }, skip = { "under_attack" } },
+  },
+  hosts = {
+    ["51"] = { rules = { 1 }, ex = { 1 }, exf = 4 },
+    -- only an access queue and an exception: not idle
+    ["52"] = { rules = {}, ex = { 2 }, exf = 16 },
+    ["53"] = {
+      rules = { 2, 3 },
+      exploits = true,
+      body = "block",
+      under_attack = { on = true, mode = "cookie" },
+      login = { mode = "pin", hours = 24 },
+      ex = { 3 },
+      exf = 63,
+    },
+    ["54"] = { rules = {}, exploits = true, ex = { 4 }, exf = 1 },
+    ["55"] = { rules = {}, under_attack = { on = true, mode = "cookie" }, ex = { 5 }, exf = 4 },
+    ["56"] = { rules = { 1 }, ex = { 5 }, exf = 4 },
+    ["57"] = { rules = {} },
+  },
+  exploit_patterns = { { "sqli", "union select" }, { "xss", "<script" } },
+}
+rules.init(write("exc.json", "EXC"))
+
+-- a challenge rule above the exception's place is still skipped (order-independent)
+request({ uri = "/api/x", ip = "192.0.2.90" })
+rules.rewrite(51)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_exc, "nil:c:61>challenge", "exception skips a challenge rule in position 1")
+request({ uri = "/", ip = "192.0.2.90" })
+rules.rewrite(51)
+eq(
+  ngx.status .. ":" .. ngx.var.corvus_rule .. ":" .. tostring(ngx.var.corvus_exc),
+  "403:51:challenge:nil",
+  "other paths: challenged"
+)
+request({ uri = "/apix", ip = "192.0.2.90" })
+rules.rewrite(51)
+eq(ngx.status, 403, "/apix is not under /api")
+
+-- a host with only an access queue and a waitroom exception is not idle; the rewrite
+-- phase sets the flag the access phase reads
+request({ uri = "/hook", ip = "192.0.2.5" })
+rules.rewrite(52)
+eq(ngx.var.corvus_exc, "w:62>waitroom", "waitroom flag set in the rewrite phase")
+request({ uri = "/hook", ip = "198.51.100.5" })
+rules.rewrite(52)
+eq(tostring(ngx.var.corvus_exc), "nil", "other addresses: no flag")
+request({ uri = "/" })
+rules.rewrite(57)
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exc), "nil:nil", "a host without exceptions stays idle")
+
+-- precedence: everything skipped, still: bans, block rules, the login page; allow first
+local function host53(o)
+  o.ip = o.ip or "192.0.2.91"
+  request(o)
+  rules.rewrite(53)
+  return out
+end
+host53({ uri = "/x", exploit = "sqli", request_uri = "/x?q=union%20select" })
+eq(
+  ngx.status .. ":" .. ngx.var.corvus_rule .. ":" .. tostring(ngx.var.corvus_ban) .. ":" .. ngx.var.corvus_rlx,
+  "401:login:required:nil:1",
+  "exploits and under attack skipped, login page still required, rate limit flag"
+)
+eq(
+  ngx.var.corvus_xskip .. ":" .. ngx.var.corvus_exc,
+  "1:abcrw:63>ratelimit;63>waitroom;63>autoban;63>under_attack;63>exploits;63>body",
+  "all used"
+)
+host53({ uri = "/x", headers = { x_bad = "1" } })
+eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:52:block", "block rules are never skipped")
+bans:set("192.0.2.92", "0")
+host53({ uri = "/x", ip = "192.0.2.92" })
+eq(ngx.status .. ":" .. ngx.var.corvus_ban .. ":" .. tostring(ngx.var.corvus_exc), "403:1:nil", "bans are never skipped")
+bans:delete("192.0.2.92")
+host53({ uri = "/allowed" })
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_skip .. ":" .. ngx.var.corvus_rule,
+  "200:1:login:required",
+  "an allow rule still returns first (and the login page applies)"
+)
+BODY.sig, BODY.inspected = "regex-error", false
+host53({ uri = "/x", method = "POST" })
+eq(tostring(BODY.inspected), "false", "the body is not read at all with body skipped")
+BODY.sig = nil
+
+-- category skip: the map's category is skipped and logged as used; others still block
+request({ uri = "/search", request_uri = "/search?q=union%20select", exploit = "sqli" })
+rules.rewrite(54)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_xskip .. ":" .. ngx.var.corvus_exc, "nil:1::64>exploits:sqli", "skipped category")
+request({ uri = "/", request_uri = "/?q=union%20select", exploit = "sqli" })
+rules.rewrite(54)
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exc), "403:nil", "outside the exception: refused")
+request({ uri = "/search", request_uri = "/search?q=%3Cscript%3E", exploit = "xss" })
+rules.rewrite(54)
+eq(ngx.status, 403, "another category on the same path: refused")
+request({ uri = "/search", request_uri = "/search?q=union%20select%20<script>", exploit = "sqli" })
+rules.rewrite(54)
+eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:xss", "the map's next category after a skipped one")
+request({ uri = "/search", request_uri = "/search?q=1%20union%09select%201" })
+rules.rewrite(54)
+eq(tostring(out.exit) .. ":" .. ngx.var.corvus_exc, "nil::64>exploits:sqli", "decoded check: the skipped category passes")
+
+-- under_attack only skips the under-attack challenge, not challenge rules
+request({ uri = "/api/x", ip = "192.0.2.93" })
+rules.rewrite(55)
+eq(
+  tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_ban) .. ":" .. ngx.var.corvus_exc,
+  "nil:nil:c:65>under_attack",
+  "under-attack challenge skipped"
+)
+request({ uri = "/x", ip = "192.0.2.93" })
+rules.rewrite(55)
+eq(ngx.status .. ":" .. ngx.var.corvus_ban, "403:c", "elsewhere challenged")
+request({ uri = "/api/x", ip = "192.0.2.93" })
+rules.rewrite(56)
+eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:51:challenge", "challenge rules are not skipped by under_attack")
+
+-- log phase: a request with the autoban flag is not counted
+JSON.BANS = { ips = {}, removed = {}, bb = { enabled = true, codes = { 403 }, threshold = 2, window = 60, duration = 900 } }
+request({ method = "PUT", body = "BANS", headers = { x_corvus_status_key = STATUS_KEY } })
+rules.set_bans()
+T.set_time(ngx.time() + 5)
+for _ = 1, 3 do
+  request({ status = "403", ip = "192.0.2.94", vars = { corvus_exc = "a:63>autoban" } })
+  rules.log(53)
+end
+eq(
+  tostring(bb:get("192.0.2.94|53")) .. ":" .. tostring(bans:get("192.0.2.94")),
+  "nil:nil",
+  "autoban flag: not counted, not banned"
+)
+request({ status = "403", ip = "192.0.2.94", vars = { corvus_exc = "c:63>challenge" } })
+rules.log(53)
+eq(bb:get("192.0.2.94|53"), 1, "other flags: counted")
+
+-- ---------------------------------------------------------------- monotonicity
+-- Random requests against random sets of exceptions: adding exceptions never refuses a
+-- request that passed, and a request refused with more exceptions is refused with fewer.
+local SKIPS =
+  { "challenge", "under_attack", "exploits", "exploits:sqli", "exploits:xss", "body", "body:log4shell", "body:too_large" }
+local PATHS = { "/", "/api/x", "/search", "/upload", "/allowed" }
+local function prop_cfg(set)
+  local list, ids = {}, {}
+  for i, e in ipairs(set) do
+    list[i] = e
+    ids[i] = i
+  end
+  return {
+    rules = {
+      {
+        id = 71,
+        action = "challenge",
+        challenge = { mode = "cookie" },
+        groups = { { cond("http.path", "starts_with", { "/s" }) } },
+      },
+      { id = 72, action = "block", groups = { { cond("http.header", "exists", {}, { n = "X-Bad" }) } } },
+      { id = 73, action = "allow", groups = { { cond("http.path", "eq", { "/allowed" }) } } },
+    },
+    exceptions = list,
+    hosts = {
+      ["71"] = {
+        rules = { 1, 2, 3 },
+        exploits = true,
+        body = "block",
+        body_max = 10,
+        oversize = "block",
+        under_attack = { on = true, mode = "cookie" },
+        ex = ids,
+        exf = 7,
+      },
+    },
+    exploit_patterns = { { "sqli", "union" }, { "xss", "script" } },
+  }
+end
+local function outcome(cfg, o)
+  JSON.PROP = cfg
+  rules.init(write("prop.json", "PROP"))
+  BODY.sig, BODY.too_large = o.sig, o.too_large
+  request({
+    uri = o.path,
+    request_uri = o.path .. o.q,
+    exploit = o.exploit,
+    ip = "192.0.2.150",
+    method = "POST",
+    headers = o.headers,
+  })
+  rules.rewrite(71)
+  BODY.sig, BODY.too_large = nil, false
+  return out.exit ~= nil and ngx.status or 0
+end
+math.randomseed(1811)
+local function pick(t) return t[math.random(#t)] end
+local function random_exc(id)
+  local sk = {}
+  for _ = 1, math.random(1, 3) do
+    sk[#sk + 1] = pick(SKIPS)
+  end
+  return { id = id, m = { { cond("http.path_normalized", "under", { pick({ "/", "/api", "/search", "/upload" }) }) } }, skip = sk }
+end
+local violations = 0
+for _ = 1, 200 do
+  local o = {
+    path = pick(PATHS),
+    q = pick({ "", "?q=union", "?q=script", "?q=union+script" }),
+    sig = pick({ false, "log4shell", "php-object", "regex-error" }) or nil,
+    too_large = math.random(4) == 1,
+    headers = math.random(6) == 1 and { x_bad = "1" } or nil,
+  }
+  o.exploit = (o.q:find("union") and "sqli") or (o.q:find("script") and "xss") or ""
+  local small, big = {}, {}
+  for i = 1, math.random(0, 3) do
+    small[i] = random_exc(80 + i)
+    big[i] = small[i]
+  end
+  for i = #big + 1, #big + math.random(1, 3) do
+    big[i] = random_exc(80 + i)
+  end
+  local none, with_small, with_big = outcome(prop_cfg({}), o), outcome(prop_cfg(small), o), outcome(prop_cfg(big), o)
+  if (none == 0 and with_small ~= 0) or (with_small == 0 and with_big ~= 0) then violations = violations + 1 end
+  -- a block rule is never skipped (a challenge rule above it may answer first)
+  if o.headers and o.path ~= "/allowed" and with_big == 0 then violations = violations + 1 end
+  if o.sig == "regex-error" and not o.headers and o.path ~= "/allowed" and with_big == 0 and none ~= 0 then
+    -- an evasion result is never skipped: what refused it without exceptions still does,
+    -- unless body inspection as a whole was skipped
+    local whole = false
+    for _, e in ipairs(big) do
+      for _, sk in ipairs(e.skip) do
+        whole = whole or sk == "body"
+      end
+    end
+    if not whole then violations = violations + 1 end
+  end
+end
+eq(violations, 0, "exceptions are monotone (200 random requests)")
 
 for _, p in ipairs(files) do
   os.remove(p)

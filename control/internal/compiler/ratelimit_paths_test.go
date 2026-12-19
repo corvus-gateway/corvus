@@ -62,6 +62,8 @@ func TestRenderRateLimitPaths(t *testing.T) {
 	main := read("nginx.conf")
 	for _, w := range []string{
 		"zone=corvus_rl" + strconv.FormatInt(site.ID, 10) + ":10m rate=50r/s;",
+		// a security exception skipping the rate limit sets $corvus_rlx (corvus/rules.lua)
+		`map "$corvus_rl` + strconv.FormatInt(site.ID, 10) + `_exempt$corvus_skip$corvus_rlx" $corvus_rl` + strconv.FormatInt(site.ID, 10) + `_key {`,
 		"zone=corvus_rl" + strconv.FormatInt(login.ID, 10) + ":10m rate=10r/m;",
 		`"login": 10r/m, burst 5`,
 	} {
@@ -74,7 +76,7 @@ func TestRenderRateLimitPaths(t *testing.T) {
 	for _, w := range []string{
 		`"~*^/login(?:[/;]|$)" "1";`,
 		`"~*^/api/v1\.0(?:[/;]|$)" "1";`,
-		`map "$corvus_rl` + strconv.FormatInt(login.ID, 10) + `_exempt$corvus_skip$corvus_rlp` + id + `_0_on" $corvus_rlp` + id + `_0_key {`,
+		`map "$corvus_rl` + strconv.FormatInt(login.ID, 10) + `_exempt$corvus_skip$corvus_rlx$corvus_rlp` + id + `_0_on" $corvus_rlp` + id + `_0_key {`,
 		"limit_req_zone $corvus_rlp" + id + "_0_key zone=corvus_rlp" + id + "_0:2m rate=10r/m;",
 		"limit_conn_zone $corvus_rlp" + id + "_0_key zone=corvus_clp" + id + "_0:2m;",
 		"limit_req_zone $corvus_rlp" + id + "_1_key zone=corvus_rlp" + id + "_1:2m rate=2r/s;",
