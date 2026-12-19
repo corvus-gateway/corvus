@@ -25,6 +25,7 @@ import { pagesStrings } from "./es/pages";
 import { consoleHostStrings } from "./es/consolehost";
 import { challengeStrings } from "./es/challenge";
 import { underAttackStrings } from "./es/underattack";
+import { botsStrings } from "./es/bots";
 import { exceptionsStrings } from "./es/exceptions";
 import { signinStrings } from "./es/signin";
 import { inspectionStrings } from "./es/inspection";
@@ -355,6 +356,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...botsStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,

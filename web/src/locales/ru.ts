@@ -24,6 +24,7 @@ import { pagesStrings } from "./ru/pages";
 import { consoleHostStrings } from "./ru/consolehost";
 import { challengeStrings } from "./ru/challenge";
 import { underAttackStrings } from "./ru/underattack";
+import { botsStrings } from "./ru/bots";
 import { exceptionsStrings } from "./ru/exceptions";
 import { signinStrings } from "./ru/signin";
 import { inspectionStrings } from "./ru/inspection";
@@ -355,6 +356,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...botsStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,

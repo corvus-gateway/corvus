@@ -2,10 +2,10 @@ import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Copy, FileText, Globe, Lock, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2, Users, Zap, Gauge, Server, KeyRound, ExternalLink, UserPlus, X, Siren, ShieldOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
-import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type UnderAttackStatus, type UpstreamError, type Waitroom } from "../api";
+import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type BotsStatus, type UnderAttackStatus, type UpstreamError, type Waitroom } from "../api";
 import { ConnCheck, UpstreamBadge, UpstreamCallout } from "../components/ConnCheck";
 import { BackendTlsFields, defaultBackendTls, legacyBackendTls } from "../components/BackendTlsFields";
-import { UnderAttackFields } from "../components/UnderAttackFields";
+import { FakeBotsFields, UnderAttackFields } from "../components/UnderAttackFields";
 import { ExploitExemptFields } from "../components/ExploitExemptFields";
 import { LocationsBadge, LocationsFields } from "../components/LocationsFields";
 import { RateLimitPathsFields } from "../components/RateLimitPathsFields";
@@ -25,6 +25,7 @@ import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { uaConfig, UA_DEFAULTS } from "../lib/underAttack";
+import { fakeBotsOf } from "../lib/bots";
 import { useI18n } from "../i18n";
 import { useDnsProviders } from "../hooks/useDnsProviders";
 import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice, type DnsRequest } from "../components/DnsFields";
@@ -60,7 +61,7 @@ const blank: Form = {
   // the setting let them pass, which the API reports)
   body_oversize: "block", body_oversize_pass: [], exploit_exempt: [],
   max_upload_mb: null, upstream_timeout_s: null, gzip: true, notes: "",
-  under_attack: "off", under_attack_config: { ...UA_DEFAULTS }, locations: [], extra_targets: [],
+  under_attack: "off", under_attack_config: { ...UA_DEFAULTS }, fake_bots: "off", locations: [], extra_targets: [],
   content: "forward", page: { ...blankPage }, login: { ...blankLogin }, backend_tls: { ...defaultBackendTls },
 };
 
@@ -69,7 +70,7 @@ const MAX_TARGETS = 32;
 
 function toForm(h: ProxyHost): Form {
   const { id: _i, created_at: _c, updated_at: _u, ...rest } = h;
-  return { ...blank, ...rest, under_attack: rest.under_attack ?? "off", under_attack_config: uaConfig(rest.under_attack_config), locations: rest.locations ?? [], rate_limit_paths: rest.rate_limit_paths ?? [], extra_targets: rest.extra_targets ?? [],
+  return { ...blank, ...rest, under_attack: rest.under_attack ?? "off", under_attack_config: uaConfig(rest.under_attack_config), fake_bots: fakeBotsOf(rest.fake_bots), locations: rest.locations ?? [], rate_limit_paths: rest.rate_limit_paths ?? [], extra_targets: rest.extra_targets ?? [],
     content: rest.content ?? "forward", page: pageOf(rest.page), login: loginOf(rest.login), backend_tls: { ...legacyBackendTls, ...rest.backend_tls },
     // a page host without a forward target: the form starts with the defaults for switching
     ...(rest.content === "page" && !rest.forward_host ? { forward_port: 80, forward_scheme: "http" } : {}) };
@@ -86,6 +87,7 @@ export default function ProxyHosts() {
   const limits = useResource<RateLimit[]>("/api/rate-limits");
   const lists = useResource<AccessList[]>("/api/access-lists");
   const ua = useResource<UnderAttackStatus[]>("/api/under-attack", { poll: 10000 });
+  const botsSt = useResource<BotsStatus>("/api/bots");
   const uaById = useMemo(() => new Map((ua.data ?? []).map((s) => [s.host_id, s])), [ua.data]);
   const uaOf = (id: number | null | undefined) => (id == null ? undefined : uaById.get(id));
   // latest upstream failure per host (gateway log, last 15 minutes)
@@ -116,6 +118,7 @@ export default function ProxyHosts() {
   const showExempt = has("exploit_exempt");
   const showHeaders = has("security_headers");
   const showUA = has("under_attack");
+  const showFakeBots = has("fake_bots");
   const showLocations = has("locations");
   const showPool = has("extra_targets");
   const showContent = has("content");
@@ -168,6 +171,7 @@ export default function ProxyHosts() {
     if (!showHeaders) { delete body.security_headers; }
     if (!showTuning) { delete body.max_upload_mb; delete body.upstream_timeout_s; delete body.gzip; }
     if (!showUA) { delete body.under_attack; delete body.under_attack_config; }
+    if (!showFakeBots) { delete body.fake_bots; }
     if (!showLocations) { delete body.locations; }
     if (!showPool) { delete body.extra_targets; }
     // page: sent in page mode only (omitted = unchanged, so switching back keeps it)
@@ -504,6 +508,10 @@ export default function ProxyHosts() {
             <UnderAttackFields mode={f.under_attack ?? "off"} cfg={uaConfig(f.under_attack_config)} error={error}
               onChange={(mode, cfg) => set({ under_attack: mode, under_attack_config: cfg })}
               status={editing?.id ? uaOf(editing.id) : undefined} onDeactivate={() => editing?.id && deactivate(editing.id)} busy={rowAction.busy} can={can} />
+          )}
+
+          {showFakeBots && (
+            <FakeBotsFields value={fakeBotsOf(f.fake_bots)} onChange={(v) => set({ fake_bots: v })} error={error} bots={botsSt.data} />
           )}
 
           <FormSection title={t("secWaitroom")}>

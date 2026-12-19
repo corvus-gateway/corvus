@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Activity, AlertOctagon, Ban, BadgeCheck, Copy, Download, Gauge, Hourglass, ListFilter, LogIn, Puzzle, Radio, ScrollText, ServerCrash, TimerReset, type LucideIcon } from "lucide-react";
+import { Activity, AlertOctagon, Ban, BadgeCheck, Bot, Copy, Download, Gauge, Hourglass, ListFilter, LogIn, Puzzle, Radio, ScrollText, ServerCrash, TimerReset, type LucideIcon } from "lucide-react";
 import { ApiError, getText, type EventKind, type HostTraffic, type LogLine, type PathTraffic, type Timeseries, type TrafficEvent, type TrafficSummary } from "../api";
 import { ChartLegend, StackBar, TimeChart, type Series } from "../components/charts";
 import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
@@ -12,6 +12,7 @@ import { RowButton, Table, THead, Td, Th, Tr, clickableRow } from "../components
 import { TabPanel, Tabs } from "../components/ui/tabs";
 import { useResource } from "../hooks/useResource";
 import { useI18n, type Key } from "../i18n";
+import { botVerdict } from "../lib/bots";
 import { excParts, isRequestId } from "../lib/exceptions";
 import { cn, copyText, download, fmtBytes, fmtClock, fmtCompact, fmtDateTime, fmtFixed, fmtMs, fmtNum, toMs } from "../lib/utils";
 
@@ -258,7 +259,7 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
                 <Fragment key={i}>
                   <Tr {...clickableRow(() => setOpen(isOpen ? "" : id))}>
                     <Td className="whitespace-nowrap font-mono text-xs text-fg-muted" title={fmtDateTime(toMs(l.ts), lang)}><RowButton expanded={isOpen} onClick={() => setOpen(isOpen ? "" : id)}>{fmtClock(toMs(l.ts))}<span className="sr-only"> {t("details")}</span></RowButton></Td>
-                    <Td className="max-w-[28rem]"><div className="flex items-baseline gap-1"><span className={methodCls}>{l.method}</span><span className="truncate font-mono text-xs" title={l.path}>{l.path}</span></div><div className="text-xs text-fg-subtle">{l.host}</div></Td>
+                    <Td className="max-w-[28rem]"><div className="flex items-baseline gap-1"><span className={methodCls}>{l.method}</span><span className="truncate font-mono text-xs" title={l.path}>{l.path}</span></div><div className="text-xs text-fg-subtle">{l.host}{l.bot && <RowBot field={l.bot} />}</div></Td>
                     <Td><Badge tone={statusTone(l.status)}>{l.status}</Badge></Td>
                     <Td className={cn("num hidden text-right sm:table-cell", l.rt_ms > 1000 ? "text-warn" : "text-fg-muted")}>{fmtMs(l.rt_ms)}</Td>
                     <Td className="num hidden text-right text-fg-muted md:table-cell">{fmtBytes(l.bytes)}</Td>
@@ -280,6 +281,7 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
                           {l.sec_rule && <LogField label={t("logSecRule")}>{l.sec_rule}</LogField>}
                           {l.ban && <LogField label={t("logBan")}>{l.ban}</LogField>}
                           {l.exc && <LogField label={t("logExc")}><ExcValue exc={l.exc} /></LogField>}
+                          {botVerdict(l.bot) && <LogField label={t("logBot")}><BotValue field={l.bot!} /></LogField>}
                           <LogField label="User-Agent" copy={l.ua || undefined}>{l.ua || "–"}</LogField>
                           <LogField label={t("referrer")}>{l.ref || "–"}</LogField>
                           {l.utm_source && <LogField label="utm_source">{l.utm_source}</LogField>}
@@ -297,6 +299,25 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
       )}
     </Card>
   );
+}
+
+const BOT_TONE = { v: "ok", f: "danger", u: "neutral", p: "info" } as const;
+const BOT_KEY = { v: "botV", f: "botF", u: "botU", p: "botP" } as const;
+
+/** A verified or fake bot in the request row. */
+function RowBot({ field }: { field: string }) {
+  const { t } = useI18n();
+  const b = botVerdict(field);
+  if (!b || (b.verdict !== "v" && b.verdict !== "f")) return null;
+  return <Badge icon={Bot} tone={BOT_TONE[b.verdict]} className="ml-1.5">{b.id} · {t(BOT_KEY[b.verdict])}</Badge>;
+}
+
+/** The verified-bot verdict of a log record ("<v|f|u|p>:<id>"). */
+function BotValue({ field }: { field: string }) {
+  const { t } = useI18n();
+  const b = botVerdict(field);
+  if (!b) return null;
+  return <span>{b.id} <Badge tone={BOT_TONE[b.verdict]}>{t(BOT_KEY[b.verdict])}</Badge></span>;
 }
 
 /** The exceptions field of a log record: what was skipped and which exception or skip rule did it. */
@@ -360,6 +381,10 @@ const eventMeta: Record<EventKind, { icon: LucideIcon; tone: Tone; key: Key }> =
   login_limited: { icon: Ban, tone: "danger", key: "evLoginLimited" },
   login_totp: { icon: LogIn, tone: "info", key: "evLoginTotp" },
   login_enroll: { icon: LogIn, tone: "info", key: "evLoginEnroll" },
+  blocked_bot: { icon: Ban, tone: "danger", key: "evBlockedBot" },
+  bot_fake: { icon: Bot, tone: "warn", key: "evBotFake" },
+  bot_verified_pass: { icon: BadgeCheck, tone: "ok", key: "evBotVerifiedPass" },
+  bot_retry: { icon: Hourglass, tone: "info", key: "evBotRetry" },
 };
 
 function Events({ qs, poll }: { qs: string; poll: number }) {

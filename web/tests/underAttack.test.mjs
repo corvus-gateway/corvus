@@ -25,7 +25,7 @@ describe("uaConfig", () => {
   });
 
   it("returns a complete config unchanged", () => {
-    const cfg = { mode: "cookie", difficulty: 24, ttl_s: 300, bind: "ip_ua", rps: 10, blocked_pct: 80, window_s: 60, duration_s: 120 };
+    const cfg = { mode: "cookie", difficulty: 24, ttl_s: 300, bind: "ip_ua", rps: 10, blocked_pct: 80, window_s: 60, duration_s: 120, verified_bots: false };
     assert.deepEqual(uaConfig(cfg), cfg);
   });
 
@@ -40,5 +40,15 @@ describe("uaConfig", () => {
 
   it("keeps a stored blocked_pct of 0", () => {
     assert.equal(uaConfig({ blocked_pct: 0 }).blocked_pct, 0);
+  });
+});
+
+describe("uaConfig verified bots", () => {
+  it("lets verified bots through when the host has no setting (stored before 1.11)", () => {
+    assert.equal(uaConfig({ mode: "js" }).verified_bots, true);
+    assert.equal(UA_DEFAULTS.verified_bots, true);
+  });
+  it("keeps it off when turned off", () => {
+    assert.equal(uaConfig({ verified_bots: false }).verified_bots, false);
   });
 });

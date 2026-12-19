@@ -1,4 +1,5 @@
 import { ManagedRulesCard, TemplateSheet } from "../components/RuleTemplates";
+import { VerifiedBotsCard } from "../components/VerifiedBotsCard";
 import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type DragEvent, type KeyboardEvent, type SetStateAction } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -98,6 +99,7 @@ export default function SecurityRules() {
             <RulesTab list={list} lists={lists.data} hosts={hosts.data} geo={geo} onEdit={openEditor}
               onEvents={(id) => { setEventRule(id); setTab("events"); }} />
             <ManagedRulesCard />
+            <VerifiedBotsCard />
           </>
         ) : (
           <EventsTab rules={list.data ?? []} ruleId={eventRule} setRuleId={setEventRule} />

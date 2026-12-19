@@ -24,6 +24,7 @@ import { pagesStrings } from "./ja/pages";
 import { consoleHostStrings } from "./ja/consolehost";
 import { challengeStrings } from "./ja/challenge";
 import { underAttackStrings } from "./ja/underattack";
+import { botsStrings } from "./ja/bots";
 import { exceptionsStrings } from "./ja/exceptions";
 import { signinStrings } from "./ja/signin";
 import { inspectionStrings } from "./ja/inspection";
@@ -356,6 +357,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   ...consoleHostStrings,
   ...challengeStrings,
   ...underAttackStrings,
+  ...botsStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,

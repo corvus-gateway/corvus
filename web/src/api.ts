@@ -170,6 +170,8 @@ export interface ProxyHost {
   notes?: string;
   under_attack?: UnderAttackMode;
   under_attack_config?: UnderAttackConfig;
+  /** Requests that claim a verified bot from outside its networks (unset = "off"). */
+  fake_bots?: FakeBots;
   locations?: ProxyLocation[];
   /** Further backends, round-robin with forward_host/forward_port (the first one); same scheme. */
   extra_targets?: ProxyTarget[];
@@ -244,6 +246,23 @@ export interface UnderAttackConfig {
   rps: number; blocked_pct: number; window_s: number; duration_s: number;
   /** Parent domain the pass cookie is set for (optional): shared by hosts with the same setting. */
   cookie_domain?: string;
+  /** Verified search engines and monitors skip the challenge (unset = on). */
+  verified_bots?: boolean;
+}
+
+/** Requests that claim a verified bot's User-Agent from outside its networks. */
+export type FakeBots = "off" | "log" | "challenge" | "block";
+
+/** GET /api/bots: the verified-bot catalogue built into this version. */
+export interface BotInfo {
+  id: string; name: string; category: "search" | "monitoring" | string; tokens: string[];
+  networks_v4: number; networks_v6: number; rdns: string[];
+}
+export interface BotsStatus {
+  generated: string; age_days: number; max_age_days: number; stale: boolean; bots: BotInfo[];
+  settings: { reverse_dns: boolean };
+  /** The gateway's resolver (CORVUS_RESOLVER); the reverse DNS check needs an IP address. */
+  resolver: string; resolver_usable: boolean; error?: string;
 }
 /** GET /api/under-attack */
 export interface UnderAttackStatus {
@@ -424,11 +443,14 @@ export interface LogLine {
   rid?: string;
   /** Security exceptions and skip rules the request used: "<flags>:<source>><skip>;…". */
   exc?: string;
+  /** Verified-bot verdict "<v|f|u|p>:<id>" (verified, fake, unknown, pending). */
+  bot?: string;
 }
 export type EventKind = "rate_limited" | "blocked_exploit" | "server_error" | "waitroom_queue" | "waitroom_fail"
   | "exploit_detected" | "blocked_rule" | "rule_logged" | "blocked_body" | "body_detected" | "banned" | "rate_limit_dry_run"
   | "challenge_issued" | "challenge_passed" | "challenge_failed"
-  | "login_required" | "login_succeeded" | "login_failed" | "login_limited" | "login_totp" | "login_enroll";
+  | "login_required" | "login_succeeded" | "login_failed" | "login_limited" | "login_totp" | "login_enroll"
+  | "blocked_bot" | "bot_fake" | "bot_verified_pass" | "bot_retry";
 export interface TrafficEvent { ts: number | string; kind: EventKind; host: string; path: string; ip: string; count: number }
 
 export interface NpmPreview {
