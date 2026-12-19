@@ -1068,7 +1068,7 @@ except Exception as e:
 PYEOF
 sp() { $PY "$TN/sb.py" "$1" "$HIP" "$2" "${3:-}"; }
 # within SECONDS CMD...: run CMD every half second until it succeeds; prints the seconds it took
-within() { local lim=$1 t0 now; shift; t0=$($PY -c 'import time; print(time.time())')
+within() { local lim=$1 t0; shift; t0=$($PY -c 'import time; print(time.time())')
   for _ in $(seq 1 $((lim * 2 + 2))); do
     if "$@"; then $PY -c "import time; print(round(time.time() - $t0, 1))"; return 0; fi; sleep 0.5
   done; echo "timeout"; return 1; }
