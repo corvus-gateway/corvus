@@ -1060,7 +1060,7 @@ sleep 2
 chk "$(c "$A/api/traffic/logs/ref/$RID?t=$(date +%s)" | js "(d['item']['rid'], d['item']['path'], d['item']['status'])")" "('$RID', '/itest-other', 403)" "block page reference finds the request"
 chk "$(c "$A/api/traffic/logs?q=$RID" | js "len(d['items'])")" 1 "searching the reference shows that request only"
 # under attack: /itest-api skips the challenge
-EX2=$(exc itest-api '["challenge"]' "$(under /itest-api)")
+EX2=$(exc itest-api '["challenge"]' "$(under /itest-api)" ',"confirm":["capacity_hole"]')
 put_host ',"block_exploits":true,"under_attack":"on","under_attack_config":{"mode":"cookie"}' >/dev/null
 sleep 2
 chk "$(code "$G/itest-api/v1")" 200 "under attack: exception skips the challenge on /itest-api"
@@ -1085,6 +1085,10 @@ c -o /dev/null -X DELETE $A/api/waitrooms/$WR2
 # autoban: refusals on a path with an autoban exception do not ban
 BBX=$(rule "$(cond itest-bb-block block '' '{"field":"http.path","operator":"starts_with","value":["/itest-nb"]}')")
 EX4=$(exc itest-nb '["autoban"]' "$(under /itest-nb)")
+# the refusals of the sections above are still inside the 60 s window: a ban lifted now
+# makes only what this client does next count (autoban.Evaluate)
+BLB=$(c -X POST $A/api/bans -d "{\"ip\":\"$ip\",\"duration_s\":600,\"reason\":\"itest\"}" | js "d['id']")
+c -o /dev/null -X DELETE $A/api/bans/$BLB
 c -o /dev/null -X PUT $A/api/settings/autoban -d '{"enabled":true,"threshold":3,"window_s":60,"duration_s":120,"include_scans":false,"scan_threshold":200,"exempt":[],"bad_behaviour":true,"bad_behaviour_codes":[403],"bad_behaviour_threshold":3,"bad_behaviour_window_s":60}'
 sleep 11
 for i in 1 2 3 4 5 6; do code "$G/itest-nb/x$i?q=union%20select" >/dev/null; done
