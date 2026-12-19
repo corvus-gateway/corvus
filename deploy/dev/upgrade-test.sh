@@ -144,7 +144,9 @@ served new
 sleep 3
 # records of the new image (with the appended fields) are parsed
 chk "$(c "$A/api/traffic/logs?q=/upgrade-blocked/x&limit=5" | js "sorted({l['status'] for l in d['items']})")" "[410]" "request log reads the new image's records"
-chk "$(c "$A/api/traffic/logs?limit=200" | js "sorted({l.get('bot','') for l in d['items'] if l['host']=='ua-$DOM'})")" "['', 'f:googlebot']" "bot verdict logged for the Googlebot claim only"
+# fake only while the built-in bot list is younger than its limit (30 days), else unknown
+FV=$(c "$A/api/bots" | js "'u' if d['stale'] else 'f'")
+chk "$(c "$A/api/traffic/logs?limit=200" | js "sorted({l.get('bot','') for l in d['items'] if l['host']=='ua-$DOM'})")" "['', '$FV:googlebot']" "bot verdict logged for the Googlebot claim only"
 chk "$(docker logs "$P-gw" 2>&1 | grep -cE 'level=ERROR|GATEWAY DOWN')" 0 "no errors in the new image's log"
 stop new || die "cannot stop the new image"
 AFTER=$(migrations new)

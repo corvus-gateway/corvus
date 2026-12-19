@@ -456,7 +456,18 @@ GBOT='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
 BROWSER='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 GIP=66.249.66.1; FIP=192.0.2.1
 vb() { code -A "$1" -H "X-Forwarded-For: $2" "${NAV[@]}" "$G$3"; }
-chk "$(c $A/api/bots | js "(d['settings']['reverse_dns'], d['stale'], [b['networks_v4']>0 for b in d['bots'] if b['id']=='googlebot'])")" "(False, False, [True])" "bot list built in, reverse DNS off"
+# A claim from outside the networks is fake only while the built-in list is younger than
+# its limit (30 days, against the real clock): with an older list it is unknown, and is
+# neither blocked nor recorded as fake. Checked both ways, so CI does not start failing on
+# the day the list in the tree gets old (a release refreshes it: build-image.yml).
+VB_STALE=$(c $A/api/bots | js "__import__('time').time() - __import__('datetime').datetime.fromisoformat(d['generated'].replace('Z','+00:00')).timestamp() > d['max_age_days']*86400")
+if [ "$VB_STALE" = True ]; then
+  echo "  note: the built-in bot list is older than its limit: claims from outside it are unknown"
+  FV=u; FAKE_EV="['bot_verified_pass']"; BLOCK7=200; LOG7="[('u:googlebot', '')]"; BB7=False
+else
+  FV=f; FAKE_EV="['bot_fake', 'bot_verified_pass']"; BLOCK7=403; LOG7="[('f:googlebot', 'bot:block')]"; BB7=True
+fi
+chk "$(c $A/api/bots | js "(d['settings']['reverse_dns'], d['stale'], [b['networks_v4']>0 for b in d['bots'] if b['id']=='googlebot'])")" "(False, $VB_STALE, [True])" "bot list built in, reverse DNS off"
 chk "$(put_host ',"client_ip":"trusted_proxies","fake_bots":"sometimes"')" 422 "invalid fake_bots rejected"
 chk "$(c $A/api/proxy-hosts/$HOST1 | js "(d['fake_bots'], d['under_attack_config'].get('verified_bots'))")" "('off', True)" "defaults: fake bots off, verified bots let through"
 chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"on","under_attack_config":{"mode":"cookie"}')" 200 "under attack on, client address from X-Forwarded-For"
@@ -467,15 +478,15 @@ chk "$(vb "$BROWSER" $GIP /itest-vb/3)" 403 "under attack: a browser from Google
 chk "$(vb "$BROWSER" 7.7.7.7 /itest-vb/4)" 403 "under attack: normal visitors still challenged"
 curl -s -A "$GBOT" -H "X-Forwarded-For: $FIP" "${NAV[@]}" "$G/itest-vb/5" | grep 'name="t"' >/dev/null && ok "under attack: fake Googlebot gets the challenge page" || bad "fake Googlebot: no challenge page"
 sleep 3
-chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-vb/" | js "sorted({(l['path'], l.get('bot',''), l.get('sec_rule','')) for l in d['items'] if l['path'] in ('/itest-vb/1','/itest-vb/2','/itest-vb/3')})")" "[('/itest-vb/1', 'v:googlebot', 'ua:bot'), ('/itest-vb/2', 'f:googlebot', 'ua:challenge'), ('/itest-vb/3', '', 'ua:challenge')]" "request log: bot verdicts"
-chk "$(c "$A/api/traffic/events?limit=500" | js "sorted({e['kind'] for e in d if e['path'].startswith('/itest-vb/') and e['kind'].startswith('bot_')})")" "['bot_fake', 'bot_verified_pass']" "traffic events for verified and fake bots"
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-vb/" | js "sorted({(l['path'], l.get('bot',''), l.get('sec_rule','')) for l in d['items'] if l['path'] in ('/itest-vb/1','/itest-vb/2','/itest-vb/3')})")" "[('/itest-vb/1', 'v:googlebot', 'ua:bot'), ('/itest-vb/2', '$FV:googlebot', 'ua:challenge'), ('/itest-vb/3', '', 'ua:challenge')]" "request log: bot verdicts"
+chk "$(c "$A/api/traffic/events?limit=500" | js "sorted({e['kind'] for e in d if e['path'].startswith('/itest-vb/') and e['kind'].startswith('bot_')})")" "$FAKE_EV" "traffic events for verified and fake bots"
 chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"on","under_attack_config":{"mode":"cookie","verified_bots":false}')" 200 "verified bots turned off"
 sleep 2
 chk "$(vb "$GBOT" $GIP /itest-vb/6)" 403 "verified bots off: Googlebot challenged too"
 # fake bots: block, without under attack mode
 chk "$(put_host ',"client_ip":"trusted_proxies","under_attack":"off","fake_bots":"block"')" 200 "fake bots: block"
 sleep 2
-chk "$(vb "$GBOT" $FIP /itest-vb/7)" 403 "block: Googlebot from elsewhere refused"
+chk "$(vb "$GBOT" $FIP /itest-vb/7)" $BLOCK7 "block: Googlebot from elsewhere refused (list fresh) or let through (list old)"
 chk "$(vb "$GBOT" $GIP /itest-vb/8)" 200 "block: real Googlebot passes"
 chk "$(vb "$BROWSER" $FIP /itest-vb/9)" 200 "block: a browser from the same address passes"
 chk "$(vb "$BROWSER" 7.7.7.7 /itest-vb/10)" 200 "block: normal visitors unchanged"
@@ -483,8 +494,8 @@ EXB=$(c -X POST $A/api/security-exceptions -d "{\"name\":\"itest-own-seo\",\"rea
 sleep 2
 chk "$(vb "$GBOT" $FIP /itest-vb-own/a)" 200 "block: a bot exception lets the own SEO crawler through"
 sleep 3
-chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-vb/7" | js "[(l.get('bot'), l.get('sec_rule')) for l in d['items']][:1]")" "[('f:googlebot', 'bot:block')]" "request log: fake bot blocked"
-chk "$(c "$A/api/traffic/events?limit=500" | js "any(e['kind']=='blocked_bot' and e['path']=='/itest-vb/7' and e['ip']=='$FIP' for e in d)")" True "blocked fake bot recorded as blocked_bot"
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-vb/7" | js "[(l.get('bot'), l.get('sec_rule') or '') for l in d['items']][:1]")" "$LOG7" "request log: fake bot blocked (list fresh)"
+chk "$(c "$A/api/traffic/events?limit=500" | js "any(e['kind']=='blocked_bot' and e['path']=='/itest-vb/7' and e['ip']=='$FIP' for e in d)")" $BB7 "blocked fake bot recorded as blocked_bot (list fresh)"
 c -o /dev/null -X DELETE $A/api/security-exceptions/$EXB
 # reverse DNS: an unlisted address claiming Googlebot waits for the check (503 Retry-After)
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/bots -d '{"reverse_dns":true}')" 200 "reverse DNS check on"
