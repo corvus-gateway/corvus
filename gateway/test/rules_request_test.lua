@@ -1723,6 +1723,33 @@ request({ uri = "/wp-config.php", request_uri = "/static/../wp-config.php", expl
 rules.rewrite(33)
 eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:nil", "a host that does not block exploits only logs")
 
+-- ---------------------------------------------------------------- never-skipped body results
+-- A skip rule naming a body result of a body the gateway could not inspect completely
+-- (stored before corvus-control refused them) does not let such a body through.
+JSON.EVASION = {
+  rules = {
+    {
+      id = 41,
+      action = "skip",
+      skip = { "body:regex-error", "body:multipart-anomaly", "body:unreadable", "body:encoded" },
+      groups = { { cond("http.path", "starts_with", { "/" }) } },
+    },
+  },
+  hosts = { ["41"] = { rules = { 1 }, body = "block", body_max = 4096 } },
+}
+rules.init(write("evasion.json", "EVASION"))
+for _, sig in ipairs({ "regex-error", "multipart-anomaly", "unreadable" }) do
+  BODY.sig, BODY.skip = sig, nil
+  request({ uri = "/form", method = "POST" })
+  rules.rewrite(41)
+  eq(ngx.status .. ":" .. tostring(BODY.skip and BODY.skip[sig]), "403:nil", "skip rule naming " .. sig .. ": still refused")
+end
+BODY.sig = "encoded"
+request({ uri = "/form", method = "POST" })
+rules.rewrite(41)
+eq(tostring(out.exit), "nil", "body:encoded can still be skipped")
+BODY.sig, BODY.skip = nil, nil
+
 for _, p in ipairs(files) do
   os.remove(p)
 end

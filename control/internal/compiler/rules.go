@@ -181,9 +181,33 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		hosts map[int64]bool
 	}
 	var scopes []scoped
+	var dropped []int64 // skip rules that named body results that are never skipped
+	defer func() {
+		if len(dropped) > 0 {
+			slog.Warn("security rules: skip rules name body results that are never skipped (bodies that could not be inspected completely); those entries are ignored", "rules", dropped)
+		}
+	}()
 	for _, r := range rules {
 		if !r.Enabled {
 			continue
+		}
+		// Stored before 1.11.0, which refuses them: a skip rule never lets through a body
+		// the gateway could not inspect completely. A rule left with nothing to skip
+		// applies nowhere.
+		if r.Action == "skip" {
+			kept := []string{}
+			for _, f := range r.Skip {
+				if !detections.IsEvasion(strings.TrimSpace(f)) {
+					kept = append(kept, f)
+				}
+			}
+			if len(kept) != len(r.Skip) {
+				dropped = append(dropped, r.ID)
+				if len(kept) == 0 {
+					continue
+				}
+				r.Skip = kept
+			}
 		}
 		// A host-scoped rule whose hosts were all deleted applies nowhere: skip it
 		// rather than failing every deployment.

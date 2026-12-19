@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"corvus/control/internal/detections"
 	"corvus/control/internal/netcfg"
 	"corvus/control/internal/store"
 )
@@ -218,8 +219,9 @@ var signatureIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 // skipFeatures normalises the checks a "skip" rule leaves out: "challenge" (the
 // under-attack challenge and challenge rules), "exploits" or "exploits:<category>"
-// (attack-pattern blocking), "body" or "body:<signature id>" (body inspection). Other
-// actions keep none. Duplicates are dropped; a whole check makes its parts redundant.
+// (attack-pattern blocking), "body" or "body:<signature id>" (body inspection; never
+// the results of a body that could not be inspected completely, detections.Evasion).
+// Other actions keep none. Duplicates are dropped; a whole check makes its parts redundant.
 func skipFeatures(r *store.SecurityRule, errs *Errors) {
 	if r.Action != "skip" {
 		r.Skip = []string{}
@@ -252,6 +254,11 @@ func skipFeatures(r *store.SecurityRule, errs *Errors) {
 			ok = !part || slices.Contains(ExploitCategories, arg)
 		case "body":
 			ok = !part || signatureIDRe.MatchString(arg)
+			// a body that could not be inspected completely is never let through
+			if ok && detections.IsEvasion(f) {
+				errs.add(fmt.Sprintf("skip[%d]", i), "not_skippable", "%s is never skipped: a body the gateway could not inspect completely is refused", f)
+				continue
+			}
 		}
 		if !ok {
 			errs.add(fmt.Sprintf("skip[%d]", i), "invalid", "unknown check (challenge, exploits, exploits:<category>, body or body:<signature>)")

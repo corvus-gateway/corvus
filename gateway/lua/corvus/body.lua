@@ -58,6 +58,17 @@ _M.UNINSPECTED = {
   ["regex-error"] = true, -- a signature could not be evaluated (match limit)
 }
 
+-- Results that a skip list never leaves out (see corvus/rules.lua NEVER_SKIP): a body that
+-- could not be inspected completely must not pass because a configuration names it.
+_M.NEVER_SKIP = {
+  ["unreadable"] = true,
+  ["items-overflow"] = true,
+  ["unsupported-charset"] = true,
+  ["unparsed-json"] = true,
+  ["regex-error"] = true,
+  ["multipart-anomaly"] = true,
+}
+
 -- High-signal signatures (id, PCRE, options). Matched against the normalised text.
 -- Keep them specific: this is virtual patching, not a generic WAF.
 local SIGNATURES = {
@@ -833,8 +844,9 @@ end
 -- a malformed multipart body, or nil; and, second, true when the body is above the limit
 -- (not read, or only its start inspected; for such a body the first result is only ever
 -- a signature that matched that start, an id from UNINSPECTED or the anomaly).
--- skip (optional): set of ids left out (security rules with a skip action): those
--- signatures are not matched and those results are not returned.
+-- skip (optional): set of ids left out (security rules with a skip action, security
+-- exceptions): those signatures are not matched and those results are not returned,
+-- except the NEVER_SKIP results.
 local function inspect(max, skip)
   local text, err, meta = _M.text(max)
   if not text then
@@ -842,8 +854,7 @@ local function inspect(max, skip)
     return err, false
   end
   local partial = meta.partial == true
-  -- a skipped anomaly does not end the inspection: the signatures still run
-  if meta.anomaly and not (skip and skip["multipart-anomaly"]) then return "multipart-anomaly", partial end
+  if meta.anomaly then return "multipart-anomaly", partial end
   local regex_err = false
   if text ~= "" then
     local id, rerr = match(text, nil, skip)
@@ -864,7 +875,7 @@ end
 
 function _M.inspect(max, skip)
   local sig, too_large = inspect(max, skip)
-  if sig and skip and skip[sig] then return nil, too_large end
+  if sig and skip and skip[sig] and not _M.NEVER_SKIP[sig] then return nil, too_large end
   return sig, too_large
 end
 
@@ -914,7 +925,7 @@ function _M.inspect_headers(skip)
   if text == "" then return nil end
   local id, rerr = match(text, nil, skip)
   if id then return "header:" .. id end
-  if rerr and not (skip and skip["regex-error"]) then return "regex-error" end
+  if rerr then return "regex-error" end
   return nil
 end
 

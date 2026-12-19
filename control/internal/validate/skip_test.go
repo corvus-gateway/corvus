@@ -51,6 +51,9 @@ func TestSkipRuleValidation(t *testing.T) {
 		"signature":       {"body:Bad Id"},
 		"empty signature": {"body:"},
 		"too many":        slices.Repeat([]string{"body"}, MaxSkipFeatures+1),
+		"regex error":     {"body:regex-error"},
+		"anomaly":         {"challenge", "body:multipart-anomaly"},
+		"unreadable":      {"body:unreadable"},
 	}
 	for name, list := range bad {
 		r := rule(cond)
@@ -58,7 +61,7 @@ func TestSkipRuleValidation(t *testing.T) {
 		err := SecurityRule(r, nil, nil)
 		if err == nil {
 			t.Errorf("%s accepted: %q", name, r.Skip)
-		} else if !strings.Contains(err.Error(), "check") {
+		} else if !strings.Contains(err.Error(), "check") && !strings.Contains(err.Error(), "never skipped") {
 			t.Errorf("%s: unexpected error %v", name, err)
 		}
 	}

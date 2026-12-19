@@ -356,6 +356,14 @@ ngx.req.get_body_data = saved
 ngx.ctx = {}
 ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json", http_content_encoding = "gzip" }
 eq(body.inspect(1048576), "encoded", "compressed body")
+ngx.ctx = {}
+eq(body.inspect(1048576, { encoded = true }), nil, "a compressed body can be skipped (body:encoded)")
+ngx.ctx = {}
+ngx.req.get_body_data = function() return nil end
+ngx.req.get_body_file = function() return "/nonexistent/corvus-body" end
+ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json" }
+eq(body.inspect(1048576, { unreadable = true }), "unreadable", "an unreadable body is never skipped")
+ngx.req.get_body_data = saved
 
 -- ---------------------------------------------------------------- JSON the decoder refuses
 -- a UTF-8 byte order mark is skipped, as parsers do
@@ -646,16 +654,16 @@ eq(inspect('{"a":"EVIL"}', "application/json", { first = true }), nil, "skipped 
 eq(inspect('{"a":"EVIL BAD"}', "application/json", { first = true }), "second", "other signatures still match")
 eq(
   inspect('{"a":"b"}', "application/json; charset=utf-16", { ["unsupported-charset"] = true }),
-  nil,
-  "skipped uninspected result"
+  "unsupported-charset",
+  "a body that cannot be inspected is never skipped"
 )
 eq(inspect('{"a":"b"}', "application/json; charset=utf-16", { first = true }), "unsupported-charset", "other results kept")
--- a skipped multipart anomaly does not end the inspection early
+-- a multipart anomaly is never skipped
 eq(inspect(mp("XX", { field }, false), MP .. "XX"), "multipart-anomaly", "malformed multipart")
 eq(
   inspect(mp("XX", { field }, false), MP .. "XX", { ["multipart-anomaly"] = true }),
-  "first",
-  "skipped anomaly: the signatures still run"
+  "multipart-anomaly",
+  "a skip list naming the anomaly does not let it through"
 )
 -- request headers and cookies: the same skip list
 HDR = { ["user-agent"] = "EVIL BAD" }

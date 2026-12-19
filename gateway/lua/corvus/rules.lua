@@ -297,9 +297,21 @@ local function compile_cond(c)
   return cc
 end
 
+-- Body results that are never skipped, whatever a configuration names: a body the
+-- gateway could not inspect completely is refused on hosts in block mode (corvus-control
+-- refuses them too, control/internal/detections Evasion; this is defence in depth).
+local NEVER_SKIP = {
+  ["unreadable"] = true,
+  ["items-overflow"] = true,
+  ["unsupported-charset"] = true,
+  ["unparsed-json"] = true,
+  ["regex-error"] = true,
+  ["multipart-anomaly"] = true,
+}
+
 -- Checks a skip rule leaves out: { challenge = bool, exploits = true | {category = true},
 -- body = true | {signature = true} }. Unknown names are ignored (newer configurations
--- read by an older gateway skip less, never more).
+-- read by an older gateway skip less, never more), and so are the NEVER_SKIP results.
 local function compile_skip(list)
   local out = {}
   if type(list) ~= "table" then return out end
@@ -307,7 +319,9 @@ local function compile_skip(list)
     if type(f) == "string" then
       local kind, arg = match(f, "^([a-z]+):(.+)$")
       kind = kind or f
-      if kind == "challenge" and not arg then
+      if kind == "body" and arg and NEVER_SKIP[arg] then -- luacheck: ignore 542
+        -- ignored
+      elseif kind == "challenge" and not arg then
         out.challenge = true
       elseif kind == "exploits" or kind == "body" then
         if not arg then

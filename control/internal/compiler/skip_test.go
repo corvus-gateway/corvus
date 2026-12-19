@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -72,5 +73,41 @@ func TestRenderSkipRules(t *testing.T) {
 		if conf := readFile(t, filepath.Join(dir, "hosts", f)); !strings.Contains(conf, `set $corvus_xskip "";`) {
 			t.Errorf("%s: $corvus_xskip not set", f)
 		}
+	}
+}
+
+// Skip rules stored before 1.11.0 may name body results that are never skipped (a body
+// the gateway could not inspect completely): those entries are dropped when rendering,
+// and a rule left with nothing to skip is not rendered at all.
+func TestRenderSkipRulesDropEvasion(t *testing.T) {
+	c, st := renderPagesEnv(t)
+	ctx := context.Background()
+	h := &store.ProxyHost{Domains: []string{"a.example.com"}, ForwardScheme: "http", ForwardHost: "app", ForwardPort: 8080, Enabled: true}
+	if err := st.SaveProxyHost(ctx, h); err != nil {
+		t.Fatal(err)
+	}
+	expr := store.Expression{Groups: [][]store.Condition{{{Field: "http.path", Operator: "starts_with", Value: []string{"/api/"}}}}}
+	mixed := &store.SecurityRule{Name: "mixed", Enabled: true, Action: "skip", Scope: "all", Expression: expr,
+		Skip: []string{"challenge", "body:regex-error", "body:multipart-anomaly"}}
+	only := &store.SecurityRule{Name: "only", Enabled: true, Action: "skip", Scope: "all", Expression: expr,
+		Skip: []string{"body:unparsed-json"}}
+	for _, r := range []*store.SecurityRule{mixed, only} {
+		if err := st.SaveSecurityRule(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(t.TempDir(), "v1")
+	if err := c.Render(ctx, st, dir); err != nil {
+		t.Fatal(err)
+	}
+	var rules rulesFile
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, "rules.json"))), &rules); err != nil {
+		t.Fatal(err)
+	}
+	if len(rules.Rules) != 1 || rules.Rules[0].ID != mixed.ID || !slices.Equal(rules.Rules[0].Skip, []string{"challenge"}) {
+		t.Fatalf("rules: %+v", rules.Rules)
+	}
+	if hj := rules.Hosts[strconv.FormatInt(h.ID, 10)]; len(hj.Rules) != 1 {
+		t.Fatalf("host rules: %+v", hj)
 	}
 }
