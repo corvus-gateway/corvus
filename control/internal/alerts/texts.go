@@ -46,7 +46,7 @@ var texts = map[string]map[string]string{
 		"under_attack_manual":      "관리자가 공격 대응 모드를 해제했습니다 (지속 시간 %s).",
 		"log_dropped":              "접근 로그 유실",
 		"log_droppedText":          "최근 %s분 동안 게이트웨이가 접근 로그 %d건을 corvus-control에 전달하지 못했습니다. 그 요청의 보안 이벤트(공격 탐지, 로그인 실패)는 자동 차단과 알림에 집계되지 않았습니다. corvus-control의 CPU 부하나 재시작 여부를 확인하세요.",
-		"stream_bans_snapshot":     "스트림 IP 차단 목록 문제",
+		"stream_bans_snapshot":     "스트림 IP 차단 미적용",
 		"stream_bans_snapshotText": "스트림 %d개가 현재 IP 차단 목록으로 차단된 클라이언트를 거부하지 못하고 있습니다. 차단 목록 파일(/data/run/bans)이 없거나 손상되었습니다. 게이트웨이 로그를 확인하세요.",
 		"stream_bans_staleText":    "스트림 %d개의 IP 차단 상태를 알 수 없습니다. 게이트웨이 스트림 워커가 상태 파일(/data/run/stream-bans-status.json)을 갱신하지 않습니다. 게이트웨이가 실행 중인지와 로그를 확인하세요.",
 		"streams":                  "스트림",

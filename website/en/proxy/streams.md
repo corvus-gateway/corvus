@@ -21,6 +21,7 @@ Click **Add stream** and set:
 | **Certificate** | Optional, TCP only: Corvus terminates TLS and forwards plain TCP. The TCP port opens once the certificate is issued |
 | **Notes** | Optional, for people only ([as for proxy hosts](proxy-hosts.md#notes)) |
 | **PROXY protocol** | Optional, TCP only: accept it from a tunnel and/or send it to the service ([below](#proxy-protocol)) |
+| **Apply IP bans** | On: connections from [banned addresses](../security/bans.md) are refused ([below](#ip-bans)) |
 
 ## Publish the port
 
@@ -101,6 +102,51 @@ it) and is sent to the service before the decrypted data.
 As with the HTTP/HTTPS ports, publish the stream port on `127.0.0.1` when the tunnel runs on the
 same host, or let a firewall allow only the tunnel's address.
 
+## IP bans { #ip-bans }
+
+Streams refuse clients whose address is [banned](../security/bans.md): manual bans, automatic bans
+and bad-behaviour bans, the same list the proxy hosts use. An IPv6 ban of a `/64` covers the whole
+network, a ban of one IPv6 address only that address, and IPv4 clients that arrive as IPv4-mapped
+IPv6 addresses (`::ffff:192.0.2.7`) are matched as IPv4. Behind a tunnel that sends the PROXY
+protocol, the address checked is the one in the header (from the trusted sources).
+
+A refused client gets no data and the service never sees the connection:
+
+| Stream | What a banned client sees |
+|---|---|
+| **TCP** (plain, also TLS passed through to the service) | The connection is accepted and closed at once, before Corvus reads or forwards a byte. Protocols where the server speaks first (SMTP, SSH) are unaffected for everyone else |
+| **TCP with a certificate** (Corvus terminates TLS) | The TLS handshake fails with an alert before any certificate is sent |
+| **UDP** | Its datagrams are dropped without an answer (checked once per client session) |
+
+How soon a change applies:
+
+- A manual ban or unban: within about 2 seconds, at most 6 (changes are written at most every 5
+  seconds, and every gateway worker looks for a new list each second).
+- An automatic ban: with the same check that bans the client on the proxy hosts, plus up to a
+  second.
+- A **Ban on bad behaviour immediately** ban: on the proxy hosts it applies to the next request; on
+  streams within about 16 seconds, once Corvus has recorded it.
+- An expired ban: within about 16 seconds.
+
+To let banned clients through on one stream (a monitoring port, or a service that does its own
+blocking), turn **Apply IP bans** off in its form. The list shows **Bans off** for such streams, and
+for the others how many connections were refused since Corvus started. Streams have no request
+log: refusals are counted per stream (Prometheus metric `corvus_stream_ban_rejects_total`) and
+logged by the gateway at most once a minute per worker. If the gateway cannot use the ban list
+(the file under `/data/run/bans` is missing or damaged), streams let every client through, the
+metric `corvus_stream_bans_snapshot_ok` drops to 0 and the alert **Stream IP bans not applied**
+fires.
+
+!!! warning "Docker's userland proxy"
+    When Docker's userland proxy forwards the published ports (for example Docker Desktop, rootless
+    Docker, or IPv6 without ip6tables), every client of a stream has the Docker bridge gateway's
+    address (`172.17.0.1` or similar). A ban of that address, for example an automatic ban caused
+    by one client of a proxy host, then refuses every client of every stream. Exempt the bridge
+    gateway under **Exempt networks** or run Corvus with `network_mode: host`; see
+    [behind a TCP tunnel](proxy-hosts.md#behind-a-tcp-tunnel-or-load-balancer-proxy-protocol).
+
+Security rules, IP lists, countries and rate limits still apply only to proxy hosts.
+
 ## Limits
 
 - Ports Corvus uses itself (80, 443, 9443, its internal ports and the [PROXY protocol
@@ -108,7 +154,7 @@ same host, or let a firewall allow only the tunnel's address.
   forward to Corvus's own admin console or internal ports.
 - Two enabled streams can't share a port and protocol.
 - Idle connections are closed after 1 hour (TCP) or 60 seconds (UDP) without traffic.
-- Streams have no request log, and IP bans and security rules don't apply to them yet. Restrict
-  access with a firewall if needed.
+- Streams have no request log, and security rules, IP lists, countries and rate limits don't apply
+  to them; [IP bans](#ip-bans) do. Restrict access further with a firewall if needed.
 
 Streams are [imported from NPM](../getting-started/migrate-npm.md).

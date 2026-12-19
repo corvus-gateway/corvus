@@ -162,6 +162,10 @@ with the *Viewer* role and scrape with `Authorization: Bearer <token>`.
 | `corvus_access_queue_active` | `room` | Visitors currently admitted (active) in the access queue |
 | `corvus_certificate_expiry_seconds` | `certificate`, `id` | Certificate expiry as a Unix timestamp (seconds) |
 | `corvus_access_log_dropped_total` | — | Access log records the gateway could not deliver to the control plane since it started ([details](#dropped-access-log-records)) |
+| `corvus_stream_ban_rejects_total` | `stream` (ID) | Connections refused on [streams](../proxy/streams.md#ip-bans) from banned addresses since the control plane started |
+| `corvus_stream_bans_snapshot_ok` | — | `1` while every stream worker uses the current ban list, `0` when it is missing, damaged or not reported |
+| `corvus_stream_bans_entries` | — | Address ranges in the streams' ban list (adjacent bans merged) |
+| `corvus_stream_ban_check_errors_total` | — | Stream ban checks that failed; the connection was let through |
 
 `corvus_certificate_expiry_seconds` exports the expiry time as a Unix timestamp rather than a
 remaining duration, so subtract `time()` in alert expressions (for example, to alert within 14 days):

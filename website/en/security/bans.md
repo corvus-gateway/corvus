@@ -7,7 +7,9 @@ description: "Corvus automatically bans IPs that keep attacking and limits reque
 ## IP bans
 
 Corvus bans IPs that keep attacking, for a limited time, without you doing anything. You can also
-ban and unban by hand. Bans apply to all proxy and redirection hosts, not to the admin console.
+ban and unban by hand. Bans apply to all proxy and redirection hosts and to
+[streams](../proxy/streams.md#ip-bans) (TCP and UDP ports, unless a stream turns them off), not to
+the admin console.
 
 ![IP bans](../img/bans.png){ .shot }
 
@@ -54,6 +56,8 @@ gateway can't store is logged as an error there and reported to Corvus, never dr
 When the gateway restarts, it loads the ban list Corvus last sent it (kept in
 `/data/run/bans-seed.json`), so bans apply from its first request. Corvus sends the current list
 within seconds, which also removes bans lifted in the meantime.
+Streams use the same list, written to `/data/run/bans` as a file every gateway worker maps, so
+they keep refusing banned clients even when Corvus can't reach the gateway.
 
 !!! warning "Shared IPs"
     Where many people share one public IP (company or mobile carrier NAT), they can be banned

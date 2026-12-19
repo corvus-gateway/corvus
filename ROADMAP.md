@@ -29,8 +29,8 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 - **Fine-grained exceptions for false positives:** turn off one detection or one feature for one
   path, method or address instead of allowing the whole request, and find the log entry for a
   blocked request from the reference shown on the block page.
-- **Bans on TCP/UDP streams,** and a ban list that a firewall bouncer on the host can read, so
-  repeat offenders are dropped before they reach nginx.
+- **A ban list that a firewall bouncer on the host can read,** so repeat offenders are dropped
+  before they reach nginx (streams already refuse banned clients).
 - **Verified search engines and monitors:** let real crawlers through challenges and under-attack
   mode, and block clients that only claim to be one.
 

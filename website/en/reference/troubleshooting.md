@@ -286,6 +286,15 @@ host without a queue.
 On a bridge network the port must also be published in `docker-compose.yml`. See
 [Streams](../proxy/streams.md#publish-the-port).
 
+## A stream connection closes at once, or TLS fails with an alert { #stream-refused }
+
+The client's address is probably [banned](../security/bans.md): streams close the connection of a
+banned client before any data (TCP), fail the TLS handshake with an alert (streams with a
+certificate) or drop its datagrams (UDP). Look for the address under **IP bans**, and for a line
+like `stream 3: refused 5 connections from banned addresses` in the gateway log. If every client is
+refused, they may all arrive with one address, such as the Docker bridge gateway with Docker's
+userland proxy: see [Streams → IP bans](../proxy/streams.md#ip-bans).
+
 ## `sendfile() failed (9: Bad file descriptor)` in the logs
 
 Harmless: the backend answered before it read the whole upload. The request itself completed.

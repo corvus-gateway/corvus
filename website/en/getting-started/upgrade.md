@@ -70,6 +70,13 @@ Database migrations only go forward: when a new version starts, it applies datab
   that read the gateway's syslog records by position keep working; ones that take the last field as
   `utm_campaign` must take field 20 instead.
 - The JSON answer to scripts that get a challenge now includes `request_id`.
+- **IP bans apply to streams.** Existing TCP/UDP streams start refusing banned clients (manual,
+  automatic and bad-behaviour bans): TCP connections are closed before any data, TLS-terminating
+  streams fail the handshake, UDP datagrams are dropped. Turn **Apply IP bans** off on a stream to
+  keep the old behaviour there. Where every client reaches Corvus with the same address, as with
+  Docker's userland proxy (the bridge gateway address), a ban of that address now blocks the
+  streams too: exempt it or change the networking, see
+  [Streams → IP bans](../proxy/streams.md#ip-bans).
 
 ## Notes for versions after 1.10.16 { #notes-request-inspection }
 

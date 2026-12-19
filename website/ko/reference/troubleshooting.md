@@ -276,6 +276,15 @@ IP를 검색하면, 어떤 규칙이나 차단에 막혔는지 행에 표시됩�
 브리지 네트워크에서는 `docker-compose.yml`에서도 포트를 공개해야 합니다.
 [스트림](../proxy/streams.md#publish-the-port)을 참고하세요.
 
+## 스트림 연결이 바로 끊기거나 TLS가 경고와 함께 실패합니다 { #stream-refused }
+
+클라이언트 주소가 [차단](../security/bans.md)되었을 가능성이 큽니다. 스트림은 차단된 클라이언트의
+연결을 데이터 전에 닫고(TCP), TLS 핸드셰이크를 경고와 함께 실패시키며(인증서가 있는 스트림), 데이터그램을
+버립니다(UDP). **IP 차단**에서 그 주소를 찾고, 게이트웨이 로그에서
+`stream 3: refused 5 connections from banned addresses` 같은 줄을 확인하세요. 모든 클라이언트가
+거부된다면 모두 한 주소(예: Docker userland proxy의 브리지 게이트웨이 주소)로 들어오고 있을 수 있습니다.
+[스트림 → IP 차단](../proxy/streams.md#ip-bans)을 참고하세요.
+
 ## 로그에 `sendfile() failed (9: Bad file descriptor)`가 보입니다
 
 무시해도 됩니다. 백엔드가 업로드를 다 읽기 전에 응답한 것이며, 요청 자체는 정상적으로 끝났습니다.
