@@ -37,6 +37,9 @@ type Signature struct {
 	Pattern     string `json:"pattern"`
 	Options     string `json:"options"`
 	Description string `json:"description"`
+	// Category (cat:<category> of security exceptions); a bundle without it falls back
+	// to the built-in map (detections.SignatureCategory).
+	Category string `json:"category,omitempty"`
 }
 
 type Template struct {

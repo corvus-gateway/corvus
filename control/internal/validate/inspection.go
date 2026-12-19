@@ -3,6 +3,7 @@ package validate
 import (
 	"strings"
 
+	"corvus/control/internal/detections"
 	"corvus/control/internal/store"
 )
 
@@ -16,7 +17,8 @@ const (
 // ExploitCategories are the attack-pattern categories of "block exploits" (the nginx map
 // $corvus_exploit and gateway corvus/exploits.lua): host exemptions and skip rules name
 // them one by one.
-var ExploitCategories = []string{"traversal", "dotfile", "scanner", "sqli", "xss", "lfi", "php-cgi", "php-code", "log4shell"}
+// The list lives in internal/detections.
+var ExploitCategories = detections.ExploitCategories()
 
 // inspectionPath normalizes a path prefix of a host setting and reports an error for it
 // (field), or returns "" for an empty entry.

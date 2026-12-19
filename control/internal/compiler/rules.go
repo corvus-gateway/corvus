@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"corvus/control/internal/detections"
 	"corvus/control/internal/ipset"
 	"corvus/control/internal/netcfg"
 	"corvus/control/internal/store"
@@ -28,6 +29,12 @@ type rulesFile struct {
 	LoginPage string `json:"login_page"`
 	// Request-body signatures from the active rule bundle (empty: built-in list in Lua).
 	BodySignatures []sigJSON `json:"body_signatures,omitempty"`
+	// Every attack-pattern category and signature id with its category
+	// (internal/detections).
+	Detections map[string]string `json:"detections"`
+	// The attack-pattern map as [category, PCRE] in map order: when the category the map
+	// named is skipped or exempt, the gateway looks for the next one (corvus/rules.lua).
+	ExploitPatterns [][2]string `json:"exploit_patterns"`
 }
 
 type sigJSON struct {
@@ -150,12 +157,24 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		ErrorPage:     filepath.ToSlash(filepath.Join(c.P.HTMLDir, "error.html")),
 		ChallengePage: filepath.ToSlash(filepath.Join(c.P.HTMLDir, "challenge.html")),
 		LoginPage:     filepath.ToSlash(filepath.Join(c.P.HTMLDir, "login.html"))}
+	// signature id → category: the active bundle's signatures, else the built-in ones
+	sigCats := map[string]string{}
 	if c.Bundle != nil {
 		if b := c.Bundle(); b != nil {
 			for _, sg := range b.Signatures {
 				out.BodySignatures = append(out.BodySignatures, sigJSON{ID: sg.ID, Pattern: sg.Pattern, Options: sg.Options})
+				sigCats[sg.ID] = detections.SignatureCategory(sg.ID, sg.Category)
 			}
 		}
+	}
+	if len(out.BodySignatures) == 0 {
+		for _, id := range detections.BuiltinSignatures() {
+			sigCats[id] = detections.SignatureCategory(id, "")
+		}
+	}
+	out.Detections = detections.DetectionMap(sigCats)
+	for _, p := range detections.ExploitPatterns() {
+		out.ExploitPatterns = append(out.ExploitPatterns, [2]string{p.Category, p.PCRE})
 	}
 	type scoped struct {
 		all   bool

@@ -51,6 +51,9 @@ local tonumber, type, pairs, ipairs = tonumber, type, pairs, ipairs
 local _M = {}
 
 local HOSTS = {} -- host id → { rules = {...}, cf = bool, exploits = bool }
+-- The attack-pattern map as { category, PCRE } in map order (rules.json
+-- "exploit_patterns", rendered from the same table as the nginx map $corvus_exploit).
+local EXPLOIT_PATTERNS = {}
 local GEO -- country range table (see control/internal/geoip)
 local BLOCK_PAGE = "<!doctype html><title>Blocked</title><p>Access denied.</p>"
 local ERROR_PAGE =
@@ -418,6 +421,12 @@ function _M.init(path)
       end
     end
     hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login
+  end
+  EXPLOIT_PATTERNS = {}
+  for _, p in ipairs(type(cfg.exploit_patterns) == "table" and cfg.exploit_patterns or {}) do
+    if type(p) == "table" and type(p[1]) == "string" and type(p[2]) == "string" then
+      EXPLOIT_PATTERNS[#EXPLOIT_PATTERNS + 1] = p
+    end
   end
   GEO = load_geo(cfg.geo)
   if cfg.body_signatures then body.set_signatures(cfg.body_signatures) end
@@ -897,6 +906,24 @@ local function login_check(host_id, lg, uri)
   return ngx.exit(ngx.HTTP_OK)
 end
 
+-- map_next: the category of the first attack pattern of the map that matches the request
+-- and that pass (a function of a category) does not accept, or nil. The nginx map names
+-- only its first match: when that category is skipped or exempt, a later pattern of
+-- another category (one only the map has, such as "scanner") must still block. A pattern
+-- that cannot be evaluated counts as a match (fail closed).
+local function map_next(uri, pass)
+  local subject
+  for _, p in ipairs(EXPLOIT_PATTERNS) do
+    local c = p[1]
+    if not pass(c) then
+      subject = subject or ((ngx.var.request_uri or "") .. " " .. (uri or ""))
+      local from, _, err = re_find(subject, p[2], "joi")
+      if from or err then return c end
+    end
+  end
+  return nil
+end
+
 function _M.rewrite(host_id)
   -- X-Corvus-User comes only from the login page (see login_check), never from a client.
   if ngx.var.http_x_corvus_user ~= nil then ngx.req.clear_header("X-Corvus-User") end
@@ -1003,6 +1030,14 @@ function _M.rewrite(host_id)
     end
     local pass
     if exempt or ctx.__skip then pass = function(c) return skipped(ctx, "exploits", c) or (exempt ~= nil and exempt(c)) end end
+    if x ~= "" then
+      -- the map's category was skipped or exempt: the next category of the map
+      local nx = map_next(uri, pass)
+      if nx then
+        ngx.var.corvus_exploit_d = nx
+        return deny(403)
+      end
+    end
     local found, passed = exploits.check(raw_uri, pass)
     if found then
       ngx.var.corvus_exploit_d = found

@@ -194,20 +194,13 @@ http {
         ""      $corvus_x;
         default $corvus_exploit_d;
     }
+    # Rendered from the attack-pattern table (control/internal/detections), which the
+    # gateway also gets in rules.json ("exploit_patterns").
     map "$request_uri $uri" $corvus_exploit {
         default "";
-        "~*(?:\.|%2e|%252e)(?:\.|%2e|%252e)(?:[/\x5c]|%2f|%5c|%252f|%255c)"                 "traversal";
-        "~*/\.(?:env|git|svn|hg|htpasswd|htaccess|ds_store|aws|ssh)(?:[/?\s]|$)"          "dotfile";
-        "~*/(?:wp-config\.php|phpmyadmin|vendor/phpunit|cgi-bin/|boaform|hnap1|actuator/(?:env|heapdump))" "scanner";
-        "~*^/@fs/"                                                                          "scanner";
-        "~*union(?:\s|%20|%09|%0a|%0d|\+)+(?:all(?:\s|%20|%09|%0a|%0d|\+)+)?select"     "sqli";
-        "~*(?:<script|%3cscript|javascript:|onerror(?:=|%3d))"                             "xss";
-        "~*(?:etc/passwd|proc/self/environ|pearcmd)"                                        "lfi";
-        "~*(?:php|phar|expect|data)(?::|%3a)(?:/|%2f)(?:/|%2f)"                             "lfi";
-        "~*(?:allow_url_include|auto_prepend_file|auto_append_file)(?:=|%3d)"              "php-cgi";
-        "~*[?&+]%ad[a-z]"                                                                   "php-cgi";
-        "~*(?:<|%3c)(?:\?|%3f)(?:php|=|%3d)"                                                "php-code";
-        "~*(?:\$\{jndi:|%24%7bjndi)"                                                         "log4shell";
+{{- range .ExploitPatterns}}
+        "~*{{.PCRE}}" "{{.Category}}";
+{{- end}}
     }
     # The detection as logged: empty when a security rule with a skip action left the
     # request's category out ($corvus_xskip, set by corvus/rules.lua).

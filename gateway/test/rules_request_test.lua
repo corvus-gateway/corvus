@@ -1687,6 +1687,42 @@ eq(
   "rule passes stay host cookies"
 )
 
+-- ---------------------------------------------------------------- the map's next category
+-- The nginx map names only its first match. When that category is skipped (skip rule) or
+-- exempt (host exemption), the gateway looks through the map's patterns (rules.json
+-- "exploit_patterns") for the next one: a category only the map has ("scanner",
+-- "%ad" php-cgi) must still block.
+JSON.NEXT = {
+  rules = {
+    { id = 31, action = "skip", skip = { "exploits:traversal" }, groups = { { cond("http.path", "starts_with", { "/" }) } } },
+  },
+  hosts = {
+    ["31"] = { rules = { 1 }, exploits = true },
+    ["32"] = { rules = {}, exploits = true, exploit_exempt = { { c = "traversal" } } },
+    ["33"] = { rules = { 1 }, exploits = false },
+  },
+  exploit_patterns = { { "traversal", "../" }, { "scanner", "wp-config.php" }, { "php-cgi", "?%ad" }, { "bad" }, "x" },
+}
+rules.init(write("next.json", "NEXT"))
+for _, hid in ipairs({ 31, 32 }) do
+  request({ uri = "/wp-config.php", request_uri = "/static/../wp-config.php", exploit = "traversal" })
+  rules.rewrite(hid)
+  eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:scanner", "host " .. hid .. ": the map's next category blocks")
+  request({ uri = "/x.php", request_uri = "/a/../x.php?%ADd+cgi.force_redirect=0", exploit = "traversal" })
+  rules.rewrite(hid)
+  eq(
+    ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d),
+    "403:php-cgi",
+    "host " .. hid .. ": %ad php-cgi after a skipped traversal"
+  )
+  request({ uri = "/b/", request_uri = "/a/../b/", exploit = "traversal" })
+  rules.rewrite(hid)
+  eq(tostring(out.exit), "nil", "host " .. hid .. ": nothing else matches: passes")
+end
+request({ uri = "/wp-config.php", request_uri = "/static/../wp-config.php", exploit = "traversal" })
+rules.rewrite(33)
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:nil", "a host that does not block exploits only logs")
+
 for _, p in ipairs(files) do
   os.remove(p)
 end
