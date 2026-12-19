@@ -32,6 +32,13 @@ server {
     ssl_certificate     {{.CertDir}}/fullchain.pem;
     ssl_certificate_key {{.CertDir}}/privkey.pem;
 {{- end}}
+{{- if and .Bans .CertDir}}
+    # Banned clients get a fatal TLS alert before any certificate is sent.
+    ssl_client_hello_by_lua_block { require("corvus.stream").check_hello({{.ID}}) }
+{{- else if .Bans}}
+    # Banned clients are closed before any byte is read or forwarded.
+    preread_by_lua_block { require("corvus.stream").check({{.ID}}) }
+{{- end}}
     proxy_pass corvus_stream_{{.ID}};
 {{- if .ProxyProtocolOut}}
     proxy_protocol on;  # the upstream receives the client address in a PROXY protocol (v1) header
@@ -45,6 +52,10 @@ server {
     listen {{.IncomingPort}} udp;
 {{- if .IPv6}}
     listen [::]:{{.IncomingPort}} udp;
+{{- end}}
+{{- if .Bans}}
+    # Datagrams of banned clients are dropped (checked once per client session).
+    preread_by_lua_block { require("corvus.stream").check({{.ID}}) }
 {{- end}}
     proxy_pass corvus_stream_{{.ID}};
     proxy_timeout 60s;  # idle time before the client's UDP session is dropped

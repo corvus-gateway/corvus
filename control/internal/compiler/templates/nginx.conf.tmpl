@@ -420,6 +420,19 @@ stream {
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
+    # IP bans (gateway/lua/corvus/stream.lua): the ban list corvus-control writes as a
+    # range file (run/bans/current), mapped by the master and re-read by every worker
+    # when the link changes; refused connections are counted in corvus_stream and
+    # reported in run/stream-bans-status.json.
+    lua_package_path "{{.P.LuaDir}}/?.lua;;";
+    lua_shared_dict corvus_stream 1m;
+    init_by_lua_block {
+        require("corvus.stream").init("{{.P.DataDir}}/run/bans", "{{.P.DataDir}}/run/stream-bans-status.json")
+    }
+    init_worker_by_lua_block {
+        require("corvus.stream").start()
+    }
+
     include {{.Dir}}/streams/*.conf;
 }
 {{- end}}

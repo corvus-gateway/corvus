@@ -6,7 +6,8 @@
 --   - a range file of 4 million ranges (corvus/iplist.lua, binary search, mmap)
 --   - a small range file (50 ranges)
 --   - networks written in the rule (Lua tables per prefix length, as before range files)
--- and reports the Lua heap that 1 million networks cost in the table representation.
+-- and reports the Lua heap that 1 million networks cost in the table representation, and
+-- the cost of a stream ban list swap (corvus/stream.lua) at 250,000 IPv4 and IPv6 bans.
 package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
 local ffi = require("ffi")
 local T = require("stub")
@@ -51,7 +52,6 @@ for _, m in ipairs({
   "corvus.challenge",
   "corvus.underattack",
   "corvus.accesslog",
-  "corvus.ipkey",
 }) do
   package.loaded[m] = {}
 end
@@ -174,6 +174,49 @@ print(
   )
 )
 bench(string.format("rule networks (tables), %d", M), ctab, probes(bigarr, M, LOOKUPS))
+
+-- Stream ban list swap (corvus/stream.lua): when the link changes, every stream worker
+-- maps the new file without the SHA-256 (header, size and range order checked).
+-- Budget: 5 ms per worker at 250,000 bans (corvus-control's limit, MaxBanEntries).
+local function make6(n, path)
+  local a = ffi.new("uint64_t[?]", n * 4)
+  for i = 0, n - 1 do
+    -- one /64 per ban: 2001:db8:<i>::/64 → first (hi, 0), last (hi, 2^64-1)
+    local hi = 0x20010db800000000ULL + i
+    a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3] = hi, 0ULL, hi, 0xffffffffffffffffULL
+  end
+  local payload = ffi.string(a, n * 32)
+  local function u32(v)
+    return string.char(v % 256, math.floor(v / 256) % 256, math.floor(v / 65536) % 256, math.floor(v / 16777216) % 256)
+  end
+  local hdr = "CVIPSET\0" .. u32(1) .. u32(0) .. u32(0) .. u32(0) .. u32(n) .. u32(0) .. sha(payload)
+  local f = assert(io.open(path, "wb"))
+  f:write(hdr .. payload)
+  f:close()
+  return path
+end
+local B = 250000
+for _, c in ipairs({ { "IPv4", (make(B, os.tmpname())) }, { "IPv6 /64", make6(B, os.tmpname()) } }) do
+  t0 = os.clock()
+  local first = assert(iplist.open(c[2], nil))
+  local cold = (os.clock() - t0) * 1000
+  t0 = os.clock()
+  for _ = 1, 20 do
+    first = assert(iplist.open(c[2], nil))
+  end
+  local warm = (os.clock() - t0) / 20 * 1000
+  print(
+    string.format(
+      "stream ban swap, %d %s bans (%.1f MB): first %.2f ms, then %.2f ms per worker (budget 5 ms)",
+      B,
+      c[1],
+      first.size / 1e6,
+      cold,
+      warm
+    )
+  )
+  os.remove(c[2])
+end
 os.remove(big)
 os.remove(small)
 T.done("iplist_bench")

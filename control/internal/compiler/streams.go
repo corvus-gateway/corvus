@@ -20,6 +20,7 @@ type streamView struct {
 	SkipTCP         bool     // TLS requested but the certificate files don't exist yet
 	IPv6            bool     // also listen on IPv6 (Paths.IPv6), like proxy hosts
 	PPTrusted       []string // PROXY protocol sources whose header is believed (ProxyProtocolIn)
+	Bans            bool     // refuse banned client addresses (gateway/lua/corvus/stream.lua)
 }
 
 // StreamPPTrusted returns the trusted PROXY protocol sources (network settings) for a
@@ -95,7 +96,7 @@ func (c *Compiler) renderStreams(ctx context.Context, s *store.Store, dir string
 				return 0, err
 			}
 		}
-		v := streamView{Stream: sc, Upstream: upstream, IPv6: c.P.IPv6}
+		v := streamView{Stream: sc, Upstream: upstream, IPv6: c.P.IPv6, Bans: !sc.IgnoreBans}
 		if sc.ProxyProtocolIn {
 			if v.PPTrusted, err = StreamPPTrusted(pp); err != nil {
 				return 0, fmt.Errorf("stream %d: %w", st.ID, err)
