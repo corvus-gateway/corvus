@@ -78,6 +78,32 @@ API는 관리 포트의 `/api/` 아래에서 제공됩니다.
 
 모든 변경은 콘솔과 똑같이 검증, 검사, 버전 관리 배포를 거칩니다.
 
+## 보안 예외 { #security-exceptions }
+
+[보안 예외](../security/exceptions.md)는 `/api/security-exceptions`에서 관리합니다(조회는 viewer,
+`POST`, `PUT /{id}`, `PATCH /{id}`, `DELETE /{id}`는 operator). `reason`은 API 토큰으로 호출할 때도
+항상 필요합니다. 넓은 보호를 끄는 예외는 확인한 경고를 함께 보내야 합니다.
+
+```bash
+curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"검색창","reason":"검색어가 SQL처럼 보임","scope":"hosts","host_ids":[1],
+       "match":{"groups":[[{"field":"http.path_normalized","operator":"under","value":["/search"]}]]},
+       "skips":["exploits:sqli"],"expires_at":"2027-03-01T00:00:00Z"}' \
+  $API/security-exceptions
+```
+
+필요한 확인이 없으면 클래스마다(`all_hosts`, `capacity_hole`, `client_controlled`, `body_off`)
+`{"field":"confirm","code":"confirm_required","message":"<클래스>"}`가 담긴 `422`가 돌아옵니다.
+`"confirm"`에 넣어 다시 보내세요. 필드와 ID는 전체 참고 문서(`docs/API.md`)에 있습니다.
+
+## 요청 로그 필드와 참조 ID { #request-log }
+
+`GET /api/traffic/logs`의 각 행에는 이전 버전의 필드 외에 `exploit`, `body`, `rl`, `sec_rule`, `ban`,
+`rid`(요청 ID), `exc`(그 요청에 적용된 예외와 검사 건너뛰기 규칙)가 들어 있습니다. `rule`은 `exploit`과
+같은 값으로 유지됩니다. 16진수 32자인 `q`는 그 요청만 찾습니다.
+`GET /api/traffic/logs/ref/{rid}?t=<유닉스 초>`는 그날의 저장된 요청 로그까지 찾아
+`{"item": <행>, "source": "recent" | "history"}`, `404`, `504` 중 하나로 답합니다.
+
 ## 콘솔 인증서 신뢰하기 { #console-certificate }
 
 콘솔에 직접 준비한 인증서를 넣기 전까지는 자체 서명 인증서가 쓰입니다. 그래서 인증서를 검사하는

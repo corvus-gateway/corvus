@@ -436,6 +436,8 @@ leave the path empty for the whole host. An exempted match is still recorded wit
 `exempt:<category>`, but it is not a detection: it does not count toward automatic bans or security
 alerts. The other categories are still checked on the same request. The raw path must start with the
 prefix as written; a path that hides `/` or `..` behind percent-encoding is not exempted.
+[Security exceptions](../security/exceptions.md) do the same across hosts, and can also be limited
+to methods, addresses or countries, skip single body signatures, and carry a reason and an expiry.
 
 ### Access queue
 

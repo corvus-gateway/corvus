@@ -55,6 +55,20 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
+## Notes for 1.11.0 { #notes-1-11 }
+
+- **Security exceptions**: a new page under *Security*. Nothing changes until you add one.
+- **Skip rules no longer skip evasion results.** A Skip checks rule that names `body:unreadable`,
+  `body:items-overflow`, `body:unsupported-charset`, `body:unparsed-json`, `body:regex-error` or
+  `body:multipart-anomaly` is deployed without that id (the deploy logs a warning with the rule ids),
+  so such bodies are refused again on hosts in **Block** mode. Saving the rule asks you to remove the
+  id. Skip rules that name an attack-pattern category or a host exemption no longer let through a
+  request that also matches another category (for example `scanner` behind `traversal`).
+- **Access log records gain two trailing fields**, the request id and the exceptions field. Tools
+  that read the gateway's syslog records by position keep working; ones that take the last field as
+  `utm_campaign` must take field 20 instead.
+- The JSON answer to scripts that get a challenge now includes `request_id`.
+
 ## Notes for versions after 1.10.16 { #notes-request-inspection }
 
 Request inspection got stricter. Check these before you upgrade:

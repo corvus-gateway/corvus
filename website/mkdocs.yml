@@ -114,6 +114,7 @@ nav:
   - Security:
       - How protection works: security/index.md
       - Security rules: security/rules.md
+      - Security exceptions: security/exceptions.md
       - IP lists: security/ip-lists.md
       - Challenge & under attack: security/challenge.md
       - Bans & rate limits: security/bans.md

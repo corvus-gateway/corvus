@@ -1,0 +1,123 @@
+---
+description: "Skip chosen checks for chosen requests with Corvus security exceptions: order-independent, with a reason, an expiry and an audit trail."
+---
+
+# Security exceptions
+
+A security exception leaves out chosen checks for chosen requests: the SQL-injection patterns on a
+search page, the challenge on an API path, the access queue for a payment provider's webhook. Unlike
+an **Allow** rule, everything you don't choose still applies.
+
+Open **Security → Security exceptions** and click **Add exception**. The editor has two steps.
+
+## 1. Where
+
+An exception applies to requests that meet **every** condition you fill in. Fields left empty are
+not tested.
+
+| Field | Notes |
+|---|---|
+| Hosts | **Selected hosts**, or **Every host** (also hosts added later; needs confirming) |
+| Path | **Under** `/api` covers `/api` and `/api/x`, not `/apix`; **Exactly** `/search` covers that path only. Compared with the normalised path; not applied when the raw path hides `%2f`, `%5c` or `../` |
+| Methods | `GET`, `POST`, … |
+| Client IP | Addresses or CIDR ranges and [IP lists](ip-lists.md), **In** or **Not in** |
+| Countries | ISO codes, such as `KR, JP` |
+| Host names | For a proxy host with several domains |
+| Advanced: path regular expression | RE2, at most 512 bytes. A regex that cannot be evaluated does not apply |
+| Advanced: request header | **Present** or **Equals**. Clients send any header they like: unless the value is a secret, anyone can use the exception (needs confirming) |
+
+The request body, query string, User-Agent and Referer cannot be used: a client chooses those, and
+an exception that a client can switch on is a hole.
+
+## 2. What to skip
+
+| Group | Ids | Effect |
+|---|---|---|
+| Features | `challenge` | Challenge rules (in any position) and the [under-attack](challenge.md) challenge |
+| | `under_attack` | The under-attack challenge only (needs confirming) |
+| | `exploits` | All attack patterns |
+| | `body` | Body inspection: the body is not read (needs confirming) |
+| | `ratelimit` | The host's and the path's rate limits (needs confirming) |
+| | `waitroom` | The [access queue](../access-queue.md) (needs confirming) |
+| | `autoban` | The request is not counted toward [automatic bans](bans.md), scanner detection and security alerts. It is still refused if something refuses it |
+| Attack-pattern categories | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | One category of **Block known exploit paths**; the others still block |
+| Detection categories | `cat:sqli`, `cat:xss`, `cat:lfi`, `cat:rce`, `cat:deser`, `cat:scanner`, `cat:protocol`, `cat:other` | Every attack pattern and body signature of that category |
+| Body and header signatures | `body:<signature>`, for example `body:php-object` | One signature of [body inspection](../proxy/proxy-hosts.md#what-body-inspection-reads), also in headers and cookies |
+| Body inspection results | `body:too_large`, `body:encoded` | Let bodies above the inspection limit, or compressed bodies, through uninspected (needs confirming) |
+
+**Never skipped**: bodies that could not be inspected completely (`unreadable`, `items-overflow`,
+`unsupported-charset`, `unparsed-json`, `regex-error`, `multipart-anomaly`) may be evasion
+attempts. The editor shows them greyed out and the API refuses them.
+
+Then give a **reason** (required, shown in the list and the audit log), and optionally an
+**expiry** and a **review date**. At the expiry the gateway stops applying the exception on its
+own, even while corvus-control is stopped. The review date only marks the exception in the list.
+
+### Confirmations
+
+Some exceptions turn off broad protection. Before saving, the console asks you to confirm each:
+
+| Warning | When |
+|---|---|
+| **All hosts** | **Every host** is chosen |
+| **Capacity hole** | `ratelimit`, `waitroom` or `under_attack`: floods reach the backend |
+| **Client-controlled** | A request header condition |
+| **Body off** | `body`, `body:too_large` or `body:encoded` |
+
+## What exceptions never change
+
+Exceptions are added together; there is no order and no exception that takes another one back.
+Whatever they say:
+
+- [bans](bans.md) and Block rules (also IP-list deny rules) still refuse the request;
+- an **Allow** rule still lets the request through first;
+- the [login page](login-page.md), Basic auth and the per-client challenge and body budgets still apply;
+- Log rules still record matches;
+- Let's Encrypt validation and the gateway's own `/__corvus/` paths are never affected.
+
+## Exceptions, Skip rules and Allow { #exceptions-skip-allow }
+
+| | Allow rule | Skip checks rule | Security exception |
+|---|---|---|---|
+| Skips | Later rules, attack patterns, body inspection, the challenge, rate limits | The checks it names, for the rules **below** it | The checks it names, wherever the rule that would apply sits |
+| Conditions | Any rule field | Any rule field | Path, method, address, country, host name, header |
+| Reason, expiry, audit before and after | No | No | Yes |
+| Rate limits, access queue, automatic bans | Allow skips rate limits | No | Yes (with confirmation) |
+
+Use exceptions for tuning: a false positive on one path, a webhook, an API that cannot solve a
+challenge. Use Allow only for traffic you trust completely. Hosts also have
+[attack-pattern exemptions](../proxy/proxy-hosts.md#attack-pattern-exemptions); they keep working
+and are listed under **Other exemptions** on the exceptions page, with the other places that exempt
+requests (automatic-ban exclusions, rate-limit exempt ranges, login excluded paths).
+
+## Finding what an exception did
+
+The request log shows, for every request that used one, the exceptions (and Skip rules) that
+changed something: **Exceptions used** in the request details, for example `#12 exploits:sqli` or
+`Security rule #7 challenge`, followed by what that meant (challenge skipped, body not read, rate
+limits skipped, access queue skipped, not counted for automatic bans). See
+[Traffic monitor](../operations/traffic.md#request-reference).
+
+## Recipes
+
+??? example "A search box whose queries look like SQL"
+    Path **Under** `/search`, skip **SQL injection** (`exploits:sqli`). `/search?q=union select`
+    passes; the same query on other paths is still refused, and `/search?q=<script>` too.
+
+??? example "A CMS that posts serialized PHP"
+    Selected hosts: the CMS, path **Under** `/wp-admin/admin-ajax.php`, method `POST`, skip
+    **PHP object injection** (`body:php-object`). Every other signature still applies.
+
+??? example "A payment webhook past the access queue"
+    Path **Exactly** `/hooks/payment`, Client IP **In** the provider's ranges (or an IP list fed from
+    its published list), skip **Access queue** (`waitroom`) and **Rate limits** (`ratelimit`).
+    Confirm the capacity hole. Other addresses still queue.
+
+??? example "An API under attack mode"
+    Path **Under** `/api`, skip **Challenge** (`challenge`). The site's pages keep the challenge;
+    the API keeps attack patterns, body inspection and rate limits. Unlike a Skip checks rule, this
+    also covers Challenge rules above it.
+
+## API
+
+`/api/security-exceptions`; see the [API reference](../reference/api.md#security-exceptions).

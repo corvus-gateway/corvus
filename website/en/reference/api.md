@@ -77,6 +77,33 @@ without them has no exploit blocking. `http2`, `enabled` and `gzip` are on when 
 
 Every change goes through the same validation, test and versioned deployment as in the console.
 
+## Security exceptions { #security-exceptions }
+
+[Security exceptions](../security/exceptions.md) are managed under `/api/security-exceptions`
+(`GET` for viewers; `POST`, `PUT /{id}`, `PATCH /{id}` and `DELETE /{id}` for operators). A
+`reason` is always required, also for API tokens. An exception that turns off broad protection must
+list the warnings it confirms:
+
+```bash
+curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Search box","reason":"queries look like SQL","scope":"hosts","host_ids":[1],
+       "match":{"groups":[[{"field":"http.path_normalized","operator":"under","value":["/search"]}]]},
+       "skips":["exploits:sqli"],"expires_at":"2027-03-01T00:00:00Z"}' \
+  $API/security-exceptions
+```
+
+Without a needed confirmation the answer is `422` with `{"field":"confirm","code":"confirm_required",
+"message":"<class>"}` for each class (`all_hosts`, `capacity_hole`, `client_controlled`, `body_off`);
+send them again in `"confirm"`. Fields and ids are listed in the full reference (`docs/API.md`).
+
+## Request log fields and references { #request-log }
+
+Rows of `GET /api/traffic/logs` carry `exploit`, `body`, `rl`, `sec_rule`, `ban`, `rid` (the request
+id) and `exc` (the exceptions and Skip rules the request used) besides the fields of earlier
+versions; `rule` is kept as the same value as `exploit`. A `q` of 32 hexadecimal digits finds that
+request only. `GET /api/traffic/logs/ref/{rid}?t=<unix seconds>` also looks in the stored request log
+of that day and returns `{"item": <row>, "source": "recent" | "history"}`, `404` or `504`.
+
 ## Trusting the console certificate { #console-certificate }
 
 Until you give the console a certificate of your own, it uses a self-signed one, and a client that

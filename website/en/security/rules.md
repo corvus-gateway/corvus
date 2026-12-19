@@ -115,7 +115,22 @@ Pair a body-argument condition with **Query argument** in a second group to cove
   body detection is shown in **Rule events** as `body:<id>`.
 
 Everything you don't choose still applies: bans, Block rules below, the other checks, rate limits and
-the login page. Put the rule above the rules it should affect. A path that sends JSON a signature
+the login page. Results of bodies that could not be inspected completely (`body:regex-error`,
+`body:multipart-anomaly`, `body:unreadable`, …) can never be skipped. Put the rule above the rules it
+should affect.
+
+!!! tip "Tuning that does not depend on the order"
+    A Skip checks rule only acts on the rules below it, so a Challenge rule above it still fires.
+    [Security exceptions](exceptions.md) skip checks wherever the rule sits, can also skip rate
+    limits, the access queue and automatic-ban counting, and carry a reason, an expiry and an audit
+    trail. Use them for "don't do X here" tuning; see
+    [Exceptions, Skip rules and Allow](exceptions.md#exceptions-skip-allow).
+
+!!! note "What Allow skips"
+    An **Allow** rule skips every rule below it, attack-pattern blocking, body inspection, the
+    under-attack challenge and rate limits (and, with **Also skip Basic auth**, Basic auth and the
+    login page). It does not lift bans, Block rules above it or the access queue. Prefer an exception
+    when only one check is in the way. A path that sends JSON a signature
 mistakes for an attack, for example, needs **Body inspection → Some signatures** with that one id,
 and keeps every other protection.
 

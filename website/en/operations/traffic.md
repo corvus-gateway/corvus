@@ -24,8 +24,22 @@ seconds.
 Search requests by path, IP, referrer or UTM value, filter by status, and export them as **CSV**,
 **JSON** or **Combined** (nginx's standard access log format, see
 [Visitor statistics](#visitor-statistics)). Click a row to see the details: time, full request, IP,
-User-Agent, referrer, UTM values, the security rule that matched and the access-queue decision. The
-request, IP and User-Agent each have a copy button.
+User-Agent, referrer, UTM values, the request reference, the attack pattern, body inspection, rate
+limit and security rule results, the ban state, the access-queue decision and the
+[security exceptions](../security/exceptions.md) the request used. The request, IP, User-Agent and
+reference each have a copy button.
+
+### Finding a blocked request by its reference { #request-reference }
+
+Block, error and challenge pages show a **reference** (the request id, 32 hexadecimal digits); the
+JSON answers for scripts carry it as `request_id`. Paste it into the search box: the request log
+shows that request only. When it is older than the recent log, Corvus looks it up in the stored
+request log of that day and the days around it (give the **Day of the request** for older ones).
+Blocked and challenged requests are stored in the default **Notable requests** mode.
+
+**Exceptions used** lists each exception (`#12`) or Skip rule (`Security rule #7`) that changed
+something for the request, with what it skipped, and what that meant: challenge skipped, body not
+read, rate limits skipped, access queue skipped, not counted for automatic bans.
 
 ![Request log details](../img/traffic-logs.png){ .shot }
 

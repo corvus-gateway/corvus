@@ -467,6 +467,9 @@ directory returns `409` (`invalid_version_dir`).
 | POST | `/api/security-rules/from-template` | operator | Create rules from a template |
 | GET | `/api/security-rules/geoip` | viewer | GeoIP database status |
 | POST | `/api/security-rules/geoip/refresh` | admin | Update the GeoIP database |
+| GET / POST | `/api/security-exceptions` | viewer / operator | List / create security exceptions (below) |
+| GET / PUT / DELETE | `/api/security-exceptions/{id}` | viewer / operator | One exception / replace / delete |
+| PATCH | `/api/security-exceptions/{id}` | operator | Turn on or off: `{"enabled": bool, "confirm": [...]}` |
 | GET | `/api/managed-rules` | viewer | Active managed rule bundle |
 | PUT | `/api/settings/managed-rules` | admin | Managed-rule update settings |
 | POST | `/api/managed-rules/check`, `/upload` | admin | Check for / upload a signed bundle; upload body limited to 9 MB (larger uploads return `413 too_large`) |
@@ -675,6 +678,37 @@ object. A failed download returns `502` with `{ "error": "geoip_failed", "messag
 and so does a refresh while updates are turned off with `CORVUS_GEOIP=off`. When the country database
 service is missing, it returns `409 conflict`.
 
+**Security exceptions** (`/api/security-exceptions`, 1.11.0): skip chosen checks for chosen
+requests, whatever the order of the security rules. Fields:
+
+| Field | Description |
+|---|---|
+| `name` | 1–128 bytes |
+| `reason` | Required, 1–500 bytes: why the exception exists (also for API tokens) |
+| `enabled` | Default `true` |
+| `scope`, `host_ids` | `hosts` (default) with at least one proxy host id, or `all` (every proxy host, also hosts added later) |
+| `match` | `{ "groups": [[condition, …], …] }`: up to 4 groups (OR) of up to 8 conditions (AND), as in security rules but limited to `http.path_normalized` (`eq`, `under`, `matches`), `http.method` (`in`), `ip.src` (`in`, `not_in`; networks or `list:<id>`), `ip.country` (`in`), `http.host` (`eq`, `in`) and `http.header` (`exists`, `eq`). `under` is a segment-aware prefix: `/api` covers `/api` and `/api/x`, not `/apix`. Path conditions do not hold when the raw request path hides encoded separators or dot segments. Other fields or operators return `422` with code `not_allowed` |
+| `skips` | 1–32 ids: `challenge`, `under_attack`, `exploits`, `exploits:<category>`, `body`, `body:<signature>`, `body:too_large`, `body:encoded`, `cat:<category>` (`sqli`, `xss`, `lfi`, `rce`, `deser`, `scanner`, `protocol`, `other`: attack patterns and signatures of that category), `ratelimit`, `waitroom`, `autoban`. Results of bodies that could not be inspected (`body:unreadable`, `body:items-overflow`, `body:unsupported-charset`, `body:unparsed-json`, `body:regex-error`, `body:multipart-anomaly`) return `not_skippable`; `det:`, `ratelimit:` and `bot:` ids are reserved (`reserved`) |
+| `expires_at`, `review_at` | Optional RFC 3339 times. After `expires_at` the gateway stops applying the exception (it checks the time itself) and corvus-control redeploys without it; an expiry that is set or changed must lie in the future. `review_at` is a reminder only and must not lie after the expiry |
+| `origin` | Optional small object with a `kind` (default `{"kind":"manual"}`) |
+| `confirm` | Warning classes the client confirms (write only): `all_hosts` (scope `all`), `capacity_hole` (`ratelimit`, `waitroom`, `under_attack`), `client_controlled` (an `http.header` condition), `body_off` (`body`, `body:too_large`, `body:encoded`). A missing one returns `422` with field `confirm`, code `confirm_required` and the class as the message, one entry per class |
+
+Responses add `id`, `uid` (stable, audit target `exception:<uid>`), `created_by`, `updated_by`,
+`created_at`, `updated_at` and the read-only `sentence` (`{ "key", "args" }` for a translated summary),
+`warnings` (the classes above), `expired` and `orphaned` (scope `hosts` whose hosts were all deleted:
+it applies nowhere). `POST` returns `201` `{ "exception", "version" }`, `PUT` and `PATCH` `200` with the
+same, `DELETE` `{ "version" }`. More than 500 exceptions, or more than 100 that apply to one proxy
+host, return `409 conflict`. Every change is deployed and audited as `exception.create`, `.update`,
+`.enable`, `.disable` or `.delete` with the exception before and after, the reason and the origin.
+
+Exceptions are unioned with the checks Skip rules leave out; there is no order and no negative
+exception. They never skip bans, block rules (including IP-list deny rules), the login page, Basic
+auth, the per-client challenge and body budgets, or the evasion results above; an allow rule still
+returns first. `autoban` keeps the request out of automatic bans, scanner detection and
+attack-source alerts (it still counts as blocked in the statistics). Skip rules that name an evasion
+result are refused (`not_skippable`); rules stored before 1.11.0 with one are deployed without it
+(the deploy logs a warning with the rule ids).
+
 **Automatic ban settings** (`/api/settings/autoban`):
 
 | Field | Default | Description |
@@ -833,7 +867,8 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/traffic/summary`, `/timeseries`, `/hosts`, `/top-paths`, `/events` | viewer | Traffic statistics (parameters and response fields below) |
-| GET | `/api/traffic/logs` | viewer | Request log search (`q`, `host`, `status`, `limit`); `format=csv`, `json` or `combined` (nginx combined, for GoAccess) downloads the result |
+| GET | `/api/traffic/logs` | viewer | Request log search (`q`, `host`, `status`, `limit`); `format=csv`, `json` or `combined` (nginx combined, for GoAccess) downloads the result. A `q` of 32 hexadecimal digits matches that request id only |
+| GET | `/api/traffic/logs/ref/{rid}` | viewer | Find a request by the reference a block or challenge page shows (below) |
 | GET | `/api/traffic/archives` | operator | Rotated request log files |
 | GET | `/api/traffic/archives/{name}` | operator | Download a daily log file (JSON lines); `?format=combined` converts it to nginx combined format |
 | GET / PUT | `/api/settings/retention` | admin | Retention and log rotation (`PUT` fields: `log_mode`, `log_days`, `log_max_mb`, `stats_days`, `events_days`) |
@@ -852,6 +887,22 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 | `/api/traffic/hosts` | `range` | Array of `{ "host", "requests", "rps", "s4xx", "s5xx", "error_rate", "p95", "bytes_out", "blocked" }` for all hosts, sorted by `requests` descending |
 | `/api/traffic/top-paths` | `range` (capped at `1h`), `host`, `limit` (default `20`, max `100`) | Array of `{ "host", "path", "requests", "errors", "p95" }` |
 | `/api/traffic/events` | `kind` (e.g. `rate_limited`, `banned`), `limit` (default `100`, max `500`) | Array of `{ "ts", "kind", "host", "path", "ip", "rule"?, "count" }`, newest first (merged per minute); `ip` is masked when `Mask IPs in logs` is on |
+
+**Request log rows** (`/api/traffic/logs`): `ts`, `host`, `method`, `path`, `status`, `rt_ms`, `bytes`,
+`ip`, and when set `wr` (access queue), `ua`, `ref`, `utm_source`, `utm_medium`, `utm_campaign`,
+`exploit` (attack-pattern category, `exempt:<category>` when exempt), `body` (`<signature>:<log|block>`),
+`rl` (rate limit status), `sec_rule` (`<id>:<action>` or a login page outcome), `ban` (`1` banned,
+`c` under-attack challenge), `rid` (the request id, 32 hex digits) and `exc` (exceptions and skip
+rules used: `<flags>:<entries>`, flags from `a` autoban, `b` body not read, `c` challenge skipped,
+`r` rate limits, `w` access queue; entries `<exception id>><skip>` or `r<rule id>><skip>` joined by
+`;`, cut at 128 bytes with `+<n>`). `rule` is the same as `exploit`, kept for existing clients.
+
+**Finding a request by reference** (`GET /api/traffic/logs/ref/{rid}?t=<unix seconds>`): looks in the
+recent log, then in the stored request log (retention log mode `notable` or `all`; blocked and
+challenged requests are always notable) of the day of `t` (default now) and the days before and
+after it. Returns `{ "item": <log row>, "source": "recent" | "history" }`, `404 not_found`, `400` for a
+reference that is not 32 hexadecimal digits, or `504 timeout` when the search of the files takes
+longer than 5 seconds; one search runs at a time. Audited as `traffic.logs_viewed`.
 
 `range` accepts `5m`, `15m` (default, and fallback for any unknown value), `1h`, `6h` or `24h`. `host` filters `summary`, `timeseries` and `top-paths` to one host.
 

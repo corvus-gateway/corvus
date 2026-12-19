@@ -29,6 +29,7 @@ nav:
   - 보안:
       - 보호 동작 방식: security/index.md
       - 보안 규칙: security/rules.md
+      - 보안 예외: security/exceptions.md
       - IP 목록: security/ip-lists.md
       - 챌린지와 공격 대응 모드: security/challenge.md
       - 차단과 Rate Limit: security/bans.md
