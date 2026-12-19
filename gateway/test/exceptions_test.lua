@@ -148,6 +148,44 @@ end
 eq(exc.has(eval({ uri = "/api/x", raw = "/api/x?a=%2f" }), "challenge"), true, "the query is not part of the path")
 eq(exc.has(eval({ uri = "/api/x", raw = "//api/x" }), "challenge"), false, "raw path must start with the prefix")
 eq(exc.has(eval({ uri = "/v1/x", raw = "/v1/%2e%2e/x", cc = "KR" }), "body"), false, "regex path condition guarded too")
+-- the raw path is compared percent-decoded: clients send non-ASCII paths and spaces
+-- encoded, the value is the decoded path
+do
+  local enc = exc.compile({
+    { id = 21, m = { { c("http.path_normalized", "under", { "/게시판" }) } }, skip = { "exploits:sqli" } },
+    { id = 22, m = { { c("http.path_normalized", "eq", { "/search results" }) } }, skip = { "exploits:xss" } },
+    { id = 23, m = { { c("http.path_normalized", "under", { "/Docs" }, { ci = true }) } }, skip = { "autoban" } },
+  })
+  local function enc_eval(o)
+    local x = req(o)
+    exc.pending(x, enc, {})
+    exc.eval(x)
+    return x
+  end
+  local k = enc_eval({ uri = "/게시판/list", raw = "/%EA%B2%8C%EC%8B%9C%ED%8C%90/list?q=x" })
+  eq(exc.has(k, "exploits", "sqli"), true, "percent-encoded non-ASCII raw path")
+  eq(
+    exc.has(enc_eval({ uri = "/게시판/list", raw = "/%ea%b2%8c%ec%8b%9c%ed%8c%90/list" }), "exploits", "sqli"),
+    true,
+    "lower-case escapes"
+  )
+  eq(exc.has(enc_eval({ uri = "/search results", raw = "/search%20results?q=x" }), "exploits", "xss"), true, "encoded space")
+  eq(
+    exc.has(enc_eval({ uri = "/search results", raw = "/search+results" }), "exploits", "xss"),
+    false,
+    "+ is not a space in a path"
+  )
+  eq(
+    exc.has(enc_eval({ uri = "/docs/a", raw = "/DOCS/a" }), "autoban"),
+    true,
+    "case-insensitive condition: raw path compared the same way"
+  )
+  eq(
+    exc.has(enc_eval({ uri = "/게시판/x", raw = "/%EA%B2%8C%EC%8B%9C%ED%8C%90%2f..%2fx" }), "exploits", "sqli"),
+    false,
+    "hidden separators still refused"
+  )
+end
 ctx = req({ uri = "/api/x" })
 ngx.var.request_uri = nil
 exc.pending(ctx, LIST, {})

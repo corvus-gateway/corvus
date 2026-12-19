@@ -873,9 +873,11 @@ local function inspect(max, skip)
   return nil, partial
 end
 
+-- Returns the result (or nil), whether the body was above max, and the result the skip
+-- set left out (body:encoded), if any.
 function _M.inspect(max, skip)
   local sig, too_large = inspect(max, skip)
-  if sig and skip and skip[sig] and not _M.NEVER_SKIP[sig] then return nil, too_large end
+  if sig and skip and skip[sig] and not _M.NEVER_SKIP[sig] then return nil, too_large, sig end
   return sig, too_large
 end
 

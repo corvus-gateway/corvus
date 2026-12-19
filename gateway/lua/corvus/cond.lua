@@ -8,15 +8,16 @@
 --
 -- Conditions on the normalised path in exceptions carry "guard": they hold only when the
 -- raw request path does not hide separators or dot segments (args.raw_path_hides) and,
--- for eq and under, starts with the value, as the login page's excluded paths: an
--- exception must not apply to a request a backend reads as another path.
+-- for eq and under, starts with the value once percent-decoded (clients send non-ASCII
+-- paths and spaces encoded; the value is a decoded path), as the login page's excluded
+-- paths: an exception must not apply to a request a backend reads as another path.
 
 local reqargs = require("corvus.args")
 local ualist = require("corvus.ualist")
 local iplist = require("corvus.iplist")
 local bit = require("bit")
 
-local find, sub, lower, byte = string.find, string.sub, string.lower, string.byte
+local find, sub, lower, byte, char, gsub = string.find, string.sub, string.lower, string.byte, string.char, string.gsub
 local re_find = ngx.re.find
 local tonumber, type, ipairs = tonumber, type, ipairs
 
@@ -346,14 +347,23 @@ guarded = function(ctx, c, host)
     if type(raw) == "string" then
       local q = find(raw, "?", 1, true)
       if q then raw = sub(raw, 1, q - 1) end
-      if reqargs.raw_path_hides(raw) then raw = false end
+      if reqargs.raw_path_hides(raw) then
+        raw = false
+      elseif find(raw, "%", 1, true) then
+        -- decoded once, as nginx decodes $uri ("%2F", "%5C" and "%2E" were refused above)
+        raw = gsub(raw, "%%(%x%x)", function(h) return char(tonumber(h, 16)) end)
+      end
     else
       raw = false
     end
     ctx["#raw_path"] = raw
   end
   if not raw then return false end
-  if c.op == "eq" or c.op == "under" then return sub(raw, 1, #c.v) == c.v end
+  if c.op == "eq" or c.op == "under" then
+    local p = sub(raw, 1, #c.v)
+    if c.ci then p = lower(p) end
+    return p == c.v
+  end
   return true
 end
 

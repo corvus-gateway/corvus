@@ -357,7 +357,14 @@ ngx.ctx = {}
 ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json", http_content_encoding = "gzip" }
 eq(body.inspect(1048576), "encoded", "compressed body")
 ngx.ctx = {}
-eq(body.inspect(1048576, { encoded = true }), nil, "a compressed body can be skipped (body:encoded)")
+do
+  local got, _, dropped = body.inspect(1048576, { encoded = true })
+  eq(
+    tostring(got) .. ":" .. tostring(dropped),
+    "nil:encoded",
+    "a compressed body can be skipped (body:encoded), reported as left out"
+  )
+end
 ngx.ctx = {}
 ngx.req.get_body_data = function() return nil end
 ngx.req.get_body_file = function() return "/nonexistent/corvus-body" end

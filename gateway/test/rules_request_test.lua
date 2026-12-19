@@ -32,7 +32,8 @@ package.loaded["corvus.body"] = {
     BODY.inspected = true
     ngx.ctx.corvus_body_len = BODY.len
     BODY.skip = skip
-    if skip and BODY.sig and skip[BODY.sig] then return nil, BODY.too_large end
+    -- as corvus/body.lua: a skipped result is returned third
+    if skip and BODY.sig and skip[BODY.sig] then return nil, BODY.too_large, BODY.sig end
     return BODY.sig, BODY.too_large
   end,
   inspect_headers = function() return BODY.header end,
@@ -216,6 +217,7 @@ end
 local rules = require("corvus.rules")
 local challenge = require("corvus.challenge")
 local login = require("corvus.login")
+local exceptions = require("corvus.exceptions")
 
 -- ---------------------------------------------------------------- configuration files
 
@@ -1722,7 +1724,14 @@ for _, hid in ipairs({ 31, 32 }) do
 end
 request({ uri = "/wp-config.php", request_uri = "/static/../wp-config.php", exploit = "traversal" })
 rules.rewrite(33)
-eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:nil", "a host that does not block exploits only logs")
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_xskip .. ":" .. tostring(ngx.var.corvus_exploit_d),
+  "nil:1:scanner",
+  "a host that does not block exploits logs the map's next category"
+)
+request({ uri = "/b/", request_uri = "/a/../b/", exploit = "traversal" })
+rules.rewrite(33)
+eq(tostring(out.exit) .. ":" .. tostring(ngx.var.corvus_exploit_d), "nil:nil", "log only: nothing else matches, nothing logged")
 
 -- ---------------------------------------------------------------- never-skipped body results
 -- A skip rule naming a body result of a body the gateway could not inspect completely
@@ -1784,6 +1793,8 @@ JSON.EXC = {
     { id = 64, m = { { cond("http.path_normalized", "under", { "/search" }) } }, skip = { "exploits:sqli" } },
     -- 5: under-attack only, /api
     { id = 65, m = { { API } }, skip = { "under_attack" } },
+    -- 6: compressed bodies under /upload
+    { id = 66, m = { { cond("http.path_normalized", "under", { "/upload" }) } }, skip = { "body:encoded" } },
   },
   hosts = {
     ["51"] = { rules = { 1 }, ex = { 1 }, exf = 4 },
@@ -1802,6 +1813,11 @@ JSON.EXC = {
     ["55"] = { rules = {}, under_attack = { on = true, mode = "cookie" }, ex = { 5 }, exf = 4 },
     ["56"] = { rules = { 1 }, ex = { 5 }, exf = 4 },
     ["57"] = { rules = {} },
+    -- attack patterns only logged
+    ["58"] = { rules = {}, exploits = false, ex = { 4 }, exf = 1 },
+    -- body inspection on, the only exception skips attack patterns
+    ["59"] = { rules = {}, exploits = true, body = "log", ex = { 4 }, exf = 1 },
+    ["60"] = { rules = {}, body = "block", ex = { 6 }, exf = 2 },
   },
   exploit_patterns = { { "sqli", "union select" }, { "xss", "<script" } },
 }
@@ -1885,6 +1901,47 @@ eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:xss", "the map'
 request({ uri = "/search", request_uri = "/search?q=1%20union%09select%201" })
 rules.rewrite(54)
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_exc, "nil::64>exploits:sqli", "decoded check: the skipped category passes")
+-- a host that only logs attack patterns: a skipped category does not hide the next one
+request({ uri = "/search", request_uri = "/search?q=union%20select%20<script>", exploit = "sqli" })
+rules.rewrite(58)
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_xskip .. ":" .. tostring(ngx.var.corvus_exploit_d) .. ":" .. ngx.var.corvus_exc,
+  "nil:1:xss::64>exploits:sqli",
+  "log only: the map's next category is logged"
+)
+request({ uri = "/search", request_uri = "/search?q=union%20select", exploit = "sqli" })
+rules.rewrite(58)
+eq(tostring(ngx.var.corvus_exploit_d) .. ":" .. ngx.var.corvus_xskip, "nil:1", "log only: nothing else, nothing logged")
+
+-- exceptions are evaluated only at the stages they change (rules.json "exf")
+do
+  local real_eval, evals = exceptions.eval, 0
+  exceptions.eval = function(ctx)
+    evals = evals + 1
+    return real_eval(ctx)
+  end
+  request({ uri = "/search", method = "POST" })
+  rules.rewrite(59)
+  eq(tostring(out.exit) .. ":" .. evals, "nil:0", "clean request, body inspection on, no body exception: not evaluated")
+  request({ uri = "/search", request_uri = "/search?q=union%20select", exploit = "sqli" })
+  rules.rewrite(59)
+  eq(tostring(out.exit) .. ":" .. evals, "nil:1", "attack-pattern stage: evaluated")
+  exceptions.eval = real_eval
+end
+
+-- a skipped body:encoded is logged as used and as not inspected
+BODY.sig = "encoded"
+request({ uri = "/upload/a", method = "POST" })
+rules.rewrite(60)
+eq(
+  tostring(out.exit) .. ":" .. ngx.var.corvus_body .. ":" .. ngx.var.corvus_exc,
+  "nil:skip:encoded:b:66>body:encoded",
+  "skipped compressed body: logged"
+)
+request({ uri = "/x", method = "POST" })
+rules.rewrite(60)
+eq(ngx.status, 403, "elsewhere a compressed body is refused")
+BODY.sig = nil
 
 -- under_attack only skips the under-attack challenge, not challenge rules
 request({ uri = "/api/x", ip = "192.0.2.93" })

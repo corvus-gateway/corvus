@@ -140,7 +140,20 @@ end
 -- ------------------------------------------------------------------ compile
 
 local ip_matcher, ip_in, key_exempt = cond.ip_matcher, cond.ip_in, cond.key_exempt
-local skipped, used = exceptions.skipped, exceptions.used
+local skipped, used, has = exceptions.skipped, exceptions.used, exceptions.has
+local band = bit.band
+
+-- Stage bits of rules.json "exf" (control/internal/detections Stage*).
+local ST_DETECT, ST_BODY, ST_CHALLENGE = 1, 2, 4
+
+-- skipped_at: skipped() at a gateway stage: the host's pending exceptions are evaluated
+-- only when one of them changes that stage (host.exf); the skip rules the request
+-- matched always count.
+local function skipped_at(ctx, host, stage, kind, name)
+  local exf = host.exf
+  if exf and band(exf, stage) ~= 0 then return skipped(ctx, kind, name) end
+  return has(ctx, kind, name)
+end
 
 function _M.init(path)
   local raw = read_file(path)
@@ -218,10 +231,12 @@ function _M.init(path)
     end
     if #ex > 0 then
       hc.ex = ex
-      local exf = tonumber(h.exf) or 0
+      -- the stages the exceptions change; none named (a hand-written rules.json): all
+      local exf = h.exf == nil and 63 or tonumber(h.exf) or 63
+      hc.exf = exf
       -- rate limit (8), access queue (16), automatic bans (32): later phases read the
       -- outcome, so the exceptions are evaluated at the start of the rewrite phase
-      hc.ex_early = bit.band(exf, 56) ~= 0
+      hc.ex_early = band(exf, 56) ~= 0
     end
     hc.idle = #list == 0 and not hc.exploits and hc.body == "off" and not under_attack and not hc.login and not hc.ex
   end
@@ -663,7 +678,7 @@ function _M.rewrite(host_id)
         underattack.decide(host.under_attack, until_, now, uri, ip_ex, challenge.pass(ctx, host.under_attack.domain))
         == "challenge"
       then
-        if hex and skipped(ctx, "under_attack") then
+        if hex and skipped_at(ctx, host, ST_CHALLENGE, "under_attack") then
           used(ctx, { "under_attack", "challenge" }, "c")
         else
           ua_challenge = true
@@ -693,7 +708,7 @@ function _M.rewrite(host_id)
         -- the verify endpoint itself is never challenged (block rules still apply); a
         -- challenge skip rule above or an exception (in any position) leaves it out
         if uri ~= challenge.VERIFY_PATH then
-          local sk = skipped(ctx, "challenge")
+          local sk = skipped_at(ctx, host, ST_CHALLENGE, "challenge")
           if not challenge.passed(ctx, rule.ch, ua_domain(host)) then
             if not sk then
               ngx.var.corvus_rule = rule.tag
@@ -727,11 +742,13 @@ function _M.rewrite(host_id)
   -- passed only because of an exemption (not a detection: it does not count toward
   -- automatic bans or security alerts).
   local x = (host.exploits or ctx.__skip or hex) and ngx.var.corvus_exploit or ""
-  local xskipped = x ~= "" and skipped(ctx, "exploits", x)
+  local xskipped = x ~= "" and skipped_at(ctx, host, ST_DETECT, "exploits", x)
   if xskipped then
     ngx.var.corvus_xskip = "1"
     used(ctx, { "exploits:" .. x, "exploits" })
   end
+  -- pending exceptions that can skip attack-pattern categories
+  local xex = ctx.__exc ~= nil and host.exf ~= nil and band(host.exf, ST_DETECT) ~= 0
   if host.exploits then
     local raw_uri = ngx.var.request_uri
     local ex = host.exploit_exempt
@@ -742,9 +759,9 @@ function _M.rewrite(host_id)
       return deny(403)
     end
     local pass
-    if exempt or ctx.__skip or ctx.__exc then
+    if exempt or ctx.__skip or xex then
       pass = function(c)
-        if skipped(ctx, "exploits", c) then
+        if skipped_at(ctx, host, ST_DETECT, "exploits", c) then
           used(ctx, { "exploits:" .. c, "exploits" })
           return true
         end
@@ -767,9 +784,21 @@ function _M.rewrite(host_id)
     -- logged as exempt: a detection that passed because of an exemption, not a skip rule
     if x ~= "" and not xskipped then
       ngx.var.corvus_exploit_d = "exempt:" .. x
-    elseif passed and not skipped(ctx, "exploits", passed) then
+    elseif passed and not skipped_at(ctx, host, ST_DETECT, "exploits", passed) then
       ngx.var.corvus_exploit_d = "exempt:" .. passed
     end
+  elseif xskipped then
+    -- a host that only logs: the map's category was skipped, the map's next category
+    -- that is not is logged (a skipped category must not hide another from automatic
+    -- bans and security alerts)
+    local nx = map_next(uri, function(c)
+      if skipped_at(ctx, host, ST_DETECT, "exploits", c) then
+        used(ctx, { "exploits:" .. c, "exploits" })
+        return true
+      end
+      return false
+    end)
+    if nx then ngx.var.corvus_exploit_d = nx end
   end
   -- "Under attack" mode: challenge every visitor without a pass (before the body is read:
   -- the challenge answers it whatever it sends).
@@ -779,17 +808,22 @@ function _M.rewrite(host_id)
   end
   -- Request header and body inspection (virtual patching for request-borne exploits),
   -- within the client's body budget. Signatures a skip rule leaves out are not matched.
-  if host.body ~= "off" and skipped(ctx, "body") then
+  if host.body ~= "off" and skipped_at(ctx, host, ST_BODY, "body") then
     used(ctx, { "body" }, "b") -- not read at all
   elseif host.body ~= "off" then
     local s = ctx.__skip
     local skip_sigs = s and s.body or nil
     if skip_sigs == true then skip_sigs = nil end
-    local sig, too_large = body.inspect_headers(skip_sigs), false
+    local sig, too_large, dropped = body.inspect_headers(skip_sigs), false, nil
     if not sig then
       if not body_budget(ctx, host) then return limiter.refuse() end
-      sig, too_large = body.inspect(host.body_max, skip_sigs)
+      sig, too_large, dropped = body.inspect(host.body_max, skip_sigs)
       body_settle(ctx)
+    end
+    -- a result the skip set left out (body:encoded): not inspected, logged as such
+    if dropped and not sig then
+      used(ctx, { "body:" .. dropped, "body" }, "b")
+      if not too_large then ngx.var.corvus_body = "skip:" .. dropped end
     end
     if too_large then
       -- Above the host's size limit: not read, or only its start inspected. A signature
@@ -798,7 +832,7 @@ function _M.rewrite(host_id)
       -- (logged as skipped), as before the setting existed.
       local refuse = oversize_refused(host)
       -- skipped size check (body:too_large): passes as a host that lets large bodies pass
-      if refuse and skipped(ctx, "body", "too_large") then
+      if refuse and skipped_at(ctx, host, ST_BODY, "body", "too_large") then
         refuse = false
         if not sig then used(ctx, { "body:too_large" }, "b") end
       end

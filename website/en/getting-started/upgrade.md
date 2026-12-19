@@ -63,7 +63,9 @@ Database migrations only go forward: when a new version starts, it applies datab
   `body:multipart-anomaly` is deployed without that id (the deploy logs a warning with the rule ids),
   so such bodies are refused again on hosts in **Block** mode. Saving the rule asks you to remove the
   id. Skip rules that name an attack-pattern category or a host exemption no longer let through a
-  request that also matches another category (for example `scanner` behind `traversal`).
+  request that also matches another category (for example `scanner` behind `traversal`); on hosts
+  that only log attack patterns, that other category is now logged (and counts toward automatic
+  bans and security alerts).
 - **Access log records gain two trailing fields**, the request id and the exceptions field. Tools
   that read the gateway's syslog records by position keep working; ones that take the last field as
   `utm_campaign` must take field 20 instead.
