@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"corvus/control/internal/detections"
 	"corvus/control/internal/ipset"
@@ -35,6 +36,20 @@ type rulesFile struct {
 	// The attack-pattern map as [category, PCRE] in map order: when the category the map
 	// named is skipped or exempt, the gateway looks for the next one (corvus/rules.lua).
 	ExploitPatterns [][2]string `json:"exploit_patterns"`
+	// Security exceptions (ADR-010) that apply now: enabled, not expired, with at least
+	// one proxy host. Hosts refer to them by index (hostJSON.Ex).
+	Exceptions []exceptionJSON `json:"exceptions,omitempty"`
+}
+
+// exceptionJSON is one security exception for the gateway (corvus/exceptions.lua).
+type exceptionJSON struct {
+	ID    int64        `json:"id"`
+	Match [][]condJSON `json:"m"`
+	// Skip ids, cat:<category> expanded to the exploit and signature ids of the category.
+	Skip []string `json:"skip"`
+	// Expiry (unix seconds): the gateway stops applying it then, also while
+	// corvus-control is stopped and has not rendered the configuration again.
+	Exp int64 `json:"exp,omitempty"`
 }
 
 type sigJSON struct {
@@ -99,6 +114,11 @@ type hostJSON struct {
 	// Login page (#294): only for hosts that have it on. Never carries the PIN hash: the
 	// gateway asks corvus-control to check credentials (internal/signin).
 	Login *loginJSON `json:"login,omitempty"`
+	// Security exceptions that apply to the host: 1-based indexes into Exceptions, and the
+	// stages they can change (detections.Stage* bits: 1 attack patterns, 2 body, 4
+	// challenge, 8 rate limit, 16 access queue, 32 automatic bans).
+	Ex  []int `json:"ex,omitempty"`
+	Exf int   `json:"exf,omitempty"`
 }
 
 type exemptJSON struct {
@@ -260,11 +280,16 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		}
 		scopes = append(scopes, sc)
 	}
+	exc, err := c.exceptionPolicy(ctx, s, hosts, hostIDs, ipLists, sigCats)
+	if err != nil {
+		return nil, err
+	}
+	out.Exceptions = exc.list
 	for _, h := range hosts {
 		if !h.Enabled {
 			continue
 		}
-		hj := hostJSON{Rules: []int{}, CF: h.ClientIP == "cloudflare", Exploits: h.BlockExploits, Body: h.BodyInspection, BodyMax: h.BodyMaxKB * 1024}
+		hj := hostJSON{Rules: []int{}, Ex: exc.hosts[h.ID], Exf: exc.stages[h.ID], CF: h.ClientIP == "cloudflare", Exploits: h.BlockExploits, Body: h.BodyInspection, BodyMax: h.BodyMaxKB * 1024}
 		if h.BodyOversize == store.BodyOversizeBlock {
 			hj.Oversize, hj.OversizePass = h.BodyOversize, h.BodyOversizePassPaths
 		}
@@ -438,4 +463,96 @@ func encodeNets(raw []string) ([]string, error) {
 		out = append(out, hex.EncodeToString(ip)+"/"+strconv.Itoa(ones))
 	}
 	return out, nil
+}
+
+// exceptionSet is the rendered exceptions and, per proxy host, the indexes of those that
+// apply and their stages.
+type exceptionSet struct {
+	list   []exceptionJSON
+	hosts  map[int64][]int
+	stages map[int64]int
+}
+
+// exceptionPolicy renders the security exceptions that apply now: enabled, not expired,
+// and with at least one enabled proxy host (scope all: every proxy host; an exception
+// whose hosts were all deleted applies nowhere). Each is validated again first.
+func (c *Compiler) exceptionPolicy(ctx context.Context, s *store.Store, hosts []store.ProxyHost, hostIDs map[int64]bool,
+	ipLists *listFiles, sigCats map[string]string) (exceptionSet, error) {
+	set := exceptionSet{hosts: map[int64][]int{}, stages: map[int64]int{}}
+	list, err := s.ListSecurityExceptions(ctx)
+	if err != nil {
+		return set, err
+	}
+	enabled := map[int64]bool{}
+	for _, h := range hosts {
+		enabled[h.ID] = h.Enabled
+	}
+	listKind := func(id int64) string {
+		if l, ok := ipLists.lists[id]; ok {
+			return l.Kind
+		}
+		return ""
+	}
+	now := time.Now()
+	for _, e := range list {
+		if !e.Enabled || e.Expired(now) {
+			continue
+		}
+		var targets []int64
+		if e.Scope == "all" {
+			for _, h := range hosts {
+				if h.Enabled {
+					targets = append(targets, h.ID)
+				}
+			}
+		} else {
+			live := []int64{}
+			for _, h := range e.HostIDs {
+				if hostIDs[h] {
+					live = append(live, h)
+					if enabled[h] {
+						targets = append(targets, h)
+					}
+				}
+			}
+			if len(live) == 0 {
+				continue // orphaned
+			}
+			e.HostIDs = live
+		}
+		if len(targets) == 0 {
+			continue
+		}
+		ec := e
+		// Defense in depth: never render an exception that would not pass validation.
+		if err := validate.SecurityException(&ec, validate.ConfirmClasses, time.Time{}, listKind, func(id int64) bool { return hostIDs[id] }); err != nil {
+			return set, fmt.Errorf("security exception %d: %w", e.ID, err)
+		}
+		ej := exceptionJSON{ID: ec.ID, Skip: detections.Expand(ec.Skips, sigCats)}
+		if ec.ExpiresAt != nil {
+			ej.Exp = ec.ExpiresAt.Unix()
+		}
+		for _, g := range ec.Match.Groups {
+			var cg []condJSON
+			for _, cond := range g {
+				cj := condJSON{Field: cond.Field, Name: cond.Name, Op: cond.Operator, Values: cond.Value, CaseInsensitive: cond.CI}
+				if cond.Field == "ip.src" {
+					nets, files, err := ipLists.encode(cond.Value)
+					if err != nil {
+						return set, fmt.Errorf("security exception %d: %w", e.ID, err)
+					}
+					cj.Values, cj.Lists = nets, files
+				}
+				cg = append(cg, cj)
+			}
+			ej.Match = append(ej.Match, cg)
+		}
+		set.list = append(set.list, ej)
+		idx, stage := len(set.list), detections.StageOf(ej.Skip)
+		for _, h := range targets {
+			set.hosts[h] = append(set.hosts[h], idx)
+			set.stages[h] |= stage
+		}
+	}
+	return set, nil
 }

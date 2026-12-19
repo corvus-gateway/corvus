@@ -457,6 +457,13 @@ func (s *Store) DeleteIPList(ctx context.Context, id int64) error {
 	if n := ListUsage(rules)[id]; n > 0 {
 		return fmt.Errorf("list is used by %d security rule(s)", n)
 	}
+	excs, err := s.ListSecurityExceptions(ctx)
+	if err != nil {
+		return err
+	}
+	if n := exceptionListUsage(excs)[id]; n > 0 {
+		return fmt.Errorf("list is used by %d security exception(s)", n)
+	}
 	res, err := s.q.ExecContext(ctx, `DELETE FROM ip_lists WHERE id = ?`, id)
 	if err != nil {
 		return err

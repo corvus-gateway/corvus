@@ -785,6 +785,7 @@ func run() error {
 	}
 	go srv.Alerts.Run(ctx)
 	go srv.PurgeLoop(ctx)
+	go srv.ExceptionExpiryLoop(ctx)
 
 	hs := &http.Server{
 		Addr:              adminListen,

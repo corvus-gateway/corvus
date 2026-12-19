@@ -28,6 +28,7 @@ var idTables = map[string]bool{
 	"security_rules": true, "security_rule_hosts": true, "ip_lists": true, "ip_bans": true,
 	"api_tokens": true, "redirection_hosts": true, "streams": true, "dns_credentials": true,
 	"signin_users": true, "signin_groups": true,
+	"security_exceptions": true, "security_exception_hosts": true,
 }
 
 type pgQuerier struct{ q querier }
