@@ -39,6 +39,8 @@ type rulesFile struct {
 	// Security exceptions (ADR-010) that apply now: enabled, not expired, with at least
 	// one proxy host. Hosts refer to them by index (hostJSON.Ex).
 	Exceptions []exceptionJSON `json:"exceptions,omitempty"`
+	// Verified bots (ADR-011), when an enabled proxy host uses them.
+	Bots *botsJSON `json:"bots,omitempty"`
 }
 
 // exceptionJSON is one security exception for the gateway (corvus/exceptions.lua).
@@ -119,6 +121,8 @@ type hostJSON struct {
 	// challenge, 8 rate limit, 16 access queue, 32 automatic bans).
 	Ex  []int `json:"ex,omitempty"`
 	Exf int   `json:"exf,omitempty"`
+	// Verified bots: vb, fake, bot_ch (bots.go).
+	hostBotJSON
 }
 
 type exemptJSON struct {
@@ -285,6 +289,7 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		return nil, err
 	}
 	out.Exceptions = exc.list
+	usesBots := false
 	for _, h := range hosts {
 		if !h.Enabled {
 			continue
@@ -305,12 +310,19 @@ func (c *Compiler) rulePolicy(ctx context.Context, s *store.Store, hosts []store
 		if h.Login.Enabled {
 			hj.Login = hostLoginJSON(h.Login)
 		}
+		hj.hostBotJSON = hostBots(h)
+		usesBots = usesBots || hj.used()
 		for i, sc := range scopes {
 			if sc.all || sc.hosts[h.ID] {
 				hj.Rules = append(hj.Rules, i+1)
 			}
 		}
 		out.Hosts[strconv.FormatInt(h.ID, 10)] = hj
+	}
+	if usesBots {
+		if out.Bots, err = c.botPolicy(ctx, s); err != nil {
+			return nil, err
+		}
 	}
 	// Redirection hosts get bans, rules that apply to all hosts and exploit blocking;
 	// host-scoped rules target proxy hosts only.

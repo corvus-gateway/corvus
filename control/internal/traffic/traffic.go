@@ -46,6 +46,9 @@ type Record struct {
 	// Security exceptions and skip rules the request used ($corvus_exc): "<flags>:<entries>",
 	// see ExcFlags.
 	EXC string `json:"exc,omitempty"`
+	// Verified-bot verdict ($corvus_bot): "<v|f|u|p>:<bot id>" (verified, fake, unknown,
+	// pending), empty when the request was not judged. Absent before 1.11.0.
+	BOT string `json:"bot,omitempty"`
 }
 
 // Values of the client state field ($corvus_ban).

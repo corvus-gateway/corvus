@@ -253,9 +253,16 @@ func TestLogFieldRegistry(t *testing.T) {
 	if logFields != 21+len(LogFieldRegistry) {
 		t.Errorf("logFields = %d, want %d", logFields, 21+len(LogFieldRegistry))
 	}
-	// every server that logs sets $corvus_exc
-	if strings.Count(string(tmpl), `set $corvus_exc "";`) != strings.Count(string(tmpl), `set $corvus_xskip "";`) {
-		t.Error("nginx.conf.tmpl: a server sets $corvus_xskip but not $corvus_exc")
+	// every server that logs sets $corvus_exc and $corvus_bot
+	for _, f := range []string{"nginx.conf.tmpl", "host.conf.tmpl", "redirect.conf.tmpl"} {
+		src, err := os.ReadFile("../compiler/templates/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := strings.Count(string(src), `set $corvus_xskip "";`)
+		if n == 0 || strings.Count(string(src), `set $corvus_exc "";`) != n || strings.Count(string(src), `set $corvus_bot "";`) != n {
+			t.Errorf("%s: a server sets $corvus_xskip but not $corvus_exc and $corvus_bot", f)
+		}
 	}
 }
 
@@ -287,11 +294,40 @@ func TestMaxRecordLength(t *testing.T) {
 	client := (uri + ua + ref + 3*utm) * escape
 	// Corvus-set fields: time, host name (253), method (validated, short), numbers,
 	// address, decisions, rule tags; the request id and $corvus_exc (128 bytes of entries,
-	// the flags, a count of the entries left out).
-	fixed := 32 + 253 + 32 + 8 + 20 + 20 + 64 + 32 + 64 + 32 + 64 + 8 + 128 + 8 + 32 + (5 + 1 + 128 + 8) + 30
+	// the flags, a count of the entries left out); $corvus_bot (a letter and a bot id).
+	fixed := 32 + 253 + 32 + 8 + 20 + 20 + 64 + 32 + 64 + 32 + 64 + 8 + 128 + 8 + 32 + (5 + 1 + 128 + 8) + 30 + 64
 	if total := client + fixed; total >= 64<<10 {
 		t.Fatalf("a record can be %d bytes, above the 64 KiB read buffer", total)
 	} else {
 		t.Logf("longest record: %d bytes", total)
+	}
+}
+
+// $corvus_bot (#3): the verdict and bot id; what follows "|" (ADR-011 M2) is ignored, and
+// a value not in the form is dropped. Records without the field still parse.
+func TestParseBotField(t *testing.T) {
+	const rid = "0123456789abcdef0123456789abcdef"
+	base := "c1\t1.5\th\tGET\t403\t0\t0\t66.249.66.1\t-\t\t\tbot:block\t\t\t\t/s\tGooglebot\t\t\t\t\t" + rid + "\t\t"
+	for name, tc := range map[string]struct{ line, bot string }{
+		"without the field":  {strings.TrimSuffix(base, "\t\t"), ""},
+		"empty":              {base + "", ""},
+		"verified":           {base + "v:googlebot", "v:googlebot"},
+		"fake":               {base + "f:googlebot", "f:googlebot"},
+		"unknown":            {base + "u:uptimerobot", "u:uptimerobot"},
+		"pending":            {base + "p:bingbot", "p:bingbot"},
+		"M2 score":           {base + "f:googlebot|s=12;sig=ua,asn", "f:googlebot"},
+		"bad verdict letter": {base + "x:googlebot", ""},
+		"bad id":             {base + "v:Google Bot", ""},
+		"no id":              {base + "v:", ""},
+		"too long":           {base + "v:" + strings.Repeat("a", 40), ""},
+		"newer fields after": {base + "f:applebot\tdet:1", "f:applebot"},
+	} {
+		var r Record
+		if !parseRecord([]byte(tc.line), &r) {
+			t.Fatalf("%s: not parsed", name)
+		}
+		if r.BOT != tc.bot || r.RID != rid || r.R != "bot:block" {
+			t.Errorf("%s: BOT %q RID %q R %q", name, r.BOT, r.RID, r.R)
+		}
 	}
 }
