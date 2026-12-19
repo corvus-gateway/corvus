@@ -1,5 +1,6 @@
 # Corvus on the shared development server (prebuilt binary, test ports, demo backend).
-# Ports: 8081→80 (HTTP), 8443→443 (HTTPS), 9443 (admin UI), 8090 (TCP stream test). Debug endpoints enabled for corvus-loadtest.
+# Ports: 8081→80 (HTTP), 8443→443 (HTTPS), 9443 (admin UI), 8090 (TCP stream test), 8091/udp
+# (UDP stream test). Debug endpoints enabled for corvus-loadtest.
 name: corvus-dev
 
 # Same hardening as the install compose (non-root, read-only, no capabilities, Redis ACL).
@@ -22,6 +23,7 @@ services:
       - "8443:443"
       - "9443:9443"
       - "8090:8090"   # itest: TCP stream (port forwarding)
+      - "8091:8091/udp"   # itest: UDP stream (IP bans on streams)
     sysctls:
       net.ipv4.ip_unprivileged_port_start: 0
     tmpfs:
@@ -111,6 +113,21 @@ services:
     hostname: pool-b
     mem_limit: 32m
     restart: unless-stopped
+
+  # Stream backends for the IP-ban checks on streams (itest.sh [stream bans]): a UDP echo on
+  # 9000, a TCP server that speaks first on 2525 (like SMTP or SSH), and a TCP echo on 2526
+  # that logs every connection (-d -d), so the checks see whether a refused client reached it.
+  socat:
+    <<: *hardening
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+    user: "65534:65534"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - socat UDP4-RECVFROM:9000,fork EXEC:cat &
+        socat TCP4-LISTEN:2525,fork,reuseaddr SYSTEM:'echo 220 corvus-itest ready; sleep 2' &
+        socat -d -d TCP4-LISTEN:2526,fork,reuseaddr EXEC:cat &
+        wait
+    mem_limit: 32m
 
 volumes:
   corvus-data:

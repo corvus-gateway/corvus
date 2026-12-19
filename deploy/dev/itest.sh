@@ -1022,6 +1022,125 @@ sleep 2
 chk "$(scurl -s -m 5 -o /dev/null -w '%{http_code}')" 000 "disabled stream closes the port"
 c -o /dev/null -X DELETE $A/api/streams/$SID
 
+echo "[stream bans]"
+# IP bans on streams (ADR-008 M1): TCP 8090 and UDP 8091 (published by deploy/dev/docker-compose.yml)
+# to the demo backend and the socat service (UDP echo on 9000, a TCP server that speaks first on
+# 2525, a TCP echo on 2526 that logs each connection). Needs the streams reached directly from
+# here: with CORVUS_SSH the stream source address differs from $ip.
+if [ -n "${CORVUS_SSH:-}" ]; then
+  echo "  SKIP  stream bans (CORVUS_SSH is set: the stream source address is not $ip)"
+else
+cat > "$T/sb.py" <<'PYEOF'
+import socket, ssl, sys, time
+def pp(src): return ("PROXY TCP4 %s 192.0.2.254 40000 8090\r\n" % src).encode() if src else b""
+def conn(host, port):
+    s = socket.create_connection((host, port), timeout=3); s.settimeout(3); return s
+def read_all(s, limit=5.0):
+    data, end = b"", time.time() + limit
+    while time.time() < end:
+        try: b = s.recv(65536)
+        except OSError: break
+        if not b: break
+        data += b
+    return data
+cmd, host, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
+src = sys.argv[4] if len(sys.argv) > 4 else ""
+try:
+    if cmd == "tcp":       # bytes answered to an HTTP request sent through the stream
+        s = conn(host, port)
+        try: s.sendall(pp(src) + b"GET /stream-ban HTTP/1.0\r\nHost: stream\r\n\r\n")
+        except OSError: pass
+        print(len(read_all(s)))
+    elif cmd == "banner":  # first line the server sends without any client byte
+        print(read_all(conn(host, port), 3).split(b"\n")[0].decode(errors="replace").strip() or "none")
+    elif cmd == "udp":
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2)
+        s.sendto(b"corvus-ping", (host, port))
+        try: print(s.recvfrom(2048)[0].decode(errors="replace").strip() or "none")
+        except socket.timeout: print("none")
+    elif cmd == "tls":     # a certificate is only seen when the handshake succeeds
+        raw = conn(host, port)
+        if src: raw.sendall(pp(src))
+        ctx = ssl.create_default_context(); ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        print("ok" if ctx.wrap_socket(raw, server_hostname="acme1.corvus.test").getpeercert(binary_form=True) else "nocert")
+except Exception as e:
+    print("fail:" + type(e).__name__)
+PYEOF
+sp() { $PY "$TN/sb.py" "$1" "$HIP" "$2" "${3:-}"; }
+# within SECONDS CMD...: run CMD every half second until it succeeds; prints the seconds it took
+within() { local lim=$1 t0 now; shift; t0=$($PY -c 'import time; print(time.time())')
+  for _ in $(seq 1 $((lim * 2 + 2))); do
+    if "$@"; then $PY -c "import time; print(round(time.time() - $t0, 1))"; return 0; fi; sleep 0.5
+  done; echo "timeout"; return 1; }
+closed() { [ "$(sp tcp 8090 "${1:-}")" = 0 ]; }
+served() { [ "$(sp tcp 8090 "${1:-}")" -gt 0 ] 2>/dev/null; }
+tlsfail() { case "$(sp tls 8090 "${1:-}")" in fail:*) return 0;; esac; return 1; }
+tlsok() { [ "$(sp tls 8090 "${1:-}")" = ok ]; }
+lt8() { $PY -c "import sys; sys.exit(0 if sys.argv[1] != 'timeout' and float(sys.argv[1]) <= 8 else 1)" "$1"; }
+banip() { c -X POST $A/api/bans -d "{\"ip\":\"$1\",\"duration_s\":600,\"reason\":\"itest stream bans\"}" | js "d['id']"; }
+sput() { c -o /dev/null -w '%{http_code}' -X PUT "$A/api/streams/$1" -d "$2"; }
+for id in $(c $A/api/streams | js "' '.join(str(s['id']) for s in d if s['incoming_port'] in (8090, 8091))"); do c -o /dev/null -X DELETE $A/api/streams/$id; done
+MTOK=$(c -X POST $A/api/tokens -d '{"name":"itest-stream-bans","role":"viewer","expires_days":1}' | js "d['token']")
+MTID=$(c $A/api/tokens | js "[t['id'] for t in d if t['name']=='itest-stream-bans'][0]")
+metric() { curl -sk -H "Authorization: Bearer $MTOK" "$A/metrics" | grep -E "^$1( |\{)" | awk '{print $NF}' | head -1; }
+SB=$(c -X POST $A/api/streams -d '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"socat","forward_port":2525}' | js "d['stream']['id']")
+chk "$(c $A/api/streams/$SB | js "d['ignore_bans']")" False "new stream applies IP bans"
+sleep 2
+chk "$(sp banner 8090)" "220 corvus-itest ready" "server-first TCP: banner arrives without client bytes (preread does not wait)"
+chk "$(sput $SB '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}')" 200 "stream to the demo backend"
+sleep 2
+served && ok "stream forwards before the ban" || bad "stream does not forward before the ban"
+SBAN=$(banip "$ip")
+d=$(within 8 closed); lt8 "$d" && ok "banned client's TCP connection closed with 0 bytes within 8 s (${d} s)" || bad "banned client still served ($d)"
+r=""; for _ in $(seq 1 20); do r=$(metric "corvus_stream_ban_rejects_total\\{stream=\"$SB\"\\}"); [ "${r:-0}" -ge 1 ] 2>/dev/null && break; sleep 2; done
+[ "${r:-0}" -ge 1 ] 2>/dev/null && ok "corvus_stream_ban_rejects_total{stream=\"$SB\"} counts the refusal ($r)" || bad "refusal not counted (got '$r')"
+chk "$(c $A/api/streams | js "[s['ban_rejects'] > 0 for s in d if s['id']==$SB]")" "[True]" "stream list shows the refused connections"
+chk "$(sput $SB '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80,"ignore_bans":true}')" 200 "ignore_bans on"
+sleep 2
+served && ok "stream with ignore_bans serves the banned client" || bad "ignore_bans: banned client refused"
+sput $SB '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80,"ignore_bans":false}' >/dev/null
+SU=$(c -X POST $A/api/streams -d '{"incoming_port":8091,"tcp_forwarding":false,"udp_forwarding":true,"forward_host":"socat","forward_port":9000}' | js "d['stream']['id']")
+sleep 2
+closed && ok "bans apply again after ignore_bans off" || bad "ignore_bans off: banned client served"
+chk "$(sp udp 8091)" none "UDP stream: no answer to a banned client"
+c -o /dev/null -X DELETE $A/api/bans/$SBAN
+d=$(within 8 served); lt8 "$d" && ok "unbanned client served again within 8 s (${d} s)" || bad "unbanned client still refused ($d)"
+chk "$(sp udp 8091)" corvus-ping "UDP stream: echo after the unban"
+chk "$(metric corvus_stream_bans_snapshot_ok)" 1 "corvus_stream_bans_snapshot_ok"
+# PROXY protocol: the address in the header (from a trusted source) is checked
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/network -d "{\"trusted_proxies\":[],\"proxy_protocol\":{\"trusted\":[\"$ip/32\"]}}")" 200 "trusted PROXY protocol source $ip/32"
+chk "$(sput $SB '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80,"proxy_protocol_in":true}')" 200 "stream accepts the PROXY protocol"
+PBAN=$(banip 203.0.113.9)
+d=$(within 8 closed 203.0.113.9); lt8 "$d" && ok "PROXY protocol: banned header address gets 0 bytes (${d} s)" || bad "PROXY protocol: banned header address served ($d)"
+served 203.0.113.10 && ok "PROXY protocol: other header address served" || bad "PROXY protocol: other header address refused"
+# TLS terminated by the gateway: the handshake fails before a certificate is sent
+TCID=$(c $A/api/certificates | js "([x['id'] for x in d if x.get('status')=='valid' and 'acme1.corvus.test' in x['domains']] or [0])[0]")
+if [ "$TCID" != 0 ]; then
+  logn() { if [ -n "${CORVUS_SOCAT_CONTAINER:-}" ]; then docker logs "$CORVUS_SOCAT_CONTAINER" 2>&1 | grep -c 'accepting connection from.*:2526'; else echo 0; fi; }
+  chk "$(sput $SB "{\"incoming_port\":8090,\"tcp_forwarding\":true,\"forward_host\":\"socat\",\"forward_port\":2526,\"certificate_id\":$TCID,\"proxy_protocol_in\":false}")" 200 "TLS stream with the ACME certificate"
+  sleep 2
+  tlsok && ok "TLS stream: handshake before the ban" || bad "TLS stream: no handshake before the ban"
+  SBAN=$(banip "$ip")
+  d=$(within 8 tlsfail); lt8 "$d" && ok "TLS stream: banned client's handshake fails, no certificate (${d} s)" || bad "TLS stream: banned client got a certificate ($d)"
+  # once the ban applies, a refused handshake never reaches the upstream
+  n0=$(logn); tlsfail; tlsfail; sleep 1
+  [ -z "${CORVUS_SOCAT_CONTAINER:-}" ] || chk "$(( $(logn) - n0 ))" 0 "TLS stream: the upstream saw no connection from the banned client"
+  c -o /dev/null -X DELETE $A/api/bans/$SBAN
+  d=$(within 8 tlsok); lt8 "$d" && ok "TLS stream: handshake again after the unban (${d} s)" || bad "TLS stream: still refused after the unban ($d)"
+  chk "$(sput $SB "{\"incoming_port\":8090,\"tcp_forwarding\":true,\"forward_host\":\"socat\",\"forward_port\":2526,\"certificate_id\":$TCID,\"proxy_protocol_in\":true}")" 200 "TLS stream accepting the PROXY protocol"
+  sleep 2
+  tlsfail 203.0.113.9 && ok "PROXY protocol TLS: banned header address fails the handshake" || bad "PROXY protocol TLS: banned header address got a certificate"
+  tlsok 203.0.113.10 && ok "PROXY protocol TLS: other header address completes the handshake" || bad "PROXY protocol TLS: other header address refused"
+else
+  bad "TLS stream checks need the ACME certificate for acme1.corvus.test (none valid)"
+fi
+c -o /dev/null -X DELETE $A/api/bans/$PBAN
+c -o /dev/null -X DELETE $A/api/streams/$SB
+c -o /dev/null -X DELETE $A/api/streams/$SU
+c -o /dev/null -X PUT $A/api/settings/network -d '{"trusted_proxies":[]}'
+c -o /dev/null -X DELETE "$A/api/tokens/$MTID"
+fi
+
 echo "[access queue]"
 WR=$(c -X POST $A/api/waitrooms -d '{"name":"itest-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
 chk "$(put_host ",\"waitroom_id\":$WR,\"waitroom_path\":\"/\"")" 200 "attach access queue"

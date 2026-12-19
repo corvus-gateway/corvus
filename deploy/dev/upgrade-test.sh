@@ -127,6 +127,9 @@ case "$(c -o /dev/null -w '%{http_code}' "$A/api/security-exceptions")" in
   *) chk "$(c "$A/api/security-exceptions" | js "len(d)")" 0 "no security exceptions after the upgrade" ;;
 esac
 chk "$(c "$A/api/streams" | js "[(s['incoming_port'], s['forward_host'], s['forward_port']) for s in d if s['id']==$SID]")" "[(8090, 'demo', 80)]" "stream kept"
+# IP bans apply to streams from 1.11 on: a stream of an older image applies them too (the
+# test client is not banned, so it still forwards: served below)
+chk "$(c "$A/api/streams" | js "[s.get('ignore_bans') for s in d if s['id']==$SID]")" "[False]" "stream applies IP bans after the upgrade"
 chk "$(c "$A/api/settings/retention" | js "(d['settings']['log_days'], d['settings']['stats_days'], d['settings']['events_days'])")" "(21, 40, 45)" "retention settings kept"
 chk "$(c "$A/api/settings/network" | js "d['trusted_proxies']")" "['10.123.0.0/16']" "network settings kept"
 served new

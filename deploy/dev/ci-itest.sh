@@ -87,6 +87,10 @@ export CORVUS_FIXTURES_CONTAINER CORVUS_FIXTURE_CA=$PWD/fixtures/tls/ca.pem
 # backend pool failover: the backend container stopped and started again by itest.sh
 CORVUS_POOL_B_CONTAINER=$(dc ps -q pool-b)
 export CORVUS_POOL_B_CONTAINER
+# IP bans on streams: the socat backend logs each connection, so a refused client that
+# reached it would show
+CORVUS_SOCAT_CONTAINER=$(dc ps -q socat)
+export CORVUS_SOCAT_CONTAINER
 bash ./itest.sh; rc=$?
 errs=$(docker logs "$(dc ps -q corvus)" 2>&1 | grep -cE 'level=ERROR|GATEWAY DOWN')
 echo "gateway log: $errs error line(s)"

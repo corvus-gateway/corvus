@@ -196,6 +196,10 @@ jobs:
           tags: corvus/gateway:ci
           cache-from: type=gha,scope=ci-integration
           cache-to: type=gha,scope=ci-integration,mode=max
+      # IP bans on TCP/UDP streams (gateway/lua/corvus/stream.lua) need the stream Lua module:
+      # there is no fallback for an image built without it.
+      - name: The image has the stream Lua module
+        run: docker run --rm --entrypoint sh corvus/gateway:ci -c 'openresty -V 2>&1 | grep -q ngx_stream_lua'
       - name: Pre-flight checks of ci-itest.sh (regression test)
         run: bash deploy/dev/ci-itest-test.sh
       - name: Integration checks (dev stack, deploy/dev/itest.sh)
