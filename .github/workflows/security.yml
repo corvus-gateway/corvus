@@ -2,6 +2,8 @@
 #  - daily: are OpenResty / OpenSSL / PCRE2 / zlib still the newest upstream releases?
 #    (OpenResty is a source tarball, which Dependabot does not track)
 #  - weekly + on main: build the image, scan it (OS packages + binaries), publish an SBOM.
+#  - weekly: do the verified bot networks compiled into corvus-control still match what the
+#    vendors publish? (control/cmd/botranges; installations never download them)
 name: security
 on:
   push:
@@ -74,6 +76,52 @@ jobs:
           else
             echo "::error title=Upstream lookup failed::The newest upstream release could not be determined for the components marked ? in the check step. No update issue is opened for them."
           fi
+          exit 1
+
+  bot-ranges:
+    # weekly (and by hand): the vendors' lists, not the repository, change
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 2 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod }
+      - id: check
+        run: |
+          set +e
+          go run ./control/cmd/botranges -check > botranges.txt 2>&1
+          rc=$?
+          cat botranges.txt
+          # exit status contract of botranges -check: 0 up to date, 1 drift or an old
+          # snapshot, 2 a list could not be downloaded or read; anything else is a failure
+          case "$rc" in
+            0) result=current ;;
+            1) result=update ;;
+            2) result=lookup-failed ;;
+            *) result=error ;;
+          esac
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - name: Open an issue when the bot ranges are out of date
+        if: steps.check.outputs.result == 'update'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Verified bots: bot ranges out of date"
+          if ! grep -q . < <(gh issue list --state open --search "$title in:title" --json number -q '.[0]'); then
+            { echo "control/cmd/botranges -check reports:"; echo '```'; cat botranges.txt; echo '```';
+              echo "Run \`go run ./control/cmd/botranges -update\` (add -force only after checking a large removal with the vendor), review the diff of control/internal/bots/ranges.json and ship it with the next release."; } > body.md
+            gh issue create --title "$title" --body-file body.md --label security || gh issue create --title "$title" --body-file body.md
+          fi
+      - name: Fail when a vendor list could not be read
+        if: steps.check.outputs.result == 'lookup-failed' || steps.check.outputs.result == 'error'
+        run: |
+          { echo "### Bot ranges check"; echo '```'; cat botranges.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Bot ranges check failed::A vendor list could not be downloaded or no longer has the expected format; see the check step."
           exit 1
 
   image:
