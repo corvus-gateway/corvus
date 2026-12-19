@@ -249,17 +249,50 @@ type LogLine struct {
 	UTMSrc string  `json:"utm_source,omitempty"`
 	UTMMed string  `json:"utm_medium,omitempty"`
 	UTMCmp string  `json:"utm_campaign,omitempty"`
+	// Fields of the record the console shows in the row detail (1.11.0). Rule is the
+	// attack-pattern category, kept under its old name; Exploit carries the same value.
+	Exploit string `json:"exploit,omitempty"`  // attack-pattern category ("exempt:<category>" when exempt)
+	Body    string `json:"body,omitempty"`     // body inspection "<signature>:<log|block>"
+	RL      string `json:"rl,omitempty"`       // $limit_req_status
+	SecRule string `json:"sec_rule,omitempty"` // security rule "<id>:<action>", login page outcome
+	Ban     string `json:"ban,omitempty"`      // client state ($corvus_ban)
+	RID     string `json:"rid,omitempty"`      // request id: the reference on block and challenge pages
+	EXC     string `json:"exc,omitempty"`      // security exceptions and skip rules used (Record.EXC)
 }
 
 // Line returns the record as shown in the request log.
 func (r *Record) Line() LogLine {
 	l := LogLine{TS: r.T, Host: r.H, Method: r.M, Path: r.U, Status: r.S, RTms: math.Round(r.RT*10000) / 10, Bytes: r.B, IP: r.IP,
-		WR: r.WR, UA: r.UA, Rule: r.X, Ref: r.RF, UTMSrc: r.US, UTMMed: r.UM, UTMCmp: r.UC}
+		WR: r.WR, UA: r.UA, Rule: r.X, Ref: r.RF, UTMSrc: r.US, UTMMed: r.UM, UTMCmp: r.UC,
+		Exploit: r.X, Body: r.BD, RL: r.RL, SecRule: r.R, Ban: r.BN, RID: r.RID, EXC: r.EXC}
 	if l.WR == "-" {
 		l.WR = ""
 	}
+	if l.RL == "-" {
+		l.RL = ""
+	}
 	return l
 }
+
+// ExcFlags returns the flags of the exceptions field ("<flags>:<entries>"): a subset of
+// "a" (autoban), "b" (body not read), "c" (challenge skipped), "r" (rate limits), "w"
+// (access queue). Empty when the request used no exception or skip rule.
+func ExcFlags(exc string) string {
+	f, _, ok := strings.Cut(exc, ":")
+	if !ok {
+		return ""
+	}
+	for i := 0; i < len(f); i++ {
+		if f[i] < 'a' || f[i] > 'z' {
+			return ""
+		}
+	}
+	return f
+}
+
+// autobanSkipped reports whether a security exception told Corvus not to count the
+// request toward automatic bans, scanner detection and security alerts ("autoban").
+func (r *Record) autobanSkipped() bool { return strings.Contains(ExcFlags(r.EXC), "a") }
 
 // Event is an aggregated notable occurrence (merged per kind/host/path/ip per minute).
 type Event struct {
@@ -449,6 +482,18 @@ func classify(r *Record) (blocked bool, kinds []string) {
 	if r.S >= 500 {
 		kinds = append(kinds, "server_error")
 	}
+	if r.autobanSkipped() {
+		// an "autoban" exception: no detection is counted against the client (automatic
+		// bans, attack-source and scanner alerts); the refusal itself still counts as
+		// blocked in the request statistics
+		kept := kinds[:0]
+		for _, k := range kinds {
+			if !slices.Contains(SourceKinds, k) {
+				kept = append(kept, k)
+			}
+		}
+		kinds = kept
+	}
 	return blocked, kinds
 }
 
@@ -505,6 +550,9 @@ func (c *Collector) Add(r *Record) {
 	}
 	if len(r.UA) > 300 {
 		r.UA = r.UA[:300]
+	}
+	if len(r.EXC) > 300 { // the gateway caps it near 140 bytes
+		r.EXC = r.EXC[:300]
 	}
 	if r.RF != "" {
 		r.RF = ReferrerOrigin(r.RF)
@@ -588,8 +636,10 @@ func (c *Collector) Add(r *Record) {
 		m.ipst[ck] = st
 	}
 	st.n++
-	if r.S >= 400 && r.S < 500 && !isChallenge(r) && !r.banned() && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
-		st.s4++ // scanner detection: challenge pages and excluded hosts/paths are not counted
+	if r.S >= 400 && r.S < 500 && !isChallenge(r) && !r.banned() && !r.autobanSkipped() && (c.scanSkip == nil || !c.scanSkip(r.H, r.U)) {
+		// scanner detection: challenge pages, excluded hosts/paths and requests with an
+		// "autoban" exception are not counted
+		st.s4++
 	}
 	st.host = r.H
 
@@ -915,7 +965,7 @@ func (c *Collector) TopPaths(rangeName, host string, limit int, now time.Time) [
 type LogQuery struct {
 	Host   string
 	Status string // "2xx".."5xx" or an exact code
-	Q      string // substring of path, IP, referrer origin or a UTM value
+	Q      string // substring of path, IP, referrer origin or a UTM value; a request id matches exactly
 	Limit  int
 }
 
@@ -954,9 +1004,38 @@ func (c *Collector) Logs(q LogQuery) []LogLine {
 	return out
 }
 
+// IsRequestID reports whether q has the form of a request id (32 lowercase hex digits,
+// as block and challenge pages show it).
+func IsRequestID(q string) bool { return requestID([]byte(q)) != "" }
+
+// matches: a request id matches that request only; anything else is a substring of the
+// path, IP, referrer origin or a UTM value.
 func (l *LogLine) matches(q string) bool {
+	if IsRequestID(q) {
+		return l.RID == q
+	}
 	return strings.Contains(l.Path, q) || strings.Contains(l.IP, q) || strings.Contains(l.Ref, q) ||
 		strings.Contains(l.UTMSrc, q) || strings.Contains(l.UTMMed, q) || strings.Contains(l.UTMCmp, q)
+}
+
+// FindRequest returns the request with this id from the recent log buffer (IP masked
+// when the setting asks for it).
+func (c *Collector) FindRequest(rid string) (LogLine, bool) {
+	if !IsRequestID(rid) {
+		return LogLine{}, false
+	}
+	mask := c.MaskIPs != nil && c.MaskIPs()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.logs {
+		if l := c.logs[i]; l.RID == rid {
+			if mask {
+				l.IP = MaskIP(l.IP)
+			}
+			return l, true
+		}
+	}
+	return LogLine{}, false
 }
 
 func statusMatch(code int, f string) bool {

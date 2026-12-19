@@ -247,6 +247,7 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/traffic/hosts", s.trafficHosts)
 	priv("GET /api/traffic/top-paths", s.trafficTopPaths)
 	priv("GET /api/traffic/logs", s.trafficLogs)
+	priv("GET /api/traffic/logs/ref/{rid}", s.trafficLogRef)
 	priv("GET /api/traffic/events", s.trafficEvents)
 
 	op("POST /api/certificates/acme", s.issueACME)

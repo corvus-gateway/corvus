@@ -548,6 +548,54 @@ func (s *Server) trafficLogs(w http.ResponseWriter, r *http.Request) {
 
 var logViews sync.Map // user id → time of the last audited log view
 
+// refLookupBudget bounds the search of the request log files for a request id.
+var refLookupBudget = 5 * time.Second
+
+// trafficLogRef finds a request by the reference a block or challenge page showed
+// ($request_id): the recent log buffer first, then the stored request log of the day of
+// t (unix seconds, default now) and the days around it. 404 when it is in neither, 504
+// when the search of the files ran out of time.
+func (s *Server) trafficLogRef(w http.ResponseWriter, r *http.Request) {
+	rid := strings.ToLower(strings.TrimSpace(r.PathValue("rid")))
+	if !traffic.IsRequestID(rid) {
+		writeErr(w, 400, "invalid", "a request reference is 32 hexadecimal digits")
+		return
+	}
+	s.audit(r, "traffic.logs_viewed", "", map[string]string{"ref": rid})
+	if l, ok := s.Traffic.FindRequest(rid); ok {
+		writeJSON(w, 200, map[string]any{"item": l, "source": "recent"})
+		return
+	}
+	if s.History == nil {
+		writeErr(w, 404, "not_found", "no request with this reference in the recent log")
+		return
+	}
+	at := time.Now()
+	if v := r.URL.Query().Get("t"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n <= 0 {
+			writeErr(w, 400, "invalid", "t: unix time in seconds")
+			return
+		}
+		at = time.Unix(n, 0)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), refLookupBudget)
+	defer cancel()
+	rec, err := s.History.FindRequest(ctx, rid, at)
+	switch {
+	case err == nil && rec != nil:
+		l := rec.Line()
+		if s.Traffic.MaskIPs != nil && s.Traffic.MaskIPs() {
+			l.IP = traffic.MaskIP(l.IP)
+		}
+		writeJSON(w, 200, map[string]any{"item": l, "source": "history"})
+	case errors.Is(err, context.DeadlineExceeded):
+		writeErr(w, 504, "timeout", "the request log search took too long; give the time of the request")
+	default:
+		writeErr(w, 404, "not_found", "no request with this reference in the request log of that day")
+	}
+}
+
 func (s *Server) firstLogView(r *http.Request) bool {
 	id := userFrom(r).ID
 	now := time.Now()
