@@ -135,12 +135,15 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 				ids = append(ids, id)
 			}
 			sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-			p.family("corvus_stream_ban_rejects_total", "counter", "Connections refused on TCP/UDP streams because the client address is banned, by stream ID, since corvus-control started.")
+			p.family("corvus_stream_ban_rejects_total", "counter", "Connections (TCP) or datagrams (UDP) refused on TCP/UDP streams because the client address is banned, by stream ID, since corvus-control started (or since an adopted gateway started).")
 			for _, id := range ids {
 				p.sample("corvus_stream_ban_rejects_total", float64(sb.Rejects[id]), "stream", strconv.FormatInt(id, 10))
 			}
-			p.family("corvus_stream_bans_snapshot_ok", "gauge", "Whether every stream worker refuses banned clients with the current ban list (0: missing, damaged or stale status).")
-			p.sample("corvus_stream_bans_snapshot_ok", b2f(sb.OK && !sb.Stale))
+			// without an enabled stream that applies the bans there is no stream {} block
+			// and no worker reporting: nothing to enforce, not a failure (as for the alert)
+			healthy := sb.Healthy() || !s.streamsApplyBans(ctx)
+			p.family("corvus_stream_bans_snapshot_ok", "gauge", "Whether every stream worker refuses banned clients with the current ban list (0: missing, damaged, outdated or stale status; 1 also when no enabled stream applies the bans).")
+			p.sample("corvus_stream_bans_snapshot_ok", b2f(healthy))
 			p.family("corvus_stream_bans_entries", "gauge", "Address ranges in the ban list the stream workers use (adjacent bans are merged).")
 			p.sample("corvus_stream_bans_entries", float64(sb.Ranges))
 			p.family("corvus_stream_ban_check_errors_total", "counter", "Stream ban checks that failed; the connection was allowed.")
@@ -195,4 +198,19 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 		}
 	}
 	return p.b.Bytes()
+}
+
+// streamsApplyBans reports whether an enabled stream applies the IP bans (true when the
+// streams cannot be read: a failure is not hidden).
+func (s *Server) streamsApplyBans(ctx context.Context) bool {
+	streams, err := s.Store.ListStreams(ctx)
+	if err != nil {
+		return true
+	}
+	for _, st := range streams {
+		if st.Enabled && !st.IgnoreBans {
+			return true
+		}
+	}
+	return false
 }

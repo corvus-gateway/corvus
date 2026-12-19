@@ -57,7 +57,9 @@ When the gateway restarts, it loads the ban list Corvus last sent it (kept in
 `/data/run/bans-seed.json`), so bans apply from its first request. Corvus sends the current list
 within seconds, which also removes bans lifted in the meantime.
 Streams use the same list, written to `/data/run/bans` as a file every gateway worker maps, so
-they keep refusing banned clients even when Corvus can't reach the gateway.
+they keep refusing banned clients even when Corvus can't reach the gateway. On streams a ban
+refuses new connections only; connections already open stay open
+([details](../proxy/streams.md#ip-bans)).
 
 !!! warning "Shared IPs"
     Where many people share one public IP (company or mobile carrier NAT), they can be banned

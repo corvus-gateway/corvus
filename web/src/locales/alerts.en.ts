@@ -36,7 +36,7 @@ export const enAlerts: Record<keyof typeof koAlerts, string> = {
   rule_deploy_failed: "Deployment failed", ruled_deploy_failed: "Alerts when the gateway rejects the generated configuration.",
   rule_login_failed: "Admin login failures", ruled_login_failed: "Alerts when failed logins within the window exceed the threshold.",
   rule_log_dropped: "Access log records dropped", ruled_log_dropped: "Alerts when the gateway cannot deliver access log records to corvus-control. Security events in them are not counted for automatic bans and the other alerts.",
-  rule_stream_bans_snapshot: "Stream IP bans not applied", ruled_stream_bans_snapshot: "Alerts when streams that apply IP bans cannot refuse banned clients with the current ban list (the list file is missing or damaged, or the stream status stopped updating).",
+  rule_stream_bans_snapshot: "Stream IP bans not applied", ruled_stream_bans_snapshot: "Alerts when streams that apply IP bans cannot refuse banned clients with the current ban list (the list file is missing, damaged or could not be written, or the stream status stopped updating).",
   thrl_error_rate: "5xx rate ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "vs. average", thrl_rate_limited: "Blocked ≥", thrl_exploit: "Detected ≥",
   thrl_waitroom_queue: "Waiting ≥", thrl_cert_expiry: "Days left ≤", thrl_login_failed: "Failures ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)

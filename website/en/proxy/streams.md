@@ -116,7 +116,7 @@ A refused client gets no data and the service never sees the connection:
 |---|---|
 | **TCP** (plain, also TLS passed through to the service) | The connection is accepted and closed at once, before Corvus reads or forwards a byte. Protocols where the server speaks first (SMTP, SSH) are unaffected for everyone else |
 | **TCP with a certificate** (Corvus terminates TLS) | The TLS handshake fails with an alert before any certificate is sent |
-| **UDP** | Its datagrams are dropped without an answer (checked once per client session) |
+| **UDP** | Its datagrams are dropped without an answer (each one is checked and counted as a refusal) |
 
 How soon a change applies:
 
@@ -128,14 +128,24 @@ How soon a change applies:
   streams within about 16 seconds, once Corvus has recorded it.
 - An expired ban: within about 16 seconds.
 
+!!! warning "Open connections are not closed"
+    A ban only refuses new connections. A TCP connection that was open before the ban (an SSH or
+    database session, for example) keeps working until either side closes it or it is idle for
+    1 hour. A UDP client that was already sending keeps its session as long as it sends at least
+    once every 60 seconds. To cut off such a client at once, block its address in a firewall, or
+    restart Corvus (`docker compose restart`), which closes every connection, also those of other
+    clients. A configuration change does not close them either.
+
 To let banned clients through on one stream (a monitoring port, or a service that does its own
 blocking), turn **Apply IP bans** off in its form. The list shows **Bans off** for such streams, and
-for the others how many connections were refused since Corvus started. Streams have no request
+for the others how many connections (UDP: datagrams) were refused since Corvus started. Streams have no request
 log: refusals are counted per stream (Prometheus metric `corvus_stream_ban_rejects_total`) and
 logged by the gateway at most once a minute per worker. If the gateway cannot use the ban list
-(the file under `/data/run/bans` is missing or damaged), streams let every client through, the
-metric `corvus_stream_bans_snapshot_ok` drops to 0 and the alert **Stream IP bans not applied**
-fires.
+(the file under `/data/run/bans` is missing or damaged), streams let every client through; if
+Corvus cannot write it (disk full, wrong permissions), streams keep the previous list and new bans
+do not reach them. In both cases the metric `corvus_stream_bans_snapshot_ok` drops to 0 and the
+alert **Stream IP bans not applied** fires. The refused counts start with corvus-control; when it
+restarts while the gateway keeps running, they also include refusals since the gateway started.
 
 !!! warning "Docker's userland proxy"
     When Docker's userland proxy forwards the published ports (for example Docker Desktop, rootless

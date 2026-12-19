@@ -34,7 +34,7 @@ export const koAlerts = {
   rule_deploy_failed: "배포 실패", ruled_deploy_failed: "게이트웨이가 생성된 설정을 거부하면 알립니다.",
   rule_login_failed: "관리자 로그인 실패", ruled_login_failed: "일정 시간 내 로그인 실패가 기준을 넘으면 알립니다.",
   rule_log_dropped: "접근 로그 유실", ruled_log_dropped: "게이트웨이가 접근 로그를 corvus-control에 전달하지 못하면 알립니다. 그 요청의 보안 이벤트는 자동 차단과 다른 알림에 집계되지 않습니다.",
-  rule_stream_bans_snapshot: "스트림 IP 차단 미적용", ruled_stream_bans_snapshot: "IP 차단을 적용하는 스트림이 현재 차단 목록으로 차단된 클라이언트를 거부하지 못하면 알립니다(차단 목록 파일이 없거나 손상되었거나, 스트림 상태가 더 이상 갱신되지 않음).",
+  rule_stream_bans_snapshot: "스트림 IP 차단 미적용", ruled_stream_bans_snapshot: "IP 차단을 적용하는 스트림이 현재 차단 목록으로 차단된 클라이언트를 거부하지 못하면 알립니다(차단 목록 파일이 없거나 손상되었거나 기록되지 못했거나, 스트림 상태가 더 이상 갱신되지 않음).",
   thrl_error_rate: "5xx 오류율 ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "평균 대비", thrl_rate_limited: "차단 수 ≥", thrl_exploit: "탐지 수 ≥",
   thrl_waitroom_queue: "대기 인원 ≥", thrl_cert_expiry: "남은 기간 ≤", thrl_login_failed: "실패 수 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)

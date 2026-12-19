@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -74,5 +75,26 @@ func TestStreamBansSnapshotAlert(t *testing.T) {
 	}
 	if link("https://c.example", "stream_bans_snapshot") != "https://c.example/streams" {
 		t.Fatal("link")
+	}
+}
+
+// corvus-control could not write the ban list file: the workers report the (outdated)
+// file they have as current, so only the write failure tells.
+func TestStreamBansWriteFailureAlert(t *testing.T) {
+	e, tc, h, _ := setup(t)
+	ctx := context.Background()
+	now := time.Now()
+	if err := e.Store.SaveStream(ctx, &store.Stream{IncomingPort: 2222, TCP: true, ForwardHost: "ssh", ForwardPort: 22, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	tc.NoteStreamBans([]byte(fmt.Sprintf(`{"written":%d,"epoch":"e","snapshot":"x.bin","ok":1,"ranges":1,"rejects":{},"errors":0}`, now.Unix())), now, 15*time.Second)
+	tc.NoteStreamBanWrite(errors.New("permission denied"))
+	evalWait(e, ctx, now)
+	if h.n() != 1 {
+		t.Fatalf("want one alert, got %d", h.n())
+	}
+	att := h.msgs[0]["attachments"].([]any)[0].(map[string]any)
+	if !strings.Contains(att["text"].(string), "cannot write the ban list file") {
+		t.Fatalf("text: %v", att)
 	}
 }

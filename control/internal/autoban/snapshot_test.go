@@ -417,3 +417,55 @@ func TestStreamBansGoldenFile(t *testing.T) {
 	}
 	t.Logf("golden %s", SnapshotCurrent(dir))
 }
+
+// A stream ban file that cannot be written is reported (status, metric, alert): the
+// workers keep the previous list and their own status still says it is current.
+func TestSnapshotWriteFailureReported(t *testing.T) {
+	s, st, dir := snapSetup(t)
+	ctx := context.Background()
+	now := time.Now()
+	ban(t, st, "192.0.2.1", "manual", nil)
+	if err := s.WriteSnapshot(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if sb := s.Traffic.StreamBans(); sb.WriteError != "" {
+		t.Fatalf("write error after a good write: %q", sb.WriteError)
+	}
+	// the directory becomes unusable (a file in its place fails for root too)
+	moved := dir + ".old"
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ban(t, st, "198.51.100.66", "manual", nil)
+	if _, err := s.sync(ctx, now.Add(time.Minute), true); err != nil {
+		t.Fatal(err)
+	}
+	sb := s.Traffic.StreamBans()
+	if sb.WriteError == "" {
+		t.Fatal("failed write not reported")
+	}
+	sb.OK, sb.Stale = true, false
+	if sb.Healthy() {
+		t.Fatal("healthy despite a failed write")
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(moved, dir); err != nil {
+		t.Fatal(err)
+	}
+	// the next successful write clears it
+	if _, err := s.sync(ctx, now.Add(2*time.Minute), true); err != nil {
+		t.Fatal(err)
+	}
+	if sb := s.Traffic.StreamBans(); sb.WriteError != "" {
+		t.Fatalf("write error after recovery: %q", sb.WriteError)
+	}
+	set, _ := loadSnapshot(t, dir)
+	if !has(set, "198.51.100.66") {
+		t.Fatal("ban missing after recovery")
+	}
+}

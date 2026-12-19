@@ -428,8 +428,10 @@ with another enabled stream. On a Docker bridge network the port must also be pu
 `ignore_bans` (default `false`; omitted on update = unchanged): when `true`, banned client addresses
 are not refused on this stream. Otherwise every IP ban (manual, automatic, bad behaviour) applies:
 plain TCP and UDP check the client before any byte is read or forwarded, TLS-terminating streams at
-the ClientHello. `GET /api/streams` adds `ban_rejects` to each stream: connections refused from banned
-addresses since corvus-control started. Streams have no access log; security rules, IP lists,
+the ClientHello. `GET /api/streams` adds `ban_rejects` to each stream: connections (UDP: datagrams) refused from
+banned addresses since corvus-control started (after corvus-control adopts a gateway that kept
+running, since that gateway started). A ban does not close connections or UDP sessions that were
+already open: only new ones are checked. Streams have no access log; security rules, IP lists,
 countries and rate limits do not apply to them.
 
 `certificate_request` orders a Let's Encrypt certificate for the host's domains: `email`, `challenge`
@@ -1072,8 +1074,8 @@ format:
 | `corvus_security_rule_hits_24h` | Security rule matches in the last 24 hours, by `rule_id` |
 | `corvus_access_queue_waiting`, `corvus_access_queue_active` | Access queue counts |
 | `corvus_certificate_expiry_seconds` | Certificate expiry as a Unix timestamp (seconds); alert on `corvus_certificate_expiry_seconds - time()` |
-| `corvus_stream_ban_rejects_total` | Connections refused on TCP/UDP streams from banned addresses, by `stream` (ID), since corvus-control started |
-| `corvus_stream_bans_snapshot_ok` | `1` while every stream worker uses the current ban list; `0` when the list file is missing or damaged or the workers stopped reporting |
+| `corvus_stream_ban_rejects_total` | Connections (UDP: datagrams) refused on TCP/UDP streams from banned addresses, by `stream` (ID), since corvus-control started (or an adopted gateway started) |
+| `corvus_stream_bans_snapshot_ok` | `1` while every stream worker uses the current ban list (also `1` when no enabled stream applies the bans); `0` when the list file is missing, damaged or could not be written, or the workers stopped reporting |
 | `corvus_stream_bans_entries` | Address ranges in the stream workers' ban list (adjacent bans merged) |
 | `corvus_stream_ban_check_errors_total` | Stream ban checks that failed (the connection was let through) |
 

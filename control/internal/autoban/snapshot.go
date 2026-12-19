@@ -170,6 +170,11 @@ func (s *Service) updateSnapshot(list []store.IPBan, now time.Time, force bool) 
 	}
 	_, retry, _, err := s.snap.update(list, now, force)
 	s.snapRetry = retry
+	// the outcome reaches the metric and the alert (a change that waits for
+	// SnapshotMinInterval keeps the previous outcome)
+	if s.Traffic != nil && (err != nil || retry.IsZero()) {
+		s.Traffic.NoteStreamBanWrite(err)
+	}
 	if err != nil {
 		return fmt.Errorf("stream ban list: %w", err)
 	}

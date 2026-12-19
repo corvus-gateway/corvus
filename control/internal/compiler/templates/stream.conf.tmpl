@@ -54,7 +54,8 @@ server {
     listen [::]:{{.IncomingPort}} udp;
 {{- end}}
 {{- if .Bans}}
-    # Datagrams of banned clients are dropped (checked once per client session).
+    # Datagrams of banned clients are dropped. A session that is already open is not
+    # checked again; a refused one ends, so every datagram of a banned client is counted.
     preread_by_lua_block { require("corvus.stream").check({{.ID}}) }
 {{- end}}
     proxy_pass corvus_stream_{{.ID}};

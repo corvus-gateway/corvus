@@ -17,14 +17,21 @@
 --                        file for corvus-control every 5 seconds (traffic/streambans.go)
 --                      - logs the refused connections, one WARN line a minute at most
 --   check(id)          preread_by_lua (plain TCP, UDP): closes the connection of a
---                      banned client before any byte is read or forwarded
+--                      banned client before any byte is read or forwarded. UDP: the
+--                      refused session ends, so the next datagram of the client starts
+--                      a new one and is checked (and counted) again
+--
+-- A ban does not end connections or UDP sessions that were open before it: nginx has
+-- no hook to close a proxied session from Lua, and the checks run once per connection
+-- (preread, ClientHello). A UDP session lasts while the client sends at least every
+-- proxy_timeout (60 s); a TCP connection until either side closes it or 1 h idle.
 --   check_hello(id)    ssl_client_hello_by_lua (TLS terminated by the gateway): aborts
 --                      the handshake (fatal alert) before any certificate is sent
 --
 -- The client address is $binary_remote_addr (on PROXY protocol listeners the header's
 -- address for trusted sources), IPv4-mapped IPv6 addresses as IPv4. A failed check lets
 -- the connection through and is counted ("err"). Counters live in the corvus_stream dict:
--- r:<stream id> refused connections, err, epoch (shared memory created), w:<pid> worker
+-- r:<stream id> refused connections (UDP: refused datagrams), err, epoch (shared memory created), w:<pid> worker
 -- state "<file>|<ok>|<ranges>" (5 s TTL), wlock (status writer).
 
 local ffi = require("ffi")
@@ -71,7 +78,13 @@ end
 local function load(name, verify)
   local l, err = iplist.open(st.dir .. "/" .. name, verify and name:sub(1, 64) or nil)
   if not l then return nil, err end
+  local old = st.list
   st.list, st.name, st.ok, st.bad = l, name, true, nil
+  -- unmapped at once: the stream VM allocates little, so a garbage collection (the
+  -- mapping's finalizer) can be far away, and every list change maps a new file (the
+  -- old one, deleted by corvus-control after a minute, would keep its disk space and
+  -- page cache). Nothing else holds the list and a check does not yield.
+  iplist.close(old)
   return l
 end
 

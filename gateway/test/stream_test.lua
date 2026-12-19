@@ -229,8 +229,11 @@ eq(dict:get("epoch"), "e1", "epoch kept across reloads")
 
 -- swap: the link changes, the next check uses the new list (no checksum by workers)
 local other = v4file({ "192.0.2.9", "203.0.113.5" })
+local replaced = stream._state().list
 link(other)
 tick()
+eq(replaced.base, nil, "the replaced list is unmapped at once")
+eq(require("corvus.iplist").has(replaced, v4("192.0.2.7")), false, "an unmapped list is empty")
 eq(refused(7, v4("192.0.2.7")), false, "after the swap: old ban gone")
 eq(refused(7, v4("203.0.113.5")), true, "after the swap: new ban")
 eq(dict:get("w:1"), other .. "|1|2", "worker state after the swap")

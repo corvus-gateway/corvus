@@ -110,3 +110,47 @@ func TestStreamBanMetrics(t *testing.T) {
 		t.Errorf("samples: %v", got)
 	}
 }
+
+// corvus_stream_bans_snapshot_ok: 1 without an enabled stream that applies the bans
+// (there is no stream {} block, so no status file), 0 once one exists and nothing
+// reports, and 0 when corvus-control could not write the list.
+func TestStreamBanSnapshotOKMetric(t *testing.T) {
+	e := newFullEnv(t)
+	t.Cleanup(func() { tokenTouched.Range(func(k, _ any) bool { tokenTouched.Delete(k); return true }) })
+	tok, _ := e.createToken("prom", "viewer", 0)
+	gauge := func() string {
+		t.Helper()
+		w, _ := e.do("GET", "/metrics", nil, withBearer(tok))
+		_, samples := parseProm(t, w.Body.String())
+		for _, s := range samples {
+			if s.name == "corvus_stream_bans_snapshot_ok" {
+				return s.value
+			}
+		}
+		t.Fatalf("no gauge:\n%s", grepLines(w.Body.String(), "stream_ban"))
+		return ""
+	}
+	now := time.Now()
+	e.s.Traffic.NoteStreamBans(nil, now, 15*time.Second)
+	e.s.Traffic.NoteStreamBans(nil, now.Add(15*time.Second), 15*time.Second)
+	if g := gauge(); g != "1" {
+		t.Fatalf("no streams: snapshot_ok = %s", g)
+	}
+	m := e.must(201, "POST", "/api/streams", map[string]any{"incoming_port": 2222, "forward_host": "ssh", "forward_port": 22, "ignore_bans": true})
+	if g := gauge(); g != "1" {
+		t.Fatalf("only a stream without bans: snapshot_ok = %s", g)
+	}
+	sid := itoa(id(objOf(t, m, "stream")))
+	e.must(200, "PUT", "/api/streams/"+sid, map[string]any{"incoming_port": 2222, "forward_host": "ssh", "forward_port": 22, "ignore_bans": false})
+	if g := gauge(); g != "0" {
+		t.Fatalf("stream applying bans, no status: snapshot_ok = %s", g)
+	}
+	e.s.Traffic.NoteStreamBans([]byte(`{"written":`+itoa(now.Unix())+`,"epoch":"e1","snapshot":"x.bin","ok":1,"ranges":1,"rejects":{},"errors":0}`), now, time.Minute)
+	if g := gauge(); g != "1" {
+		t.Fatalf("healthy: snapshot_ok = %s", g)
+	}
+	e.s.Traffic.NoteStreamBanWrite(os.ErrPermission)
+	if g := gauge(); g != "0" {
+		t.Fatalf("write failure: snapshot_ok = %s", g)
+	}
+}

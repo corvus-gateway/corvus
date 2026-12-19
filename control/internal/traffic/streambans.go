@@ -22,7 +22,9 @@ import (
 //
 // PollStreamBans reads it. The counts start again from zero when the gateway restarts
 // (a new epoch): the totals here are kept since corvus-control started, like the
-// dropped access log records (the first reading counts everything the file holds).
+// dropped access log records. The first reading counts everything the file holds, so
+// after corvus-control adopts a gateway that kept running (a crash, an update of
+// corvus-control alone) the totals also include refusals since that gateway started.
 
 // StreamBansPollInterval is how often PollStreamBans reads the status file.
 const StreamBansPollInterval = 15 * time.Second
@@ -41,8 +43,11 @@ type StreamBanStatus struct {
 	Written  time.Time       `json:"written,omitempty"`
 	Rejects  map[int64]int64 `json:"rejects"` // refused connections per stream since corvus-control started
 	Errors   int64           `json:"errors"`  // checks that failed (the connection was allowed)
-	gateway  map[int64]int64 // the gateway's counts at the last poll
-	gwErrors int64
+	// WriteError: corvus-control could not write the ban list file (run/bans) the last
+	// time it tried; the workers keep using an outdated list ("" = written).
+	WriteError string          `json:"write_error,omitempty"`
+	gateway    map[int64]int64 // the gateway's counts at the last poll
+	gwErrors   int64
 }
 
 type streamBans struct {
@@ -140,6 +145,26 @@ func (c *Collector) StreamBans() StreamBanStatus {
 	out.gateway = nil
 	return out
 }
+
+// NoteStreamBanWrite records the outcome of corvus-control's last attempt to write the
+// stream ban list file (autoban/snapshot.go): err nil = written or already current. A
+// failed write leaves the workers on the previous list while their status file still
+// reports it as current, so only this tells the list is outdated.
+func (c *Collector) NoteStreamBanWrite(err error) {
+	b := &c.streamBans
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err != nil {
+		b.st.WriteError = err.Error()
+	} else {
+		b.st.WriteError = ""
+	}
+}
+
+// Healthy reports whether streams refuse banned clients with the current ban
+// list: the workers report the current file, their report is fresh, and corvus-control
+// wrote the latest list.
+func (s StreamBanStatus) Healthy() bool { return s.OK && !s.Stale && s.WriteError == "" }
 
 // PollStreamBans reads the stream ban status file every interval until ctx ends.
 func (c *Collector) PollStreamBans(ctx context.Context, path string, interval time.Duration) {

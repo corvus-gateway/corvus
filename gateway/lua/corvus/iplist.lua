@@ -121,6 +121,18 @@ function _M.open(path, want)
   return l
 end
 
+-- close(list): unmaps the list now instead of at the next garbage collection (a list
+-- replaced while the Lua VM runs, corvus/stream.lua). The list is empty afterwards. Only
+-- for a list nothing else holds: a lookup in progress elsewhere would read freed memory
+-- (lookups do not yield, so a caller in the same worker is safe once has() returned).
+function _M.close(l)
+  local base = l and l.base
+  if not base then return end
+  ffi.gc(base, nil)
+  C.munmap(ffi.cast("void *", base), l.size)
+  l.base, l.n4, l.n6, l.v4, l.v6 = nil, 0, 0, nil, nil
+end
+
 -- has(list, bin) → whether the binary address (4 or 16 bytes, as
 -- ngx.var.binary_remote_addr) is in the list.
 function _M.has(l, bin)
