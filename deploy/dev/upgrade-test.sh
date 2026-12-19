@@ -65,6 +65,9 @@ served() { # label
   chk "$(curl -s -o /dev/null -w '%{http_code}' $h $u "http://$H:$PH/.env")" 403 "$1: exploit blocking on"
   curl -s -m 5 --http1.0 "http://$H:$PT/stream-check" | grep '^GET /stream-check' >/dev/null \
     && ok "$1: TCP stream forwards to the backend" || bad "$1: TCP stream does not forward"
+  chk "$(curl -s -o /dev/null -w '%{http_code}' -H "Host:ua-$DOM" "http://$H:$PH/")" 403 "$1: under attack host challenges a browser"
+  chk "$(curl -s -o /dev/null -w '%{http_code}' -H "Host:ua-$DOM" -A 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' "http://$H:$PH/")" 403 \
+    "$1: under attack host challenges a Googlebot User-Agent from outside Google's networks"
   # an HTTPS backend with a certificate no public CA issued (the console's self-signed one)
   local st; st=$(curl -s -o /dev/null -m 20 -w '%{http_code}' -H "Host:tls-$DOM" "http://$H:$PH/")
   [ "$st" != 502 ] && [ "$st" != 000 ] && ok "$1: host with a self-signed HTTPS backend reaches it ($st)" || bad "$1: host with a self-signed HTTPS backend: $st"
@@ -86,6 +89,9 @@ HID=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"$DOM\"],\"forward_host\
 # the old image, it must keep working after the upgrade (backend certificate verification
 # is a per-host setting that existing hosts get as "off").
 TID=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"tls-$DOM\"],\"forward_scheme\":\"https\",\"forward_host\":\"$P-gw\",\"forward_port\":9443}" | js "d['proxy_host']['id']")
+# A host in under attack mode: from 1.11 on verified search engines and monitors pass it by
+# default (only they; everybody else is challenged as before) and fake bots are not handled.
+UID_=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"ua-$DOM\"],\"forward_host\":\"demo\",\"forward_port\":80,\"under_attack\":\"on\",\"under_attack_config\":{\"mode\":\"cookie\"}}" | js "d['proxy_host']['id']")
 RID=$(c -X POST "$A/api/security-rules" -d '{"name":"upgrade-block","action":"block","status_code":410,"expression":{"groups":[[{"field":"http.path","operator":"starts_with","value":["/upgrade-blocked"]}]]}}' | js "d['rule']['id']")
 # A Skip rule naming a result of a body that could not be inspected: older images accepted
 # it; from 1.11.0 the rule is kept as stored but deployed without that id.
@@ -117,6 +123,8 @@ case "$(migrations old)" in
   *) chk "$(c "$A/api/proxy-hosts/$TID" | js "d['backend_tls']['verify']")" False "existing HTTPS host: backend verification explicitly off after the upgrade"
      chk "$(c "$A/api/proxy-hosts/$HID" | js "d['backend_tls']['verify']")" False "existing HTTP host: the same" ;;
 esac
+chk "$(c "$A/api/proxy-hosts/$UID_" | js "(d['under_attack'], d['under_attack_config']['mode'], d['under_attack_config'].get('verified_bots'), d.get('fake_bots'))")" "('on', 'cookie', True, 'off')" \
+  "under attack host kept: verified bots let through, fake bots off"
 chk "$(c "$A/api/security-rules" | js "[(r['name'], r['action'], r['status_code']) for r in d if r['id']==$RID]")" "[('upgrade-block', 'block', 410)]" "security rule kept"
 if [ -n "$KID" ]; then
   chk "$(c "$A/api/security-rules" | js "[r['skip'] for r in d if r['id']==$KID]")" "[['exploits:sqli', 'body:regex-error']]" "skip rule with an evasion id kept as stored"
@@ -133,6 +141,10 @@ chk "$(c "$A/api/streams" | js "[s.get('ignore_bans') for s in d if s['id']==$SI
 chk "$(c "$A/api/settings/retention" | js "(d['settings']['log_days'], d['settings']['stats_days'], d['settings']['events_days'])")" "(21, 40, 45)" "retention settings kept"
 chk "$(c "$A/api/settings/network" | js "d['trusted_proxies']")" "['10.123.0.0/16']" "network settings kept"
 served new
+sleep 3
+# records of the new image (with the appended fields) are parsed
+chk "$(c "$A/api/traffic/logs?q=/upgrade-blocked/x&limit=5" | js "sorted({l['status'] for l in d['items']})")" "[410]" "request log reads the new image's records"
+chk "$(c "$A/api/traffic/logs?limit=200" | js "sorted({l.get('bot','') for l in d['items'] if l['host']=='ua-$DOM'})")" "['', 'f:googlebot']" "bot verdict logged for the Googlebot claim only"
 chk "$(docker logs "$P-gw" 2>&1 | grep -cE 'level=ERROR|GATEWAY DOWN')" 0 "no errors in the new image's log"
 stop new || die "cannot stop the new image"
 AFTER=$(migrations new)
