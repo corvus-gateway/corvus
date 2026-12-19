@@ -127,6 +127,7 @@ export const exceptionsStrings: Record<ExceptionsKey, string> = {
   excFlag_w: "access queue skipped",
   exc_challenge: "Challenge (rules and under-attack mode)",
   exc_under_attack: "Under-attack challenge",
+  exc_bot: "Fake search engine and monitor handling",
   exc_exploits: "All attack-pattern checks",
   exc_body: "All body inspection (the body is not read)",
   exc_ratelimit: "Rate limits",

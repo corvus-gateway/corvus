@@ -307,3 +307,27 @@ func Embedded() (*Catalog, *Snapshot, error) {
 	})
 	return embCat, embSnap, embErr
 }
+
+// Nameserver returns the DNS server the gateway asks for the optional reverse DNS check:
+// the first server of the nginx resolver value (CORVUS_RESOLVER: "127.0.0.11",
+// "[2001:db8::1]:53 1.1.1.1 valid=30s" …) when it is an IP address, with its port (53 if
+// none). The gateway's DNS client needs an address; a name gives ok = false.
+func Nameserver(resolver string) (addr netip.Addr, port uint16, ok bool) {
+	for _, f := range strings.Fields(resolver) {
+		if strings.Contains(f, "=") { // valid=30s, ipv6=off …
+			continue
+		}
+		host := f
+		if strings.HasPrefix(f, "[") && strings.HasSuffix(f, "]") {
+			host = f[1 : len(f)-1]
+		}
+		if a, err := netip.ParseAddr(host); err == nil && a.Zone() == "" {
+			return a.Unmap(), 53, true
+		}
+		if ap, err := netip.ParseAddrPort(f); err == nil && ap.Port() != 0 && ap.Addr().Zone() == "" {
+			return ap.Addr().Unmap(), ap.Port(), true
+		}
+		return netip.Addr{}, 0, false
+	}
+	return netip.Addr{}, 0, false
+}

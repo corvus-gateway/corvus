@@ -380,7 +380,7 @@ export const ruRuleLabels: RuleLabels = {
 export const ruAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Прокси-хост", stream: "Поток", redirection_host: "Хост перенаправления", waitroom: "Очередь доступа", certificate: "Сертификат", dns_credential: "Учётные данные DNS", deploy: "Развёртывание", auth: "Аутентификация", setup: "Настройка",
-    rate_limit: "Ограничение запросов", access_list: "Basic-аутентификация", security_rule: "Правило безопасности", ip_list: "Список IP", geoip: "База стран", settings: "Настройки", network: "Сеть", import: "Импорт", mfa: "MFA", user: "Учётная запись", ban: "Блокировка IP", autoban: "Автоблокировка", sso: "SSO", token: "API-токен", alert_channel: "Канал оповещений", alert_rules: "Правила оповещений", backup: "Резервная копия", managed_rules: "Управляемые правила", page: "Страница", retention: "Хранение данных", unknown_hosts: "Неизвестные хосты",
+    rate_limit: "Ограничение запросов", access_list: "Basic-аутентификация", security_rule: "Правило безопасности", ip_list: "Список IP", geoip: "База стран", settings: "Настройки", network: "Сеть", import: "Импорт", mfa: "MFA", user: "Учётная запись", ban: "Блокировка IP", autoban: "Автоблокировка", sso: "SSO", token: "API-токен", alert_channel: "Канал оповещений", alert_rules: "Правила оповещений", backup: "Резервная копия", managed_rules: "Управляемые правила", page: "Страница", retention: "Хранение данных", unknown_hosts: "Неизвестные хосты", bots: "Проверенные боты",
     traffic: "Трафик", under_attack: "Режим «под атакой»", signin_user: "Пользователь входа", signin_group: "Группа пользователей входа", exception: "Исключение безопасности",
   },
   verb: {

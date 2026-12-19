@@ -381,7 +381,7 @@ export const jaRuleLabels: RuleLabels = {
 export const jaAuditLabels: AuditLabels = {
   area: {
     proxy_host: "プロキシホスト", stream: "ストリーム", redirection_host: "リダイレクトホスト", waitroom: "アクセスキュー", certificate: "証明書", dns_credential: "DNS 認証情報", deploy: "デプロイ", auth: "認証", setup: "初期設定",
-    rate_limit: "レート制限", access_list: "Basic 認証", security_rule: "セキュリティルール", ip_list: "IP リスト", geoip: "国データベース", settings: "設定", network: "ネットワーク", import: "インポート", mfa: "MFA", user: "アカウント", ban: "IP ブロック", autoban: "自動ブロック", sso: "SSO", token: "API トークン", alert_channel: "通知チャネル", alert_rules: "通知ルール", backup: "バックアップ", managed_rules: "マネージドルール", page: "ページ", retention: "データ保持", unknown_hosts: "不明なホスト",
+    rate_limit: "レート制限", access_list: "Basic 認証", security_rule: "セキュリティルール", ip_list: "IP リスト", geoip: "国データベース", settings: "設定", network: "ネットワーク", import: "インポート", mfa: "MFA", user: "アカウント", ban: "IP ブロック", autoban: "自動ブロック", sso: "SSO", token: "API トークン", alert_channel: "通知チャネル", alert_rules: "通知ルール", backup: "バックアップ", managed_rules: "マネージドルール", page: "ページ", retention: "データ保持", unknown_hosts: "不明なホスト", bots: "検証済みボット",
     traffic: "トラフィック", under_attack: "攻撃対応モード", signin_user: "サインインユーザー", signin_group: "サインインユーザーのグループ", exception: "セキュリティ例外",
   },
   verb: {

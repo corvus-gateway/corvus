@@ -51,6 +51,10 @@ func UnderAttackDefaults(c *store.UnderAttackConfig) {
 	if c.DurationS == 0 {
 		c.DurationS = DefaultUnderAttackDuration
 	}
+	if c.VerifiedBots == nil {
+		on := true // verified bots pass the mode unless turned off
+		c.VerifiedBots = &on
+	}
 }
 
 // underAttack normalises the host's under-attack mode and parameters. Parameters are
@@ -89,6 +93,13 @@ func underAttack(errs *Errors, h *store.ProxyHost) {
 	}
 	if c.DurationS < MinUnderAttackDuration || c.DurationS > MaxUnderAttackDuration {
 		errs.add("under_attack_config.duration_s", "invalid", "activation period must be %d-%d seconds", MinUnderAttackDuration, MaxUnderAttackDuration)
+	}
+	switch h.FakeBots {
+	case "":
+		h.FakeBots = store.FakeBotsOff
+	case store.FakeBotsOff, store.FakeBotsLog, store.FakeBotsChallenge, store.FakeBotsBlock:
+	default:
+		errs.add("fake_bots", "invalid", "fake bots must be off, log, challenge or block")
 	}
 }
 

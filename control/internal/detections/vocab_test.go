@@ -137,3 +137,15 @@ func TestCategories(t *testing.T) {
 		}
 	}
 }
+
+// bot (ADR-011): fake-bot handling, skipped by security exceptions only, at the challenge
+// stage; "bot:" stays a reserved prefix for M2.
+func TestBotFeature(t *testing.T) {
+	e, ok := Lookup("bot")
+	if !ok || e.Kind != KindFeature || !e.Skippable || e.Rule || e.Stage != StageChallenge || e.Warn != "" {
+		t.Fatalf("bot: %+v %v", e, ok)
+	}
+	if StageOf([]string{"bot"}) != StageChallenge || !IsReserved("bot:googlebot") || IsReserved("bot") {
+		t.Fatal("bot stage or reserved prefix")
+	}
+}

@@ -237,3 +237,25 @@ func TestCheckPrefix(t *testing.T) {
 		t.Error("zero prefix accepted")
 	}
 }
+
+func TestNameserver(t *testing.T) {
+	for in, want := range map[string]string{
+		"127.0.0.11":                         "127.0.0.11:53",
+		"[2001:db8::1]":                      "[2001:db8::1]:53",
+		"2001:db8::1":                        "[2001:db8::1]:53",
+		"1.1.1.1:5353":                       "1.1.1.1:5353",
+		"[2001:db8::1]:5353 1.1.1.1":         "[2001:db8::1]:5353",
+		"valid=30s 9.9.9.9 ipv6=off":         "9.9.9.9:53",
+		"  127.0.0.11   8.8.8.8 valid=10s  ": "127.0.0.11:53",
+	} {
+		a, p, ok := Nameserver(in)
+		if !ok || netip.AddrPortFrom(a, p).String() != want {
+			t.Errorf("%q: %v %d %v, want %s", in, a, p, ok, want)
+		}
+	}
+	for _, in := range []string{"", "dns.example", "dns.example:53 1.1.1.1", "1.1.1.1:0", "fe80::1%eth0", "valid=30s"} {
+		if _, _, ok := Nameserver(in); ok {
+			t.Errorf("%q usable", in)
+		}
+	}
+}

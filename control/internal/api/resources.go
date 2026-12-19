@@ -124,6 +124,9 @@ type proxyHostInput struct {
 	// Under attack mode; omitted = unchanged (new hosts: off, default parameters).
 	UnderAttack       *string                  `json:"under_attack"`
 	UnderAttackConfig *store.UnderAttackConfig `json:"under_attack_config"`
+	// Requests that claim a verified bot from outside its networks: off | log |
+	// challenge | block; omitted = unchanged (new hosts: off).
+	FakeBots *string `json:"fake_bots"`
 	// Custom locations; omitted = unchanged (new hosts: none), [] removes them all.
 	Locations *[]store.Location `json:"locations"`
 	// Additional backends (round-robin with forward_host/forward_port, which stay the
@@ -192,6 +195,9 @@ func (in proxyHostInput) apply(h *store.ProxyHost) {
 	}
 	if in.UnderAttackConfig != nil {
 		h.UnderAttackConfig = *in.UnderAttackConfig
+	}
+	if in.FakeBots != nil {
+		h.FakeBots = *in.FakeBots
 	}
 	if in.Locations != nil {
 		h.Locations = *in.Locations

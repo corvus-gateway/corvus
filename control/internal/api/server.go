@@ -196,6 +196,8 @@ func (s *Server) Handler() http.Handler {
 	op("PATCH /api/security-exceptions/{id}", s.patchSecurityException)
 	op("DELETE /api/security-exceptions/{id}", s.deleteSecurityException)
 	priv("GET /api/managed-rules", s.managedRules)
+	priv("GET /api/bots", s.getBots) // bots.go: verified bots (ADR-011)
+	adm("PUT /api/settings/bots", s.putBotSettings)
 	adm("PUT /api/settings/managed-rules", s.putManagedRules)
 	adm("POST /api/managed-rules/check", s.checkManagedRules)
 	adm("POST /api/managed-rules/upload", s.uploadManagedRules)
