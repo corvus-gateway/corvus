@@ -23,6 +23,8 @@ type streamInput struct {
 	// PROXY protocol (TCP only); omitted = unchanged (off for a new stream).
 	ProxyProtocolIn  *bool `json:"proxy_protocol_in"`
 	ProxyProtocolOut *bool `json:"proxy_protocol_out"`
+	// Do not refuse banned clients; omitted = unchanged (bans apply to a new stream).
+	IgnoreBans *bool `json:"ignore_bans"`
 }
 
 func (in streamInput) apply(st *store.Stream) {
@@ -37,6 +39,9 @@ func (in streamInput) apply(st *store.Stream) {
 	}
 	if in.ProxyProtocolOut != nil {
 		st.ProxyProtocolOut = *in.ProxyProtocolOut
+	}
+	if in.IgnoreBans != nil {
+		st.IgnoreBans = *in.IgnoreBans
 	}
 }
 

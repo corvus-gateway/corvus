@@ -26,15 +26,20 @@ type Stream struct {
 	// to the upstream.
 	ProxyProtocolIn  bool `json:"proxy_protocol_in"`
 	ProxyProtocolOut bool `json:"proxy_protocol_out"`
+
+	// IgnoreBans: banned client addresses (manual, automatic and bad-behaviour bans) are
+	// not refused on this stream. Off by default, so a stream applies the bans unless an
+	// operator turns them off (also one built without the field, e.g. by the NPM import).
+	IgnoreBans bool `json:"ignore_bans"`
 }
 
-const streamCols = `id, incoming_port, tcp_forwarding, udp_forwarding, forward_host, forward_port, certificate_id, enabled, notes, proxy_protocol_in, proxy_protocol_out, created_at, updated_at`
+const streamCols = `id, incoming_port, tcp_forwarding, udp_forwarding, forward_host, forward_port, certificate_id, enabled, notes, proxy_protocol_in, proxy_protocol_out, ignore_bans, created_at, updated_at`
 
 func scanStream(row interface{ Scan(...any) error }) (*Stream, error) {
 	st := &Stream{}
-	var tcp, udp, en, ppIn, ppOut int
+	var tcp, udp, en, ppIn, ppOut, noBans int
 	var cert sql.NullInt64
-	if err := row.Scan(&st.ID, &st.IncomingPort, &tcp, &udp, &st.ForwardHost, &st.ForwardPort, &cert, &en, &st.Notes, &ppIn, &ppOut, &st.CreatedAt, &st.UpdatedAt); err != nil {
+	if err := row.Scan(&st.ID, &st.IncomingPort, &tcp, &udp, &st.ForwardHost, &st.ForwardPort, &cert, &en, &st.Notes, &ppIn, &ppOut, &noBans, &st.CreatedAt, &st.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -42,6 +47,7 @@ func scanStream(row interface{ Scan(...any) error }) (*Stream, error) {
 	}
 	st.TCP, st.UDP, st.Enabled = tcp == 1, udp == 1, en == 1
 	st.ProxyProtocolIn, st.ProxyProtocolOut = ppIn == 1, ppOut == 1
+	st.IgnoreBans = noBans == 1
 	if cert.Valid {
 		st.CertificateID = &cert.Int64
 	}
@@ -72,10 +78,10 @@ func (s *Store) StreamByID(ctx context.Context, id int64) (*Stream, error) {
 func (s *Store) SaveStream(ctx context.Context, st *Stream) error {
 	t := now()
 	if st.ID == 0 {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO streams(incoming_port, tcp_forwarding, udp_forwarding, forward_host, forward_port, certificate_id, enabled, notes, proxy_protocol_in, proxy_protocol_out, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		res, err := s.q.ExecContext(ctx, `INSERT INTO streams(incoming_port, tcp_forwarding, udp_forwarding, forward_host, forward_port, certificate_id, enabled, notes, proxy_protocol_in, proxy_protocol_out, ignore_bans, created_at, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			st.IncomingPort, b2i(st.TCP), b2i(st.UDP), st.ForwardHost, st.ForwardPort, st.CertificateID, b2i(st.Enabled), st.Notes,
-			b2i(st.ProxyProtocolIn), b2i(st.ProxyProtocolOut), t, t)
+			b2i(st.ProxyProtocolIn), b2i(st.ProxyProtocolOut), b2i(st.IgnoreBans), t, t)
 		if err != nil {
 			return err
 		}
@@ -83,9 +89,9 @@ func (s *Store) SaveStream(ctx context.Context, st *Stream) error {
 		st.CreatedAt, st.UpdatedAt = t, t
 		return nil
 	}
-	res, err := s.q.ExecContext(ctx, `UPDATE streams SET incoming_port=?, tcp_forwarding=?, udp_forwarding=?, forward_host=?, forward_port=?, certificate_id=?, enabled=?, notes=?, proxy_protocol_in=?, proxy_protocol_out=?, updated_at=? WHERE id=?`,
+	res, err := s.q.ExecContext(ctx, `UPDATE streams SET incoming_port=?, tcp_forwarding=?, udp_forwarding=?, forward_host=?, forward_port=?, certificate_id=?, enabled=?, notes=?, proxy_protocol_in=?, proxy_protocol_out=?, ignore_bans=?, updated_at=? WHERE id=?`,
 		st.IncomingPort, b2i(st.TCP), b2i(st.UDP), st.ForwardHost, st.ForwardPort, st.CertificateID, b2i(st.Enabled), st.Notes,
-		b2i(st.ProxyProtocolIn), b2i(st.ProxyProtocolOut), t, st.ID)
+		b2i(st.ProxyProtocolIn), b2i(st.ProxyProtocolOut), b2i(st.IgnoreBans), t, st.ID)
 	if err != nil {
 		return err
 	}
