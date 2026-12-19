@@ -34,6 +34,7 @@ export const exceptionsStrings: Record<ExceptionsKey, string> = {
   excCondHost: "host name {v}",
   excCondHeaderExists: "header {n} present",
   excCondHeaderEq: "header {n} is {v}",
+  excListUsedN: "{n} exception(s)",
   excStepWhere: "1. Where",
   excStepWhereDesc: "Applies to requests that meet every condition filled in. Empty fields are not tested.",
   excStepWhat: "2. What to skip",

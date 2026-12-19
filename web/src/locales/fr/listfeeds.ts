@@ -4,7 +4,7 @@ export const listFeedsStrings: Record<ListFeedsKey, string> = {
   listKind: "Type",
   listKindIp: "Adresses IP",
   listKindUa: "User-Agent",
-  listKindLocked: "Le type d'une liste utilisée par des règles de sécurité ne peut pas être modifié.",
+  listKindLocked: "Le type d'une liste utilisée par des règles ou des exceptions de sécurité ne peut pas être modifié.",
   listEntriesSource: "Source des entrées",
   listSourceManual: "Saisie ici",
   listSourceUrl: "Depuis une URL",

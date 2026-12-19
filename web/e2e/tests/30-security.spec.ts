@@ -356,6 +356,18 @@ test("security exceptions: two-step editor, confirmation, list", async ({ page, 
   await expect(hook).toContainText("Review due");
   await page.getByRole("switch", { name: "Webhook Enabled" }).click();
   await expect(page.getByRole("switch", { name: "Webhook Enabled" })).not.toBeChecked();
+  // switching it back on asks for its confirmations again
+  await page.getByRole("switch", { name: "Webhook Enabled" }).click();
+  const c3 = dialog(page);
+  await expect(c3.getByText("Client-controlled")).toBeVisible();
+  await c3.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Webhook Enabled" })).not.toBeChecked();
+  await page.getByRole("switch", { name: "Webhook Enabled" }).click();
+  await dialog(page).getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByRole("switch", { name: "Webhook Enabled" })).toBeChecked();
+  await page.getByRole("switch", { name: "Webhook Enabled" }).click();
+  await expect(page.getByRole("switch", { name: "Webhook Enabled" })).not.toBeChecked();
   await rowAction(page, "Webhook", "Edit");
   d = dialog(page);
   await expect(d.getByRole("textbox", { name: "Request header" })).toHaveValue("x-token");

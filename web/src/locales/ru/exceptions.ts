@@ -38,4 +38,5 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   logBody: "Проверка тела",
   logSecRule: "Правило безопасности",
   logBan: "Состояние блокировки",
+  excListUsedN: "Исключений: {n}",
 };

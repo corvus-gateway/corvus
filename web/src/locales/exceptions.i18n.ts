@@ -33,6 +33,7 @@ export const koExceptions = {
   excCondHost: "호스트 이름 {v}",
   excCondHeaderExists: "{n} 헤더 있음",
   excCondHeaderEq: "{n} 헤더가 {v}",
+  excListUsedN: "예외 {n}개",
   excStepWhere: "1. 어디에",
   excStepWhereDesc: "적은 조건을 모두 만족하는 요청에만 적용됩니다. 비워 둔 항목은 검사하지 않습니다.",
   excStepWhat: "2. 무엇을 건너뛸지",

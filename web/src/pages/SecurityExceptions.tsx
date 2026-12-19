@@ -109,10 +109,15 @@ function ExceptionList({ list, lists, hosts, onEdit }: {
   const shown = useMemo(() => (s ? all.filter((e) => `${e.name} ${e.reason} ${e.skips.join(" ")}`.toLowerCase().includes(s)) : all), [all, s]);
   const done = () => { list.reload(); window.dispatchEvent(new Event("corvus:refresh")); };
 
-  const toggle = async (e: SecurityException, enabled: boolean) => {
-    // enabling asks again for the warnings it carries (corvus-control checks them)
-    const x = await row.run(() => api.patch(`/api/security-exceptions/${e.id}`, { enabled, confirm: e.warnings ?? [] }), { success: t("savedDeployed") });
+  // enabling asks again for the warnings the exception carries (corvus-control checks them)
+  const [enabling, setEnabling] = useState<SecurityException | null>(null);
+  const patch = async (e: SecurityException, enabled: boolean, confirm: WarnClass[]) => {
+    const x = await row.run(() => api.patch(`/api/security-exceptions/${e.id}`, enabled ? { enabled, confirm } : { enabled }), { success: t("savedDeployed") });
     if (x !== undefined) done();
+  };
+  const toggle = (e: SecurityException, enabled: boolean) => {
+    if (enabled && e.warnings?.length) setEnabling(e);
+    else void patch(e, enabled, []);
   };
   const remove = async () => {
     if (!deleting) return;
@@ -175,6 +180,8 @@ function ExceptionList({ list, lists, hosts, onEdit }: {
           </tbody>
         </Table>
       )}
+      <ConfirmWarnings classes={enabling ? (enabling.warnings as WarnClass[]) : null} onCancel={() => setEnabling(null)}
+        onConfirm={async (c) => { const e = enabling; setEnabling(null); if (e) await patch(e, true, c); }} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("excDeleteTitle")} description={t("confirmDelete")} confirmLabel={t("delete")} onConfirm={remove}>
         {deleting && <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm font-medium">{deleting.name}</div>}
       </ConfirmDialog>

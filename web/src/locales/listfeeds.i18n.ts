@@ -3,7 +3,7 @@ export const koListFeeds = {
   listKind: "종류",
   listKindIp: "IP 주소",
   listKindUa: "User-Agent",
-  listKindLocked: "보안 규칙에서 사용 중인 목록은 종류를 바꿀 수 없습니다.",
+  listKindLocked: "보안 규칙이나 보안 예외에서 사용 중인 목록은 종류를 바꿀 수 없습니다.",
   listEntriesSource: "항목 출처",
   listSourceManual: "직접 입력",
   listSourceUrl: "URL에서 가져오기",

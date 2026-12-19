@@ -90,7 +90,7 @@ export default function IpLists() {
   const isUa = f?.kind === "user_agent";
   const max = isUa ? LIMITS.uaItems : LIMITS.listItems;
   const invalid = useMemo(() => items.filter((i) => !(isUa ? isUaEntry(i) : isIpOrCidr(i))), [items, isUa]);
-  const kindLocked = !!editing?.orig?.rules;
+  const kindLocked = !!editing?.orig?.rules || !!editing?.orig?.exceptions;
   const clientErr = {
     name: f && !f.name.trim() ? t("fieldRequired") : undefined,
     items: feed ? undefined : invalid.length ? (isUa ? t("listUaInvalid", { n: invalid.length }) : t("ipListInvalid", { n: invalid.length })) : items.length > max ? t("ipListTooMany", { n: fmtNum(max) }) : undefined,
@@ -165,7 +165,14 @@ export default function IpLists() {
                         {!r.source_url && r.description && <div className="truncate text-xs text-fg-subtle" title={r.description}>{r.description}</div>}
                       </Td>
                       <Td className="num text-right">{fmtNum(countOf(r))}{r.data_missing && <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warn" aria-label={t("listDataMissing")} />}</Td>
-                      <Td className="hidden sm:table-cell">{r.rules ? <Link to="/security-rules" className="text-sm text-brand hover:underline">{t("rulesN", { n: r.rules })}</Link> : <span className="text-xs text-fg-subtle">{t("notUsed")}</span>}</Td>
+                      <Td className="hidden sm:table-cell">
+                        {r.rules || r.exceptions ? (
+                          <div className="flex flex-col">
+                            {!!r.rules && <Link to="/security-rules" className="text-sm text-brand hover:underline">{t("rulesN", { n: r.rules })}</Link>}
+                            {!!r.exceptions && <Link to="/security-exceptions" className="text-sm text-brand hover:underline">{t("excListUsedN", { n: r.exceptions })}</Link>}
+                          </div>
+                        ) : <span className="text-xs text-fg-subtle">{t("notUsed")}</span>}
+                      </Td>
                       <Td className="hidden text-fg-muted md:table-cell" title={upd ? fmtDateTime(upd, lang) : undefined}>{upd ? relTime(upd, lang) : r.source_url ? <span className="text-xs text-fg-subtle">{t("listNotFetched")}</span> : "–"}</Td>
                       <Td className="text-right"><RowMenu label={t("actionsFor", { name: r.name })} items={[
                         { label: t("edit"), icon: Pencil, onSelect: () => open(r) },
