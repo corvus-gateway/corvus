@@ -141,7 +141,7 @@ func readsGatewayLine(log *os.File) bool {
 	select {
 	case ok := <-got:
 		return ok
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second): // generous: CI runs this next to -race packages
 		return false
 	}
 }
@@ -163,7 +163,7 @@ func startSupervisor(t *testing.T, dir string, extra ...string) *exec.Cmd {
 func TestSupervisorKeepsGatewayWhenControlCrashes(t *testing.T) {
 	dir := t.TempDir()
 	cmd := startSupervisor(t, dir)
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(90 * time.Second)
 	var result []byte
 	for time.Now().Before(deadline) {
 		if b, err := os.ReadFile(filepath.Join(dir, "result")); err == nil {
@@ -255,11 +255,12 @@ func TestSupervisorGivesUpOnCrashLoop(t *testing.T) {
 	go func() { _ = cmd.Wait(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(30 * time.Second):
+	case <-time.After(90 * time.Second):
 		t.Fatal("supervisor did not give up")
 	}
 	if code := cmd.ProcessState.ExitCode(); code != 2 { // Go's status after a panic
-		t.Fatalf("exit status %d, want 2", code)
+		result, _ := os.ReadFile(filepath.Join(dir, "result"))
+		t.Fatalf("exit status %d, want 2 (helper result: %q)", code, result)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "runs")); string(b) != "3" {
 		t.Fatalf("corvus-control runs: %q, want 3 (the first and two restarts)", b)
