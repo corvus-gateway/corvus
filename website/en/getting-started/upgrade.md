@@ -104,7 +104,8 @@ Database migrations only go forward: when a new version starts, it applies datab
   `/healthz` and `/readyz` for keepalived, load balancers and container health checks; `/readyz`
   also reports a gateway in the safe configuration or shutting down. Nothing changes unless you set
   it, and the port is then reserved: a stream that already uses it stops the deployment, so choose a
-  free port. See [Configuration](../reference/configuration.md) and
+  free port. A port Corvus already listens on, such as 9180 or the admin port, is refused and the
+  listener stays off. See [Configuration](../reference/configuration.md) and
   [A standby Corvus](../guides/standby-pair.md#readiness).
 
 ## Notes for 1.11.0 { #notes-1-11 }

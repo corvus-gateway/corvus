@@ -99,7 +99,8 @@ docker compose up -d
   로드 밸런서, 컨테이너 상태 검사에 쓸 `/healthz`와 `/readyz`를 제공합니다. `/readyz`는 게이트웨이가
   안전 설정으로 동작하거나 종료하는 중일 때도 알려 줍니다. 설정하지 않으면 아무것도 바뀌지 않습니다.
   설정하면 그 포트는 예약되어, 이미 그 포트를 쓰는 스트림이 있으면 배포가 실패하므로 비어 있는 포트를
-  고르세요. [설정](../reference/configuration.md)과 [대기 Corvus](../guides/standby-pair.md#readiness)를
+  고르세요. 9180이나 관리 포트처럼 Corvus가 이미 쓰는 포트는 받아들이지 않고 리스너를 켜지 않습니다.
+  [설정](../reference/configuration.md)과 [대기 Corvus](../guides/standby-pair.md#readiness)를
   참고하세요.
 
 ## 1.11.0 참고 사항 { #notes-1-11 }

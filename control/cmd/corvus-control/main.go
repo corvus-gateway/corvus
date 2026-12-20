@@ -150,8 +150,9 @@ func resolverSetting(raw, def string) string {
 
 // healthListen reads CORVUS_HEALTH_LISTEN, the address of the optional health listener
 // (/healthz, /readyz): "host:port", ":port" or a bare port. Empty means off; a value that
-// is not an address is logged and leaves the listener off, so Corvus still starts.
-func healthListen(raw string) (addr string, port int) {
+// is not an address, or whose port Corvus already listens on (reserved: port -> use), is
+// logged and leaves the listener off, so Corvus still starts.
+func healthListen(raw string, reserved map[int]string) (addr string, port int) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", 0
@@ -163,6 +164,13 @@ func healthListen(raw string) (addr string, port int) {
 	n, perr := strconv.ParseUint(p, 10, 16)
 	if err != nil || perr != nil || n == 0 {
 		warnUnknownWord("CORVUS_HEALTH_LISTEN", raw, "off", "an address such as :9200 or 127.0.0.1:9200")
+		return "", 0
+	}
+	if what, ok := reserved[int(n)]; ok {
+		// the health listener binds early: it would take the port from the gateway, the
+		// admin console or Valkey, and the error would then name that listener instead
+		slog.Warn("CORVUS_HEALTH_LISTEN uses a port Corvus already listens on; the health listener stays off",
+			"value", raw, "port", n, "used_by", what)
 		return "", 0
 	}
 	return raw, int(n)
@@ -538,8 +546,22 @@ func run() error {
 	if paths.ScenarioDictMB, err = compiler.ScenarioDictSize(os.Getenv("CORVUS_SCENARIO_DICT_MB")); err != nil {
 		slog.Error("behaviour scenario memory", "err", err)
 	}
-	// the health listener's port is reserved like the other ports Corvus listens on
-	healthAddr, healthPort := healthListen(os.Getenv("CORVUS_HEALTH_LISTEN"))
+	// Access-queue store. Without CORVUS_REDIS_HOST the image runs its own Redis-compatible
+	// server (Valkey) on loopback, so a single container is a complete install; set
+	// CORVUS_REDIS_HOST to use an external Redis instead (shared by several gateways).
+	redisHost, redisPort := env("CORVUS_REDIS_HOST", ""), env("CORVUS_REDIS_PORT", "6379")
+	embeddedRedis := redisHost == "" && withGateway
+	// Ports Corvus listens on itself may not be taken by streams (TCP/UDP forwarding).
+	adminListen := env("CORVUS_ADMIN_LISTEN", ":9443")
+	if _, port, err := net.SplitHostPort(adminListen); err == nil {
+		paths.AdminPort, _ = strconv.Atoi(port)
+	}
+	if embeddedRedis {
+		paths.RedisPort, _ = strconv.Atoi(redisPort)
+	}
+	// The health listener may not take one of those ports; its own port is then reserved
+	// like them (the PROXY protocol ports are checked against it when they are saved).
+	healthAddr, healthPort := healthListen(os.Getenv("CORVUS_HEALTH_LISTEN"), paths.ReservedPorts())
 	paths.HealthPort = healthPort
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
@@ -579,19 +601,6 @@ func run() error {
 	}
 
 	redisScript := env("CORVUS_REDIS_SCRIPT", "/opt/corvus/redis/waitroom.lua")
-	// Access-queue store. Without CORVUS_REDIS_HOST the image runs its own Redis-compatible
-	// server (Valkey) on loopback, so a single container is a complete install; set
-	// CORVUS_REDIS_HOST to use an external Redis instead (shared by several gateways).
-	redisHost, redisPort := env("CORVUS_REDIS_HOST", ""), env("CORVUS_REDIS_PORT", "6379")
-	embeddedRedis := redisHost == "" && withGateway
-	// Ports Corvus listens on itself may not be taken by streams (TCP/UDP forwarding).
-	adminListen := env("CORVUS_ADMIN_LISTEN", ":9443")
-	if _, port, err := net.SplitHostPort(adminListen); err == nil {
-		paths.AdminPort, _ = strconv.Atoi(port)
-	}
-	if embeddedRedis {
-		paths.RedisPort, _ = strconv.Atoi(redisPort)
-	}
 	if redisHost == "" {
 		redisHost = "127.0.0.1"
 	}
