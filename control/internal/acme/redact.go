@@ -13,6 +13,12 @@ import (
 
 var urlInText = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
 
+// publicKeys are credential keys that are settings, not secrets: they are left in
+// errors, which would be hard to read without them ("the server *** answered REFUSED").
+var publicKeys = map[string]bool{
+	"dns_rfc2136_server": true, "dns_rfc2136_port": true, "dns_rfc2136_algorithm": true, "dns_rfc2136_zone": true,
+}
+
 // redactError returns err's message with every credential value replaced by *** and
 // the query string and fragment of every URL removed.
 func redactError(msg string, cred Credentials) string {
@@ -27,7 +33,10 @@ func redactError(msg string, cred Credentials) string {
 	add(cred.APIToken)
 	add(cred.Email)
 	add(cred.APIKey)
-	for _, v := range cred.Values {
+	for k, v := range cred.Values {
+		if publicKeys[k] {
+			continue
+		}
 		add(v)
 	}
 	// longest first, so a value containing another is replaced whole

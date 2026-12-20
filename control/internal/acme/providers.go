@@ -155,6 +155,7 @@ var Providers = []Provider{
 			atLeast(&cfg.PropagationTimeout)
 			return namecheap.NewDNSProviderConfig(cfg)
 		}},
+	rfc2136Entry,
 	{ID: "transip", Name: "TransIP",
 		Template: "# TransIP account name and API private key (control panel · Account · API)\n" +
 			"# or the key from a file: dns_transip_key=file:/run/secrets/transip.key\n" +

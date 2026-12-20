@@ -15,6 +15,7 @@ func TestDNSPropagationTimeout(t *testing.T) {
 		"dns_gandi_token": "t", "dns_godaddy_key": "k", "dns_godaddy_secret": "s",
 		"dns_hetzner_cloud_token": "t", "dns_namecheap_username": "u", "dns_namecheap_api_key": "k",
 		"dns_desec_token": "t", "dns_transip_username": "u", "dns_transip_key": testKeyFile(t, t.TempDir()),
+		"dns_rfc2136_server": "192.0.2.1", "dns_rfc2136_name": "acme-key.", "dns_rfc2136_secret": testTSIG,
 	}
 	longer := map[string]time.Duration{"gandi": 20 * time.Minute, "namecheap": time.Hour}
 	for _, p := range Providers {
