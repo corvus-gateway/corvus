@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Info, Search, ShieldOff } from "lucide-react";
 import { ApiError, api, type LogLine } from "../api";
@@ -142,8 +142,9 @@ export function SuggestSheet({ line, onClose }: { line: LogLine | null; onClose:
   const body = sg ? inputFrom(sg, ch, reason, fromDateInput(review)) : null;
   // the preview reads only where and what: it is not re-run for every key in the reason
   const scopeKey = body ? JSON.stringify([body.match, body.skips]) : "";
-  const [previewBody, setPreviewBody] = useState<unknown>(null);
-  useEffect(() => { if (body) setPreviewBody({ ...body, reason: "", name: "" }); }, [scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // computed in the same render as the key below: a preview mounted for a new scope must
+  // not start with the body of the previous one
+  const previewBody = useMemo(() => (body ? { ...body, reason: "", name: "" } : null), [scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const warnings = (): WarnClass[] => (body ? warningsOf(body) : []);
   const send = async (confirm: WarnClass[]) => {
