@@ -166,8 +166,9 @@ func Preview(ctx context.Context, opts PreviewOpts, m *Matcher) (*PreviewResult,
 		}
 	}
 	// newest day first: when the record limit or the budget cuts the run short, the
-	// counts cover the most recent traffic
-	for d := 0; d < opts.Days && res.Truncated == ""; d++ {
+	// counts cover the most recent traffic. The window starts opts.Days before now, on
+	// the date of now-opts.Days: Days+1 day files (older records in it are skipped).
+	for d := 0; d <= opts.Days && res.Truncated == ""; d++ {
 		day := now.Add(-time.Duration(d) * 24 * time.Hour).Format("2006-01-02")
 		for _, name := range []string{"access-" + day + ".jsonl", "access-" + day + ".jsonl.gz"} {
 			f, err := open(filepath.Join(opts.Dir, name))

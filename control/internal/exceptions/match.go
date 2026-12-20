@@ -261,7 +261,7 @@ func (c *cond) test(r *traffic.Record) (ok bool, a string) {
 		}
 		if ok {
 			switch {
-			case len(r.U) >= 200:
+			case len(r.U) >= traffic.MaxPath:
 				a = ApproxPathCut
 			case strings.ContainsAny(r.U, ";\\%"):
 				a = ApproxRawPath

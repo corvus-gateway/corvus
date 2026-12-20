@@ -26,7 +26,7 @@ func line(mod func(*traffic.LogLine)) *traffic.LogLine {
 var now = time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 
 func TestSuggestDefault(t *testing.T) {
-	s, err := Suggest(line(nil), testHosts, now)
+	s, err := Suggest(line(nil), testHosts, nil, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestSuggestShapes(t *testing.T) {
 		"legacy, log rule":       {func(l *traffic.LogLine) { l.Why, l.SecRule = "", "4:log" }, "exploits:sqli", "", "cat:sqli", ""},
 		"newer bundle signature": {func(l *traffic.LogLine) { l.Exploit, l.Why = "", "body:new-sig@body" }, "body:new-sig", "body", "cat:other", ""},
 	} {
-		s, err := Suggest(line(tc.mod), testHosts, now)
+		s, err := Suggest(line(tc.mod), testHosts, nil, now)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -108,37 +108,40 @@ func TestNotSuggestable(t *testing.T) {
 		mod    func(*traffic.LogLine)
 		reason string
 	}{
-		"passed":                 {func(l *traffic.LogLine) { l.Status, l.Exploit, l.Why = 200, "", "" }, ReasonPassed},
-		"log-only detection":     {func(l *traffic.LogLine) { l.Status, l.Why = 200, "" }, ReasonPassed},
-		"backend":                {func(l *traffic.LogLine) { l.Status, l.Exploit, l.Why = 403, "", "" }, ReasonBackend},
-		"excepted":               {func(l *traffic.LogLine) { l.Status, l.Exploit, l.Why, l.EXC = 200, "", "", ":64>exploits:sqli" }, ReasonExcepted},
-		"ban":                    {func(l *traffic.LogLine) { l.Why = "ban" }, ReasonBan},
-		"legacy ban":             {func(l *traffic.LogLine) { l.Why, l.Ban = "", "1" }, ReasonBan},
-		"block rule":             {func(l *traffic.LogLine) { l.Why = "rule:7" }, ReasonRule},
-		"legacy block rule":      {func(l *traffic.LogLine) { l.Why, l.SecRule = "", "7:block" }, ReasonRule},
-		"challenge rule":         {func(l *traffic.LogLine) { l.Why = "challenge@rule:5" }, ReasonRule},
-		"legacy challenge rule":  {func(l *traffic.LogLine) { l.Why, l.SecRule, l.Exploit = "", "5:challenge", "" }, ReasonRule},
-		"under attack":           {func(l *traffic.LogLine) { l.Why = "challenge@under_attack" }, ReasonFeature},
-		"legacy under attack":    {func(l *traffic.LogLine) { l.Why, l.SecRule, l.Exploit = "", "ua:challenge", "" }, ReasonFeature},
-		"retry":                  {func(l *traffic.LogLine) { l.Why = "under_attack@retry" }, ReasonFeature},
-		"fake bot":               {func(l *traffic.LogLine) { l.Why = "bot" }, ReasonFeature},
-		"fake bot challenge":     {func(l *traffic.LogLine) { l.Why = "challenge@bot" }, ReasonFeature},
-		"rate limit":             {func(l *traffic.LogLine) { l.Why, l.Exploit, l.RL, l.Status = "", "", "REJECTED", 429 }, ReasonFeature},
-		"access queue":           {func(l *traffic.LogLine) { l.Why, l.Exploit, l.WR, l.Status = "", "", "queue", 429 }, ReasonFeature},
-		"budget":                 {func(l *traffic.LogLine) { l.Why = "budget" }, ReasonBudget},
-		"legacy budget":          {func(l *traffic.LogLine) { l.Why, l.Exploit, l.Status = "", "", 429 }, ReasonBudget},
-		"login":                  {func(l *traffic.LogLine) { l.Why = "login" }, ReasonLogin},
-		"legacy login":           {func(l *traffic.LogLine) { l.Why, l.Exploit, l.SecRule, l.Status = "", "", "login:required", 302 }, ReasonLogin},
-		"evasion":                {func(l *traffic.LogLine) { l.Why = "body:regex-error" }, ReasonEvasion},
-		"multipart anomaly":      {func(l *traffic.LogLine) { l.Why = "body:multipart-anomaly" }, ReasonEvasion},
-		"unknown check":          {func(l *traffic.LogLine) { l.Why = "det:sqli-body" }, ReasonUnknown},
-		"root":                   {func(l *traffic.LogLine) { l.Path = "/" }, ReasonRoot},
-		"root after normalising": {func(l *traffic.LogLine) { l.Path = "/a/.." }, ReasonRoot},
-		"no host":                {func(l *traffic.LogLine) { l.Host = "gone.example" }, ReasonHost},
-		"not UTF-8":              {func(l *traffic.LogLine) { l.Path = "/a\xff" }, ReasonPath},
-		"too long":               {func(l *traffic.LogLine) { l.Path = "/" + strings.Repeat("a", 1100) }, ReasonPath},
+		"passed":                  {func(l *traffic.LogLine) { l.Status, l.Exploit, l.Why = 200, "", "" }, ReasonPassed},
+		"log-only detection":      {func(l *traffic.LogLine) { l.Status, l.Why = 200, "" }, ReasonPassed},
+		"backend":                 {func(l *traffic.LogLine) { l.Status, l.Exploit, l.Why = 403, "", "" }, ReasonBackend},
+		"backend, pattern logged": {func(l *traffic.LogLine) { l.Why = traffic.WhyNone }, ReasonBackend},
+		"excepted":                {func(l *traffic.LogLine) { l.Status, l.Exploit, l.Why, l.EXC = 200, "", "", ":64>exploits:sqli" }, ReasonExcepted},
+		"ban":                     {func(l *traffic.LogLine) { l.Why = "ban" }, ReasonBan},
+		"legacy ban":              {func(l *traffic.LogLine) { l.Why, l.Ban = "", "1" }, ReasonBan},
+		"block rule":              {func(l *traffic.LogLine) { l.Why = "rule:7" }, ReasonRule},
+		"legacy block rule":       {func(l *traffic.LogLine) { l.Why, l.SecRule = "", "7:block" }, ReasonRule},
+		"challenge rule":          {func(l *traffic.LogLine) { l.Why = "challenge@rule:5" }, ReasonRule},
+		"legacy challenge rule":   {func(l *traffic.LogLine) { l.Why, l.SecRule, l.Exploit = "", "5:challenge", "" }, ReasonRule},
+		"under attack":            {func(l *traffic.LogLine) { l.Why = "challenge@under_attack" }, ReasonFeature},
+		"legacy under attack":     {func(l *traffic.LogLine) { l.Why, l.SecRule, l.Exploit = "", "ua:challenge", "" }, ReasonFeature},
+		"retry":                   {func(l *traffic.LogLine) { l.Why = "under_attack@retry" }, ReasonFeature},
+		"fake bot":                {func(l *traffic.LogLine) { l.Why = "bot" }, ReasonFeature},
+		"fake bot challenge":      {func(l *traffic.LogLine) { l.Why = "challenge@bot" }, ReasonFeature},
+		"rate limit":              {func(l *traffic.LogLine) { l.Why, l.Exploit, l.RL, l.Status = "", "", "REJECTED", 429 }, ReasonFeature},
+		"access queue":            {func(l *traffic.LogLine) { l.Why, l.Exploit, l.WR, l.Status = "", "", "queue", 429 }, ReasonFeature},
+		"budget":                  {func(l *traffic.LogLine) { l.Why = "budget" }, ReasonBudget},
+		"legacy budget":           {func(l *traffic.LogLine) { l.Why, l.Exploit, l.Status = "", "", 429 }, ReasonBudget},
+		"login":                   {func(l *traffic.LogLine) { l.Why = "login" }, ReasonLogin},
+		"legacy login":            {func(l *traffic.LogLine) { l.Why, l.Exploit, l.SecRule, l.Status = "", "", "login:required", 302 }, ReasonLogin},
+		"evasion":                 {func(l *traffic.LogLine) { l.Why = "body:regex-error" }, ReasonEvasion},
+		"multipart anomaly":       {func(l *traffic.LogLine) { l.Why = "body:multipart-anomaly" }, ReasonEvasion},
+		"unknown check":           {func(l *traffic.LogLine) { l.Why = "det:sqli-body" }, ReasonUnknown},
+		"root":                    {func(l *traffic.LogLine) { l.Path = "/" }, ReasonRoot},
+		"root after normalising":  {func(l *traffic.LogLine) { l.Path = "/a/.." }, ReasonRoot},
+		"no host":                 {func(l *traffic.LogLine) { l.Host = "gone.example" }, ReasonHost},
+		"not UTF-8":               {func(l *traffic.LogLine) { l.Path = "/a\xff" }, ReasonPath},
+		"too long":                {func(l *traffic.LogLine) { l.Path = "/" + strings.Repeat("a", 1100) }, ReasonPath},
+		// cut when it was logged: the exact path would never match the request again
+		"cut when logged": {func(l *traffic.LogLine) { l.Path = "/api/v1/reports/" + strings.Repeat("a", traffic.MaxPath-16) }, ReasonPath},
 	} {
-		_, err := Suggest(line(tc.mod), testHosts, now)
+		_, err := Suggest(line(tc.mod), testHosts, nil, now)
 		ns, ok := IsNotSuggestable(err)
 		if !ok || ns.Reason != tc.reason {
 			t.Errorf("%s: %v, want %s", name, err, tc.reason)
@@ -193,7 +196,7 @@ func TestPathPattern(t *testing.T) {
 		}
 	}
 	// the suggestion offers it, and the exception uses it
-	s, err := Suggest(line(func(l *traffic.LogLine) { l.Path = "/item/42/edit" }), testHosts, now)
+	s, err := Suggest(line(func(l *traffic.LogLine) { l.Path = "/item/42/edit" }), testHosts, nil, now)
 	if err != nil || s.Pattern != `^/item/[^/]+/edit$` {
 		t.Fatalf("%v %+v", err, s)
 	}
@@ -215,9 +218,18 @@ func TestSuggestClient(t *testing.T) {
 		"::ffff:203.0.113.7": {"203.0.113.7", "203.0.113.0/24"},
 		"2001:db8:1:2::5":    {"2001:db8:1:2::5", "2001:db8:1::/48"},
 		"203.0.113.x":        {"", ""},
-		"":                   {"", ""},
+		// masked (traffic.MaskIP): IPv4 keeps a.b.c.0 (the API hides it), IPv6 is its /48
+		"203.0.113.0":            {"203.0.113.0", "203.0.113.0/24"},
+		"2001:db8:1::/48":        {"", "2001:db8:1::/48"},
+		"2001:db8:1:2::/64":      {"", "2001:db8:1::/48"},
+		"2001:db8::/32":          {"", ""},
+		"203.0.113.0/24":         {"", "203.0.113.0/24"},
+		"203.0.0.0/16":           {"", ""},
+		"::ffff:203.0.113.0/120": {"", "203.0.113.0/24"},
+		"::ffff:203.0.0.0/112":   {"", ""},
+		"":                       {"", ""},
 	} {
-		s, err := Suggest(line(func(l *traffic.LogLine) { l.IP = ip }), testHosts, now)
+		s, err := Suggest(line(func(l *traffic.LogLine) { l.IP = ip }), testHosts, nil, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -237,9 +249,51 @@ func TestSuggestClient(t *testing.T) {
 	}
 }
 
+// The path of a request at the length the log cuts it to (or one byte under it) is
+// suggested only when it was logged whole.
+func TestSuggestPathCut(t *testing.T) {
+	under := "/" + strings.Repeat("a", traffic.MaxPath-2)
+	s, err := Suggest(line(func(l *traffic.LogLine) { l.Path = under }), testHosts, nil, now)
+	if err != nil || s.Path != under {
+		t.Fatalf("%v %+v", err, s)
+	}
+	// a stored record is cut at traffic.MaxPath bytes by the collector
+	c := traffic.New()
+	r := &traffic.Record{H: "shop.example", M: "GET", U: "/" + strings.Repeat("a", 300), S: 403, IP: "203.0.113.7", X: "sqli", WHY: "exploits:sqli", RID: rid}
+	c.Add(r)
+	l := r.Line()
+	if _, err := Suggest(&l, testHosts, nil, now); err == nil {
+		t.Fatal("a cut path was suggested")
+	} else if ns, ok := IsNotSuggestable(err); !ok || ns.Reason != ReasonPath {
+		t.Fatal(err)
+	}
+}
+
+// The wider category of a signature is the one cat:<category> stands for at the gateway:
+// the active bundle's category, none when the bundle does not list the signature.
+func TestSuggestBundleCategory(t *testing.T) {
+	body := func(sig string) func(*traffic.LogLine) {
+		return func(l *traffic.LogLine) { l.Exploit, l.Why = "", "body:"+sig+"@body" }
+	}
+	cats := map[string]string{"spring4shell": "rce", "log4shell": "other", "php-object": "deser"}
+	for sig, want := range map[string]string{"spring4shell": "cat:rce", "log4shell": "cat:other", "gone": ""} {
+		s, err := Suggest(line(body(sig)), testHosts, cats, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Category != want {
+			t.Errorf("%s: %q, want %q", sig, s.Category, want)
+		}
+	}
+	// exploit categories do not depend on the bundle
+	if s, err := Suggest(line(nil), testHosts, cats, now); err != nil || s.Category != "cat:sqli" {
+		t.Errorf("%v %+v", err, s)
+	}
+}
+
 func TestSuggestName(t *testing.T) {
-	long := "/" + strings.Repeat("ü", 200)
-	s, err := Suggest(line(func(l *traffic.LogLine) { l.Path = long }), testHosts, now)
+	long := "/" + strings.Repeat("ü", 90) // 181 bytes: logged whole, too long for a name
+	s, err := Suggest(line(func(l *traffic.LogLine) { l.Path = long }), testHosts, nil, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +303,7 @@ func TestSuggestName(t *testing.T) {
 	if !validate.DisplayName(s.Name, 128) {
 		t.Errorf("name refused: %q", s.Name)
 	}
-	s, _ = Suggest(line(nil), testHosts, now)
+	s, _ = Suggest(line(nil), testHosts, nil, now)
 	if s.Name != "GET /search: exploits:sqli" {
 		t.Errorf("%q", s.Name)
 	}

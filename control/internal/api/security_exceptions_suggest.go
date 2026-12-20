@@ -96,7 +96,7 @@ func (s *Server) suggestException(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	sg, err := exceptions.Suggest(&l, hosts, time.Now())
+	sg, err := exceptions.Suggest(&l, hosts, s.signatureCategories(), time.Now())
 	if ns, ok := exceptions.IsNotSuggestable(err); ok {
 		writeJSON(w, 422, map[string]any{"error": "not_suggestable", "reason": ns.Reason, "detection": ns.ID, "where": ns.Where,
 			"message": "no exception is suggested for this request (" + ns.Reason + ")", "item": l})

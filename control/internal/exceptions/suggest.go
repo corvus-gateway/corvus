@@ -19,7 +19,6 @@ const (
 	ReviewAfter    = 90 * 24 * time.Hour // review date of a suggested exception
 	maxPatternLen  = 512                 // validate: regular expressions
 	maxNameBytes   = 128                 // validate.MaxExceptionNameBytes
-	maxPathBytes   = 1024                // a longer path is not suggested
 	idSegmentMinHx = 8
 	idSegmentMinB  = 16
 )
@@ -36,7 +35,7 @@ const (
 	ReasonEvasion  = "evasion"  // a body that could not be inspected: never skipped
 	ReasonRoot     = "root"     // the site root: an exception there covers too much
 	ReasonHost     = "host"     // the host is no proxy host any more
-	ReasonPath     = "path"     // a path that is not valid UTF-8 or too long
+	ReasonPath     = "path"     // a path that is not valid UTF-8, or that may have been cut when it was logged
 	ReasonUnknown  = "unknown"  // a check this version does not know
 	ReasonExcepted = "excepted" // an exception or skip rule already applied
 )
@@ -92,8 +91,10 @@ type Choices struct {
 }
 
 // Suggest returns the suggested exception for a refused request (a request log line;
-// hosts are the proxy hosts). now sets the review date.
-func Suggest(l *traffic.LogLine, hosts []store.ProxyHost, now time.Time) (*Suggestion, error) {
+// hosts are the proxy hosts). sigCats maps the signature ids of the active rule bundle to
+// their category, as the compiler expands cat:<category> (nil: the built-in categories);
+// a signature it does not list gets no category choice. now sets the review date.
+func Suggest(l *traffic.LogLine, hosts []store.ProxyHost, sigCats map[string]string, now time.Time) (*Suggestion, error) {
 	v := ViewOfLine(l)
 	id, where := v.Deciding()
 	if id == "" {
@@ -111,7 +112,10 @@ func Suggest(l *traffic.LogLine, hosts []store.ProxyHost, now time.Time) (*Sugge
 		}
 		return nil, &NotSuggestable{Reason: reason, ID: id, Where: where}
 	}
-	if !utf8.ValidString(l.Path) || len(l.Path) > maxPathBytes || l.Path == "" {
+	// A logged path is cut at traffic.MaxPath bytes: a path that long may be only the
+	// start of the request's path, and an exact (or pattern) condition built from it would
+	// never match the request again.
+	if !utf8.ValidString(l.Path) || len(l.Path) >= traffic.MaxPath || l.Path == "" {
 		return nil, &NotSuggestable{Reason: ReasonPath, ID: id}
 	}
 	path := NormalizePath(l.Path)
@@ -134,23 +138,46 @@ func Suggest(l *traffic.LogLine, hosts []store.ProxyHost, now time.Time) (*Sugge
 		Pattern: PathPattern(path), Warnings: []string{}, ReviewAt: now.Add(ReviewAfter).UTC().Truncate(time.Second),
 		Ref: l.RID, Status: l.Status, Time: l.TS,
 	}
-	if d.Category != "" {
-		s.Category = "cat:" + d.Category
+	cat := d.Category
+	if sig, ok := strings.CutPrefix(id, "body:"); ok && d.Kind == detections.KindSignature && sigCats != nil {
+		cat = sigCats[sig] // the category cat:<category> stands for at the gateway; none when the bundle lacks it
+	}
+	if cat != "" {
+		s.Category = "cat:" + cat
 	}
 	if d.Warn != "" {
 		s.Warnings = append(s.Warnings, d.Warn)
 	}
-	if a, err := netip.ParseAddr(l.IP); err == nil {
+	s.Client, s.Network = clientChoices(l.IP)
+	s.Name = name(l.Method, path, id)
+	return s, nil
+}
+
+// clientChoices returns the address of a logged client and its /24 (IPv4) or /48 (IPv6).
+// A masked IPv6 address (traffic.MaskIP: "<network>/48") gives only its network; a
+// prefix wider than /24 or /48 gives nothing.
+func clientChoices(ip string) (client, network string) {
+	if a, err := netip.ParseAddr(ip); err == nil {
 		a = a.Unmap()
-		s.Client = a.String()
 		bits := 24
 		if a.Is6() {
 			bits = 48
 		}
-		s.Network = netip.PrefixFrom(a, bits).Masked().String()
+		return a.String(), netip.PrefixFrom(a, bits).Masked().String()
 	}
-	s.Name = name(l.Method, path, id)
-	return s, nil
+	p, err := netip.ParsePrefix(ip)
+	if err != nil {
+		return "", ""
+	}
+	a := p.Addr().Unmap()
+	bits := 24
+	if a.Is6() {
+		bits = 48
+	}
+	if p.Bits() < bits || (p.Addr().Is4In6() && p.Bits() < 96+bits) {
+		return "", ""
+	}
+	return "", netip.PrefixFrom(a, bits).Masked().String()
 }
 
 // notSuggested returns why no exception is suggested for the deciding check id, "" when

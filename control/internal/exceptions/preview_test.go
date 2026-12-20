@@ -91,7 +91,7 @@ func TestPreviewCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Files != 2 || res.Truncated != "" {
+	if res.Files != 3 || res.Truncated != "" { // today, six days ago and the day the window starts
 		t.Errorf("files %d truncated %q", res.Files, res.Truncated)
 	}
 	// skipped: 192.0.2.1 ×2, .2, two IPv6, 198.51.100.9, and the log-only one (.3)
@@ -109,6 +109,43 @@ func TestPreviewCounts(t *testing.T) {
 	}
 	if res.Scanned != 12 {
 		t.Errorf("scanned %d", res.Scanned)
+	}
+}
+
+// The window starts seven days before now, part way through the oldest day file: its
+// records in the window count, the ones before it do not.
+func TestPreviewWindowStart(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 20, 0, 30, 0, 0, time.UTC)
+	from := now.Add(-7 * 24 * time.Hour) // 2026-12-13 00:30
+	at := func(t time.Time) float64 { return float64(t.UnixMilli()) / 1000 }
+	r := func(t time.Time, ip string) traffic.Record {
+		return traffic.Record{T: at(t), H: "shop.example", M: "GET", U: "/search", S: 403, IP: ip, X: "sqli", WHY: "exploits:sqli"}
+	}
+	writeDay(t, dir, from, false, r(from.Add(-10*time.Minute), "192.0.2.1"), r(from.Add(10*time.Minute), "192.0.2.2"), r(from.Add(20*time.Hour), "192.0.2.3"))
+	res, err := Preview(context.Background(), PreviewOpts{Dir: dir, Now: now, Skips: []string{"exploits:sqli"}}, searchMatcher(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.From.Equal(from) || res.Files != 1 || res.Refused != 2 || res.Clients != 2 {
+		t.Errorf("from %v files %d refused %d clients %d", res.From, res.Files, res.Refused, res.Clients)
+	}
+}
+
+// A record of a 1.12.0 gateway with an attack pattern logged only (traffic.WhyNone) and a
+// 403 from the backend is skipped by the exception but was not refused by Corvus.
+func TestPreviewWhyNone(t *testing.T) {
+	dir := t.TempDir()
+	writeDay(t, dir, pnow, false,
+		traffic.Record{T: ts(time.Hour), H: "shop.example", M: "GET", U: "/search", S: 403, IP: "192.0.2.1", X: "sqli", WHY: traffic.WhyNone},
+		traffic.Record{T: ts(time.Hour), H: "shop.example", M: "GET", U: "/search", S: 403, IP: "192.0.2.2", X: "sqli"}, // before 1.12.0
+	)
+	res, err := Preview(context.Background(), PreviewOpts{Dir: dir, Now: pnow, Skips: []string{"exploits:sqli"}}, searchMatcher(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Skipped != 2 || res.Refused != 1 {
+		t.Errorf("skipped %d refused %d", res.Skipped, res.Refused)
 	}
 }
 

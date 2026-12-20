@@ -569,6 +569,10 @@ func isChallenge(r *Record) bool {
 	return ok && (action == "challenge" || action == "challenge_fail")
 }
 
+// MaxPath is the length a logged path is cut to (bytes): a path of this length or longer
+// may not be the path the request had.
+const MaxPath = 200
+
 func (c *Collector) Add(r *Record) {
 	if r.T == 0 {
 		r.T = float64(time.Now().UnixMilli()) / 1000
@@ -577,8 +581,8 @@ func (c *Collector) Add(r *Record) {
 		r.H = "_"
 	}
 	r.IP = clientAddr(r.IP)
-	if len(r.U) > 200 {
-		r.U = r.U[:200]
+	if len(r.U) > MaxPath {
+		r.U = r.U[:MaxPath]
 	}
 	if len(r.UA) > 300 {
 		r.UA = r.UA[:300]
