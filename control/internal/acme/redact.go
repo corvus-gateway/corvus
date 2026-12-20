@@ -18,7 +18,7 @@ var urlInText = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
 // errors, which would be hard to read without them ("the server *** answered REFUSED").
 var publicKeys = map[string]bool{
 	"dns_rfc2136_server": true, "dns_rfc2136_port": true, "dns_rfc2136_algorithm": true, "dns_rfc2136_zone": true,
-	"dns_google_project": true,
+	"aws_region": true, "aws_hosted_zone_id": true, "dns_google_project": true,
 }
 
 // redactError returns err's message with every credential value replaced by *** and

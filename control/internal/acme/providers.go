@@ -26,11 +26,11 @@ import (
 // shown in the UI. Credentials use certbot's ini keys, so values copied from
 // Nginx Proxy Manager work unchanged (NPM uses the same provider ids).
 //
-// Only lego providers that need no extra Go modules are included; providers
-// with large SDKs (Route 53, Azure, Google Cloud) or extra modules (IONOS) are
-// intentionally left out. deSEC and TransIP are the exceptions: their clients
-// (github.com/nrdcg/desec, github.com/transip/gotransip) are small and pure Go with no
-// further dependencies (#864, #901).
+// Most providers are lego's. RFC2136 (BIND9 and other servers with TSIG dynamic
+// updates) is Corvus's own small client on github.com/miekg/dns (rfc2136.go): lego's
+// brings a Kerberos stack and MPL-2.0 modules. Amazon Route 53 and Google Cloud DNS use
+// lego's providers and their vendor SDKs (all Apache-2.0, MIT or BSD); each adds about
+// 5-6 MB to corvus-control. Azure and IONOS are still left out.
 type Provider struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -157,6 +157,7 @@ var Providers = []Provider{
 			return namecheap.NewDNSProviderConfig(cfg)
 		}},
 	rfc2136Entry,
+	route53Entry,
 	{ID: "transip", Name: "TransIP",
 		Template: "# TransIP account name and API private key (control panel · Account · API)\n" +
 			"# or the key from a file: dns_transip_key=file:/run/secrets/transip.key\n" +
