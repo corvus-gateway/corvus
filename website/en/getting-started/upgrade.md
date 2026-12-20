@@ -100,6 +100,12 @@ Database migrations only go forward: when a new version starts, it applies datab
   waits for the first to finish migrating instead of failing to start. The database is still
   migrated by whichever version opens it first. A process of an earlier version does not take the
   lock, so do not start an old and a new version on the same database at the same moment.
+- **Optional health listener**: `CORVUS_HEALTH_LISTEN` (for example `127.0.0.1:9200`) serves
+  `/healthz` and `/readyz` for keepalived, load balancers and container health checks; `/readyz`
+  also reports a gateway in the safe configuration or shutting down. Nothing changes unless you set
+  it, and the port is then reserved: a stream that already uses it stops the deployment, so choose a
+  free port. See [Configuration](../reference/configuration.md) and
+  [A standby Corvus](../guides/standby-pair.md#readiness).
 
 ## Notes for 1.11.0 { #notes-1-11 }
 
