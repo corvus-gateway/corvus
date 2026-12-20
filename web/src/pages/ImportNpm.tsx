@@ -36,10 +36,11 @@ function Section({ icon, title, count, selected, onAll, children }: { icon: type
 function RowWarnings({ warnings }: { warnings?: string[] }) {
   const { t } = useI18n();
   if (!warnings?.length) return null;
+  const label = warnings.length === 1 ? t("warningOne") : t("warningsN", { n: warnings.length });
   return (
     <Tip label={<ul className="list-disc space-y-0.5 pl-4">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}>
-      <span tabIndex={0} className={tipTrigger}>
-        <Badge tone="warn" icon={AlertTriangle}>{t("warningsN", { n: warnings.length })}</Badge>
+      <span tabIndex={0} aria-label={`${label}: ${warnings.join(", ")}`} className={tipTrigger}>
+        <Badge tone="warn" icon={AlertTriangle}>{label}</Badge>
       </span>
     </Tip>
   );
@@ -204,7 +205,7 @@ function ImportNpmInner() {
               <tbody>
                 {pv.certificates.map((c) => (
                   <Tr key={c.npm_id}><Td className="w-10"><Check label={c.name ?? String(c.npm_id)} checked={sel.c.has(c.npm_id)} onChange={(v) => toggle("c", c.npm_id, v)} /></Td>
-                    <Td><span className="font-medium">{c.name ?? c.nice_name ?? `#${c.npm_id}`}</span>{c.domains?.length ? <span className="ml-2 font-mono text-xs text-fg-subtle">{c.domains.join(", ")}</span> : null}</Td> <RowWarnings warnings={c.warnings} /></Tr>
+                    <Td><span className="font-medium">{c.name ?? c.nice_name ?? `#${c.npm_id}`}</span>{c.domains?.length ? <span className="ml-2 font-mono text-xs text-fg-subtle">{c.domains.join(", ")}</span> : null} <RowWarnings warnings={c.warnings} /></Td></Tr>
                 ))}
               </tbody>
             </Table>

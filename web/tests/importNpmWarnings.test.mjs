@@ -25,5 +25,11 @@ describe("Import from NPM per-row warnings", () => {
     }
     assert.equal((page.match(/<RowWarnings warnings=\{h\.warnings\}/g) || []).length, 3,
       "proxy, redirection and stream rows must all show warnings");
+    // The certificate badge must sit inside the name cell, not as a stray
+    // child of <tr> (which React rejects as invalid DOM nesting).
+    assert.match(page, /<Td>[^\n]*<RowWarnings warnings=\{c\.warnings\} \/><\/Td>/,
+      "certificate warning badge must be inside a <Td>");
+    assert.doesNotMatch(page, /<\/Td> <RowWarnings/,
+      "no stray text node or badge after a closing cell");
   });
 });
