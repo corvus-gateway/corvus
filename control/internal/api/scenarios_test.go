@@ -151,6 +151,9 @@ func TestScenariosStatsAndMetrics(t *testing.T) {
 	if objOf(t, m, "evictions")["corvus_scn"] != float64(3) {
 		t.Errorf("evictions: %v", m["evictions"])
 	}
+	if m["evictions_24h"] != float64(3) || m["dropped_24h"] != float64(2) || m["errors_24h"] != float64(1) {
+		t.Errorf("24 h pressure: %v %v %v", m["evictions_24h"], m["dropped_24h"], m["errors_24h"])
+	}
 
 	tok, _ := e.createToken("prom", "viewer", 0)
 	w, _ := e.do("GET", "/metrics", nil, withBearer(tok))

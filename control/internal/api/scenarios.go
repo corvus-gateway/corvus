@@ -37,8 +37,12 @@ type scenariosResponse struct {
 	Evictions      map[string]int64            `json:"evictions"`
 	Errors         map[string]int64            `json:"errors"`
 	Hits           map[string]map[string]int64 `json:"hits"`
-	LastPoll       *time.Time                  `json:"last_poll"`
-	PollError      string                      `json:"poll_error,omitempty"`
+	// What the gateway lost in the last 24 hours (the console's footer).
+	Evictions24h int64      `json:"evictions_24h"`
+	Dropped24h   int64      `json:"dropped_24h"`
+	Errors24h    int64      `json:"errors_24h"`
+	LastPoll     *time.Time `json:"last_poll"`
+	PollError    string     `json:"poll_error,omitempty"`
 }
 
 func (s *Server) listScenarios(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +64,7 @@ func (s *Server) listScenarios(w http.ResponseWriter, r *http.Request) {
 		counts = s.Scenarios.Counts(ctx, now)
 		t := s.Scenarios.Totals()
 		out.Evictions, out.Errors, out.Hits = t.Evictions, t.Errors, t.Hits
+		out.Evictions24h, out.Dropped24h, out.Errors24h = s.Scenarios.Pressure(24*time.Hour, now)
 		if at, perr := s.Scenarios.LastPoll(); !at.IsZero() {
 			out.LastPoll, out.PollError = &at, perr
 		}
