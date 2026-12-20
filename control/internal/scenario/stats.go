@@ -303,13 +303,23 @@ func (p *Poller) note(ctx context.Context, r *report, now time.Time) {
 				continue
 			}
 		}
-		smp := Sample{Scenario: d.ID, Key: s.IP, Host: s.Host, N: s.N, WindowS: s.Window, Paths: s.Paths, T: time.Unix(s.T, 0).UTC(), Mode: "sim"}
+		smp := Sample{Scenario: d.ID, Key: sampleKey(s.IP), Host: s.Host, N: s.N, WindowS: s.Window, Paths: s.Paths, T: time.Unix(s.T, 0).UTC(), Mode: "sim"}
 		if smp.Paths == nil {
 			smp.Paths = []string{}
 		}
 		p.addSample(smp)
 		slog.Info("scenario would ban", "scenario", d.ID, "key", s.IP, "host", s.Host, "n", s.N, "window_s", s.Window, "paths", smp.Paths)
 	}
+}
+
+// sampleKey: the gateway's client key ("2001:0db8:0001:0002" for an IPv6 /64) as a ban
+// key ("2001:db8:1:2::/64"), the form the ban list shows and POST /api/bans and the
+// security exceptions accept; as is when it is neither.
+func sampleKey(gw string) string {
+	if k := autoban.HitKey(gw); k != "" {
+		return k
+	}
+	return gw
 }
 
 func (p *Poller) addSample(s Sample) {
@@ -338,7 +348,7 @@ func (p *Poller) NoteEnforced(ctx context.Context, h autoban.Hit, now time.Time)
 	if h.T > 0 {
 		t = time.Unix(h.T, 0).UTC()
 	}
-	p.addSample(Sample{Scenario: d.ID, Key: h.IP, Host: h.Host, N: h.N, WindowS: h.WindowS, Paths: paths, T: t, Mode: "on"})
+	p.addSample(Sample{Scenario: d.ID, Key: sampleKey(h.IP), Host: h.Host, N: h.N, WindowS: h.WindowS, Paths: paths, T: t, Mode: "on"})
 	p.mu.Unlock()
 	if p.Store != nil {
 		if err := p.Store.AddScenarioStats(ctx, store.ScenarioDay(now), d.ID, "on", 1); err != nil {

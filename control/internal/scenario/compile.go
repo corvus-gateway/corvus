@@ -25,17 +25,24 @@ type gwScenario struct {
 
 // GatewayPayload is "scn" of PUT /bans.
 type GatewayPayload struct {
-	V      int          `json:"v"`
-	Exempt []string     `json:"exempt"`
-	S      []gwScenario `json:"s"`
+	V      int      `json:"v"`
+	Exempt []string `json:"exempt"`
+	// Exclude: the hosts and paths left out of bad behaviour
+	// (autoban.Settings.BadBehaviourExclude), left out of the scenarios too
+	Exclude []string     `json:"exclude,omitempty"`
+	S       []gwScenario `json:"s"`
 }
 
 // GatewayConfig renders the settings for the gateway. Scenarios that are off are left
 // out; one that is on is sent as sim while automatic bans are off (ab.Enabled), the
 // switch that turns every automatic ban off. Loopback and the networks automatic bans
-// exempt are never counted.
+// exempt are never counted, nor are the hosts and paths left out of bad behaviour
+// (whether bad behaviour is on or not: an app that keeps getting 404 there is not probing).
 func GatewayConfig(set Settings, ab autoban.Settings) GatewayPayload {
 	p := GatewayPayload{V: 1, Exempt: autoban.EncodeNets(append([]string{"127.0.0.0/8", "::1/128"}, ab.Exempt...)), S: []gwScenario{}}
+	if len(ab.BadBehaviourExclude) > 0 {
+		p.Exclude = append([]string(nil), ab.BadBehaviourExclude...)
+	}
 	for _, e := range set.All() {
 		d, _ := Lookup(e.ID)
 		g := gwScenario{K: d.Key, ID: d.ID, T: e.Threshold, W: e.WindowS, D: e.DurationS}

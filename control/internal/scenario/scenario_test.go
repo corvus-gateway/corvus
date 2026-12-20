@@ -181,6 +181,28 @@ func TestGatewayConfig(t *testing.T) {
 	}
 }
 
+// The hosts and paths left out of bad behaviour are left out of the scenarios too, sent
+// whether bad behaviour is on or not.
+func TestGatewayConfigExclude(t *testing.T) {
+	s := Settings{Overrides: map[string]Override{}}
+	ab := autoban.DefaultSettings()
+	ab.BadBehaviour = false
+	ab.BadBehaviourExclude = []string{"ha.example.com/api/", "*.internal.example"}
+	p := GatewayConfig(s, ab)
+	if len(p.Exclude) != 2 || p.Exclude[0] != "ha.example.com/api/" || p.Exclude[1] != "*.internal.example" {
+		t.Errorf("exclude %+v", p.Exclude)
+	}
+	raw, _ := json.Marshal(p)
+	if !strings.Contains(string(raw), `"exclude":["ha.example.com/api/","*.internal.example"]`) {
+		t.Errorf("payload %s", raw)
+	}
+	// the payload keeps no reference to the settings
+	ab.BadBehaviourExclude[0] = "x"
+	if p.Exclude[0] != "ha.example.com/api/" {
+		t.Error("exclude list shared with the settings")
+	}
+}
+
 func TestHooks(t *testing.T) {
 	st := openStore(t)
 	ctx := context.Background()
@@ -315,6 +337,20 @@ func TestPoller(t *testing.T) {
 	}
 	if s := p.Samples("corvus/sensitive-files"); len(s) != 3 || s[0].Key != "203.0.113.10" || s[0].Mode != "on" || s[0].Paths == nil {
 		t.Errorf("enforced samples: %+v", s)
+	}
+	// IPv6 clients: the gateway's /64 key becomes the ban key the console posts to
+	// /api/bans and pre-fills in an exception (both for samples and enforced bans)
+	g.set(`{"epoch":"e3","n":{},"err":{},"evict":{},"samples":[{"k":"p","ip":"2001:0db8:0001:0002","host":"h","n":15,"t":1797768300}]}`)
+	_ = p.Poll(ctx, now.Add(5*time.Minute))
+	if s := p.Samples("corvus/http-probing"); len(s) == 0 || s[0].Key != "2001:db8:1:2::/64" {
+		t.Errorf("IPv6 sample key: %+v", s)
+	}
+	p.NoteEnforced(ctx, autoban.Hit{Scenario: "corvus/sensitive-files", IP: "2001:0db8:0001:0003"}, now.Add(2*time.Second))
+	if s := p.Samples("corvus/sensitive-files"); s[0].Key != "2001:db8:1:3::/64" {
+		t.Errorf("IPv6 enforced key: %+v", s[0])
+	}
+	if k := sampleKey("not-an-address"); k != "not-an-address" {
+		t.Errorf("unreadable key kept as is: %q", k)
 	}
 	// the gateway is down or answers an error
 	g.mu.Lock()
