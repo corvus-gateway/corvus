@@ -44,9 +44,12 @@ Open UDP 443 in the host firewall and in your cloud provider's security group or
 and forward it on your router if Corvus runs at home. UDP that is blocked anywhere on the way is
 not an error: browsers stay on TCP.
 
-!!! note "UDP published on another port"
-    If UDP 443 of the container is published on another port (for example `8443:443/udp`), set
-    `CORVUS_HTTP3_PORT` to that port, so `Alt-Svc` points browsers at it.
+!!! note "UDP on another port"
+    `Alt-Svc` tells browsers which UDP port to use, 443 by default. If clients reach Corvus from the
+    internet on another UDP port, set `CORVUS_HTTP3_PORT` to that public port. It is the port after
+    any router or NAT forwarding, not necessarily the one Docker publishes: with `8443:443/udp` and
+    a router that forwards UDP 443 to 8443 (as on a [NAS](../getting-started/nas.md)), leave it
+    at 443.
 
 ## What stays the same { #what-stays-the-same }
 

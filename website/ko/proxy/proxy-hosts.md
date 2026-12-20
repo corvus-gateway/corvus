@@ -437,7 +437,7 @@ Corvus는 큰 업로드를 읽으려고 붙잡아 두지 않습니다. `Content-
 |---|---|---|
 | **최대 업로드 크기** | 100 MB | 요청 본문의 최대 크기. `0`은 무제한입니다. 이보다 크면 `413`을 받습니다 |
 | **업스트림 타임아웃** | 60초 (WebSocket은 1시간) | Corvus가 서비스의 응답을 기다리는 시간. 비워 두면 60초, WebSocket 호스트는 1시간이며, 직접 정한 값은 그대로 적용됩니다. 고급 nginx 설정에 `proxy_read_timeout`이나 `proxy_send_timeout`이 있으면 그 값을 씁니다 |
-| **응답 압축** | 켜짐 | 1 KB 이상인 텍스트 응답(HTML, CSS, JS, JSON, SVG …)을 브라우저가 받는 방식(`Accept-Encoding`) 가운데 Zstandard, Brotli, gzip 순으로 골라 압축합니다. 이미 압축된 응답은 그대로 전달하며, 응답에는 `Vary: Accept-Encoding`이 붙습니다. 끄면 세 가지 모두 꺼집니다. 고급 nginx 설정에 `gzip off;`가 있어도 Brotli와 Zstandard까지 꺼집니다. 게이트웨이 전체에서 쓸 방식은 `CORVUS_COMPRESSION`으로 정합니다([설정](../reference/configuration.md)) |
+| **응답 압축** | 켜짐 | 1 KB 이상인 텍스트 응답(HTML, CSS, JS, JSON, SVG …)을 gzip으로 압축합니다. 게이트웨이에서 Zstandard나 Brotli를 켜 두었고(`CORVUS_COMPRESSION`, [환경 변수](../reference/configuration.md) 참고, 기본값은 gzip만) 브라우저가 받을 수 있으면(`Accept-Encoding`) 그 방식을 씁니다. 이미 압축된 응답은 그대로 전달하며, 응답에는 `Vary: Accept-Encoding`이 붙습니다. 끄면 모든 압축 방식이 꺼집니다. 고급 nginx 설정 어디에든(`location` 안이어도) `gzip off;`가 있으면 그 호스트 전체에서 Brotli와 Zstandard도 꺼지고, 사용자 지정 위치의 고급 설정에 있으면 그 위치에서 꺼집니다 |
 | **고급 nginx 설정** | 비어 있음 | 호스트의 `server` 블록에 넣을 Nginx 지시어(관리자 전용). 코드를 실행하거나 게이트웨이가 지정한 이름의 파일을 쓰게 하는 지시어(`*_by_lua*`, `include`, `proxy_store`, `*_temp_path` 등)는 거부됩니다. `access_log`와 `error_log`는 `off`, `stderr`, `syslog:` 또는 `*.log` 파일에만 쓸 수 있습니다. 여기에 `location / { … }`를 넣으면 기본 location을 대체합니다. 호스트의 Rate Limit, 비밀번호 보호, `/`에 건 접속 대기열은 여기서 정의한 모든 location에도 적용됩니다(열어 두어야 하는 location에는 `auth_basic off;`를 넣으세요) |
 
 ### 메모 { #notes }
