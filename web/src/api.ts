@@ -165,7 +165,7 @@ export interface ProxyHost {
   max_upload_mb?: number | null;
   /** Upstream read/send timeout in seconds; null = default (60 s, WebSocket 1 h). */
   upstream_timeout_s?: number | null;
-  /** Response compression (gzip, Brotli, Zstandard, whichever the browser accepts). */
+  /** Response compression (gzip; Brotli and Zstandard when CORVUS_COMPRESSION offers them). */
   gzip?: boolean;
   /** Also served over HTTP/3 (QUIC, UDP); needs a certificate. Unset = off. */
   http3?: boolean;

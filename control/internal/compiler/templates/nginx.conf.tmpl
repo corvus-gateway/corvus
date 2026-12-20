@@ -50,18 +50,23 @@ http {
 {{- if .P.Compresses "gzip"}}
     gzip_types {{template "compress_types"}};
 {{- end}}
+{{- if or (.P.Compresses "br") (.P.Compresses "zstd")}}
+    # Brotli and Zstandard (opt-in, CORVUS_COMPRESSION) follow the same policy as gzip: the
+    # same types, minimum length and status codes (200, 403, 404), proxied responses too,
+    # Vary: Accept-Encoding. A client that accepts several encodings gets zstd, then br,
+    # then gzip. Levels and window keep the memory each compressing response holds near
+    # 0.5 MB (Brotli) and 1 MB (Zstandard); gzip needs about 0.2 MB.
+{{- end}}
 {{- if .P.Compresses "br"}}
-    # Brotli and Zstandard follow the same policy as gzip: the same types, minimum length
-    # and status codes (200, 403, 404), proxied responses too, Vary: Accept-Encoding. A
-    # client that accepts several encodings gets zstd, then br, then gzip.
     brotli on;
     brotli_comp_level 5;
+    brotli_window 256k;
     brotli_min_length 1024;
     brotli_types {{template "compress_types"}};
 {{- end}}
 {{- if .P.Compresses "zstd"}}
     zstd on;
-    zstd_comp_level 3;
+    zstd_comp_level 1;
     zstd_min_length 1024;
     zstd_types {{template "compress_types"}};
 {{- end}}

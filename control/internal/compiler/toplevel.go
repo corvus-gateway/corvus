@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"errors"
+	"strings"
 
 	"corvus/control/internal/validate"
 )
@@ -44,4 +45,15 @@ func topLevelArgs(cfg, name string) []string {
 		return nil
 	})
 	return args
+}
+
+// gzipOffAnywhere reports whether an advanced configuration has "gzip off;" at any depth
+// (server level, or inside a location or another nested block).
+func gzipOffAnywhere(cfg string) bool {
+	return validate.AdvancedStatements(cfg, func(t []string, _ int, block bool) error {
+		if !block && len(t) == 2 && t[0] == "gzip" && strings.EqualFold(t[1], "off") {
+			return errTopLevel
+		}
+		return nil
+	}) == errTopLevel
 }

@@ -127,6 +127,12 @@
         # --- location advanced configuration (operator supplied) ---
 {{.Advanced}}
         # --- end location advanced configuration ---
+{{- if .CompressionOff}}
+            # "gzip off;" above: no Brotli or Zstandard here either.
+{{- range .CompressionOff}}
+            {{.}}
+{{- end}}
+{{- end}}
 {{- end}}
 {{- end -}}
 {{- define "upstream" -}}

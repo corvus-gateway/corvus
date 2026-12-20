@@ -242,8 +242,9 @@ func http3Port(raw string, def int) int {
 
 // compressionSetting reads CORVUS_COMPRESSION: the response compression algorithms the
 // gateway offers, words out of gzip, br and zstd separated by spaces or commas ("off":
-// none). Empty means all three. A value with an unknown word is logged as a warning and
-// the default used, so a typo never switches compression off.
+// none). Empty means the default, gzip only (Brotli and Zstandard are opt-in). A value
+// with an unknown word is logged as a warning and the default used, so a typo never
+// switches compression off.
 func compressionSetting(raw string) []string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

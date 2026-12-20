@@ -312,7 +312,7 @@ characters; it is not used by the gateway configuration.
 |---|---|---|
 | `max_upload_mb` | `null` | Largest request body in MB; `null` = global 100 MB, `0` = unlimited (0–1048576). Larger requests get 413 |
 | `upstream_timeout_s` | `null` | Upstream read and send timeout in seconds (1–86400); `null` = 60 s (1 h for WebSocket hosts) |
-| `gzip` | `true` | Compress text responses (HTML, CSS, JS, JSON, XML, SVG; ≥ 1 KB) with Zstandard, Brotli or gzip, whichever the client accepts (in that order; the algorithms on offer are `CORVUS_COMPRESSION`). Responses the upstream already compressed pass unchanged. `false` turns all three off |
+| `gzip` | `true` | Compress text responses (HTML, CSS, JS, JSON, XML, SVG; ≥ 1 KB) with gzip, or with Zstandard or Brotli when the gateway offers them (`CORVUS_COMPRESSION`, gzip only by default) and the client accepts them (preference zstd, br, gzip). Responses the upstream already compressed pass unchanged. `false` turns every encoder off |
 
 An advanced configuration that sets `client_max_body_size`, `gzip`, `proxy_read_timeout` or
 `proxy_send_timeout` itself keeps its own value (also over `upstream_timeout_s` and the WebSocket

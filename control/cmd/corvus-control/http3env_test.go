@@ -46,21 +46,23 @@ func TestHTTP3Port(t *testing.T) {
 }
 
 // CORVUS_COMPRESSION: words out of gzip, br and zstd (spaces or commas), "off" for none;
-// an unknown word keeps the default (never switches compression off by a typo).
+// empty is gzip only (Brotli and Zstandard are opt-in); an unknown word keeps the default
+// (never switches compression off by a typo).
 func TestCompressionSetting(t *testing.T) {
-	all := []string{"gzip", "br", "zstd"}
+	def := []string{"gzip"}
 	for _, tc := range []struct {
 		value    string
 		want     []string
 		wantWarn bool
 	}{
-		{"", all, false},
+		{"", def, false},
+		{"gzip br zstd", []string{"gzip", "br", "zstd"}, false},
 		{"gzip", []string{"gzip"}, false},
 		{"GZIP, br", []string{"gzip", "br"}, false},
 		{"zstd zstd", []string{"zstd"}, false},
 		{"off", []string{}, false},
-		{"gzip brotli", all, true},
-		{"gzip off", all, true},
+		{"gzip brotli", def, true},
+		{"gzip off", def, true},
 	} {
 		t.Run(tc.value, func(t *testing.T) {
 			log := captureLog(t)
@@ -68,10 +70,9 @@ func TestCompressionSetting(t *testing.T) {
 			if !slices.Equal(got, tc.want) || got == nil {
 				t.Fatalf("compressionSetting(%q) = %#v", tc.value, got)
 			}
-			// the values have spaces, so slog quotes them
 			out := log.String()
 			warned := strings.Contains(out, "level=WARN") && strings.Contains(out, "key=CORVUS_COMPRESSION") &&
-				strings.Contains(out, `default="gzip br zstd"`)
+				strings.Contains(out, "default=gzip")
 			if warned != tc.wantWarn {
 				t.Fatalf("warning %v, want %v: %q", warned, tc.wantWarn, out)
 			}

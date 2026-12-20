@@ -76,7 +76,7 @@ type Paths struct {
 	HTTP3     bool
 	HTTP3Port int
 	// Compression lists the response compression algorithms offered, out of "gzip", "br"
-	// and "zstd" (CORVUS_COMPRESSION); nil = all of them (DefaultCompression).
+	// and "zstd" (CORVUS_COMPRESSION); nil = the default (DefaultCompression: gzip).
 	Compression []string
 }
 
@@ -307,6 +307,9 @@ type target struct {
 	ErrorCodes       []int
 	RateLimit        *limitView
 	Advanced         string // location advanced configuration
+	// CompressionOff: "brotli off;" / "zstd off;" after a location advanced configuration
+	// that has "gzip off;" (see Paths.locationCompressionOff).
+	CompressionOff []string
 	// OwnConnectTimeout: the host's advanced configuration sets proxy_connect_timeout.
 	OwnConnectTimeout bool
 	// PageFile: instead of proxying, the location serves this page (a host that serves
@@ -512,6 +515,7 @@ func (v *hostView) addLocations(mk func(name, scheme, host string, port int) tar
 	for i, l := range v.ProxyHost.Locations {
 		t := mk(fmt.Sprintf("corvus_up_%d_%d", v.ID, i+1), l.ForwardScheme, l.ForwardHost, l.ForwardPort)
 		t.Prefix, t.Path, t.Advanced = l.Path, l.ForwardPath, l.AdvancedConfig
+		t.CompressionOff = v.P.locationCompressionOff(l.AdvancedConfig)
 		if topLevelDirective(l.AdvancedConfig, "error_page") {
 			t.ErrorCodes = nil // keep the operator's error_page (see the host's advanced config)
 		}

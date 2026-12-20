@@ -61,15 +61,16 @@ func TestNetworkViewHTTP3(t *testing.T) {
 	if h3["enabled"] != false || h3["port"].(float64) != 443 {
 		t.Fatalf("http3: %v", h3)
 	}
-	if c, _ := m["compression"].([]any); len(c) != 3 {
+	// nil = the default, gzip only
+	if c, _ := m["compression"].([]any); len(c) != 1 || c[0] != "gzip" {
 		t.Fatalf("compression: %v", m["compression"])
 	}
-	e.s.Paths.HTTP3, e.s.Paths.HTTP3Port, e.s.Paths.Compression = true, 8443, []string{"gzip"}
+	e.s.Paths.HTTP3, e.s.Paths.HTTP3Port, e.s.Paths.Compression = true, 8443, []string{"gzip", "br", "zstd"}
 	m = e.must(200, "GET", "/api/settings/network", nil)
 	if h3 := objOf(t, m, "http3"); h3["enabled"] != true || h3["port"].(float64) != 8443 {
 		t.Fatalf("http3: %v", h3)
 	}
-	if c, _ := m["compression"].([]any); len(c) != 1 || c[0] != "gzip" {
+	if c, _ := m["compression"].([]any); len(c) != 3 || c[1] != "br" {
 		t.Fatalf("compression: %v", m["compression"])
 	}
 }
