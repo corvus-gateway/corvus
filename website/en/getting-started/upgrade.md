@@ -64,8 +64,8 @@ Database migrations only go forward: when a new version starts, it applies datab
   certificates on these providers that an earlier import brought in without automatic renewal stay
   so; order a new DNS-01 certificate for those domains to have Corvus renew it.
 - The DNS credentials box now ignores INI section lines such as `[default]` (before, they were
-  refused), and a value that starts with `{` may span several lines.
-- The image is about 13 MB larger (about 3 MB more to download): the Route 53 and Google Cloud
+  refused), and Google Cloud DNS's `dns_google_credentials` (a JSON key) may span several lines.
+- The image is about 11 MB larger (about 3 MB more to download): the Route 53 and Google Cloud
   clients are built in.
 
 ## Notes for 1.11.0 { #notes-1-11 }

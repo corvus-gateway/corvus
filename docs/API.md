@@ -447,8 +447,8 @@ The same fields work for `POST /api/certificates/acme`.
 `file:/run/secrets/name`. Keys per provider (optional ones in brackets):
 
 - `route53`: `aws_access_key_id`, `aws_secret_access_key` [`aws_region` (default `us-east-1`), `aws_hosted_zone_id`, `aws_role_arn`, `aws_external_id` (only with `aws_role_arn`)]. Only long-term `AKIA…` keys are accepted.
-- `google`: `dns_google_credentials` (the service account key JSON, which may span several lines, or a path in `/run/secrets` to it; the text may also be the key JSON alone) [`dns_google_project` (default: the key's `project_id`)].
-- `rfc2136`: `dns_rfc2136_server` (IP or host name, optionally `:port`), `dns_rfc2136_name` (TSIG key name), `dns_rfc2136_secret` (base64) [`dns_rfc2136_port` (53), `dns_rfc2136_algorithm` (`HMAC-SHA1`…`HMAC-SHA512`, default `HMAC-SHA512`; HMAC-MD5 is refused), `dns_rfc2136_zone` (skips the SOA lookup)].
+- `google`: `dns_google_credentials` (the service account key JSON, which may span several lines, or a path in `/run/secrets` to it; the key JSON may also be given without `dns_google_credentials =`; a `token_uri` other than `https://oauth2.googleapis.com/token` is refused) [`dns_google_project` (default: the key's `project_id`)].
+- `rfc2136`: `dns_rfc2136_server` (IP or host name, optionally `:port`; loopback, link-local, unspecified and multicast addresses are refused), `dns_rfc2136_name` (TSIG key name), `dns_rfc2136_secret` (base64) [`dns_rfc2136_port` (53), `dns_rfc2136_algorithm` (`HMAC-SHA1`…`HMAC-SHA512`, default `HMAC-SHA512`; HMAC-MD5 is refused), `dns_rfc2136_zone` (skips the SOA lookup)].
 - The others as in [Certificates](../website/en/proxy/certificates.md#dns-01).
 
 Values are checked when they are saved (formats, the service account key, the TSIG secret); a `422` on

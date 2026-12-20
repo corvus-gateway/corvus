@@ -18,10 +18,10 @@ import (
 	"github.com/miekg/dns"
 )
 
-// INI section lines are skipped (NPM's route53 template starts with [default]) and a
-// value starting with { runs on until its braces balance.
+// INI section lines are skipped (NPM's route53 template starts with [default]) and the
+// JSON key's value starting with { runs on until its braces balance.
 func TestParseINI(t *testing.T) {
-	kv, err := parseINI("[default]\nkey_a = one\n\njson = {\n  \"a\": \"}{\\\"\",\n  \"b\": {\"c\": 1}\n}\nkey_b='two'\n")
+	kv, err := parseINI("[default]\nkey_a = one\n\njson = {\n  \"a\": \"}{\\\"\",\n  \"b\": {\"c\": 1}\n}\nkey_b='two'\n", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,14 +35,27 @@ func TestParseINI(t *testing.T) {
 		}
 	}
 	// an unbalanced value takes the rest of the text
-	if kv, _ := parseINI("json = {\"a\": 1\nb = 2"); kv["json"] != "{\"a\": 1\nb = 2" || kv["b"] != "" {
+	if kv, _ := parseINI("json = {\"a\": 1\nb = 2", "json"); kv["json"] != "{\"a\": 1\nb = 2" || kv["b"] != "" {
 		t.Fatalf("got %q", kv)
 	}
-	if _, err := parseINI("[default]\nnot a pair"); err == nil {
+	if _, err := parseINI("[default]\nnot a pair", ""); err == nil {
 		t.Fatal("line without = accepted")
 	}
 	if d := jsonDepth(`{"a": "{"}`); d != 0 {
 		t.Fatalf("depth %d", d)
+	}
+}
+
+// Only the JSON key's value may span lines: any other value starting with { ends at
+// its line, as before, so the keys after it are not lost.
+func TestParseINIBraceValue(t *testing.T) {
+	cred, err := ParseCredentials("cloudflare", "dns_cloudflare_api_token = {abc\ndns_cloudflare_email = x")
+	if err != nil || cred.APIToken != "{abc" || cred.Email != "x" {
+		t.Fatalf("%+v %v", cred, err)
+	}
+	kv, _ := parseINI("other = {\"a\": 1\njson = {\n}\nb = 2", "json")
+	if kv["other"] != "{\"a\": 1" || kv["json"] != "{\n}" || kv["b"] != "2" {
+		t.Fatalf("got %q", kv)
 	}
 }
 
@@ -305,11 +318,26 @@ func TestBareJSON(t *testing.T) {
 	for in, want := range map[string]string{
 		"{\"a\": 1}":         "\nk={\"a\": 1}",
 		"# c\n\n {\n}":       "# c\n\nk= {\n}",
-		"k2 = v\n{\"a\": 1}": "k2 = v\n{\"a\": 1}",
+		"k2 = v\n{\"a\": 1}": "k2 = v\nk={\"a\": 1}",
+		"k = {\"a\": 1}":     "k = {\"a\": 1}",
+		"k =\n{\"a\": 1}":    "\nk={\"a\": 1}",
+		"not a pair\n{}":     "not a pair\n{}",
 		"# only comments":    "# only comments",
 	} {
 		if got := bareJSON(in, "k"); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The bare key JSON is taken wherever it is among the other keys.
+func TestBareJSONAfterKeys(t *testing.T) {
+	sa := testGoogleKey(t, "my-dns-project")
+	for _, text := range []string{"dns_google_project = other-project-1\n" + sa, sa + "\ndns_google_project = other-project-1",
+		"# key\n[default]\ndns_google_project = other-project-1\ndns_google_credentials =\n" + sa} {
+		cred, err := ParseCredentials("google", text)
+		if err != nil || cred.Values["dns_google_project"] != "other-project-1" || cred.Values["dns_google_credentials"] != sa {
+			t.Errorf("%q: %q %v", text, cred.Values, err)
 		}
 	}
 }

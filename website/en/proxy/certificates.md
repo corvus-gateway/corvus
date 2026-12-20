@@ -162,8 +162,9 @@ dns_google_credentials = {
 }
 ```
 
-Corvus checks the key when you save and uses the `project_id` from it; add
-`dns_google_project = other-project` when the zone is in another project the service account can
+Corvus checks the key when you save and uses the `project_id` from it. A key whose `token_uri` is
+not Google's (`https://oauth2.googleapis.com/token`) is refused; keys from Google always have that
+one. Add `dns_google_project = other-project` when the zone is in another project the service account can
 manage. To keep the key out of the database, mount it as a Docker secret and enter its path
 instead (certbot's Google plugin takes a path here too):
 
@@ -202,8 +203,10 @@ zone "example.com" {
 };
 ```
 
-For a wildcard and many names in the zone, `grant acme-key. zonesub TXT;` lets the key change TXT
-records anywhere in the zone instead. Then enter the server and the key (the `secret` from
+This rule covers `example.com` and the wildcard `*.example.com` (both use the record
+`_acme-challenge.example.com`). For names further down, such as `www.example.com` or
+`*.dev.example.com`, add their `_acme-challenge` names, or use `grant acme-key. zonesub TXT;` to let
+the key change TXT records anywhere in the zone. Then enter the server and the key (the `secret` from
 `acme-key.conf`):
 
 ```ini
@@ -222,8 +225,10 @@ secret can come from a file (`dns_rfc2136_secret = file:/run/secrets/tsig`).
 
 Corvus sends the update over TCP port 53 (or the port you set) from the corvus-control container,
 so the server must be reachable from it and must accept updates from the container's address
-(check `allow-update`/`update-policy` and any firewall). Corvus does not restrict which server it
-sends to: like the other providers' settings, only administrators can enter it.
+(check `allow-update`/`update-policy` and any firewall). Private network addresses are fine; as for
+alert webhooks and single sign-on, loopback (`127.0.0.1`, `::1`), link-local (including the cloud
+metadata address `169.254.169.254`), unspecified and multicast addresses are refused, also when a
+host name resolves to one.
 
 Corvus finds the zone by asking public DNS for the SOA record. If the server is a hidden primary
 (not listed in the zone's NS records) or the zone is not visible from the internet, add

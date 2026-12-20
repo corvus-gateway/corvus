@@ -155,7 +155,8 @@ dns_google_credentials = {
 }
 ```
 
-Corvus는 저장할 때 키를 확인하고 키의 `project_id`를 씁니다. 서비스 계정이 관리할 수 있는 다른
+Corvus는 저장할 때 키를 확인하고 키의 `project_id`를 씁니다. `token_uri`가 Google의 주소
+(`https://oauth2.googleapis.com/token`)가 아닌 키는 거부합니다(Google이 발급한 키는 항상 이 주소입니다). 서비스 계정이 관리할 수 있는 다른
 프로젝트에 영역이 있다면 `dns_google_project = other-project`를 추가하세요. 키를 데이터베이스에
 두지 않으려면 Docker secret으로 마운트하고 그 경로를 입력하세요(certbot Google 플러그인도 여기에
 경로를 받습니다).
@@ -195,8 +196,10 @@ zone "example.com" {
 };
 ```
 
-와일드카드나 영역 안의 여러 이름에 인증서를 받는다면 `grant acme-key. zonesub TXT;`로 영역 전체의
-TXT 레코드를 바꿀 수 있게 하세요. 그다음 서버와 키(`acme-key.conf`의 `secret`)를 입력하세요.
+이 규칙으로 `example.com`과 와일드카드 `*.example.com`을 모두 받을 수 있습니다(둘 다
+`_acme-challenge.example.com` 레코드를 씁니다). `www.example.com`이나 `*.dev.example.com`처럼 더 아래
+이름은 그 `_acme-challenge` 이름을 추가하거나, `grant acme-key. zonesub TXT;`로 영역 전체의 TXT
+레코드를 바꿀 수 있게 하세요. 그다음 서버와 키(`acme-key.conf`의 `secret`)를 입력하세요.
 
 ```ini
 dns_rfc2136_server = 192.0.2.1
@@ -214,8 +217,9 @@ certbot과 같은 키 이름이므로 Nginx Proxy Manager의 RFC2136 인증 정�
 
 Corvus는 corvus-control 컨테이너에서 TCP 53 포트(또는 지정한 포트)로 업데이트를 보냅니다. 따라서
 서버가 컨테이너에서 접속 가능해야 하고, 컨테이너 주소에서 오는 업데이트를 받아야 합니다
-(`allow-update`/`update-policy`와 방화벽 확인). Corvus는 업데이트를 보낼 서버를 제한하지 않습니다.
-다른 업체의 설정처럼 관리자만 입력할 수 있습니다.
+(`allow-update`/`update-policy`와 방화벽 확인). 사설 네트워크 주소는 쓸 수 있지만, 알림 웹훅이나
+SSO와 마찬가지로 루프백(`127.0.0.1`, `::1`), 링크 로컬(클라우드 메타데이터 주소 `169.254.169.254`
+포함), 미지정 주소와 멀티캐스트 주소는 거부합니다. 호스트 이름이 그런 주소로 풀릴 때도 마찬가지입니다.
 
 Corvus는 공개 DNS에 SOA 레코드를 물어 영역을 찾습니다. 서버가 숨겨진 주 서버(영역의 NS 레코드에 없는
 서버)이거나 영역이 인터넷에서 보이지 않으면 `dns_rfc2136_zone = example.com.`을 추가하세요. Let's

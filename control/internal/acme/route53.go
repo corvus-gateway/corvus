@@ -13,7 +13,9 @@ import (
 // assumed when a certificate is ordered, not when the credentials are saved). The keys
 // are those of an AWS credentials file, so NPM's route53 credentials ([default] with
 // aws_access_key_id and aws_secret_access_key) work unchanged. The stored key is always
-// used: Corvus never falls back to the host's instance role or AWS_* variables.
+// used: Corvus never falls back to the host's instance role or AWS_* variables. (The AWS
+// SDK, which lego sets up, still reads general settings such as AWS_ENDPOINT_URL_* or
+// AWS_CA_BUNDLE from the container's environment, which only the operator sets.)
 
 var (
 	awsAccessKeyID = regexp.MustCompile(`^AKIA[A-Z0-9]{12,124}$`)
@@ -36,20 +38,31 @@ var route53Entry = Provider{ID: "route53", Name: "Amazon Route 53",
 	optional: []string{"aws_region", "aws_hosted_zone_id", "aws_role_arn", "aws_external_id"},
 	check:    checkRoute53,
 	build: func(v map[string]string) (challenge.Provider, error) {
-		if err := checkRoute53(v); err != nil {
+		cfg, err := route53Config(v)
+		if err != nil {
 			return nil, err
 		}
-		cfg := route53.NewDefaultConfig()
-		cfg.AccessKeyID, cfg.SecretAccessKey, cfg.SessionToken = v["aws_access_key_id"], v["aws_secret_access_key"], ""
-		cfg.Region = v["aws_region"]
-		if cfg.Region == "" {
-			cfg.Region = "us-east-1"
-		}
-		cfg.HostedZoneID = strings.TrimPrefix(v["aws_hosted_zone_id"], "/hostedzone/")
-		cfg.AssumeRoleArn, cfg.ExternalID = v["aws_role_arn"], v["aws_external_id"]
-		atLeast(&cfg.PropagationTimeout)
 		return route53.NewDNSProviderConfig(cfg)
 	},
+}
+
+// route53Config returns the lego configuration for the credentials.
+func route53Config(v map[string]string) (*route53.Config, error) {
+	if err := checkRoute53(v); err != nil {
+		return nil, err
+	}
+	cfg := route53.NewDefaultConfig()
+	cfg.AccessKeyID, cfg.SecretAccessKey, cfg.SessionToken = v["aws_access_key_id"], v["aws_secret_access_key"], ""
+	cfg.Region = v["aws_region"]
+	if cfg.Region == "" {
+		cfg.Region = "us-east-1"
+	}
+	cfg.HostedZoneID = strings.TrimPrefix(v["aws_hosted_zone_id"], "/hostedzone/")
+	cfg.AssumeRoleArn, cfg.ExternalID = v["aws_role_arn"], v["aws_external_id"]
+	// lego's defaults, not AWS_* variables (a private hosted zone would be looked for instead)
+	cfg.PrivateZone, cfg.TTL, cfg.MaxRetries, cfg.WaitForRecordSetsChanged = false, 10, 5, true
+	atLeast(&cfg.PropagationTimeout)
+	return cfg, nil
 }
 
 func checkRoute53(v map[string]string) error {

@@ -5,13 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/go-acme/lego/v4/challenge"
 	"github.com/go-acme/lego/v4/challenge/dns01"
 	"github.com/miekg/dns"
+
+	"corvus/control/internal/netcfg"
 )
 
 // RFC2136 dynamic DNS updates signed with a TSIG key, for BIND9, Knot, PowerDNS and
@@ -54,6 +59,9 @@ var rfc2136Entry = Provider{ID: "rfc2136", Name: "RFC2136 (BIND9, TSIG)",
 	},
 }
 
+// rfc2136AllowLoopback lets tests use a DNS server on 127.0.0.1.
+var rfc2136AllowLoopback atomic.Bool
+
 type rfc2136Provider struct {
 	server    string // host:port
 	zone      string // empty: looked up
@@ -89,6 +97,12 @@ func newRFC2136(v map[string]string) (*rfc2136Provider, error) {
 		if _, ok := dns.IsDomainName(host); !ok || host == "" || strings.Contains(host, ":") {
 			return nil, errServer
 		}
+	}
+	// like alert webhooks and identity providers (netcfg.BlockedDest): never loopback,
+	// link-local (cloud metadata), unspecified or multicast; a host name is checked
+	// when it is resolved, at issuance (see update)
+	if a, err := netip.ParseAddr(host); err == nil && netcfg.BlockedDest(a, rfc2136AllowLoopback.Load()) {
+		return nil, errors.New("dns_rfc2136_server must not be a loopback, link-local, unspecified or multicast address")
 	}
 	p.server = net.JoinHostPort(host, port)
 
@@ -166,7 +180,8 @@ func (p *rfc2136Provider) update(fqdn, value string, insert bool) error {
 		m.Remove([]dns.RR{rr})
 	}
 	m.SetTsig(p.name, p.algorithm, rfc2136Fudge, time.Now().Unix())
-	c := &dns.Client{Net: "tcp", Timeout: rfc2136Timeout, TsigSecret: map[string]string{p.name: p.secret}}
+	c := &dns.Client{Net: "tcp", Timeout: rfc2136Timeout, TsigSecret: map[string]string{p.name: p.secret},
+		Dialer: &net.Dialer{Timeout: rfc2136Timeout, Control: rfc2136DialControl}}
 	// a refusal may come unsigned or with an empty signature (BADSIG): its rcode is
 	// what tells why, so it is looked at before the signature check's error
 	reply, _, err := c.Exchange(m, p.server)
@@ -186,6 +201,15 @@ func (p *rfc2136Provider) update(fqdn, value string, insert bool) error {
 	}
 	if err != nil {
 		return fmt.Errorf("rfc2136: update of zone %s at %s failed: %w", zone, p.server, err)
+	}
+	return nil
+}
+
+// rfc2136DialControl refuses the addresses newRFC2136 refuses, for a host name that
+// resolves to one.
+func rfc2136DialControl(_, address string, _ syscall.RawConn) error {
+	if netcfg.BlockedDialAddr(address, rfc2136AllowLoopback.Load()) {
+		return fmt.Errorf("destination %s is not allowed", address)
 	}
 	return nil
 }

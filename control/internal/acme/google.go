@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"github.com/go-acme/lego/v4/challenge"
+	"github.com/go-acme/lego/v4/challenge/dns01"
 	"github.com/go-acme/lego/v4/providers/dns/gcloud"
 	"golang.org/x/oauth2/google"
 )
@@ -40,21 +41,35 @@ var googleEntry = Provider{ID: "google", Name: "Google Cloud DNS",
 		return err
 	},
 	build: func(v map[string]string) (challenge.Provider, error) {
-		project, err := googleKey(v)
+		cfg, err := googleConfig(v)
 		if err != nil {
 			return nil, err
 		}
-		jwt, err := google.JWTConfigFromJSON([]byte(v["dns_google_credentials"]), googleDNSScope)
-		if err != nil {
-			return nil, errors.New("dns_google_credentials: the service account key can't be read")
-		}
-		cfg := gcloud.NewDefaultConfig()
-		// the project and zone come from the credentials only, never from GCE_* variables
-		cfg.Project, cfg.ZoneID, cfg.ImpersonateServiceAccount = project, "", ""
-		cfg.HTTPClient = jwt.Client(context.Background())
-		atLeast(&cfg.PropagationTimeout)
 		return gcloud.NewDNSProviderConfig(cfg)
 	},
+}
+
+// googleConfig returns the lego configuration for the credentials.
+func googleConfig(v map[string]string) (*gcloud.Config, error) {
+	project, err := googleKey(v)
+	if err != nil {
+		return nil, err
+	}
+	jwt, err := google.JWTConfigFromJSON([]byte(v["dns_google_credentials"]), googleDNSScope)
+	if err != nil {
+		return nil, errors.New("dns_google_credentials: the service account key can't be read")
+	}
+	// the token comes from Google, whatever the key says (googleKey refuses another
+	// token_uri; this keeps a key stored without that check from redirecting it)
+	jwt.TokenURL = google.JWTTokenURL
+	cfg := gcloud.NewDefaultConfig()
+	// only the credentials count, never GCE_* variables: the project and zone, but also
+	// request logging (GCE_DEBUG), private zones and the TTL
+	cfg.Project, cfg.ZoneID, cfg.ImpersonateServiceAccount = project, "", ""
+	cfg.Debug, cfg.AllowPrivateZone, cfg.TTL = false, false, dns01.DefaultTTL
+	cfg.HTTPClient = jwt.Client(context.Background())
+	atLeast(&cfg.PropagationTimeout)
+	return cfg, nil
 }
 
 // googleKey checks the service account key and returns the project to use.
@@ -64,6 +79,8 @@ func googleKey(v map[string]string) (string, error) {
 		ProjectID   string `json:"project_id"`
 		PrivateKey  string `json:"private_key"`
 		ClientEmail string `json:"client_email"`
+		TokenURI    string `json:"token_uri"`
+		Universe    string `json:"universe_domain"`
 	}
 	if err := json.Unmarshal([]byte(v["dns_google_credentials"]), &key); err != nil {
 		return "", errors.New("dns_google_credentials is not a service account key in JSON (IAM · Service accounts · Keys · Add key · JSON)")
@@ -73,6 +90,14 @@ func googleKey(v map[string]string) (string, error) {
 	}
 	if key.ClientEmail == "" {
 		return "", errors.New("dns_google_credentials has no client_email")
+	}
+	// the token endpoint is taken from the key: anything but Google's would make
+	// corvus-control send the signed request (and keep the answer) elsewhere
+	if key.TokenURI != "" && key.TokenURI != google.JWTTokenURL {
+		return "", errors.New("dns_google_credentials has a token_uri other than Google's (" + google.JWTTokenURL + ")")
+	}
+	if key.Universe != "" && key.Universe != "googleapis.com" {
+		return "", errors.New(`dns_google_credentials is for another universe_domain than Google Cloud ("googleapis.com")`)
 	}
 	block, _ := pem.Decode([]byte(key.PrivateKey))
 	if block == nil {

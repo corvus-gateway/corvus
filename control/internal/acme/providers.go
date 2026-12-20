@@ -191,9 +191,9 @@ func ProviderByID(id string) (*Provider, bool) {
 // ("file:/run/secrets/name", see secretfile): the reference is kept and the file is
 // read each time a certificate is issued, here only checked. A PEM private key may
 // span several lines, starting after the = or on the next line: the value runs on
-// to its END line; a JSON value starting with { runs on until its braces balance.
-// INI section lines ("[default]", as in an AWS credentials file) are skipped, and
-// for a provider with a jsonKey the text may be the JSON alone.
+// to its END line. The value of a provider's jsonKey starting with { runs on until its
+// braces balance, and the key may be left out before it. INI section lines
+// ("[default]", as in an AWS credentials file) are skipped.
 func ParseCredentials(provider, text string) (Credentials, error) {
 	p, ok := ProviderByID(provider)
 	if !ok {
@@ -202,7 +202,7 @@ func ParseCredentials(provider, text string) (Credentials, error) {
 	if p.jsonKey != "" {
 		text = bareJSON(text, p.jsonKey)
 	}
-	kv, err := parseINI(text)
+	kv, err := parseINI(text, p.jsonKey)
 	if err != nil {
 		return Credentials{}, err
 	}
@@ -260,25 +260,37 @@ func ParseCredentials(provider, text string) (Credentials, error) {
 	return Credentials{}, fmt.Errorf("%s needs %s", p.Name, strings.Join(alts, " or "))
 }
 
-// bareJSON turns a JSON object given alone (after comments at most) into the value of
-// key, and returns any other text unchanged.
+// bareJSON turns a JSON object given without its key into the value of key, and
+// returns any other text unchanged. Comments, sections and one-line "k = v" settings may
+// come before it, and "key =" alone on the line before it.
 func bareJSON(text, key string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
 		line = strings.TrimSpace(line)
 		switch {
-		case line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";"):
+		case line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") ||
+			strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]"):
 		case strings.HasPrefix(line, "{"):
 			return strings.Join(lines[:i], "\n") + "\n" + key + "=" + strings.Join(lines[i:], "\n")
 		default:
-			return text
+			k, v, ok := strings.Cut(line, "=")
+			if !ok {
+				return text
+			}
+			if strings.TrimSpace(k) == key {
+				if strings.TrimSpace(v) != "" {
+					return text
+				}
+				lines[i] = "" // the JSON is on the next lines
+			}
 		}
 	}
 	return text
 }
 
-// parseINI reads "key = value" lines (see ParseCredentials) into a map.
-func parseINI(text string) (map[string]string, error) {
+// parseINI reads "key = value" lines (see ParseCredentials) into a map. Only jsonKey's
+// value may be JSON spanning several lines; any other value ends at its line.
+func parseINI(text, jsonKey string) (map[string]string, error) {
 	kv := map[string]string{}
 	lines := strings.Split(text, "\n")
 	for i := 0; i < len(lines); i++ {
@@ -292,7 +304,7 @@ func parseINI(text string) (map[string]string, error) {
 			return nil, errors.New("each line must be key = value")
 		}
 		v = strings.TrimSpace(v)
-		if strings.HasPrefix(v, "{") { // JSON: kept as it is, quotes included
+		if jsonKey != "" && strings.TrimSpace(k) == jsonKey && strings.HasPrefix(v, "{") { // JSON: kept as it is, quotes included
 			for depth := jsonDepth(v); depth > 0 && i+1 < len(lines); depth = jsonDepth(v) {
 				i++
 				v += "\n" + strings.TrimRight(lines[i], "\r")

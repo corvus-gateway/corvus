@@ -62,9 +62,9 @@ docker compose up -d
   인증 정보와 인증서는 바뀌지 않습니다. 예전에 이 업체들을 쓰는 Nginx Proxy Manager 인증서를 가져와
   자동 갱신 없이 들어온 인증서는 그대로입니다. Corvus가 갱신하게 하려면 그 도메인으로 DNS-01 인증서를
   새로 요청하세요.
-- DNS 인증 정보 입력란은 이제 `[default]` 같은 INI 섹션 줄을 무시하며(전에는 거부), `{`로 시작하는
-  값은 여러 줄에 걸쳐 써도 됩니다.
-- Route 53과 Google Cloud 클라이언트가 들어가 이미지가 약 13 MB 커집니다(내려받는 크기는 약 3 MB 증가).
+- DNS 인증 정보 입력란은 이제 `[default]` 같은 INI 섹션 줄을 무시하며(전에는 거부), Google Cloud DNS의
+  `dns_google_credentials`(JSON 키)는 여러 줄에 걸쳐 써도 됩니다.
+- Route 53과 Google Cloud 클라이언트가 들어가 이미지가 약 11 MB 커집니다(내려받는 크기는 약 3 MB 증가).
 
 ## 1.11.0 참고 사항 { #notes-1-11 }
 

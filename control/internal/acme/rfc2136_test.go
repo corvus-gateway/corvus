@@ -42,6 +42,7 @@ func (s *tsigServer) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 
 func startTSIGServer(t *testing.T, rcode int) (*tsigServer, string) {
 	t.Helper()
+	allowRFC2136Loopback(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -98,6 +99,7 @@ func TestRFC2136Update(t *testing.T) {
 }
 
 func TestRFC2136Refusals(t *testing.T) {
+	allowRFC2136Loopback(t)
 	_, addr := startTSIGServer(t, dns.RcodeSuccess)
 	wrong := "d3Jvbmctc2VjcmV0LXdyb25nLXNlY3JldC0xMjM0NQ=="
 	prov, err := newRFC2136(map[string]string{"dns_rfc2136_server": addr, "dns_rfc2136_name": "acme-key.", "dns_rfc2136_secret": wrong, "dns_rfc2136_zone": "example.com."})
@@ -136,5 +138,46 @@ func TestRFC2136Redact(t *testing.T) {
 	got := redactError("rfc2136: the server ns1.example.com:53 answered NOTAUTH to the update of zone example.com. with key acme-key. secret "+testTSIG, cred)
 	if got != "rfc2136: the server ns1.example.com:53 answered NOTAUTH to the update of zone example.com. with key *** secret ***" {
 		t.Fatal(got)
+	}
+}
+
+// allowRFC2136Loopback lets the test's own DNS server on 127.0.0.1 be used.
+func allowRFC2136Loopback(t *testing.T) {
+	t.Helper()
+	rfc2136AllowLoopback.Store(true)
+	t.Cleanup(func() { rfc2136AllowLoopback.Store(false) })
+}
+
+// Like alert webhooks and identity providers, the update is never sent to loopback,
+// link-local (cloud metadata), unspecified or multicast addresses: an IP address is
+// refused when saved, a host name when it resolves to one at issuance.
+func TestRFC2136BlockedServers(t *testing.T) {
+	for _, server := range []string{"127.0.0.1:6379", "169.254.169.254", "[::1]:53", "0.0.0.0", "fe80::1", "224.0.0.251", "[::ffff:127.0.0.1]:53", "64:ff9b::a9fe:a9fe"} {
+		_, err := ParseCredentials("rfc2136", "dns_rfc2136_server="+server+"\ndns_rfc2136_name=k.\ndns_rfc2136_secret="+testTSIG)
+		if err == nil || !strings.Contains(err.Error(), "dns_rfc2136_server") {
+			t.Errorf("%s: %v", server, err)
+		}
+	}
+	// private networks stay allowed for a self-hosted primary
+	for _, server := range []string{"10.0.0.53", "192.168.1.1:5353", "fd00::53", "ns1.example.com"} {
+		if _, err := ParseCredentials("rfc2136", "dns_rfc2136_server="+server+"\ndns_rfc2136_name=k.\ndns_rfc2136_secret="+testTSIG); err != nil {
+			t.Errorf("%s: %v", server, err)
+		}
+	}
+
+	s, addr := startTSIGServer(t, dns.RcodeSuccess)
+	rfc2136AllowLoopback.Store(false)
+	_, port, _ := net.SplitHostPort(addr)
+	prov, err := newRFC2136(map[string]string{"dns_rfc2136_server": "localhost", "dns_rfc2136_port": port, "dns_rfc2136_name": "acme-key.",
+		"dns_rfc2136_secret": testTSIG, "dns_rfc2136_zone": "example.com."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = prov.Present("www.example.com", "tok", "key-auth")
+	if err == nil || !strings.Contains(err.Error(), "is not allowed") {
+		t.Fatalf("localhost: %v", err)
+	}
+	if len(s.updates) != 0 {
+		t.Fatalf("update reached the server: %v", s.updates)
 	}
 }
