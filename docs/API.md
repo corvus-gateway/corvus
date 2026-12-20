@@ -768,20 +768,24 @@ narrowest exception, ready for `POST /api/security-exceptions` once a `reason` i
 `hosts` with the request's proxy host, `match` = `http.path_normalized eq <normalized path>` and
 `http.method in [<method>]`, `skips` = the one deciding detection, `review_at` 90 days ahead,
 `origin` `{"kind":"suggest","ref":"<rid>"}`. `suggestion` holds the parts and the alternatives:
-`detection`, `where` (`body`, `header`, `decoded`), `category` (`cat:<category>`), `host_id`,
+`detection`, `where` (`body`, `header`, `decoded`), `category` (`cat:<category>`, the category the active rule bundle gives the signature; left out
+for a signature the bundle no longer has), `host_id`,
 `host`, `method`, `path`, `pattern` (only when a path segment looks like an id: those segments become
 `[^/]+`, anchored, at most 512 bytes), `client` and `network` (its /24 or /48; left out when IPs are
-masked), `warnings`, `name`, `review_at`, `ref`, `status`, `ts`. Errors: `400 invalid` (reference not
+masked; with masking on, an IPv6 client still gets its /48), `warnings`, `name`, `review_at`, `ref`, `status`, `ts`. Errors: `400 invalid` (reference not
 32 hexadecimal digits, bad `t`), `404 not_found`, `504 timeout`, and `422`
 `{ "error": "not_suggestable", "reason", "detection", "where", "message", "item" }` with `reason` one
 of `passed`, `excepted`, `backend` (the backend answered, Corvus did not refuse), `ban`, `rule`,
 `login`, `budget`, `feature` (challenge, under-attack, bot, rate limit, access queue), `evasion`,
-`root` (path `/`), `host` (no proxy host has that domain now), `path`, `unknown`. Audited as
+`root` (path `/`), `host` (no proxy host has that domain now), `path` (not valid UTF-8, or 200 bytes
+or longer: the log keeps the first 200 bytes of a path, so it may not be the request's path),
+`unknown`. Audited as
 `traffic.logs_viewed` with `purpose: suggest`.
 
 **Impact preview** (`POST /api/security-exceptions/preview`, 1.12.0, operator): takes an exception
 body as `POST /api/security-exceptions` does (`name` and `reason` may be left out) and validates it
-the same way (`422`). Applies it to the stored request log of the last 7 days, newest first, at most
+the same way (`422`). Applies it to the stored request log of the last 7 days (from the same time
+seven days ago, so eight day files), newest first, at most
 500,000 records and 5 seconds, and returns `200` `{ "preview", "log_mode", "warnings" }` with
 `preview` = `{ "from", "to", "files", "scanned", "in_scope", "skipped", "refused", "clients",
 "later_banned", "other_detections", "attack_clients", "attack_share", "attack_warning",
@@ -1029,7 +1033,8 @@ fake, unknown, pending; set only for requests that claimed a catalogue bot and w
 1.12.0 rows of refused or challenged requests also carry `why`, the check that decided:
 `ban`, `rule:<id>`, `challenge@rule:<id>`, `challenge@under_attack`, `under_attack@retry`, `bot`,
 `challenge@bot`, `exploits:<category>` (`@decoded`), `body:<id>@body` or `@header`, `body:too_large`,
-`body:encoded`, `body:<evasion id>`, `login`, `budget`; at most 160 bytes, left out when empty or
+`body:encoded`, `body:<evasion id>`, `login`, `budget`; `-` on a record with an attack pattern
+that was logged only (Corvus did not refuse the request; a 403 came from the backend); at most 160 bytes, left out when empty or
 malformed (records written before 1.12.0 have none). `rule` is the same as `exploit`, kept for existing clients.
 
 **Finding a request by reference** (`GET /api/traffic/logs/ref/{rid}?t=<unix seconds>`): looks in the

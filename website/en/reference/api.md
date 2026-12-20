@@ -103,7 +103,8 @@ and answers `{"item","source","suggestion","input"}`: `input` is the narrowest e
 refused request (its host, exact path and method, the one detection, review in 90 days,
 `origin` `{"kind":"suggest","ref":…}`), ready to post once a `reason` is added. It answers `404`,
 `504`, or `422` `{"error":"not_suggestable","reason":…}` when an exception is not the right tool
-(`ban`, `rule`, `login`, `feature`, `evasion`, `root`, `backend`, …).
+(`ban`, `rule`, `login`, `feature`, `evasion`, `root`, `backend`, `path` for a path the log may
+have cut at 200 bytes, …).
 `POST /api/security-exceptions/preview` (operator) takes an exception body, validates it as create
 does and returns `{"preview","log_mode","warnings"}`: counts over the last 7 days of the stored
 request log (at most 500,000 records, 5 seconds, `truncated` when it stopped early), the attack
@@ -118,7 +119,7 @@ versions; `rule` is kept as the same value as `exploit`. A `q` of 32 hexadecimal
 request only. `GET /api/traffic/logs/ref/{rid}?t=<unix seconds>` also looks in the stored request log
 of that day and returns `{"item": <row>, "source": "recent" | "history"}`, `404` or `504`.
 Since 1.12.0 refused and challenged requests also carry `why`, the check that decided (for example
-`exploits:sqli`, `rule:7`, `body:log4shell@header`); see
+`exploits:sqli`, `rule:7`, `body:log4shell@header`; `-` when an attack pattern was only logged); see
 [Traffic monitor](../operations/traffic.md#decision).
 
 ## Trusting the console certificate { #console-certificate }

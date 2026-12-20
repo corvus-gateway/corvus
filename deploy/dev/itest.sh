@@ -1410,6 +1410,18 @@ chk "$(code -X POST "$G/itest-sg/42/find?q=union%20select%201")" 403 "another me
 sleep 3
 chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-sg/42/find" | js "[(l.get('exc'), l.get('why')) for l in d['items'] if l['status']==200][:1]")" "[(':$EXS>exploits:sqli', None)]" "the passing request names the exception and has no deciding check"
 c -o /dev/null -X DELETE $A/api/security-exceptions/$EXS
+# a path the request log cuts (200 bytes) gets no suggestion: the exact path would never match
+LONGP="/itest-sg/$(printf 'a%.0s' $(seq 1 230))"
+RID3=$(curl -s "$G$LONGP?q=union%20select%201" | sed -n 's/.*Request ID<\/dt><dd>\([0-9a-f]\{32\}\)<.*/\1/p')
+sleep 3
+chk "$(c -X POST $A/api/security-exceptions/suggest -d "{\"rid\":\"$RID3\",\"t\":$(date +%s)}" | js "(d.get('error'), d.get('reason'))")" "('not_suggestable', 'path')" "suggest: a path cut in the log is not suggested"
+# attack patterns logged only: the record says Corvus did not decide (why "-"), so a 403
+# from the backend is never put down to the attack pattern
+chk "$(put_host ',"block_exploits":false')" 200 "attack patterns logged only"
+chk "$(code "$G/itest-sg/44/find?q=union%20select%201")" 200 "logged-only attack pattern passes"
+sleep 3
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-sg/44/find" | js "[(l.get('exploit'), l.get('why')) for l in d['items']][:1]")" "[('sqli', '-')]" "logged-only attack pattern: why says Corvus did not refuse"
+put_host ',"block_exploits":true' >/dev/null
 
 echo "[ipv6]"
 # IPv4 keeps working whatever CORVUS_IPV6 decided; IPv6 is checked only when the server

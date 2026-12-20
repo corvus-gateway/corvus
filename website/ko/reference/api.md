@@ -101,7 +101,8 @@ curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Conten
 `{"item","source","suggestion","input"}`로 답합니다. `input`은 그 거부된 요청에 맞춘 가장 좁은 예외(그
 호스트, 정확히 같은 경로와 메서드, 결정한 검사 하나, 90일 뒤 검토, `origin` `{"kind":"suggest","ref":…}`)로,
 `reason`만 채우면 바로 보낼 수 있습니다. 찾지 못하면 `404`, 시간이 초과되면 `504`, 예외가 맞는 도구가
-아니면(`ban`, `rule`, `login`, `feature`, `evasion`, `root`, `backend` 등) `422`
+아니면(`ban`, `rule`, `login`, `feature`, `evasion`, `root`, `backend`, 로그에서 200바이트로 잘렸을 수
+있는 경로인 `path` 등) `422`
 `{"error":"not_suggestable","reason":…}`로 답합니다.
 `POST /api/security-exceptions/preview`(operator)는 예외 본문을 받아 만들 때와 똑같이 검증하고
 `{"preview","log_mode","warnings"}`로 답합니다. 저장된 요청 로그의 최근 7일(최대 50만 건, 5초, 일찍 멈추면
@@ -117,7 +118,7 @@ curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Conten
 `GET /api/traffic/logs/ref/{rid}?t=<유닉스 초>`는 그날의 저장된 요청 로그까지 찾아
 `{"item": <행>, "source": "recent" | "history"}`, `404`, `504` 중 하나로 답합니다.
 1.12.0부터 거부되거나 챌린지를 받은 요청에는 결정한 검사인 `why`도 들어 있습니다(예: `exploits:sqli`,
-`rule:7`, `body:log4shell@header`). [트래픽 관제](../operations/traffic.md#decision)를 참고하세요.
+`rule:7`, `body:log4shell@header`. 공격 패턴을 기록만 했으면 `-`). [트래픽 관제](../operations/traffic.md#decision)를 참고하세요.
 
 ## 콘솔 인증서 신뢰하기 { #console-certificate }
 

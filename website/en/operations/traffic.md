@@ -66,7 +66,9 @@ security rule or a ban the panel says where to change it instead.
 | `budget` | the client's inspection budget is used up |
 
 Rate limits and the access queue are explained from their own fields. Log-only detections record
-nothing: the value names only what decided.
+nothing: the value names only what decided. A record whose attack pattern was only logged carries
+`-` instead, so a 403 on a host that only logs attack patterns is shown as the backend's answer, not
+as a refusal by Corvus.
 
 ![Request log details](../img/traffic-logs.png){ .shot }
 

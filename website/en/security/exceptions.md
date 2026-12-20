@@ -107,7 +107,7 @@ Corvus builds from the stored request, as narrow as it can be:
 
 You can widen it step by step: a **pattern** in which path segments that look like ids
 (numbers, UUIDs, long hexadecimal or random-looking strings) become `[^/]+`, the detection's
-whole **category**, **any method**, or narrow it to **this address** or **this network** (its /24
+whole **category** (as the active rule bundle groups signatures), **any method**, or narrow it to **this address** or **this network** (its /24
 for IPv4, /48 for IPv6, never wider). The sentence at the top always says who gets through, for
 example *Anyone sending GET /search to shop.example.com skips the SQL injection check*. A
 **reason** is required, and the **review date** is set 90 days ahead. **Save & deploy** creates
@@ -119,7 +119,9 @@ Nothing is suggested when an exception is the wrong tool: a **ban** (managed on 
 **security rule** (edit the rule), the **login page**, **evasion** detection, the per-client
 inspection budget, features such as challenges, under-attack mode, bot checks, rate limits and the
 access queue (create those in the editor if you really need them), a request that a backend, not
-Corvus, answered with an error, and the path `/`.
+Corvus, answered with an error, the path `/`, and a path of 200 bytes or more: the request log keeps
+only the first 200 bytes of a path, so an exact condition built from it would never match the
+request again (write an `under` or `matches` condition in the editor instead).
 
 !!! warning "A reference is not proof of a false positive"
     Anyone can trigger a block and send the reference as a "false positive" to get a hole opened
@@ -129,7 +131,8 @@ Corvus, answered with an error, and the path `/`.
 ## Impact preview { #impact-preview }
 
 **Preview impact** (in the suggestion dialog, and in step 2 of the editor) applies the exception to
-the stored request log of the **last 7 days** and shows:
+the stored request log of the **last 7 days** (back to the same time of day, seven days ago) and
+shows:
 
 - how many checks it would have skipped, and how many of those requests were refused,
 - how many clients that concerns, how many of them were **banned later**, and how many also sent

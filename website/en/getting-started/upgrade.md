@@ -114,7 +114,8 @@ Database migrations only go forward: when a new version starts, it applies datab
   changes until you save one.
 - The gateway's access log records (read by corvus-control) gain one trailing field, the check
   that decided a refused or challenged request, and request log rows gain `why`. Records written
-  before the upgrade have no such field and are explained from their other fields. Counting, automatic bans, alerts and what the gateway
+  before the upgrade have no such field and are explained from their other fields. A record with
+  an attack pattern that was only logged carries `why` `-`. Counting, automatic bans, alerts and what the gateway
   refuses are unchanged.
 - New operator endpoints: `POST /api/security-exceptions/suggest` and
   `POST /api/security-exceptions/preview` ([API](../reference/api.md#security-exceptions)).
