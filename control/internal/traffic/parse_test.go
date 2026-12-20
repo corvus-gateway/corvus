@@ -358,7 +358,7 @@ func TestParseWhyField(t *testing.T) {
 	base := "c1\t1.5\th\tGET\t403\t0\t0\t1.2.3.4\t-\tsqli\t\t\t\t\t\t/s\tUA\t\t\t\t\t" + rid + "\t\t"
 	for name, tc := range map[string]struct{ line, why string }{
 		"1.11.0 (no field)":      {base, ""},
-		"empty":                  {base + "\t", ""},
+		"empty":                  {base + "\t", WhyNone}, // a 1.12.0 gateway that did not refuse: x was logged only
 		"exploit":                {base + "\texploits:sqli", "exploits:sqli"},
 		"with where":             {base + "\tbody:php-object@header", "body:php-object@header"},
 		"newer field after":      {base + "\trule:7\tdet:x", "rule:7"},
@@ -382,6 +382,35 @@ func TestParseWhyField(t *testing.T) {
 		if l := r.Line(); l.Why != tc.why {
 			t.Errorf("%s: line why %q", name, l.Why)
 		}
+	}
+}
+
+// An empty $corvus_why marks a logged-only attack pattern (WhyNone) only when the record
+// has the field, names a pattern that was not exempt, and nothing else.
+func TestParseWhyNone(t *testing.T) {
+	head := "c1\t1.5\th\tGET\t403\t0\t0\t1.2.3.4\t-\t"
+	tail := "\t\t\t\t\t\t/s\tUA\t\t\t\t\t" + strings.Repeat("a", 32) + "\t\t"
+	for name, tc := range map[string]struct{ line, why string }{
+		"1.11.0, attack pattern":      {head + "sqli" + tail, ""},
+		"1.12.0, attack pattern only": {head + "sqli" + tail + "\t", WhyNone},
+		"1.12.0, refused":             {head + "sqli" + tail + "\texploits:sqli", "exploits:sqli"},
+		"1.12.0, exempt":              {head + "exempt:sqli" + tail + "\t", ""},
+		"1.12.0, no pattern":          {head + tail + "\t", ""},
+		"1.12.0, malformed":           {head + "sqli" + tail + "\tx y", ""},
+	} {
+		var r Record
+		if !parseRecord([]byte(tc.line), &r) {
+			t.Fatalf("%s: not parsed", name)
+		}
+		if r.WHY != tc.why {
+			t.Errorf("%s: WHY %q, want %q", name, r.WHY, tc.why)
+		}
+	}
+	// it survives the collector and history (JSON) lines
+	c := New()
+	c.Add(&Record{T: float64(time.Now().Unix()), H: "h", M: "GET", U: "/", S: 403, IP: "192.0.2.1", X: "sqli", WHY: WhyNone})
+	if ls := c.Logs(LogQuery{Limit: 1}); len(ls) != 1 || ls[0].Why != WhyNone {
+		t.Errorf("%+v", ls)
 	}
 }
 

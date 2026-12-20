@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -166,8 +167,21 @@ func parseTSV(b []byte, r *Record) bool {
 	r.EXC = unescape(f[21])
 	r.BOT = botField(f[22])
 	r.WHY = whyField(unescape(f[23]))
+	if n > 23 && len(f[23]) == 0 && r.X != "" && !strings.HasPrefix(r.X, ExploitExemptPrefix) {
+		// A gateway that logs $corvus_why (1.12.0) sets it whenever an attack pattern
+		// refuses a request: with it empty, the detection was logged only and any 403 came
+		// from the backend. Records before 1.12.0 lack the field and are explained from
+		// the status (exceptions.View.Deciding).
+		r.WHY = WhyNone
+	}
 	return true
 }
+
+// WhyNone is the deciding-check field of a record whose gateway logs $corvus_why but
+// left it empty although the record names an attack pattern: Corvus did not refuse the
+// request. Only such records carry it (the field stays empty otherwise, as in records
+// before 1.12.0).
+const WhyNone = "-"
 
 // whyField keeps the deciding-check field ($corvus_why) when it is in the form the
 // gateway writes: "<check>" or "<check>@<where>", printable ASCII without spaces, quotes

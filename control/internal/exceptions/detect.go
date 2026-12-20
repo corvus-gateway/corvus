@@ -69,8 +69,12 @@ func (v View) Banned() bool { return v.BN != "" && v.BN != traffic.BanUnverified
 // Deciding returns the check that decided the request ("" when Corvus let it through
 // or the backend answered) and where it was found ("header", "body", "decoded" or "").
 // It reads $corvus_why when the record has it, else works it out from the other fields
-// (records before 1.12.0), in the order the gateway checks requests.
+// (records before 1.12.0), in the order the gateway checks requests. traffic.WhyNone
+// (a 1.12.0 record with an attack pattern logged only) decides nothing.
 func (v View) Deciding() (id, where string) {
+	if v.Why == traffic.WhyNone {
+		return "", ""
+	}
 	if v.Why != "" {
 		id, where, _ = strings.Cut(v.Why, "@")
 		return id, where
