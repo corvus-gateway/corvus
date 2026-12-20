@@ -73,6 +73,20 @@ docker compose up -d
   `corvus_scn_sim` 2MB).
 - 데이터베이스에 IP 차단의 `scenario` 열과 시나리오 일별 합계 테이블이 추가됩니다. 이전 버전으로
   되돌리면 둘 다 무시됩니다.
+- **HTTP/3(QUIC)**: 프록시 호스트마다(TLS 영역) 켤 수 있습니다. 업그레이드 후에는 모든 호스트에서
+  꺼져 있고, 인증서가 있는 호스트가 켜기 전까지 게이트웨이는 UDP 소켓을 열지 않습니다. 설치용 compose
+  파일은 이제 `443:443/udp`도 공개합니다. HTTP/3를 켜기 전에 직접 쓰는 compose 파일이나 `docker run`에
+  추가하고 방화벽에서 UDP 443을 여세요. `CORVUS_HTTP3=off`로 게이트웨이 전체의 HTTP/3를 끌 수
+  있습니다. [HTTP/3](../proxy/http3.md)를 참고하세요.
+- **Brotli와 Zstandard 압축.** 압축이 켜진 호스트(기본값)에서는 `br`이나 `zstd`를 받는 브라우저가 이제
+  gzip 대신 Brotli나 Zstandard로 압축된 응답을 받습니다. 대상 콘텐츠 형식과 크기는 gzip과 같고, 그 밖의
+  클라이언트는 계속 gzip을 받습니다. 예전과 똑같이 압축하려면 `CORVUS_COMPRESSION=gzip`으로
+  설정하세요. 호스트 스위치 이름은 **응답 압축**으로 바뀌었고 세 방식을 모두 끕니다. 호스트의 고급 nginx
+  설정에 있는 `gzip off;`도 Brotli와 Zstandard까지 끕니다. `zstd;q=0`으로 Zstandard를 거부한
+  클라이언트도 Zstandard를 받을 수 있으니, 이것이 문제라면 `CORVUS_COMPRESSION`에서 `zstd`를 빼세요.
+- HTTP/3 코드와 Brotli, Zstandard 압축기가 들어가 이미지가 약 9 MB 커집니다(내려받는 크기는
+  약 4 MB 증가).
+- 데이터베이스에 프록시 호스트의 `http3` 열이 추가됩니다. 이전 버전으로 되돌리면 무시됩니다.
 
 ## 1.11.0 참고 사항 { #notes-1-11 }
 

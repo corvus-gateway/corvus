@@ -50,3 +50,9 @@ Corvus는 내 서버에서 동작하므로, 다른 셀프 호스팅 소프트웨
 수는 없습니다. 그런 공격이 예상된다면 호스팅 업체의 DDoS 필터링이나 CDN을 앞에 두세요. Corvus는
 [Cloudflare와 그 밖의 프록시](../proxy/proxy-hosts.md#client-ip)에서 실제 클라이언트 IP를 읽어
 오므로 그 뒤에서도 그대로 동작합니다.
+
+!!! note "HTTP/3와 UDP"
+    [HTTP/3](../proxy/http3.md)를 켠 호스트가 있으면 Corvus는 UDP 443에서도 수신합니다. Corvus는 새 QUIC
+    클라이언트의 주소를 먼저 확인한 뒤에야 상태를 만들고(Retry) 0-RTT 데이터도 받지 않지만, UDP 패킷은 SYN
+    플러드처럼 커널이 처리하지 않고 게이트웨이가 직접 처리합니다. UDP 플러드를 받으면 `CORVUS_HTTP3=off`로
+    설정하거나 방화벽에서 UDP 443을 막으세요. 브라우저는 TCP로 돌아가고, 위의 보호 기능은 모두 그대로 동작합니다.

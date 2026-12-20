@@ -51,3 +51,10 @@ Corvus runs on your server, so like any self-hosted software it can't absorb a v
 If you expect those, put your provider's DDoS filtering or a CDN in front; Corvus reads the real
 client IP from [Cloudflare and other proxies](../proxy/proxy-hosts.md#client-ip) and keeps
 working behind them.
+
+!!! note "HTTP/3 and UDP"
+    Hosts with [HTTP/3](../proxy/http3.md) switched on make Corvus listen on UDP 443. Corvus checks
+    new QUIC clients' addresses before keeping any state (Retry) and accepts no 0-RTT data, but UDP
+    packets are still processed by the gateway itself, not by the kernel as a SYN flood is. Under a
+    UDP flood, set `CORVUS_HTTP3=off` or close UDP 443 in the firewall: browsers fall back to TCP,
+    where every protection above keeps working.
