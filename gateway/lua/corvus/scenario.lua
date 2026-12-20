@@ -5,11 +5,12 @@
 --   p  corvus/http-probing     the upstream answered 400, 403 or 404 for a path that is not
 --                              a static asset: distinct paths per client
 --   f  corvus/sensitive-files  the attack-pattern map named the request "dotfile" or
---                              "scanner" (any status): distinct paths per client
+--                              "scanner" for its path, not its query string (any
+--                              status): distinct paths per client
 --
 -- corvus-control pushes the settings with the ban list (PUT /bans "scn", kept in
 -- corvus_ctl "scn" / "scn_v"; workers look for a new version at most once a second):
---   {"v":1, "exempt":["<hex net>/<prefix>", ...],
+--   {"v":1, "exempt":["<hex net>/<prefix>", ...], "exclude":["<domain>[/<path>]", ...],
 --    "s":[{"k":"p","id":"corvus/http-probing","m":"sim"|"on","t":15,"w":30,"d":900,"b":900}]}
 -- t: distinct values that make a hit, w: window (s), d: first ban (s), b: how long a hit
 -- keeps the client from being counted again (the "blackhole"). A scenario whose k this
@@ -24,20 +25,27 @@
 --                         0.4 * sqrt(prev) on average (scenario_test.lua checks both).
 --   d|<k>|<key>|<crc32>   a value already counted (TTL 2w; not per bucket, so a client
 --                         that keeps asking for the same few paths is counted once).
---                         A CRC-32 collision counts less, never more.
+--                         A CRC-32 collision counts less, never more; so does a
+--                         marker pushed out of a full dict (see hit).
 --   l|<k>|<key>           a list of up to 5 "<status> <path>" samples (no query string,
 --                         TTL 2w), taken out at a hit
 --   o|<k>|<key>           the client made a hit: not counted again for b seconds (at
---                         least 2w, so what it did before has left the window); only the
+--   O|<k>|<key>           least 2w, so what it did before has left the window); only the
 --                         worker that adds it goes on. The buckets start again at zero.
+--                         "o" in simulation, "O" in mode on: a client the simulation
+--                         sampled is counted at once when the scenario is switched on.
 --   cap|<k>|<minute>      hits per scenario and minute on this node, at most CAP; over it
---                         the hit is counted as dropped (corvus_scn_sim "drop|<k>")
+--                         the hit is counted as dropped (corvus_scn_sim "drop|<k>") and
+--                         the client keeps its count (no blackhole), so its next new
+--                         value after the minute makes the hit
 -- Memory per client is bounded: a bucket never counts more than t values (the t-th makes
 -- a hit, after which nothing is added for at least 2w), and values live 2w, so a client
 -- holds at most 3t + 3 entries and about 2t + 4 in practice. When the dict is full the
--- least recently used entries are pushed out (counted in corvus_ctl "evict|corvus_scn"):
--- a client loses counts, a missed detection. A value a client keeps asking for stays
--- recently used, so it is not counted twice.
+-- least recently used entries are pushed out (counted in corvus_ctl "evict|corvus_scn",
+-- the time of the last one in "evict_at|corvus_scn"): a client loses counts, a missed
+-- detection. A client's older distinct-value markers can go before its bucket does, and
+-- a value asked for again would then count twice, so no hit is made (it is counted as
+-- dropped) while entries were pushed out within the last two windows.
 --
 -- A hit in mode "on" bans exactly like bad behaviour: a pending record "p:<key>" in
 -- corvus_bb_q (the scenario id in "scn"), then the local ban (corvus_bans "<key>" =
@@ -49,11 +57,13 @@
 -- gateway's own answers (challenge, login page: ngx.ctx.corvus_no_bb), requests the
 -- access queue held, /.well-known/acme-challenge/ and /__corvus/, the security
 -- exceptions "autoban" (flag a of $corvus_exc) and "scenario:<name>" ($corvus_scnx),
--- exempt networks and verified bots (corvus/goodbot.lua, cached verdicts only: the log
--- phase never starts a reverse DNS lookup).
+-- the hosts and paths left out of bad behaviour, requests a browser made for a page
+-- (from_page), exempt networks and verified bots (corvus/goodbot.lua, cached verdicts
+-- only: the log phase never starts a reverse DNS lookup).
 --
 -- observe never fails the request: an error in a scenario switches that scenario off in
--- this worker (until the next settings) and is counted in corvus_ctl "scn_err|<k>".
+-- this worker (until the next settings) and is counted in corvus_ctl "scn_err|<k>";
+-- settings that do not compile switch every scenario off ("scn_err|_").
 
 local cjson = require("cjson.safe")
 local args = require("corvus.args")
@@ -103,6 +113,36 @@ local function static(path)
 end
 _M._static = static
 
+-- The attack-pattern map's PCREs by category (rules.json "exploit_patterns", set by
+-- corvus/rules.lua configure).
+local PATTERNS = {}
+
+-- patterns(list): the attack-pattern table as { category, PCRE } in map order.
+function _M.patterns(list)
+  local by = {}
+  for _, p in ipairs(type(list) == "table" and list or {}) do
+    local l = by[p[1]] or {}
+    l[#l + 1] = p[2]
+    by[p[1]] = l
+  end
+  PATTERNS = by
+end
+
+-- in_path(cat): whether the request's path names category cat by itself. The map matches
+-- "$request_uri $uri", query string included, so "/login?next=/.git/" would count
+-- "/login" (a link anyone can put on a page); with a query string the category's
+-- patterns are tried again on "<raw path> $uri" (no table: not counted).
+local function in_path(cat)
+  local ru = ngx.var.request_uri or ""
+  local q = find(ru, "?", 1, true)
+  if not q then return true end
+  local subject = sub(ru, 1, q - 1) .. " " .. (ngx.var.uri or "")
+  for _, re in ipairs(PATTERNS[cat] or {}) do
+    if ngx.re.find(subject, re, "joi") then return true end
+  end
+  return false
+end
+
 -- Access queue answers (corvus/waitroom.lua) that held the request: not the client's fault
 -- (as corvus/rules.lua WR_HELD).
 local WR_HELD = { ["cookie-check"] = true, queue = true, full = true, ["ip-limit"] = true }
@@ -126,7 +166,7 @@ local DEFS = {
     id = "corvus/sensitive-files",
     name = "sensitive-files",
     cats = { "dotfile", "scanner" },
-    match = function(r) return r.cat ~= nil end,
+    match = function(r) return r.cat ~= nil and in_path(r.cat) end,
   },
 }
 _M._defs = DEFS
@@ -152,6 +192,9 @@ local function compile(c)
         name = def.name,
         def = def,
         on = s.m == "on",
+        -- the blackhole marker's prefix, per mode: a client that made a would-ban in
+        -- simulation is counted at once when the operator switches the scenario on
+        ok = (s.m == "on" and "O|" or "o|") .. s.k .. "|",
         t = clamp(s.t, 2, 500, 15),
         w = w,
         d = d,
@@ -175,6 +218,7 @@ local function compile(c)
   end
   if #out.list == 0 then return nil end
   out.exempt = cond.ip_matcher(type(c.exempt) == "table" and c.exempt or {})
+  out.exclude = cond.host_paths(c.exclude)
   return out
 end
 
@@ -182,6 +226,15 @@ local CFG_V, CFG = nil, nil -- per-worker compiled settings and their version
 local CFG_AT = -1 -- when this worker last looked for a new version (ngx.now())
 local OFF = {} -- scenarios switched off in this worker after an error (k → true)
 local cur = nil -- the scenario being evaluated (for the error accounting)
+
+-- failed: scenario cur raised err; switched off in this worker.
+local function failed(err)
+  local k = cur and cur.k or "_"
+  if cur then OFF[k] = true end
+  local ctl = ngx.shared.corvus_ctl
+  if ctl then ctl:incr("scn_err|" .. k, 1, 0) end
+  ngx.log(ngx.ERR, "corvus: scenario ", cur and cur.id or "engine", " failed, switched off in this worker: ", tostring(err))
+end
 
 local function config()
   local now = ngx.now()
@@ -194,7 +247,13 @@ local function config()
     return nil
   end
   if v ~= CFG_V then
-    CFG_V, CFG, OFF = v, compile(cjson.decode(ctl:get("scn") or "")), {}
+    -- never fails the request: settings that do not compile switch the scenarios off
+    local ok, c = pcall(compile, cjson.decode(ctl:get("scn") or ""))
+    if not ok then
+      failed(c)
+      c = nil
+    end
+    CFG_V, CFG, OFF = v, c, {}
   end
   return CFG
 end
@@ -219,7 +278,10 @@ end
 local function account(forcible, name)
   if forcible then
     local ctl = ngx.shared.corvus_ctl
-    if ctl then ctl:incr("evict|" .. name, 1, 0) end
+    if ctl then
+      ctl:incr("evict|" .. name, 1, 0)
+      if name == "corvus_scn" then ctl:set("evict_at|corvus_scn", ngx.now()) end
+    end
   end
 end
 
@@ -260,23 +322,36 @@ end
 
 -- hit: the client key made scenario s's threshold (n distinct values) on this request.
 local function hit(s, d, key, base, n, now)
-  local ok, _, forcible = d:add("o|" .. base, 1, s.b)
+  local sim = ngx.shared.corvus_scn_sim
+  -- entries pushed out of the dict within the last two windows may have been this
+  -- client's distinct-value markers: a value asked for again would then be counted
+  -- twice. Not a hit (a missed detection, counted as dropped), never a false ban.
+  local ctl = ngx.shared.corvus_ctl
+  local ev = ctl and ctl:get("evict_at|corvus_scn")
+  if ev and now - ev <= 2 * s.w then
+    if sim then account(select(3, sim:incr("drop|" .. s.k, 1, 0)), "corvus_scn_sim") end
+    return
+  end
+  local ok, _, forcible = d:add(s.ok .. key, 1, s.b)
   account(forcible, "corvus_scn")
   if not ok then return end -- another worker had it first (or no room: not counted)
+  local c
+  c, _, forcible = d:incr("cap|" .. s.k .. "|" .. floor(now / 60), 1, 0, 120)
+  account(forcible, "corvus_scn")
+  if not c or c > _M.CAP then
+    -- over the cap: the client is not blackholed and keeps its count, so it is dealt
+    -- with by its next new value once the minute is over (a flood of hits delays other
+    -- clients by at most a minute, it does not let them through for b seconds)
+    d:delete(s.ok .. key)
+    if sim then account(select(3, sim:incr("drop|" .. s.k, 1, 0)), "corvus_scn_sim") end
+    return
+  end
   -- the count starts again (the values seen stay seen for 2w): a client whose ban ends
   -- is not banned again for what it did before
   local paths = evidence(d, base)
   local b = floor(now / s.w)
   d:delete("c|" .. base .. "|" .. b)
   d:delete("c|" .. base .. "|" .. (b - 1))
-  local sim = ngx.shared.corvus_scn_sim
-  local c
-  c, _, forcible = d:incr("cap|" .. s.k .. "|" .. floor(now / 60), 1, 0, 120)
-  account(forcible, "corvus_scn")
-  if not c or c > _M.CAP then
-    if sim then account(select(3, sim:incr("drop|" .. s.k, 1, 0)), "corvus_scn_sim") end
-    return
-  end
   local host = ngx.var.corvus_host
   local rec = {
     id = tostring(now) .. "-" .. tostring(math.random(1, 1000000000)),
@@ -321,7 +396,7 @@ end
 -- are kept, two for a value seen before.
 local function count(s, d, key, status, path)
   local base = s.k .. "|" .. key
-  if d:get("o|" .. base) then return end
+  if d:get(s.ok .. key) then return end
   local w = s.w
   local ok, _, forcible = d:add("d|" .. base .. "|" .. ngx.crc32_short(path), 1, 2 * w)
   if forcible then account(forcible, "corvus_scn") end
@@ -341,14 +416,15 @@ local function count(s, d, key, status, path)
   if est >= s.t then return hit(s, d, key, base, est, now) end
 end
 
--- failed: scenario cur raised err; switched off in this worker.
-local function failed(err)
-  local k = cur and cur.k or "_"
-  if cur then OFF[k] = true end
-  local ctl = ngx.shared.corvus_ctl
-  if ctl then ctl:incr("scn_err|" .. k, 1, 0) end
-  ngx.log(ngx.ERR, "corvus: scenario ", cur and cur.id or "engine", " failed, switched off in this worker: ", tostring(err))
+-- from_page: whether the request was made by a browser for a page: Sec-Fetch-Site other
+-- than "none" (typed in, a bookmark), or, from a browser without Fetch Metadata, a Referer.
+local function from_page()
+  local site = ngx.var.http_sec_fetch_site
+  if site ~= nil and site ~= "" then return lower(site) ~= "none" end
+  local ref = ngx.var.http_referer
+  return ref ~= nil and ref ~= ""
 end
+_M._from_page = from_page
 
 -- skipped_by: whether $corvus_scnx (",<name>,...", "*" for all) names scenario s
 local function skipped_by(scnx, s)
@@ -365,6 +441,13 @@ local function run(cfg, a, b, status, cat, room)
   local uri = ngx.var.uri or ""
   if sub(uri, 1, 28) == "/.well-known/acme-challenge/" or sub(uri, 1, 10) == "/__corvus/" then return end
   if exceptions.flag(ngx.var.corvus_exc, "a") then return end
+  -- hosts and paths left out of bad behaviour (bad_behaviour_exclude)
+  if cfg.exclude and cond.host_path_in(cfg.exclude, lower(ngx.var.host or ""), uri) then return end
+  -- a request a browser made for a page (an image, a script, a frame, a link followed):
+  -- any page, another site's or a comment on this one, can make its visitors ask for
+  -- /.env or fifteen missing paths. Scanners do not send these headers (one that does
+  -- passes the scenarios; the attack patterns and bad behaviour still apply).
+  if from_page() then return end
   local addr, bin = ipkey.remote()
   if not bin or cond.key_exempt(cfg.exempt, bin) then return end
   local key = ipkey.client(addr)
@@ -400,8 +483,8 @@ local function run(cfg, a, b, status, cat, room)
 end
 
 -- observe(host_id, room): the log phase of a proxy host (after the access log record).
--- Requests no scenario looks at cost a status lookup and, with sensitive-files on, the
--- read of $corvus_exploit_log.
+-- Requests no scenario looks at cost a status lookup and, while sensitive-files is not
+-- off, the read of $corvus_exploit_log (a volatile map, evaluated on each read).
 function _M.observe(_, room)
   local cfg = config()
   if not cfg then return end

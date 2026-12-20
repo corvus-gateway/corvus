@@ -257,6 +257,7 @@ function _M.init(path)
       EXPLOIT_PATTERNS[#EXPLOIT_PATTERNS + 1] = p
     end
   end
+  scenario.patterns(EXPLOIT_PATTERNS)
   GEO = load_geo(cfg.geo)
   goodbot.init(cfg.bots)
   if cfg.body_signatures then body.set_signatures(cfg.body_signatures) end
@@ -1445,55 +1446,10 @@ end
 local BB_V, BB_CFG = nil, nil -- per-worker compiled settings and their version
 local BB_AT = -1 -- when this worker last checked the version (ngx.now())
 
--- Hosts and path prefixes whose responses are not counted (bad_behaviour_exclude), as
--- pushed: "<domain>" or "<domain>/<path prefix>", the domain as the admin wrote it and
--- matched against the request's host ($host), "*.suffix" against its subdomains (see
--- bb_excluded). Compiled to domain (lower case) → true (the whole domain) or a list of
--- prefixes; nil when there are none.
-local function bb_exclude(list)
-  if type(list) ~= "table" then return nil end
-  local ex
-  for _, e in ipairs(list) do
-    if type(e) == "string" and e ~= "" then
-      local h, p = e, nil
-      local i = find(e, "/", 1, true)
-      if i then
-        h, p = sub(e, 1, i - 1), sub(e, i)
-      end
-      h = lower(h)
-      ex = ex or {}
-      if not p or p == "/" then
-        ex[h] = true
-      elseif ex[h] ~= true then
-        local l = ex[h] or {}
-        l[#l + 1] = p
-        ex[h] = l
-      end
-    end
-  end
-  return ex
-end
-
--- bb_excluded: whether the entries of ex (bb_exclude) cover a request for host h (lower
--- case, as $host) and path uri: an entry for h itself or a wildcard "*.suffix" that h is
--- a subdomain of, at any depth (as nginx matches server names). Only the domain the
--- request names counts, never the other domains of the proxy host that served it.
-local function bb_excluded(ex, h, uri)
-  local e = ex[h]
-  local i = 0
-  while true do
-    if e == true then return true end
-    if e then
-      for j = 1, #e do
-        local p = e[j]
-        if sub(uri, 1, #p) == p then return true end
-      end
-    end
-    i = find(h, ".", i + 1, true)
-    if not i then return false end
-    e = ex["*" .. sub(h, i)]
-  end
-end
+-- Hosts and path prefixes whose responses are not counted (bad_behaviour_exclude):
+-- compiled by cond.host_paths, matched by cond.host_path_in against the host the
+-- request names. Behaviour scenarios (corvus/scenario.lua) use the same list.
+local bb_exclude, bb_excluded = cond.host_paths, cond.host_path_in
 
 -- Settings pushed by corvus-control; each worker looks for a new version at most once a
 -- second (a shared-dict read per request is measurable on the hot path).

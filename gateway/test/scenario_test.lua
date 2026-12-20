@@ -497,6 +497,127 @@ eq(counted("2001:0db8:0001:0003"), false, "an exempt IPv6 address keeps its /64 
 req({ ip = "unix:", uri = "/nobin" })
 eq(counted("unix:"), false, "no binary address: not counted")
 
+-- ---------------------------------------------------------------- 14. pages, queries, exclusions
+
+-- a page (another site's, or a comment on this one) with three <img> tags for /.env,
+-- /.git/config and /.htaccess must not get its visitors banned
+at(clock + 1000)
+fresh()
+configure({ F("on", { b = 300 }), P("on", { t = 3 }) })
+local page_paths = { "/.env", "/.git/config", "/.htaccess" }
+local function from_page(ip, vars)
+  for _, u in ipairs(page_paths) do
+    req({ ip = ip, uri = u, cat = "dotfile", vars = vars })
+  end
+end
+from_page(
+  "198.18.0.9",
+  { http_sec_fetch_site = "cross-site", http_sec_fetch_dest = "image", http_referer = "https://evil.example/" }
+)
+eq(bans:get("198.18.0.9"), nil, "requests a cross-site page made: not counted")
+from_page("198.18.0.10", { http_sec_fetch_site = "same-origin", http_sec_fetch_dest = "image" })
+eq(bans:get("198.18.0.10"), nil, "requests a page on the site made: not counted")
+from_page("198.18.0.11", { http_referer = "https://evil.example/" })
+eq(bans:get("198.18.0.11"), nil, "a browser without Fetch Metadata, with a Referer: not counted")
+from_page("198.18.0.12", { http_sec_fetch_site = "None" })
+eq(bans:get("198.18.0.12"), "scn", "typed in (Sec-Fetch-Site none): counted")
+from_page("198.18.0.13", {})
+eq(bans:get("198.18.0.13"), "scn", "no browser headers (a scanner): counted")
+
+-- the attack-pattern map also matches the query string: /a?x=/.env names "dotfile",
+-- but the path /a is not a sensitive file
+local real_re = ngx.re
+ngx.re = { find = function(subject, re) return string.find(subject, re) end } -- Lua patterns stand in
+scn.patterns({ { "traversal", "%.%./" }, { "dotfile", "/%.env" }, { "dotfile", "/%.git" }, { "scanner", "/wp%-config" } })
+configure({ F("on") })
+for _, u in ipairs({ "/a", "/b", "/c" }) do
+  req({ ip = "198.18.0.20", uri = u, status = 200, cat = "dotfile", vars = { request_uri = u .. "?x=/.env" } })
+end
+eq(bans:get("198.18.0.20"), nil, "a sensitive path in the query string only: not counted")
+eq(counted("198.18.0.20", "f"), false, "(nothing counted)")
+req({ ip = "198.18.0.21", uri = "/.env", cat = "dotfile", vars = { request_uri = "/.env?v=1" } })
+req({ ip = "198.18.0.21", uri = "/.git/HEAD", cat = "dotfile", vars = { request_uri = "/.git/HEAD?x" } })
+req({ ip = "198.18.0.21", uri = "/wp-config.php", cat = "scanner", vars = { request_uri = "/wp-config.php" } })
+eq(bans:get("198.18.0.21"), "scn", "a sensitive path with a query string still counts")
+scn.patterns({})
+req({ ip = "198.18.0.22", uri = "/.env", cat = "dotfile", vars = { request_uri = "/.env?v=1" } })
+eq(counted("198.18.0.22", "f"), false, "no patterns known: a request with a query string is not counted")
+ngx.re = real_re
+
+-- the hosts and paths left out of bad behaviour are left out of the scenarios too
+fresh()
+scn.store(ctl, { v = 1, exempt = EXEMPT, exclude = { "ha.example.com/api/", "*.int.example" }, s = { P("on") } })
+scn._reset()
+sweep(20, { ip = "198.18.0.30", vars = { host = "ha.example.com" } }, "api/x")
+eq(bans:get("198.18.0.30"), nil, "an excluded path prefix: not counted")
+sweep(20, { ip = "198.18.0.31", vars = { host = "a.b.INT.example" } }, "x")
+eq(bans:get("198.18.0.31"), nil, "an excluded wildcard domain: not counted")
+sweep(15, { ip = "198.18.0.32", vars = { host = "ha.example.com" } }, "other")
+eq(bans:get("198.18.0.32"), "scn", "other paths of the host count")
+
+-- ---------------------------------------------------------------- 15. simulation, then on
+
+at(clock + 1000)
+fresh()
+configure({ F("sim") })
+sweep(3, { ip = "203.0.113.150", cat = "dotfile" }, ".env", 1)
+eq(sim:get("n|f"), 1, "a would-ban in simulation")
+at(clock + 120)
+configure({ F("on") })
+sweep(3, { ip = "203.0.113.150", cat = "dotfile" }, ".git")
+eq(bans:get("203.0.113.150"), "scn", "switched on: the client the simulation sampled is banned")
+eq(q:get("p:203.0.113.150") ~= nil, true, "(and queued for corvus-control)")
+
+-- ---------------------------------------------------------------- 16. the cap does not blackhole
+
+at(clock + 1000)
+at(clock - (clock % 60)) -- the start of a minute
+fresh()
+configure({ F("on") })
+scn.CAP = 3
+for i = 1, 3 do
+  local hex = "20010db80000000" .. i .. "0000000000000001"
+  sweep(3, { ip = "2001:db8:0:" .. i .. "::1", bin = v6bin(hex), cat = "dotfile" }, ".env")
+end
+eq(q:get("p:2001:0db8:0000:0003") ~= nil, true, "three hits use the cap")
+sweep(3, { ip = "203.0.113.160", cat = "dotfile" }, ".env")
+eq(bans:get("203.0.113.160"), nil, "over the cap: not banned this minute")
+eq(sim:get("drop|f"), 1, "(counted as dropped)")
+at(clock + 70)
+sweep(1, { ip = "203.0.113.160", cat = "dotfile" }, ".git")
+eq(bans:get("203.0.113.160"), "scn", "the next minute, its next new path bans it")
+scn.CAP = 2000
+
+-- ---------------------------------------------------------------- 17. evictions never count twice
+
+-- a full dict can push out a client's older distinct-path marker while its bucket stays:
+-- the path asked for again must not make a hit below the threshold
+at(clock + 1000)
+fresh({ cap = 6 })
+configure({ F() })
+req({ ip = "203.0.113.170", uri = "/.env", cat = "dotfile" })
+req({ ip = "203.0.113.170", uri = "/.git/config", cat = "dotfile" })
+req({ ip = "203.0.113.179", uri = "/.aws/config", cat = "dotfile" }) -- another client's entries
+eq(d:get("d|f|203.0.113.170|" .. ngx.crc32_short("/.env")), nil, "(the first marker was pushed out)")
+eq(d:get("c|f|203.0.113.170|" .. math.floor(clock / 60)), 2, "(the bucket was not)")
+req({ ip = "203.0.113.170", uri = "/.env", cat = "dotfile" })
+eq(sim:get("n|f"), nil, "an evicted marker does not make a hit with two distinct paths")
+eq(sim:get("drop|f"), 1, "(the hit is counted as dropped)")
+-- once no entry has been pushed out for two windows, hits are made again
+fresh()
+configure({ F() })
+ctl:set("evict_at|corvus_scn", clock - 121)
+sweep(3, { ip = "203.0.113.171", cat = "dotfile" }, ".env")
+eq(sim:get("n|f"), 1, "evictions longer than two windows ago: hits as usual")
+-- settings that do not compile switch the scenarios off without failing the request
+local real_host_paths = require("corvus.cond").host_paths
+require("corvus.cond").host_paths = function() error("broken") end
+configure({ F() })
+ok = pcall(req, { ip = "203.0.113.172", uri = "/.env", cat = "dotfile" })
+eq(ok, true, "settings that fail to compile never raise")
+eq(ctl:get("scn_err|_"), 1, "(counted for the engine)")
+require("corvus.cond").host_paths = real_host_paths
+
 -- ---------------------------------------------------------------- settings
 
 eq(scn._static("/a/b.CSS"), true, "static: case-insensitive extension")
