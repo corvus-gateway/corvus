@@ -199,6 +199,7 @@ export const exceptionsStrings: Record<ExceptionsKey, string> = {
   vdNo_feature: "This feature is turned off in the host settings, not with an exception.",
   vdNo_evasion: "Evasion detection is never skipped.",
   vdNo_root: "Exceptions are never suggested for the path /. Create one in the editor if you need it.",
+  vdNo_path: "The path was cut when it was logged, so no exception is suggested for it. Create one in the editor with a path condition that covers the whole path.",
   vdNo_rid: "This record has no request reference, so no exception can be suggested.",
   vdOpenRules: "Open Security rules",
   vdOpenBans: "Open Bans",

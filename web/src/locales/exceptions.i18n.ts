@@ -198,6 +198,7 @@ export const koExceptions = {
   vdNo_feature: "이 기능은 예외가 아니라 호스트 설정에서 끕니다.",
   vdNo_evasion: "우회 시도 탐지는 건너뛸 수 없습니다.",
   vdNo_root: "경로 / 에는 예외를 제안하지 않습니다. 필요하면 편집기에서 직접 만드세요.",
+  vdNo_path: "로그에 경로가 잘려서 기록되어 예외를 제안하지 않습니다. 필요하면 편집기에서 전체 경로를 포함하는 경로 조건으로 직접 만드세요.",
   vdNo_rid: "참조 ID가 없는 기록이라 예외를 제안할 수 없습니다.",
   vdOpenRules: "보안 규칙 열기",
   vdOpenBans: "차단 목록 열기",

@@ -59,6 +59,18 @@ describe("verdictOf", () => {
   it("never suggests for / or without a reference", () => {
     assert.equal(verdictOf(line({ why: "exploits:sqli", path: "/" })).suggestable, false);
     assert.equal(verdictOf(line({ why: "exploits:sqli", rid: undefined })).suggestable, false);
+    // a path cut when it was logged (200 bytes) is not the request's path
+    assert.equal(verdictOf(line({ why: "exploits:sqli", path: "/" + "a".repeat(199) })).suggestable, false);
+    assert.equal(verdictOf(line({ why: "exploits:sqli", path: "/" + "a".repeat(198) })).suggestable, true);
+    assert.equal(verdictOf(line({ why: "exploits:sqli", path: "/" + "ü".repeat(100) })).suggestable, false);
+  });
+  it("reads an empty why of a 1.12.0 record as no refusal by Corvus", () => {
+    const v = verdictOf(line({ why: "-", exploit: "sqli", status: 403 }));
+    assert.equal(v.kind, "backend");
+    assert.equal(v.suggestable, false);
+    assert.equal(verdictOf(line({ why: "-", exploit: "sqli", status: 200 })).kind, "passed");
+    // before 1.12.0 (no why): the 403 is put down to the attack pattern
+    assert.equal(verdictOf(line({ exploit: "sqli", status: 403 })).kind, "exploit");
   });
   it("explains records written before 1.12.0 from their other fields", () => {
     const legacy = [

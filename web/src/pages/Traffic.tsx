@@ -15,7 +15,7 @@ import { useI18n, type Key } from "../i18n";
 import { botVerdict } from "../lib/bots";
 import { excParts, isRequestId } from "../lib/exceptions";
 import { useCan } from "../lib/rbac";
-import { verdictOf, type Verdict } from "../lib/verdict";
+import { pathMayBeCut, verdictOf, WHY_NONE, type Verdict } from "../lib/verdict";
 import { SuggestSheet, idLabel } from "../components/ExceptionSuggest";
 import { cn, copyText, download, fmtBytes, fmtClock, fmtCompact, fmtDateTime, fmtFixed, fmtMs, fmtNum, toMs } from "../lib/utils";
 
@@ -329,6 +329,7 @@ function VerdictPanel({ line, onCreate }: { line: LogLine; onCreate: () => void 
     else if (featureKinds.includes(v.kind)) why = t("vdNo_feature");
     else if (v.detection && !line.rid) why = t("vdNo_rid");
     else if (v.detection && (line.path === "/" || !line.path)) why = t("vdNo_root");
+    else if (v.detection && pathMayBeCut(line.path)) why = t("vdNo_path");
   }
   return (
     <section aria-label={t("vdTitle")} className="mb-3 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
@@ -337,7 +338,7 @@ function VerdictPanel({ line, onCreate }: { line: LogLine; onCreate: () => void 
           <Badge tone={verdictTone(v)}>{t("vdTitle")}</Badge>
           <span className="text-sm text-fg">{t(key as Key, { name, rule: v.rule ?? "", why: line.why ?? "" })}</span>
         </div>
-        {line.why && <div className="font-mono text-2xs text-fg-subtle">{line.why}</div>}
+        {line.why && line.why !== WHY_NONE && <div className="font-mono text-2xs text-fg-subtle">{line.why}</div>}
         {why && <p className="text-xs text-fg-subtle">{why}</p>}
       </div>
       {can && v.suggestable && <Button size="sm" onClick={onCreate}>{t("vdCreate")}</Button>}

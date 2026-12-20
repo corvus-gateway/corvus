@@ -26,6 +26,17 @@ export interface Verdict {
 // rule:<id>, exploits:<category>, body:<id>
 const WHY = /^([a-z_]{1,32}(?::[a-z0-9_-]{1,64})?)(?:@([a-z_]{1,32}(?::[0-9]{1,12})?))?$/;
 
+/** The "why" value of a 1.12.0 record whose attack pattern was logged only: Corvus did
+ * not refuse the request, any 403 came from the backend (traffic.WhyNone). */
+export const WHY_NONE = "-";
+
+/** A logged path is cut at this many bytes (traffic.MaxPath): a path this long may be
+ * only the start of the request's path, so no exception is suggested for it. */
+export const MAX_LOGGED_PATH = 200;
+
+/** Whether a logged path may have been cut (its UTF-8 length reaches MAX_LOGGED_PATH). */
+export const pathMayBeCut = (path: string | undefined) => new TextEncoder().encode(path ?? "").length >= MAX_LOGGED_PATH;
+
 /** The deciding check of a "why" value: [check, where], or null when it is not in a known shape. */
 export function parseWhy(why: string | undefined): [string, string] | null {
   if (!why) return null;
@@ -72,7 +83,9 @@ function legacy(l: LogLine): [string, string] | null {
 export function verdictOf(l: LogLine): Verdict {
   const no = (kind: VerdictKind, extra: Partial<Verdict> = {}): Verdict => ({ kind, suggestable: false, ...extra });
   let d: [string, string] | null;
-  if (l.why) {
+  if (l.why === WHY_NONE) {
+    d = null;
+  } else if (l.why) {
     d = parseWhy(l.why);
     if (!d) return no("unknown");
   } else {
@@ -84,7 +97,7 @@ export function verdictOf(l: LogLine): Verdict {
   }
   const [id, where] = d;
   const rootPath = l.path === "/" || l.path === "";
-  const can = !!l.rid && !rootPath;
+  const can = !!l.rid && !rootPath && !pathMayBeCut(l.path);
   if (id === "ban") return no("ban");
   if (id === "login") return no("login");
   if (id === "budget") return no("budget");
