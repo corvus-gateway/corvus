@@ -1397,8 +1397,21 @@ c -o /dev/null -X DELETE $A/api/proxy-hosts/$LH
 echo "[HTTP/3 and compression]"
 # Compression: whoami echoes the request headers as text/plain; a padded header makes the
 # answer larger than the 1 KB minimum.
-CPJ='{"domains":["compress.corvus.test"],"forward_scheme":"http","forward_host":"demo","forward_port":80'
+# The dev stack offers all three (CORVUS_COMPRESSION, docker-compose.yml); the default is gzip.
+chk "$(c "$A/api/settings/network" | js "d['compression']")" "['gzip', 'br', 'zstd']" "gateway offers gzip, Brotli and Zstandard (CORVUS_COMPRESSION)"
+# /nogz: a custom location whose advanced config turns gzip off (no Brotli or Zstandard
+# there either); /nested: a nested "gzip off;" in the host's advanced config (Brotli and
+# Zstandard off for the whole host, gzip stays where it was not turned off)
+CPJ='{"domains":["compress.corvus.test"],"forward_scheme":"http","forward_host":"demo","forward_port":80,"locations":[{"path":"/nogz","forward_host":"demo","forward_port":80,"advanced_config":"gzip off;"}]'
 CPH=$(c -X POST $A/api/proxy-hosts -d "$CPJ}" | js "d['proxy_host']['id']")
+# (/quiet goes back through the gateway to compress.corvus.test, asking for no encoding)
+NGC='location /quiet {
+    gzip off;
+    proxy_set_header Host compress.corvus.test;
+    proxy_set_header Accept-Encoding "";
+    proxy_pass http://127.0.0.1:80;
+}'
+NGH=$($PY -c 'import json,sys; print(json.dumps({"domains":["nested-gz.corvus.test"],"forward_host":"demo","forward_port":80,"advanced_config":sys.argv[1]}))' "$NGC" | c -X POST $A/api/proxy-hosts -d @- | js "d['proxy_host']['id']")
 sleep 2
 PAD=$(head -c 3000 /dev/zero | tr '\0' a)
 enc() { curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H "Accept-Encoding: $1" -H "X-Pad: $PAD" "$G/cz" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}'; }
@@ -1408,6 +1421,12 @@ chk "$(enc gzip)" gzip "Accept-Encoding gzip: gzip as before"
 chk "$(enc 'gzip, deflate, br, zstd')" zstd "a browser accepting all three gets zstd (the gateway's preference)"
 chk "$(enc 'gzip, deflate, br')" br "without zstd: Brotli before gzip"
 chk "$(enc identity)" "" "identity: not compressed"
+encp() { curl -s -o /dev/null -D - -H "Host: $1" -H "Accept-Encoding: gzip, deflate, br, zstd" -H "X-Pad: $PAD" "$G$2" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}'; }
+chk "$(encp compress.corvus.test /nogz/x)" "" "custom location with gzip off: neither gzip, Brotli nor Zstandard"
+chk "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: nested-gz.corvus.test' "$G/quiet")" 200 "nested location answers"
+chk "$(encp nested-gz.corvus.test /quiet)" "" "nested location with gzip off in the advanced config: not compressed"
+chk "$(encp nested-gz.corvus.test /other)" gzip "nested gzip off: the rest of that host gets gzip, no Brotli or Zstandard"
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$NGH
 chk "$(curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' "$G/small" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" "" "response under 1 KB not compressed"
 curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz" | tr -d '\r' | grep -qi '^vary: accept-encoding' && ok "Brotli response has Vary: Accept-Encoding" || bad "no Vary: Accept-Encoding on a Brotli response"
 curl -s -o "$T/cz.br" -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz"
