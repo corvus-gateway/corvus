@@ -267,7 +267,7 @@ var migrationPreClaimHook, migrationApplyHook func(version string)
 // transaction-level advisory lock does the same (it also works behind PgBouncer in
 // transaction mode).
 func (s *Store) migrate(ctx context.Context) error {
-	conn, err := s.db.Conn(ctx)
+	conn, err := s.migrationConn(ctx)
 	if err != nil {
 		return err
 	}
@@ -337,6 +337,30 @@ func (s *Store) migrate(ctx context.Context) error {
 }
 
 var errMigrationClaimed = errors.New("migration applied by another process")
+
+// migrationConn opens the connection the migrations run on. A new SQLite connection
+// switches the file to WAL; when several processes do that to a new database at once,
+// SQLite reports "database is locked" to all but one without waiting (it would otherwise
+// deadlock), so that error is retried for a while.
+func (s *Store) migrationConn(ctx context.Context) (*sql.Conn, error) {
+	deadline := time.Now().Add(30 * time.Second)
+	for wait := 20 * time.Millisecond; ; wait = min(2*wait, 500*time.Millisecond) {
+		conn, err := s.db.Conn(ctx)
+		if err == nil || s.dialect != SQLite || !isBusy(err) || time.Now().After(deadline) {
+			return conn, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+}
+
+// isBusy reports whether err is SQLite's "database is locked" (SQLITE_BUSY).
+func isBusy(err error) bool {
+	return strings.Contains(err.Error(), "SQLITE_BUSY") || strings.Contains(err.Error(), "database is locked")
+}
 
 // migrationTx runs fn in a transaction on conn; on PostgreSQL the transaction first takes
 // the migration advisory lock, which it holds until it commits or rolls back.
