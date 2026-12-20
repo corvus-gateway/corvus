@@ -133,6 +133,7 @@ var Providers = []Provider{
 			atLeast(&cfg.PropagationTimeout)
 			return godaddy.NewDNSProviderConfig(cfg)
 		}},
+	googleEntry,
 	{ID: "hetzner", Name: "Hetzner",
 		Template: tmpl("# Hetzner Cloud API token (read & write)", "dns_hetzner_cloud_token=TOKEN", "# or a legacy DNS Console token: dns_hetzner_api_token="),
 		oneOf:    [][]string{{"dns_hetzner_cloud_token"}, {"dns_hetzner_api_token"}},

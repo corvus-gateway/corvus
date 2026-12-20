@@ -1,6 +1,7 @@
 package acme
 
 import (
+	"encoding/json"
 	"net/url"
 	"regexp"
 	"sort"
@@ -17,6 +18,7 @@ var urlInText = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
 // errors, which would be hard to read without them ("the server *** answered REFUSED").
 var publicKeys = map[string]bool{
 	"dns_rfc2136_server": true, "dns_rfc2136_port": true, "dns_rfc2136_algorithm": true, "dns_rfc2136_zone": true,
+	"dns_google_project": true,
 }
 
 // redactError returns err's message with every credential value replaced by *** and
@@ -38,6 +40,23 @@ func redactError(msg string, cred Credentials) string {
 			continue
 		}
 		add(v)
+		// a key JSON (Google service account): its fields can be quoted on their own
+		var key map[string]any
+		if strings.HasPrefix(strings.TrimSpace(v), "{") && json.Unmarshal([]byte(v), &key) == nil {
+			for _, f := range []string{"private_key", "private_key_id", "client_email", "client_id"} {
+				if s, ok := key[f].(string); ok {
+					add(s)
+					if b, err := json.Marshal(s); err == nil {
+						add(strings.Trim(string(b), `"`)) // as written in the JSON, \n escaped
+					}
+					for _, line := range strings.Split(s, "\n") {
+						if len(line) >= 16 && !strings.HasPrefix(line, "-----") {
+							add(line)
+						}
+					}
+				}
+			}
+		}
 	}
 	// longest first, so a value containing another is replaced whole
 	sort.Slice(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
