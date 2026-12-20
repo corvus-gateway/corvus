@@ -410,3 +410,10 @@ func (p *previewRun) finish() {
 	}
 	slices.Sort(res.Approx)
 }
+
+// HoldSlotForTest takes the preview slot as a running preview would, so tests of the
+// callers can check the busy answer; call the returned function to give it back.
+func HoldSlotForTest() (release func()) {
+	slot <- struct{}{}
+	return func() { <-slot }
+}
