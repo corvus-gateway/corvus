@@ -45,6 +45,7 @@ local ipkey = require("corvus.ipkey")
 local cond = require("corvus.cond")
 local exceptions = require("corvus.exceptions")
 local limiter = require("corvus.limiter")
+local scenario = require("corvus.scenario")
 local ffi = require("ffi")
 local bit = require("bit")
 
@@ -719,6 +720,15 @@ function _M.rewrite(host_id)
       end
       if skipped(ctx, "waitroom") then used(ctx, { "waitroom" }, "w") end
       if skipped(ctx, "autoban") then used(ctx, { "autoban" }, "a") end
+      -- behaviour scenarios left out (log phase, corvus/scenario.lua): in a variable,
+      -- which an internal redirect (error_page) keeps and ngx.ctx does not
+      local sx = exceptions.scenarios(ctx)
+      if sx then
+        ngx.var.corvus_scnx = sx
+        for name in string.gmatch(sx, "[^,]+") do
+          used(ctx, name == "*" and { "scenario" } or { "scenario:" .. name, "scenario" })
+        end
+      end
     end
   end
   -- "Under attack" mode, decided first: a client without a pass is marked in the log
@@ -1244,6 +1254,8 @@ function _M.set_bans()
       ctl:incr("cfg_v", 1, 0)
     end
   end
+  -- behaviour scenario settings (corvus/scenario.lua); none from an older corvus-control
+  scenario.store(ctl, cfg.scn)
   if q then
     -- gateway bans corvus-control has processed: drop their pending records (and the
     -- local ban unless corvus-control keeps it: it is in "ips" then)
@@ -1542,6 +1554,9 @@ function _M.log(host_id, room)
     if wr then ngx.var.corvus_wr = wr end
   end
   accesslog.record() -- the host's access log (nginx's own access_log is off there)
+  -- behaviour scenarios (corvus/scenario.lua; never fails the request). Bad behaviour
+  -- below then finds a client a scenario banned already banned: one pending record.
+  scenario.observe(host_id, room)
   local cfg = bb_config()
   if not cfg then return end
   local status = tonumber(ngx.var.status)
@@ -1609,19 +1624,23 @@ end
 -- Status-port handler: pending gateway bans, {"hits": [<record>, ...], "epoch": "<id>"}.
 -- The epoch is created with the shared memory: when it changes, the gateway restarted
 -- with empty stores and corvus-control pushes its full lists again.
+-- epoch: the shared-memory epoch (created with the first read).
+local function epoch_id()
+  local ctl = control_dict()
+  if not ctl then return "" end
+  local epoch = ctl:get("epoch")
+  if not epoch then
+    ctl:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
+    epoch = ctl:get("epoch") or ""
+  end
+  return epoch
+end
+
 function _M.bad_behaviour_hits()
   if not _M.status_key_ok() then return end
   local q = ngx.shared.corvus_bb_q
-  local ctl = control_dict()
   local out = {}
-  local epoch = ""
-  if ctl then
-    epoch = ctl:get("epoch")
-    if not epoch then
-      ctl:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
-      epoch = ctl:get("epoch") or ""
-    end
-  end
+  local epoch = epoch_id()
   if q then
     for _, k in ipairs(q:get_keys(0)) do
       if sub(k, 1, 2) == "p:" then
@@ -1631,6 +1650,13 @@ function _M.bad_behaviour_hits()
     end
   end
   ngx.say('{"hits":[', table.concat(out, ","), '],"epoch":', cjson.encode(epoch), "}")
+end
+
+-- Status-port handler: behaviour scenario counters and samples (corvus/scenario.lua
+-- report), polled by corvus-control. The epoch is the one of /bad-behaviour.
+function _M.scenarios()
+  if not _M.status_key_ok() then return end
+  scenario.report(epoch_id())
 end
 
 -- Exposed for tests.

@@ -452,6 +452,11 @@ func run() error {
 		// the console over HTTPS verify against exactly that certificate
 		paths.ConsoleCert = paths.DefaultCert + "/fullchain.pem"
 	}
+	// behaviour scenario counters (lua_shared_dict corvus_scn): a wrong size is reported
+	// and the default used, so the gateway still starts
+	if paths.ScenarioDictMB, err = compiler.ScenarioDictSize(os.Getenv("CORVUS_SCENARIO_DICT_MB")); err != nil {
+		slog.Error("behaviour scenario memory", "err", err)
+	}
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
 	hosts := adminHosts(env("CORVUS_ADMIN_HOSTS", ""), slog.Default())
