@@ -91,7 +91,7 @@ paranoia level까지 포함한 OWASP CRS 전체가 필요하다면 BunkerWeb이�
 
 아니요. Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot, Pingdom은 User-Agent와 주소가 모두
 운영사가 공개한 대역과 맞으면 공격 대응 모드의 챌린지를 통과합니다. User-Agent만 흉내 낸 클라이언트는
-다른 방문자처럼 챌린지를 받으며, 대신 기록만 하거나 차단하도록 정할 수도 있습니다.
+다른 방문자처럼 챌린지를 받으며, 이런 클라이언트를 기록하거나 아예 차단하도록 정할 수도 있습니다.
 [확인된 봇](security/bots.md)을 참고하세요.
 
 ### 정상 요청이 차단되었습니다. 어떻게 하나요? { #a-legitimate-request-was-blocked-what-do-i-do }

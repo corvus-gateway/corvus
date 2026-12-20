@@ -92,8 +92,8 @@ and are not asked again for 24 hours by default. See
 
 No. Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot and Pingdom pass the under-attack
 challenge when their User-Agent and their address both match the networks their operators publish.
-A client that only borrows their User-Agent is challenged like anyone else, and you can choose to
-log or block it instead. See [Verified bots](security/bots.md).
+A client that only borrows their User-Agent is challenged like anyone else, and you can have such
+clients logged, or blocked outright. See [Verified bots](security/bots.md).
 
 ### A legitimate request was blocked. What do I do?
 
