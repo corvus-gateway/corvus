@@ -211,3 +211,100 @@ test("security rule events and alert history with data", async ({ page, a11y }) 
   await a11y("alerts-history-open", { themes: ["light"] });
   await page.getByRole("searchbox").first().fill("ban").catch(() => undefined);
 });
+
+// ADR-010 M2: the decision panel of a refused request, the suggestion dialog and the impact preview.
+const RID = "0123456789abcdef0123456789abcdef";
+const refused = { ts: new Date(now).toISOString(), host: "app.example.com", method: "GET", path: "/search/42/find", status: 403, rt_ms: 1, bytes: 100, ip: "203.0.113.9", ua: "Mozilla/5.0", exploit: "sqli", why: "exploits:sqli", rid: RID };
+const ruled = { ...refused, path: "/admin", why: "rule:7", exploit: undefined, rid: "fedcba9876543210fedcba9876543210" };
+const suggestion = {
+  detection: "exploits:sqli", category: "cat:sqli", host_id: 1, host: "app.example.com", method: "GET", path: "/search/42/find", pattern: "^/search/[^/]+/find$",
+  client: "203.0.113.9", network: "203.0.113.0/24", warnings: [], name: "GET /search/42/find: exploits:sqli", review_at: new Date(now + 90 * 86_400_000).toISOString(), ref: RID, status: 403, ts: now / 1000,
+};
+const preview = (attack: boolean) => ({
+  log_mode: "notable", warnings: [],
+  preview: { from: new Date(now - 7 * 86_400_000).toISOString(), to: new Date(now).toISOString(), files: 7, scanned: 1200, in_scope: 9, skipped: 9, refused: 9, clients: 5,
+    later_banned: attack ? 2 : 0, other_detections: attack ? 1 : 0, attack_clients: attack ? 2 : 0, attack_share: attack ? 0.4 : 0, attack_warning: attack, approx: ["raw_path"],
+    samples: [{ ts: now / 1000, host: "app.example.com", method: "GET", path: "/search/42/find", status: 403, ip: "203.0.113.9", detection: "exploits:sqli", rid: RID }], elapsed_ms: 40 },
+});
+
+test("traffic monitor: decision panel, create an exception from a refused request, impact preview", async ({ page, a11y }) => {
+  await withTraffic(page);
+  await page.route("**/api/traffic/logs*", (r) => r.fulfill({ json: { items: [refused, ruled] } }));
+  await page.route("**/api/security-exceptions/suggest", (r) => r.fulfill({ json: { suggestion, source: "recent", input: {}, item: refused } }));
+  let previews = 0;
+  const previewBodies: unknown[] = [];
+  await page.route("**/api/security-exceptions/preview", async (r) => {
+    previews++;
+    previewBodies.push(r.request().postDataJSON());
+    if (previews === 2) { await new Promise((res) => setTimeout(res, 1500)); return r.fulfill({ json: preview(false) }).catch(() => undefined); }
+    return r.fulfill({ json: preview(previews === 1) });
+  });
+  let saved: Record<string, unknown> | null = null;
+  await page.route("**/api/security-exceptions", (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    saved = r.request().postDataJSON();
+    return r.fulfill({ status: 201, json: { id: 9, ...saved } });
+  });
+  await gotoPage(page, "/traffic?tab=logs");
+  const rows = page.getByRole("main").getByRole("row");
+  await rows.nth(1).getByRole("button", { name: /Details/ }).click();
+  const panel = page.getByRole("region", { name: "Decision" });
+  await expect(panel).toContainText("Refused: the attack pattern SQL injection was found in the request line.");
+  await a11y("traffic-decision", { themes: ["light"] });
+  await panel.getByRole("button", { name: "Create exception…" }).click();
+
+  const dlg = page.getByRole("dialog");
+  await expect(dlg).toContainText("Anyone sending GET /search/42/find to app.example.com skips the SQL injection check.");
+  // the preview runs once on its own and shows the attack warning
+  await expect(dlg).toContainText("This looks like attack traffic");
+  await expect(dlg).toContainText("40%");
+  await expect(dlg).toContainText("Approximate:");
+  expect(previews).toBe(1);
+  expect(previewBodies[0]).toMatchObject({ skips: ["exploits:sqli"], host_ids: [1] });
+  await snap(page, "exception-suggest");
+  await a11y("exception-suggest", { themes: ["light"] });
+  // a narrower client changes the scope and runs the preview again, which can be cancelled
+  await dlg.getByRole("radio", { name: "203.0.113.0/24" }).click();
+  await expect(dlg).toContainText("Only 203.0.113.0/24");
+  await expect(dlg.getByRole("status").filter({ hasText: "Reading the stored request log" })).toBeVisible();
+  await dlg.getByRole("button", { name: "Cancel" }).first().click();
+  await expect(dlg.getByRole("button", { name: "Preview impact" })).toBeVisible();
+  // the reason is required
+  await dlg.getByRole("button", { name: "Save & deploy" }).click();
+  await expect(dlg).toContainText("Give a reason.");
+  await dlg.getByLabel(/Reason/).fill("search form sends SQL-like words");
+  await dlg.getByRole("button", { name: "Save & deploy" }).click();
+  await expect(dlg).toBeHidden();
+  expect(saved).toMatchObject({
+    reason: "search form sends SQL-like words", scope: "hosts", host_ids: [1], skips: ["exploits:sqli"], origin: { kind: "suggest", ref: RID },
+    match: { groups: [[{ field: "http.path_normalized", operator: "eq", value: ["/search/42/find"] }, { field: "http.method", operator: "in", value: ["GET"] }, { field: "ip.src", operator: "in", value: ["203.0.113.0/24"] }]] },
+  });
+
+  // a request a security rule refused: no suggestion, a link to the rule instead
+  await rows.filter({ hasText: "/admin" }).first().getByRole("button", { name: /Details/ }).click();
+  const second = page.getByRole("region", { name: "Decision" }).last();
+  await expect(second).toContainText("Refused by security rule #7.");
+  await expect(second.getByRole("link", { name: "Open Security rules" })).toBeVisible();
+  await expect(second.getByRole("button", { name: "Create exception…" })).toHaveCount(0);
+});
+
+test("traffic monitor: a viewer sees the decision but no Create exception button", async ({ page }) => {
+  await withTraffic(page);
+  await page.route("**/api/auth/me", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ json: { ...(await res.json()), role: "viewer" } });
+  });
+  await page.route("**/api/traffic/logs*", (r) => r.fulfill({ json: { items: [refused] } }));
+  await gotoPage(page, "/traffic?tab=logs");
+  await page.getByRole("main").getByRole("row").nth(1).getByRole("button", { name: /Details/ }).click();
+  await expect(page.getByRole("region", { name: "Decision" })).toContainText("SQL injection");
+  await expect(page.getByRole("button", { name: "Create exception…" })).toHaveCount(0);
+});
+
+test("traffic monitor: an event opens the request log for its client", async ({ page }) => {
+  await withTraffic(page);
+  await gotoPage(page, "/traffic?tab=events");
+  await page.getByRole("button", { name: "Show requests" }).first().click();
+  await expect(page.getByRole("tab", { name: "Request logs" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("searchbox")).toHaveValue("198.51.100.1");
+});
