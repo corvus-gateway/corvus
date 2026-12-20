@@ -1450,7 +1450,10 @@ chk "$ALT" 'h3=":8443"; ma=86400' "Alt-Svc over TCP names the published UDP port
 chk "$(curl -sk -o /dev/null -D - --resolve "tcp3.corvus.test:8443:$HIP" "https://tcp3.corvus.test:8443/" | tr -d '\r' | grep -ci '^alt-svc')" 0 "no Alt-Svc for a host with HTTP/3 off"
 chk "$(curl -s -o /dev/null -D - -H 'Host: h3.corvus.test' "$G/" | tr -d '\r' | grep -ci '^alt-svc')" 0 "no Alt-Svc on plain HTTP"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
-  chk "$(docker exec "$CORVUS_CONTAINER" sh -c 'cat /data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf | grep -c "quic reuseport"')" 1 "exactly one quic listen with reuseport"
+  # nginx allows reuseport on one listen per address: one for IPv4 and, when the gateway
+  # listens on IPv6 (CORVUS_IPV6), one for [::].
+  RP=$(docker exec "$CORVUS_CONTAINER" sh -c 'f="/data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf"; v6=0; grep -q "listen \[::\]:443 ssl default_server" /data/nginx/current/nginx.conf && v6=1; echo "$(cat $f | grep -c "listen 443 quic reuseport") $(cat $f | grep -c "listen \[::\]:443 quic reuseport") $v6"')
+  chk "${RP% *}" "1 ${RP##* }" "exactly one quic listen with reuseport per address (IPv4, IPv6 when on)"
 fi
 chk "$(h3code -H 'Host: tcp3.corvus.test' "$H3U/")" 421 "a host without HTTP/3 on a shared certificate: 421 over HTTP/3 (coalescing)"
 chk "$(h3code "https://nope.corvus.test:8443/")" 000 "unknown name: QUIC handshake refused"
