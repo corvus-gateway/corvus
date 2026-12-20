@@ -31,3 +31,17 @@ func hasOwnLocation(cfg string) bool {
 		return nil
 	}) == errTopLevel
 }
+
+// topLevelArgs returns the arguments of the first top-level directive name in an
+// advanced configuration (nil when it does not set it there).
+func topLevelArgs(cfg, name string) []string {
+	var args []string
+	_ = validate.AdvancedStatements(cfg, func(t []string, depth int, _ bool) error {
+		if depth == 0 && t[0] == name {
+			args = append([]string{}, t[1:]...)
+			return errTopLevel
+		}
+		return nil
+	})
+	return args
+}

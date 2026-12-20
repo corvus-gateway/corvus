@@ -70,6 +70,14 @@ type Paths struct {
 	// ScenarioDictMB is the size of lua_shared_dict corvus_scn, the behaviour scenario
 	// counters (CORVUS_SCENARIO_DICT_MB, see ScenarioDictSize); 0 = DefaultScenarioDictMB.
 	ScenarioDictMB int
+	// HTTP3 lets proxy hosts that have HTTP/3 switched on be served over QUIC (CORVUS_HTTP3;
+	// false = no UDP listener at all). HTTP3Port is the public UDP port announced in
+	// Alt-Svc (CORVUS_HTTP3_PORT; 0 = HTTPSPort).
+	HTTP3     bool
+	HTTP3Port int
+	// Compression lists the response compression algorithms offered, out of "gzip", "br"
+	// and "zstd" (CORVUS_COMPRESSION); nil = all of them (DefaultCompression).
+	Compression []string
 }
 
 // Size of the behaviour scenario counters (lua_shared_dict corvus_scn, ADR-007): about
@@ -253,9 +261,13 @@ type hostView struct {
 	RealIPHeader    string
 	ErrorCodes      []int  // upstream errors answered with the error page (see UpstreamErrorCodes)
 	UploadLimit     string // client_max_body_size for the server ("" = global default)
-	GzipOff         bool   // the host turned compression off
-	ServesPage      bool   // the host serves a static page (Root.PageFile), no forward host
-	P               Paths
+	// CompressionOff are the "<algorithm> off;" directives of a host that turned
+	// compression off (see compressionOff).
+	CompressionOff []string
+	// HTTP3On: the host is served over HTTP/3 too (see http3On).
+	HTTP3On    bool
+	ServesPage bool // the host serves a static page (Root.PageFile), no forward host
+	P          Paths
 }
 
 // ServerAuth and ServerQueue report whether Basic auth and an access queue on "/" apply
@@ -651,6 +663,9 @@ type mainView struct {
 	// with the PROXY protocol listeners, P.PPHTTPPort). Not the general trusted proxies:
 	// those are trusted for X-Forwarded-For.
 	PPTrusted []string
+	// HTTP3Hosts is the number of proxy hosts served over HTTP/3: with none, nothing
+	// HTTP/3-related is rendered (no UDP socket).
+	HTTP3Hosts int
 }
 
 type redirectView struct {
@@ -809,7 +824,7 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 		hostGW = c.HostGateway()
 	}
 
-	n := 0
+	n, nh3 := 0, 0
 	for _, h := range hosts {
 		if !h.Enabled {
 			continue
@@ -832,8 +847,11 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 				v.UploadLimit = fmt.Sprintf("%dm", *hc.MaxUploadMB)
 			}
 		}
-		v.GzipOff = !hc.Gzip && !topLevelDirective(hc.AdvancedConfig, "gzip")
 		v.CertDir = c.certDir(hc.CertificateID)
+		v.CompressionOff = c.P.compressionOff(&hc)
+		if v.HTTP3On = c.P.http3On(&hc, v.CertDir); v.HTTP3On {
+			nh3++
+		}
 		if hc.WaitroomID != nil {
 			if r := byID[*hc.WaitroomID]; r != nil {
 				v.RoomEndpoints = r
@@ -926,7 +944,7 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 	if err := os.WriteFile(filepath.Join(dir, "policy.json"), pj, 0o644); err != nil {
 		return err
 	}
-	return writeTemplate(filepath.Join(dir, "nginx.conf"), "nginx.conf.tmpl", mainView{Dir: slash, Name: filepath.Base(dir), P: c.P, Hosts: n, Redirects: nr, Streams: ns, RateLimits: enabledLimits, ExploitPatterns: detections.ExploitPatterns(), Unknown: unknown, PPTrusted: ppTrusted})
+	return writeTemplate(filepath.Join(dir, "nginx.conf"), "nginx.conf.tmpl", mainView{Dir: slash, Name: filepath.Base(dir), P: c.P, Hosts: n, Redirects: nr, Streams: ns, RateLimits: enabledLimits, ExploitPatterns: detections.ExploitPatterns(), Unknown: unknown, PPTrusted: ppTrusted, HTTP3Hosts: nh3})
 }
 
 // backendCA returns the file with the CAs the host's verified HTTPS backends must chain
