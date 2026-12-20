@@ -300,3 +300,43 @@ func TestServerLimits(t *testing.T) {
 		t.Fatalf("limits: %+v", s)
 	}
 }
+
+// A prober that gives up (its request context is cancelled) must not leave a false
+// "gateway-down" or "db-down" in the cache for everyone else.
+func TestReadinessIgnoresCallerCancel(t *testing.T) {
+	f, h := newFake(t)
+	h.Active = func(ctx context.Context) (*store.ConfigVersion, error) {
+		f.actives.Add(1)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return f.version, nil
+	}
+	c := &clock{t: time.Unix(1000, 0)}
+	h.now = c.now
+	h.SetStarted()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := h.Readiness(ctx); got != Ready {
+		t.Fatalf("cancelled caller: %q, want %q", got, Ready)
+	}
+	if got := h.Readiness(context.Background()); got != Ready {
+		t.Fatalf("next caller within the cache: %q, want %q", got, Ready)
+	}
+	if f.probes.Load() != 1 || f.actives.Load() != 1 {
+		t.Fatalf("probes %d, actives %d, want 1 and 1", f.probes.Load(), f.actives.Load())
+	}
+
+	// the same through the handler: a request whose client already left
+	c.step()
+	req := httptest.NewRequest(http.MethodGet, "/readyz", nil).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != Ready {
+		t.Fatalf("cancelled request: %d %q", rec.Code, rec.Body.String())
+	}
+	if code, body := get(t, h, http.MethodGet, "/readyz"); code != http.StatusOK || strings.TrimSpace(body) != Ready {
+		t.Fatalf("after a cancelled request: %d %q", code, body)
+	}
+}

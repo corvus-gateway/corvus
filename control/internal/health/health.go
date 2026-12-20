@@ -89,7 +89,10 @@ func (h *Handler) Readiness(ctx context.Context) string {
 	if now := h.clock(); h.cached != "" && now.Sub(h.at) >= 0 && now.Sub(h.at) < cacheFor {
 		return h.cached
 	}
-	h.cached = h.check(ctx)
+	// The result is shared with every prober for cacheFor, so the caller going away
+	// (closing its connection cancels its context) must not turn into a cached
+	// "gateway-down" or "db-down": the check runs on its own bounded timeouts instead.
+	h.cached = h.check(context.WithoutCancel(ctx))
 	h.at = h.clock()
 	return h.cached
 }
