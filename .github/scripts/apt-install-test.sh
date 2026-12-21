@@ -68,5 +68,14 @@ if [ -z "$log" ]; then ok "apt-get is not run without a source file"; else fail 
 run sh "$script"
 stops "usage:" "no package named: usage"
 
+# only plain package names: the check after the install could not find anything else
+for arg in wrk=4.1.0-4build2 luajit:arm64 luajit/noble --no-install-recommends Luajit ""; do
+  run sh "$script" luajit "$arg"
+  stops "is not a plain package name" "refused before apt-get runs: '$arg'"
+  if [ -z "$log" ]; then ok "apt-get is not run for '$arg'"; else fail "apt-get is not run for '$arg'"; fi
+done
+run sh "$script" libstdc++6 python3.12 g++
+if [ "$rc" -eq 0 ]; then ok "names with + . and digits are accepted"; else fail "names with + . and digits are accepted"; fi
+
 [ "$failures" -eq 0 ] || { echo "$failures test(s) failed"; exit 1; }
 echo "all apt-install.sh tests passed"

@@ -1,5 +1,8 @@
 #!/bin/sh
 # Installs distribution packages on a CI runner: apt-install.sh PACKAGE...
+# PACKAGE is a plain package name (luajit). A version (wrk=4.1.0), an architecture
+# (luajit:arm64), a release (luajit/noble) or an option is refused before anything is
+# installed: the check after the install asks dpkg for each name as it was given.
 #
 # `apt-get update` reads every configured source, and the hosted runner images come with
 # third-party ones (packages.microsoft.com and others) that the workflows here do not use.
@@ -11,6 +14,13 @@
 set -eu
 
 [ "$#" -gt 0 ] || { echo "usage: apt-install.sh PACKAGE..." >&2; exit 2; }
+for p in "$@"; do
+  case "$p" in
+    "" | [!a-z0-9]* | *[!a-z0-9+.-]*)
+      echo "apt-install: '$p' is not a plain package name (no version, architecture, release or option)" >&2
+      exit 2 ;;
+  esac
+done
 
 # Ubuntu 24.04 and later keep the distribution's sources in ubuntu.sources (deb822);
 # earlier releases in sources.list. APT_INSTALL_SOURCE names another file.
