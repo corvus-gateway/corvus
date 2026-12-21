@@ -163,6 +163,37 @@ limits skipped, access queue skipped, not counted for automatic bans). See
 The **Decision** panel above the details says what decided the request; a request an exception
 let through says so there too.
 
+## How often an exception is used { #matches }
+
+*After 1.12.0.* The exceptions list shows **Matches (24h)** for every exception: the number of
+requests that used it in the last 24 hours, and when the last one was. Open an exception to see the
+last 7 days as well, with the matches per hour as a small chart.
+
+- A request counts when the exception was the reason a check was left out for it: the same
+  requests the request log lists under **Exceptions used**. A request inside the scope whose check
+  would not have acted anyway (a clean query under a path with **SQL injection** skipped) is not a
+  match. Rate limits, the access queue and automatic bans are left out for every request in the
+  scope, so with those skips every such request is a match.
+- A request counts once per exception. When several exceptions (or a Skip checks rule) leave out
+  the same check for one request, only one of them is named for it, and only that one is counted.
+- Nothing is added to request handling: the counts are read from the access log the gateway already
+  writes, whatever the [request log setting](../operations/traffic.md) (also with *Off*).
+  Records the gateway could not deliver under load are not counted, and a request that used more
+  than about eight exceptions and Skip rules is counted for the first ones only.
+- The hourly counts are kept as long as the statistics (*Data retention → Keep statistics*, 30 days by
+  default); the time of the last match is kept until the exception is deleted. Deleting an
+  exception removes its counts. Counts are not part of a backup.
+
+An enabled exception gets the badge **No recent matches** when it was created and last changed more
+than 30 days ago and no request has used it for 30 days. It may no longer be needed; check and
+delete it, or leave it. Corvus never turns an exception off or deletes it because of this. The
+badge does not appear in the first 30 days after the upgrade that introduced the counts, and not
+for expired exceptions or exceptions without hosts.
+
+If the history database could not be opened (the corvus-control log says
+`traffic history disabled`), matches are not counted. The console then shows **Request history is
+off** in place of a number, and no exception is marked as unused.
+
 ## Recipes
 
 ??? example "A search box whose queries look like SQL"
@@ -185,5 +216,5 @@ let through says so there too.
 
 ## API
 
-`/api/security-exceptions`, `/api/security-exceptions/suggest` and
-`/api/security-exceptions/preview`; see the [API reference](../reference/api.md#security-exceptions).
+`/api/security-exceptions`, `/api/security-exceptions/{id}/hits`,
+`/api/security-exceptions/suggest` and `/api/security-exceptions/preview`; see the [API reference](../reference/api.md#security-exceptions).
