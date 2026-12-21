@@ -87,6 +87,52 @@ func TestExceptionHits(t *testing.T) {
 	}
 }
 
+// "Last 24 hours" is the current hour and the 23 before it: the hour that began 24 hours
+// before the current one is outside, although its ring slot is reused only by the first
+// hit of the current hour. The list, the series and a restart give the same number.
+func TestExceptionHitsWindow(t *testing.T) {
+	c := New()
+	h0 := int64(1_800_000_000) - 1_800_000_000%3600
+	at := func(sec int64) time.Time { return time.Unix(sec, 0) }
+	for i := 0; i < 100; i++ {
+		c.Add(&Record{T: float64(h0 + 600), H: "h", U: "/a", S: 200, EXC: "a:5>autoban"})
+	}
+	c.Add(&Record{T: float64(h0 + 3600 + 5), H: "h", U: "/a", S: 200, EXC: "a:5>autoban"})
+	for _, tc := range []struct {
+		now  int64
+		want int64
+	}{
+		{h0 + 3599, 100},
+		{h0 + 23*3600 + 3599, 101}, // the last second in which the first hour is inside
+		{h0 + 24*3600, 1},          // 24 hours after the start of that hour: outside
+		{h0 + 24*3600 + 3540, 1},   // also at the end of the hour, with no new hit
+		{h0 + 25*3600, 0},
+	} {
+		now := at(tc.now)
+		if got := c.ExceptionHits(now)[5].Hits24h; got != tc.want {
+			t.Errorf("hits at +%ds: %d, want %d", tc.now-h0, got, tc.want)
+		}
+		hours, _ := c.ExceptionHours(5, now)
+		var sum int64
+		for _, n := range hours {
+			sum += n
+		}
+		if sum != tc.want {
+			t.Errorf("hours at +%ds: %d, want %d", tc.now-h0, sum, tc.want)
+		}
+		// a restart at that moment gives the same number
+		all, last, _ := c.ExceptionHitsAfter(0)
+		r := New()
+		r.RestoreExceptionHits(all, last, now)
+		if got := r.ExceptionHits(now)[5].Hits24h; got != tc.want {
+			t.Errorf("restored at +%ds: %d, want %d", tc.now-h0, got, tc.want)
+		}
+	}
+	if got := ExceptionWindowStart(at(h0 + 24*3600 + 3540)); got != h0+3600 {
+		t.Errorf("window start: %d", got-h0)
+	}
+}
+
 // A flood naming ever new ids does not grow the collector: at most maxExcStats ids are
 // tracked, each with a fixed ring.
 func TestExceptionHitsBounded(t *testing.T) {

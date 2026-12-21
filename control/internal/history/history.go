@@ -83,6 +83,9 @@ type Service struct {
 	Dir       string
 	Store     *store.Store
 	Collector *traffic.Collector
+	// ConfigRestored is set when this start applied a backup: the security exceptions
+	// are then not the ones whose hits were counted here (exchits.go).
+	ConfigRestored bool
 
 	db      *sql.DB
 	lines   chan []byte
@@ -96,6 +99,7 @@ type Service struct {
 	evSeq    int64
 	ruleSeq  int64
 	excSeq   int64 // exception hits stored up to this collector sequence number
+	excBeat  int64 // Unix time of the stored heartbeat of exception counting (exchits.go)
 
 	excSince atomic.Int64 // Unix time exception hits are counted from (exchits.go)
 }
@@ -362,7 +366,7 @@ func (s *Service) flush(ctx context.Context, now time.Time) {
 			return
 		}
 	}
-	excSeq, err := s.flushExceptionHits(ctx, tx)
+	excDone, err := s.flushExceptionHits(ctx, tx, now)
 	if err != nil {
 		tx.Rollback()
 		slog.Warn("history flush exception hits", "err", err)
@@ -372,7 +376,7 @@ func (s *Service) flush(ctx context.Context, now time.Time) {
 		slog.Warn("history commit", "err", err)
 		return
 	}
-	s.excSeq = excSeq
+	excDone()
 	for _, r := range rows {
 		if r.Start > s.coarseAt {
 			s.coarseAt = r.Start

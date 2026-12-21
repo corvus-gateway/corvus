@@ -762,7 +762,7 @@ host, return `409 conflict`. Every change is deployed and audited as `exception.
 `.enable`, `.disable` or `.delete` with the exception before and after, the reason and the origin.
 
 **Exception hits** (after 1.12.0): responses also carry `hits_24h` (requests that used the exception
-in the last 24 hours), `last_hit_at` (RFC 3339 or `null`) and `stale`. A request counts for an
+in the current hour and the 23 before it), `last_hit_at` (RFC 3339 or `null`) and `stale`. A request counts for an
 exception when one of its skips was the reason a check was left out (the numeric sources of the
 `exc` field of the request log), once per exception. `stale` is `true` for an enabled exception
 that is neither expired nor orphaned, was created and last changed more than 30 days ago and was
@@ -778,10 +778,15 @@ available. `GET /api/security-exceptions/{id}/hits` returns
 ```
 
 `hours` has 168 entries, oldest first, `t` the start of the hour (Unix seconds); the last entry is
-the current, unfinished hour. `since` is when counting began on this installation. With
+the current, unfinished hour. `since` is the time since which hits have been counted without an
+interruption: it moves to now when counting stopped for more than an hour (corvus-control down or
+running without the history database) and when a backup was restored, so `stale` cannot be `true`
+for 30 days after that. With
 `"counted": false`, `since`, `hits_24h`, `hits_7d` and `last_hit_at` are `null` and `hours` is
-empty. Hourly counts are kept as long as the statistics (`stats_days` of `/api/retention`), the
-time of the last hit until the exception is deleted; `DELETE` removes both.
+empty. Hourly counts are kept as long as the statistics (`stats_days` of `/api/retention`) and for
+at most 1,000,000 rows over all exceptions (the oldest hours go first), the time of the last hit
+until the exception is deleted; `DELETE` removes both. The counters are not part of a backup; after
+a restore, counters whose exception is gone or is another one (same id, other `uid`) are removed.
 
 **Suggest** (`POST /api/security-exceptions/suggest`, 1.12.0, operator): `{"rid": "<32 hex digits>",
 "t": <unix seconds of the request, optional>}`. Looks up the request as the reference lookup does

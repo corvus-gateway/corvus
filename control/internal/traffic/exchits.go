@@ -151,6 +151,16 @@ func (c *Collector) excStat(id int64) *excStat {
 	return st
 }
 
+// ExceptionWindowStart is the start of the oldest hour of the "last 24 hours" of the
+// exception counters at now: the current, unfinished hour and the 23 before it. Every
+// reader uses it, so the list, the series and a restart agree. (The ring slot of the
+// current hour still holds the hour that began 24 hours earlier until the first hit of
+// the current hour: that hour is outside the window.)
+func ExceptionWindowStart(now time.Time) int64 {
+	n := now.Unix()
+	return n - n%3600 - 23*3600
+}
+
 func excLast(v float64) *time.Time {
 	if v <= 0 {
 		return nil
@@ -159,16 +169,17 @@ func excLast(v float64) *time.Time {
 	return &t
 }
 
-// ExceptionHits returns per-exception hits in the last 24 hours and the last hit time.
+// ExceptionHits returns per-exception hits in the last 24 hours (the current hour and
+// the 23 before it, ExceptionWindowStart) and the last hit time.
 func (c *Collector) ExceptionHits(now time.Time) map[int64]ExceptionHit {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := make(map[int64]ExceptionHit, len(c.excStats))
-	cut := now.Unix() - 24*3600
+	first := ExceptionWindowStart(now)
 	for id, st := range c.excStats {
 		var h ExceptionHit
 		for _, b := range st.hours {
-			if b.start > cut-3600 && b.start <= now.Unix() {
+			if b.start >= first && b.start <= now.Unix() {
 				h.Hits24h += b.n
 			}
 		}
@@ -188,9 +199,9 @@ func (c *Collector) ExceptionHours(id int64, now time.Time) (map[int64]int64, *t
 	if st == nil {
 		return out, nil
 	}
-	cut := now.Unix() - 24*3600
+	first := ExceptionWindowStart(now)
 	for _, b := range st.hours {
-		if b.n > 0 && b.start > cut-3600 && b.start <= now.Unix() {
+		if b.n > 0 && b.start >= first && b.start <= now.Unix() {
 			out[b.start] = b.n
 		}
 	}
@@ -229,9 +240,9 @@ func (c *Collector) ExceptionHitsAfter(seq int64) (hours []ExceptionHour, last m
 func (c *Collector) RestoreExceptionHits(hours []ExceptionHour, last map[int64]float64, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	cut := now.Unix() - 24*3600
+	first := ExceptionWindowStart(now)
 	for _, r := range hours {
-		if r.ID <= 0 || r.N <= 0 || r.Start <= cut || r.Start > now.Unix() || r.Start%3600 != 0 {
+		if r.ID <= 0 || r.N <= 0 || r.Start < first || r.Start > now.Unix() || r.Start%3600 != 0 {
 			continue
 		}
 		st := c.excStat(r.ID)

@@ -64,10 +64,11 @@ Database migrations only go forward: when a new version starts, it applies datab
   Nothing changes in how requests are handled, and the access log format is the same.
 - An enabled exception that no request has used for 30 days gets the badge *No recent matches*.
   It is a hint only: Corvus does not turn off or delete exceptions. The badge cannot appear before
-  the counts are 30 days old.
+  matches have been counted for 30 days without an interruption of more than an hour.
 - The counts are stored in the history database (`data/history/traffic.db`) for as long as the
-  statistics are kept. An exception holds at most one small row per hour, so the file grows by
-  a few megabytes at most.
+  statistics are kept. An exception holds at most one small row per used hour: 20 exceptions that
+  are used every hour take about 0.4 MB with the default 30 days. The table is limited to
+  1,000,000 rows (about 30 MB); beyond that the oldest hours are removed first.
 - API: exceptions carry `hits_24h`, `last_hit_at` and `stale`, and there is a new viewer endpoint
   `GET /api/security-exceptions/{id}/hits` ([API](../reference/api.md#security-exceptions)).
 

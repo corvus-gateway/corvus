@@ -166,7 +166,8 @@ let through says so there too.
 ## How often an exception is used { #matches }
 
 *After 1.12.0.* The exceptions list shows **Matches (24h)** for every exception: the number of
-requests that used it in the last 24 hours, and when the last one was. Open an exception to see the
+requests that used it in the last 24 hours (the current hour and the 23 before it), and when the
+last one was. Open an exception to see the
 last 7 days as well, with the matches per hour as a small chart.
 
 - A request counts when the exception was the reason a check was left out for it: the same
@@ -181,14 +182,26 @@ last 7 days as well, with the matches per hour as a small chart.
   Records the gateway could not deliver under load are not counted, and a request that used more
   than about eight exceptions and Skip rules is counted for the first ones only.
 - The hourly counts are kept as long as the statistics (*Data retention → Keep statistics*, 30 days by
-  default); the time of the last match is kept until the exception is deleted. Deleting an
-  exception removes its counts. Counts are not part of a backup.
+  default) and for at most 1,000,000 hours over all exceptions: beyond that the oldest hours are
+  removed first (500 exceptions that are all used every hour reach it after about 83 days). The
+  time of the last match is kept until the exception is deleted. Deleting an exception removes its
+  counts.
+- Counts are not part of a backup. After a [restore](../operations/backup.md), an exception that
+  is the same one as before the restore keeps its counts; the counts of exceptions the restored
+  configuration does not have, or has replaced by other ones, are removed.
 
 An enabled exception gets the badge **No recent matches** when it was created and last changed more
 than 30 days ago and no request has used it for 30 days. It may no longer be needed; check and
 delete it, or leave it. Corvus never turns an exception off or deletes it because of this. The
 badge does not appear in the first 30 days after the upgrade that introduced the counts, and not
 for expired exceptions or exceptions without hosts.
+
+The badge only says that no match was *counted*. Corvus therefore waits 30 days again before it
+shows the badge whenever matches could not be counted for more than an hour (corvus-control was
+stopped, or ran without the history database, while the gateway kept serving), and after a backup
+was restored. Matches that are never counted (see above: records lost under load, and exceptions
+beyond the first eight or so of one request) can still make a used exception look unused, so check
+the request log before you delete an exception that should be in use.
 
 If the history database could not be opened (the corvus-control log says
 `traffic history disabled`), matches are not counted. The console then shows **Request history is
