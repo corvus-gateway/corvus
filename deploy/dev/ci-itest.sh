@@ -62,17 +62,22 @@ trap finish EXIT
 
 # An IPv6 network for the gateway, if this daemon can create one: a network created with
 # --ipv6 and no subnet needs Docker 27 or an IPv6 address pool in the daemon's settings,
-# and a kernel with IPv6. The probe network is removed again.
+# and a kernel with IPv6. The probe network is removed again; one left by a run that was
+# stopped in between is removed first, so its name cannot fail the probe.
 CORVUS_H3_NET6=""
 if [ "${CORVUS_ITEST_IPV6:-auto}" = off ]; then
   echo "ci-itest: no IPv6 network for the gateway (CORVUS_ITEST_IPV6=off)"
-elif docker network create --ipv6 --internal "$P-ipv6-probe" >/dev/null 2>&1; then
-  docker network rm "$P-ipv6-probe" >/dev/null 2>&1
-  DCF+=(-f docker-compose.ipv6.yml)
-  CORVUS_H3_NET6=${P}_ipv6
-  echo "ci-itest: the gateway is also on an IPv6 network (${P}_ipv6)"
 else
-  echo "ci-itest: this Docker daemon cannot create an IPv6 network: the stack is IPv4 only"
+  docker network rm "$P-ipv6-probe" >/dev/null 2>&1
+  if probe_err=$(docker network create --ipv6 --internal "$P-ipv6-probe" 2>&1 >/dev/null); then
+    docker network rm "$P-ipv6-probe" >/dev/null 2>&1
+    DCF+=(-f docker-compose.ipv6.yml)
+    CORVUS_H3_NET6=${P}_ipv6
+    echo "ci-itest: the gateway is also on an IPv6 network (${P}_ipv6)"
+  else
+    echo "ci-itest: this Docker daemon cannot create an IPv6 network: the stack is IPv4 only"
+    echo "  docker network create --ipv6 answered: ${probe_err:-(nothing)}"
+  fi
 fi
 export CORVUS_H3_NET6
 
