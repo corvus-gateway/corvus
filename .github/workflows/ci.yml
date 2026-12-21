@@ -113,7 +113,11 @@ jobs:
         with: { persist-credentials: false }
       - name: LuaJIT syntax check (gateway modules)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq luajit luarocks
+          # Refresh only Ubuntu's own source list: the runner image also configures
+          # third-party ones (packages.microsoft.com), and an outage there failed the
+          # update. Two lines, not `update && install`, so a failed update stops the step.
+          sudo apt-get update -qq -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+          sudo apt-get install -y -qq luajit luarocks
           sudo luarocks install luacov 0.16.0
           for f in gateway/lua/corvus/*.lua gateway/redis/*.lua gateway/test/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
       - name: luacheck (coding standard, lint, .luacheckrc)
