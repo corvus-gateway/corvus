@@ -65,14 +65,26 @@ runtime sizes itself from the CPUs the container may use), `--network host`, the
 the same wrk settings and the same `docker stats` sampling. It listens on ports 18082 (HTTP) and
 18443 (HTTPS); the port does not affect the measurement. Its configuration is the static file
 plus one dynamic file that the script writes (see `s_traefik_setup` in the script): nothing is
-tuned, and the only setting changed from the defaults for the sake of comparison is the access
-log. Differences that remain and are not corrected:
+tuned. Two settings differ from Traefik's defaults: the access log is switched on for the sake
+of comparison, which is the only change on the request path, and `checkNewVersion` is switched
+off so that the periodic version check (an outbound request, not part of proxying) cannot
+fall into a measured run. Each Traefik scenario starts with an empty access log
+file and fails if the file is still empty after the run. Differences that remain and are not
+corrected:
 
 - TLS 1.3 cipher: Traefik (Go) negotiates `TLS_AES_128_GCM_SHA256` with wrk, Corvus and nginx
   `TLS_AES_256_GCM_SHA384`. Go does not make the TLS 1.3 cipher order configurable. With 3-byte
   responses the symmetric cipher is a small part of the cost; the handshake uses the same
   certificate and key type. The negotiated protocol and cipher are printed in the scenario
   details of every run.
+- TLS key exchange group: the server picks it from what the client offers, and wrk uses the
+  OpenSSL of the machine it runs on. With OpenSSL 3.0 (the `ubuntu-24.04` runner) the client
+  offers no post-quantum group and both products are expected to use X25519. With OpenSSL 3.5 or
+  later the client also offers the hybrid group X25519MLKEM768; Traefik's Go TLS stack accepts
+  it, and Corvus only does if its own OpenSSL supports it. The two `*-https-newconn` rows are
+  comparable only when the scenario details show the same key exchange group for both, which
+  is printed next to the cipher for all four HTTPS scenarios (the group is read with
+  `openssl s_client` on the same machine, so it reflects that machine's OpenSSL).
 - The access log formats differ (Traefik's default common log format, nginx's `main` format with
   the request time, Corvus' own record).
 - Traefik is one statically linked executable of about 190 MB. `docker stats` counts page cache
@@ -97,6 +109,11 @@ log. Differences that remain and are not corrected:
   VMs with varying CPU types (Intel and AMD), so absolute numbers change between runs; compare
   scenarios within one run (the "vs nginx" column and ratios between Corvus scenarios), not
   across runs. The CPU model is recorded with every result.
+- The "CPU % (mean)" column shows whether a row is a limit of the gateway. In the keep-alive
+  scenarios the gateway CPUs are saturated. In the new-handshake scenarios they may not be
+  (169 % of 200 % in the published run): wrk opens a connection per request on its own single
+  CPU, so the load generator limits part of that figure. A handshake comparison between two
+  products is a comparison of gateway limits only if both rows show saturated gateway CPUs.
 - Every gateway runs with its default configuration except where the scenario table says
   otherwise. Tuning any of them (worker counts, buffers, log settings, Go garbage collector
   settings) changes the result; the benchmark does not try to find each product's best case.
@@ -109,7 +126,8 @@ log. Differences that remain and are not corrected:
 ## Running it
 
 From GitHub: *Actions → bench → Run workflow* (inputs `duration`, `connections`, optional `ref`
-and `scenarios`), or with the CLI:
+and `scenarios`; scenario names are separated by spaces or commas, and an unknown name fails the
+run at once), or with the CLI:
 
 ```bash
 gh workflow run bench.yml --ref main -f duration=20s -f connections=64
@@ -127,7 +145,18 @@ The results appear in two places:
 
 ### Publishing the results
 
-Nothing is published automatically. After a run on `main`:
+Nothing is published automatically. Publish only a complete run: every scenario measured, no
+"skipped" row in the full table and no "not measured" row in `docs-table.md`. A run with a
+skipped scenario still succeeds, but the workflow shows a warning annotation and `docs-table.md`
+carries the line "Incomplete run, do not publish this table"; fix the cause and run again
+instead of keeping an old number for that row.
+
+Known cause of an incomplete run: `corvus-queue` is skipped with "the access queue is not
+enforced" when the embedded Valkey of the image under test cannot run Lua scripts (the 1.11.0
+and 1.12.0 images answer `EVAL` with "Could not find scripting engine 'lua'"). The image has to
+be fixed before a run can be published.
+
+After a complete run on `main`:
 
 1. Replace the table under "Latest results" below with the full table from the job summary, and
    update the line above it (runner CPU, commit, date) and the observations.
@@ -173,8 +202,9 @@ response. wrk on CPU 0, backend on CPU 1, gateway on CPUs 2-3 (2 vCPU, 2 workers
 | npm-block-exploits | 14,384 | 7,192 | 2.41 ms | 43.88 ms | 83.40 ms | 199 | 134 | 13 % | 0 |
 
 CPU by process (Corvus scenarios): OpenResty ≈ 190 %, corvus-control ≈ 7–9 % (access-log
-ingestion; 1 % in the handshake scenario). The gateway CPUs are saturated in every scenario, so
-req/s is the throughput limit of 2 vCPU.
+ingestion; 1 % in the handshake scenario). The gateway CPUs are saturated in every keep-alive
+scenario, so req/s is the throughput limit of 2 vCPU there. In `corvus-https-newconn` the gateway
+used 169 % of 200 %, so that figure is partly limited by wrk on its single CPU.
 
 Observations:
 

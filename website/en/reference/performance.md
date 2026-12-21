@@ -52,7 +52,9 @@ Everything runs on one machine, on the host network:
 - **Memory and CPU**: sampled with `docker stats` for the gateway container during the measured
   run. The table shows the highest memory sample.
 - **Access log**: on for every gateway. Traefik's access log is off by default and is switched on
-  (buffered file) for the comparison; this is the only Traefik setting changed from its defaults.
+  (buffered file) for the comparison. This is the only Traefik setting on the request path that
+  differs from its defaults; the script also switches off Traefik's periodic check for a new
+  version, an outbound request that has nothing to do with proxying.
 - **Protocol**: HTTP/1.1 only. wrk does not speak HTTP/2 or HTTP/3, so they are not measured.
 - **Versions**: nginx 1.28, Nginx Proxy Manager 2.17.0 and Traefik 3.8.3, each pinned by image
   digest in the script.
@@ -87,8 +89,18 @@ you can run it on your own machine.
   overhead, which is the least favourable case for any gateway that does more than nginx. With
   real pages and real backends this overhead is a smaller share of the total time.
 - **Default configurations.** No product is tuned. Other settings give other results.
-- **Throughput at saturation.** The gateway CPUs are fully used in every scenario. The numbers are
-  an upper limit on 2 vCPU, not what a typical installation needs, and not a capacity guarantee.
+- **Throughput at saturation.** In the keep-alive rows of the published run the gateway CPUs were
+  fully used (about 200 % of 2 vCPU), so those numbers are an upper limit on 2 vCPU, not what a
+  typical installation needs, and not a capacity guarantee. The new-handshake row is different:
+  the gateway used 169 % of 200 % there, so the single load-generator CPU, which opens a
+  connection per request, limits part of that figure. The workflow's full table has a CPU %
+  column for every row; read each row together with it. Nothing is known yet about the CPU use
+  of the Traefik rows.
+- **TLS handshakes.** The handshake rows are only comparable when both products negotiate the
+  same key exchange. Which one is chosen depends on the OpenSSL version of the load generator;
+  the workflow prints the negotiated protocol, cipher and key exchange group for every HTTPS row.
+  Traefik (Go) and Corvus (OpenSSL) choose different TLS 1.3 ciphers (AES-128-GCM and
+  AES-256-GCM), which cannot be aligned.
 - **Memory.** The figure comes from `docker stats`, which includes page cache charged to the
   container. For a large single executable such as Traefik it can vary between runs; the
   workflow also records the anonymous memory of the processes.

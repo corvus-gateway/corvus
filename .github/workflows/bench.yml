@@ -17,7 +17,7 @@ on:
         description: Branch, tag or commit to benchmark (default the workflow's ref)
         default: ""
       scenarios:
-        description: Space-separated scenarios to run (default all, see docs/benchmark.md)
+        description: Scenarios to run, separated by spaces or commas (default all, see docs/benchmark.md)
         default: ""
 permissions:
   contents: read

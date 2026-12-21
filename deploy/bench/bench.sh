@@ -21,7 +21,8 @@
 #                  docs-table.md (the short table used in the README and on the website),
 #                  wrk-<scenario>.txt (raw wrk output), stats-<scenario>.txt (docker stats samples)
 #   WRK_CPUS, BACKEND_CPUS, GW_CPUS   CPU sets (taskset / --cpuset-cpus syntax), see below
-#   SCENARIOS      space-separated subset to run (default: all)
+#   SCENARIOS      subset to run, separated by spaces or commas (default: all); an unknown
+#                  name ends the script before anything is started
 #
 # CPU layout (pinned so results stay comparable over time):
 #   4–7 CPUs: wrk on CPU 0, backend on CPU 1, gateway (nginx baseline, Corvus, Nginx Proxy
@@ -47,6 +48,16 @@ CONNECTIONS=${CONNECTIONS:-64}
 OUT_DIR=${OUT_DIR:-./bench-out}
 ALL_SCENARIOS="nginx-baseline corvus-default corvus-protected corvus-https-keepalive corvus-https-newconn corvus-queue corvus-challenge-pass npm-default npm-block-exploits traefik-default traefik-middlewares traefik-https-keepalive traefik-https-newconn"
 SCENARIOS=${SCENARIOS:-$ALL_SCENARIOS}
+# Commas are accepted as separators; an unknown name or an empty list is an error, not an empty
+# (and successful) run.
+SCENARIOS=$(echo "${SCENARIOS//,/ }" | xargs)
+[ -n "$SCENARIOS" ] || { echo "[bench] SCENARIOS selects no scenario (known: $ALL_SCENARIOS)" >&2; exit 2; }
+for s in $SCENARIOS; do
+  case " $ALL_SCENARIOS " in
+    *" $s "*) ;;
+    *) echo "[bench] unknown scenario: $s (known: $ALL_SCENARIOS)" >&2; exit 2;;
+  esac
+done
 # nginx 1.28 (stable), multi-arch index digest
 NGINX_IMAGE=nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
 # Nginx Proxy Manager 2.17.0, multi-arch index digest
@@ -106,7 +117,15 @@ cleanup() {
   timeout 60 docker rm -f "$C_BACKEND" "$C_BASELINE" "$C_CORVUS" "$C_NPM" "$C_TRAEFIK" >/dev/null 2>&1 || true
   timeout 30 docker volume rm "$VOL" "$VOL_NPM" "$VOL_NPM_LE" >/dev/null 2>&1 || true
   if [ -n "$ADDED_HOSTS" ]; then
-    if [ "$(id -u)" = 0 ]; then sed -i "/$HOSTS_MARK\$/d" /etc/hosts; else sudo -n sed -i "/$HOSTS_MARK\$/d" /etc/hosts || true; fi
+    # Rewritten in place, not with sed -i: in a container /etc/hosts is a bind mount and cannot
+    # be replaced by a rename. A failure here must not change the script's exit status.
+    local kept
+    kept=$(grep -v "$HOSTS_MARK\$" /etc/hosts || true)
+    if [ -n "$kept" ]; then
+      if [ "$(id -u)" = 0 ]; then printf '%s\n' "$kept" > /etc/hosts || true
+      else printf '%s\n' "$kept" | sudo -n tee /etc/hosts >/dev/null || true
+      fi
+    fi
   fi
   rm -rf "$WORK"
 }
@@ -196,9 +215,19 @@ gen_cert() {
     -subj "/CN=$H_PLAIN" -addext "subjectAltName=DNS:$H_PLAIN,DNS:$H_TRAEFIK" \
     -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2>/dev/null || die "cannot create the certificate"
 }
-# Protocol and cipher a server negotiates, e.g. "TLSv1.3 TLS_AES_256_GCM_SHA384".
+# Protocol, cipher and key exchange group a server negotiates with this machine's OpenSSL, e.g.
+# "TLSv1.3 TLS_AES_256_GCM_SHA384, key exchange X25519". The group is printed because it
+# depends on what the client offers: with OpenSSL 3.5 or later (wrk links the system OpenSSL) a
+# server may choose a hybrid post-quantum group that another server does not support, and the
+# handshake scenarios would then measure different handshakes.
 tls_info() { # port server-name
-  echo | timeout 10 openssl s_client -connect "127.0.0.1:$1" -servername "$2" 2>/dev/null | sed -n 's/^New, \(.*\), Cipher is \(.*\)/\1 \2/p' | head -1 || true
+  local out cipher group
+  out=$(echo | timeout 10 openssl s_client -connect "127.0.0.1:$1" -servername "$2" 2>/dev/null || true)
+  cipher=$(sed -n 's/^New, \(.*\), Cipher is \(.*\)/\1 \2/p' <<<"$out" | head -1)
+  # OpenSSL 3.2+: "Negotiated TLS1.3 group: X25519MLKEM768"; before: "Server Temp Key: X25519, 253 bits"
+  group=$(sed -n 's/^Negotiated TLS1\.3 group: *//p' <<<"$out" | head -1)
+  [ -n "$group" ] || group=$(sed -n 's/^Server Temp Key: *\([^,]*\).*/\1/p' <<<"$out" | head -1)
+  echo "${cipher:-unknown}, key exchange ${group:-unknown}"
 }
 
 # Samples `docker stats` for a container until the marker file disappears.
@@ -525,7 +554,9 @@ s_https_keepalive() {
 
 s_https_newconn() {
   wait_200 "https://$H_PLAIN/" || die "HTTPS not reachable"
-  run_wrk corvus-https-newconn "$C_CORVUS" "HTTPS with Connection: close: one full TLS handshake per request (no session resumption)" \
+  local tls
+  tls=$(tls_info 443 "$H_PLAIN")
+  run_wrk corvus-https-newconn "$C_CORVUS" "HTTPS with Connection: close: one full TLS handshake per request (no session resumption), ECDSA P-256 ($tls)" \
     -H "Connection: close" "https://$H_PLAIN/"
 }
 
@@ -543,7 +574,14 @@ s_queue() {
   for _ in $(seq 1 60); do [ "$(code -H "$ua" -c "$qj" -b "$qj" "http://$H_QUEUE/")" = 429 ] && break; sleep 1; done
   r=$("${CURL[@]}" -H "$ua" -D - -o /dev/null -c "$qj" -b "$qj" "http://$H_QUEUE/" | tr -d '\r' || true)
   adm=$(echo "$r" | sed -n 's/^[Ss]et-[Cc]ookie: \(corvus_a_bench_queue=[^;]*\).*/\1/p' | head -1)
-  [ -n "$adm" ] || die "no admission cookie (response: $(echo "$r" | head -1))"
+  if [ -z "$adm" ]; then
+    # 200 without an admission cookie: the queue lets everyone through. It fails open when its
+    # Redis scripts cannot run (gateway log: "redis unavailable ... policy=fail-open").
+    case "$(echo "$r" | head -1)" in
+      *" 200"*) die "the access queue is not enforced: a request got 200 without an admission cookie (queue failing open; see the gateway log for 'redis unavailable')";;
+      *) die "no admission cookie (response: $(echo "$r" | head -1))";;
+    esac
+  fi
   [ "$(code -H "$ua" -H "Cookie: $adm" "http://$H_QUEUE/")" = 200 ] || die "admission cookie not accepted"
   run_wrk corvus-queue "$C_CORVUS" "access queue (capacity 1M), admitted session cookie (signed-token fast path; Redis heartbeat at most hourly)" \
     -H "$ua" -H "Cookie: $adm" "http://$H_QUEUE/"
@@ -686,8 +724,11 @@ fi
 
 # The same backend behind Traefik Proxy, configured with the file provider. Traefik keeps its
 # defaults (keep-alive connections to the backend, X-Forwarded-* headers, Go runtime threads
-# from the container's CPU set) with one exception: the access log, off by default in Traefik,
-# is switched on (buffered file) because every other gateway in this benchmark writes one.
+# from the container's CPU set). Two settings differ from the defaults: the access log, off by
+# default in Traefik, is switched on (buffered file) because every other gateway in this
+# benchmark writes one; and the periodic check for a new version (checkNewVersion, an outbound
+# request that is not part of the request path) is switched off so that it cannot fall into a
+# measured run.
 # Traefik has no WAF: traefik-middlewares (rate limit + response headers) is its closest
 # built-in "with protection" setup and is not equivalent to corvus-protected.
 TRAEFIK_VERSION=""; TRAEFIK_GO=""
@@ -768,15 +809,29 @@ EOF
   [ "$(code -H 'Host: bench-unknown.test' "http://127.0.0.1:$TRAEFIK_PORT/")" = 404 ] || die "Traefik routes an unknown host"
   touch "$WORK/traefik_ready"
 }
+# The four Traefik scenarios share one container: each starts with an empty access log, so the
+# file in the container's writable layer does not grow with the number and length of the runs.
+# Traefik opens the file for appending, so truncating it while it is open is safe.
+traefik_log_reset() {
+  timeout 10 docker exec "$C_TRAEFIK" sh -c ': > /tmp/access.log' || die "cannot truncate the Traefik access log"
+}
+# After a run the log must have been written, otherwise Traefik did less work than the others.
+traefik_log_check() {
+  timeout 10 docker exec "$C_TRAEFIK" sh -c '[ -s /tmp/access.log ]' || die "Traefik wrote no access log during the run"
+}
 s_traefik_default() {
+  traefik_log_reset
   run_wrk traefik-default "$C_TRAEFIK" "Traefik $TRAEFIK_VERSION, one router and service (file provider), defaults plus a buffered access log file" \
     "http://$H_TRAEFIK:$TRAEFIK_PORT/"
+  traefik_log_check
 }
 s_traefik_middlewares() {
   wait_200 "http://$H_TRAEFIK_MW:$TRAEFIK_PORT/" || die "Traefik host $H_TRAEFIK_MW not reachable"
   grep -qi '^x-content-type-options: nosniff' < <("${CURL[@]}" -D - -o /dev/null "http://$H_TRAEFIK_MW:$TRAEFIK_PORT/") || die "headers middleware not effective"
+  traefik_log_reset
   run_wrk traefik-middlewares "$C_TRAEFIK" "Traefik $TRAEFIK_VERSION, rateLimit middleware (100k r/s, never triggered) and headers middleware (the four headers of Corvus' basic set); no WAF, not equivalent to corvus-protected" \
     "http://$H_TRAEFIK_MW:$TRAEFIK_PORT/"
+  traefik_log_check
 }
 # The HTTPS scenarios must use the benchmark's ECDSA certificate, not Traefik's generated default.
 traefik_tls_ready() {
@@ -789,13 +844,19 @@ s_traefik_https_keepalive() {
   traefik_tls_ready
   local tls
   tls=$(tls_info "$TRAEFIK_TLS_PORT" "$H_TRAEFIK")
+  traefik_log_reset
   run_wrk traefik-https-keepalive "$C_TRAEFIK" "traefik-default router over HTTPS, the same ECDSA P-256 certificate as Corvus ($tls), keep-alive" \
     "https://$H_TRAEFIK:$TRAEFIK_TLS_PORT/"
+  traefik_log_check
 }
 s_traefik_https_newconn() {
   traefik_tls_ready
-  run_wrk traefik-https-newconn "$C_TRAEFIK" "HTTPS with Connection: close: one full TLS handshake per request (no session resumption)" \
+  local tls
+  tls=$(tls_info "$TRAEFIK_TLS_PORT" "$H_TRAEFIK")
+  traefik_log_reset
+  run_wrk traefik-https-newconn "$C_TRAEFIK" "HTTPS with Connection: close: one full TLS handshake per request (no session resumption), the same ECDSA P-256 certificate as Corvus ($tls)" \
     -H "Connection: close" "https://$H_TRAEFIK:$TRAEFIK_TLS_PORT/"
+  traefik_log_check
 }
 TRAEFIK_SCENARIOS="traefik-default traefik-middlewares traefik-https-keepalive traefik-https-newconn"
 need_traefik=""
@@ -913,6 +974,9 @@ for r in rows:
     doc.append("| %s | %s%s | %s ms | %s ms | %s MB |" % (
         label, f(r["rps"]), " handshakes/s" if "handshakes_per_s" in r else "",
         f(r["p50_ms"], "{:.2f}"), f(r["p99_ms"], "{:.2f}"), f(r["mem_peak_mb"], "{:.0f}")))
+skipped = [r["scenario"] for r in rows if r.get("skipped")]
+if skipped:
+    doc += ["", "Incomplete run, do not publish this table: not measured: %s." % ", ".join(skipped)]
 doc += [
     "",
     "Measured %s: Corvus %s (commit \`%s\`), nginx 1.28, Nginx Proxy Manager %s, Traefik %s; %d CPUs (%s), gateway on %d vCPU, %d connections, %d s per scenario." % (
@@ -933,4 +997,11 @@ open(out + "/summary.md", "w").write("\n".join(lines) + "\n")
 print("\n".join(lines))
 PY
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$OUT_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+# A skipped scenario does not fail the run (the other rows are still useful), but it is flagged:
+# a table with a "not measured" row must not replace the published one.
+SKIPPED=$(python3 -c 'import json,sys; print(" ".join(r["scenario"] for r in json.load(open(sys.argv[1]))["results"] if r.get("skipped")))' "$OUT_DIR/bench-results.json")
+if [ -n "$SKIPPED" ]; then
+  log "WARNING: not measured: $SKIPPED"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning title=bench: incomplete run::not measured: $SKIPPED. Do not publish the table of this run."; fi
+fi
 log "results in $OUT_DIR"
