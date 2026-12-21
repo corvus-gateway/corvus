@@ -1579,6 +1579,26 @@ chk "$R" "303 200" "HTTP/3: signed in with the PIN, then the backend answers"
 chk "$(h3put ',"http3":true,"login":{"enabled":false}')" 200 "HTTP/3 host back to plain settings"
 sleep 2
 chk "$(h3 -o /dev/null -D - -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" br "HTTP/3: Brotli"
+# HTTP/3 over IPv6: a client on the gateway's IPv6 network (CORVUS_H3_NET6, set by
+# ci-itest.sh when Docker could create one) sends a request to the gateway container's
+# IPv6 address, UDP 443. Skipped where there is no such network. This is the last HTTP/3
+# request that expects an answer: after a request from this client, a worker of the
+# previous configuration sometimes stays for some seconds after the next reload (seen in
+# about one of five reloads), and as it reads the same UDP socket as the new workers, an
+# HTTP/3 request sent right after that reload can go unanswered.
+H6=""
+if [ -n "${CORVUS_H3_NET6:-}" ] && [ -n "${CORVUS_CONTAINER:-}" ]; then
+  H6=$(docker inspect -f "{{with index .NetworkSettings.Networks \"$CORVUS_H3_NET6\"}}{{.GlobalIPv6Address}}{{end}}" "$CORVUS_CONTAINER" 2>/dev/null)
+fi
+if [ -z "$H6" ]; then
+  echo "  SKIP  HTTP/3 over IPv6: the gateway has no IPv6 network (ci-itest.sh adds one where the Docker daemon can create an IPv6 network)"
+else
+  chk "$(docker exec "$CORVUS_CONTAINER" sh -c 'cat /data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf | grep -c "listen \[::\]:443 quic reuseport"')" 1 "IPv6 network: the gateway has a quic listen on [::]"
+  chk "$(docker run --rm --network "$CORVUS_H3_NET6" "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:443:[$H6]" -o /dev/null -w '%{http_code} %{http_version} %{remote_ip}' "https://h3.corvus.test/itest-h3-ipv6")" "200 3 $H6" "HTTP/3 request over IPv6 answered over HTTP/3"
+  sleep 3
+  IP6=$(c "$A/api/traffic/logs?q=/itest-h3-ipv6&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
+  case "$IP6" in *:*) ok "HTTP/3 over IPv6: request logged with the client's IPv6 address ($IP6)" ;; *) bad "HTTP/3 over IPv6: request not logged with an IPv6 client address (got '$IP6')" ;; esac
+fi
 chk "$(h3put ',"http3":false')" 200 "HTTP/3 off again"
 sleep 2
 chk "$(h3code "$H3U/")" 000 "HTTP/3 off: no QUIC answer any more"
