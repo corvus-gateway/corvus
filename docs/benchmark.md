@@ -1,7 +1,8 @@
 # Benchmark
 
 How much throughput and latency each Corvus feature costs, compared with a plain nginx reverse
-proxy on the same machine. The benchmark is a manually triggered workflow
+proxy, Nginx Proxy Manager and Traefik on the same machine in the same run. The benchmark is a
+manually triggered workflow
 ([`.github/workflows/bench.yml`](../.github/workflows/bench.yml)) around a script that also runs
 by hand ([`deploy/bench/bench.sh`](../deploy/bench/bench.sh)).
 
@@ -13,10 +14,18 @@ All parts run on one machine with `--network host` (no docker-proxy in the path)
   log, so it is never the bottleneck.
 - **Load generator**: [wrk](https://github.com/wg/wrk) (`--latency`), `GET /`, 64 connections by
   default, a 5 s warm-up and then a 20 s measured run per scenario.
-- **Gateway**: the nginx baseline or the Corvus image under test. CPU% and memory of the gateway
-  container are sampled with `docker stats --no-stream` during the measured run (mean CPU%, peak
-  memory). For Corvus this includes the control plane (which ingests the access log) and the
-  embedded Valkey.
+- **Gateway**: the nginx baseline, the Corvus image under test, Nginx Proxy Manager or Traefik,
+  one at a time on the same CPUs (the previous gateway's container is removed first). CPU% and
+  memory of the gateway container are sampled with `docker stats --no-stream` during the measured
+  run (mean CPU%, peak memory). For Corvus this includes the control plane (which ingests the
+  access log) and the embedded Valkey.
+- **Protocol**: HTTP/1.1 in every scenario, because wrk speaks nothing else. HTTP/2 and HTTP/3 are
+  not measured.
+- **Access log**: on for every gateway. nginx writes a buffered log file, Corvus sends its records
+  to the console, Nginx Proxy Manager writes its per-host log file, and Traefik, whose access log
+  is off by default, is configured to write a buffered log file (`bufferingSize: 100`).
+- **Validity**: a run in which more than 1 % of the responses are not 2xx/3xx is reported as
+  skipped, not as a result.
 
 CPU layout (pinned with `taskset` / `--cpuset-cpus` so results stay comparable over time):
 
@@ -42,8 +51,36 @@ number of gateway CPUs.
 | `corvus-challenge-pass` | A host with a cookie-mode challenge rule on every path; requests carry a valid pass cookie obtained once through `/__corvus/challenge/verify` |
 | `npm-default` | [Nginx Proxy Manager](https://nginxproxymanager.com/) 2.17 (pinned by digest), set up through its API with one proxy host and default settings (per-host access log); its `worker_processes` is set to the number of gateway CPUs |
 | `npm-block-exploits` | The same with "Block Common Exploits" on |
+| `traefik-default` | [Traefik Proxy](https://traefik.io/traefik/) 3.8 (pinned by digest) with one router and one service from the file provider, over HTTP. Defaults (keep-alive connections to the backend, `X-Forwarded-*` headers) plus the buffered access log file. Compare with `nginx-baseline` and `corvus-default` |
+| `traefik-middlewares` | Another router with a `rateLimit` middleware (100,000 r/s, evaluated, never triggered) and a `headers` middleware that sets the four response headers of Corvus' `basic` set. Traefik has no built-in WAF, so this is its closest "with protection" setup and **not equivalent** to `corvus-protected`, which also evaluates 30 rules, a 1,000-CIDR list and the exploit patterns |
+| `traefik-https-keepalive` | The `traefik-default` router over HTTPS with the same self-signed ECDSA P-256 certificate file as Corvus, keep-alive. Compare with `corvus-https-keepalive` |
+| `traefik-https-newconn` | The same with `Connection: close`: one full TLS handshake per request. Compare with `corvus-https-newconn` |
 
 A scenario that cannot be prepared is reported as skipped with the reason.
+
+### How Traefik is set up
+
+Traefik gets the same treatment as the other gateways: the same CPU set (`--cpuset-cpus`; the Go
+runtime sizes itself from the CPUs the container may use), `--network host`, the same backend,
+the same wrk settings and the same `docker stats` sampling. It listens on ports 18082 (HTTP) and
+18443 (HTTPS); the port does not affect the measurement. Its configuration is the static file
+plus one dynamic file that the script writes (see `s_traefik_setup` in the script): nothing is
+tuned, and the only setting changed from the defaults for the sake of comparison is the access
+log. Differences that remain and are not corrected:
+
+- TLS 1.3 cipher: Traefik (Go) negotiates `TLS_AES_128_GCM_SHA256` with wrk, Corvus and nginx
+  `TLS_AES_256_GCM_SHA384`. Go does not make the TLS 1.3 cipher order configurable. With 3-byte
+  responses the symmetric cipher is a small part of the cost; the handshake uses the same
+  certificate and key type. The negotiated protocol and cipher are printed in the scenario
+  details of every run.
+- The access log formats differ (Traefik's default common log format, nginx's `main` format with
+  the request time, Corvus' own record).
+- Traefik is one statically linked executable of about 190 MB. `docker stats` counts page cache
+  that is charged to the container, so "Peak MB" for Traefik depends on whether the executable's
+  pages were already cached when the container started, and can differ by about the size of the
+  executable between otherwise identical runs. The scenario details therefore also list, for
+  every gateway, the anonymous RSS of the container's processes at the end of the run, which
+  does not have this effect.
 
 ### Reading the numbers
 
@@ -60,12 +97,45 @@ A scenario that cannot be prepared is reported as skipped with the reason.
   VMs with varying CPU types (Intel and AMD), so absolute numbers change between runs; compare
   scenarios within one run (the "vs nginx" column and ratios between Corvus scenarios), not
   across runs. The CPU model is recorded with every result.
+- Every gateway runs with its default configuration except where the scenario table says
+  otherwise. Tuning any of them (worker counts, buffers, log settings, Go garbage collector
+  settings) changes the result; the benchmark does not try to find each product's best case.
+- The versions are fixed in the script by image digest (nginx 1.28, Nginx Proxy Manager 2.17.0,
+  Traefik 3.8.3) and recorded in `bench-results.json`. Results apply to these versions.
+- The comparison covers throughput, latency and memory of the request path only. It says nothing
+  about features: Traefik's service discovery and Corvus' rules, bans and console are not part
+  of what is measured.
 
 ## Running it
 
-From GitHub: *Actions → bench → Run workflow* (inputs `duration`, `connections`, optional `ref`).
-The table is written to the job summary; `bench-results.json`, `summary.md` and the raw wrk and
-`docker stats` outputs are uploaded as the `bench-results` artifact.
+From GitHub: *Actions → bench → Run workflow* (inputs `duration`, `connections`, optional `ref`
+and `scenarios`), or with the CLI:
+
+```bash
+gh workflow run bench.yml --ref main -f duration=20s -f connections=64
+gh run watch                      # then: gh run view <run id> --web
+```
+
+The results appear in two places:
+
+- The **job summary** of the run (the *Summary* page of the workflow run): the full table, the
+  scenario details, and under "Table for the README and the website" the Markdown source of the
+  short table.
+- The **`bench-results` artifact** (kept 30 days): `summary.md` (the job summary),
+  `docs-table.md` (the short table), `bench-results.json` and the raw wrk and `docker stats`
+  outputs. `gh run download <run id> -n bench-results` fetches it.
+
+### Publishing the results
+
+Nothing is published automatically. After a run on `main`:
+
+1. Replace the table under "Latest results" below with the full table from the job summary, and
+   update the line above it (runner CPU, commit, date) and the observations.
+2. Replace the tables in `README.md` ("Performance") and in
+   `website/en/reference/performance.md` and `website/ko/reference/performance.md` with
+   `docs-table.md` (translate the scenario labels for the Korean page), with the date of the run.
+   Use the numbers of one run for all rows; do not mix rows from different runs.
+3. Write statements that compare products only from rows of that run.
 
 By hand on a Linux machine with Docker (needs `curl`, `openssl`, `python3`, `wrk`, and root or
 passwordless sudo to add the `bench-*.test` names to `/etc/hosts`):
@@ -75,10 +145,16 @@ docker build -f deploy/Dockerfile -t corvus:bench .
 CORVUS_IMAGE=corvus:bench DURATION=20s CONNECTIONS=64 deploy/bench/bench.sh
 ```
 
-Ports 80, 81, 443, 9443, 9180, 9181, 6390, 18080 and 18081 must be free. `SCENARIOS="corvus-default
-corvus-protected"` runs a subset.
+Ports 80, 81, 443, 9443, 9180, 9181, 6390, 18080, 18081, 18082 and 18443 must be free.
+`SCENARIOS="corvus-default corvus-protected"` runs a subset. On a machine where these ports are
+taken, run the script inside a privileged `docker:dind` container, which has its own network
+namespace.
 
 ## Latest results
+
+Measured in November 2026, before the Traefik scenarios existed: the Traefik rows are added by
+the next run of the workflow (see "Publishing the results"), and no Traefik number is published
+until then.
 
 GitHub-hosted `ubuntu-24.04` runner (4 vCPU AMD EPYC 9V45, kernel 7.0 Azure), commit `e3442cb`
 (Corvus 1.5.0 code), 64 connections, 20 s per scenario after a 5 s warm-up, `GET /` with a 3-byte
