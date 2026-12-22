@@ -260,39 +260,60 @@ tls_info() { # port server-name
   echo "${cipher:-unknown}, key exchange ${group:-unknown}"
 }
 
-# Samples `docker stats` for a container until the marker file disappears.
-sample_stats() { # container outfile marker
-  local line
+# A gateway is one container or, for a setup that needs a second one on the gateway CPUs (the
+# CrowdSec bouncer and its local API), a space-separated list of containers: CPU and memory are
+# then the sums over the list, and the per-container split is recorded as well.
+
+# Samples `docker stats` for the containers until the marker file disappears: one line per
+# sample, "name cpu% used / limit;" per container (all containers in one docker stats call).
+sample_stats() { # "containers" outfile marker
+  local line n
+  local -a ctrs
+  read -ra ctrs <<<"$1"
   while [ -e "$3" ]; do
-    line=$(timeout 10 docker stats --no-stream --format '{{.CPUPerc}} {{.MemUsage}}' "$1" 2>/dev/null || true)
-    # keep only samples taken entirely inside the measured run
-    if [ -e "$3" ] && [ -n "$line" ]; then echo "$line" >> "$2"; fi
+    line=$(timeout 10 docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}};' "${ctrs[@]}" 2>/dev/null | tr -d '\n' || true)
+    n=$(tr -cd ';' <<<"$line" | wc -c)
+    # keep only complete samples taken entirely inside the measured run
+    if [ -e "$3" ] && [ "$n" = "${#ctrs[@]}" ]; then echo "$line" >> "$2"; fi
   done
   true
 }
 
-# CPU seconds (utime+stime) per process name inside a container: "name seconds" lines.
-proc_cpu() { # container
-  local hz pid comm
+# CPU seconds (utime+stime) per process name inside the containers: "name seconds" lines. With
+# more than one container the name is prefixed with the container's short name ("crowdsec/").
+proc_cpu() { # "containers"
+  local hz pid comm c pre
+  local -a ctrs
+  read -ra ctrs <<<"$1"
   hz=$(getconf CLK_TCK)
-  { timeout 10 docker top "$1" -eo pid,comm 2>/dev/null || true; } | tail -n +2 | while read -r pid comm; do
-    [ -r "/proc/$pid/stat" ] || continue
-    awk -v c="$comm" -v hz="$hz" '{ sub(/^.*\) /, ""); print c, ($12 + $13) / hz }' "/proc/$pid/stat" || true
+  for c in "${ctrs[@]}"; do
+    pre=""; [ "${#ctrs[@]}" = 1 ] || pre="${c#corvus-bench-}/"
+    { timeout 10 docker top "$c" -eo pid,comm 2>/dev/null || true; } | tail -n +2 | while read -r pid comm; do
+      [ -r "/proc/$pid/stat" ] || continue
+      awk -v c="$pre$comm" -v hz="$hz" '{ sub(/^.*\) /, ""); print c, ($12 + $13) / hz }' "/proc/$pid/stat" || true
+    done
   done
 }
 
-# Anonymous resident memory (RssAnon, MB) of all processes in a container. Reported next to the
-# docker stats figure, which also counts page cache charged to the container (for example the
-# pages of a large executable when this container was the first to read them).
-proc_rss() { # container
-  local pid
-  { timeout 10 docker top "$1" -eo pid 2>/dev/null || true; } | tail -n +2 | while read -r pid; do
-    [ -r "/proc/$pid/status" ] && sed -n 's/^RssAnon:[[:space:]]*\([0-9]*\) kB/\1/p' "/proc/$pid/status" || true
-  done | awk '{ s += $1 } END { printf "%.1f\n", s / 1024 }'
+# Anonymous resident memory (RssAnon, MB) of all processes per container: "name MB" lines.
+# Reported next to the docker stats figure, which also counts page cache charged to the
+# container (for example the pages of a large executable when this container was the first to
+# read them).
+proc_rss() { # "containers"
+  local pid c
+  local -a ctrs
+  read -ra ctrs <<<"$1"
+  for c in "${ctrs[@]}"; do
+    { timeout 10 docker top "$c" -eo pid 2>/dev/null || true; } | tail -n +2 | while read -r pid; do
+      [ -r "/proc/$pid/status" ] && sed -n 's/^RssAnon:[[:space:]]*\([0-9]*\) kB/\1/p' "/proc/$pid/status" || true
+    done | awk -v c="$c" '{ s += $1 } END { printf "%s %.1f\n", c, s / 1024 }'
+  done
 }
 
 # Warm-up, measured wrk run with docker stats sampling, records the result.
-# run_wrk name container note [wrk args...]
+# run_wrk name "containers" note [wrk args...]
+# POST_MEASURE: optional command run after the measured run and before the result is recorded,
+# to check what the measured traffic did (it calls die to drop the result).
 run_wrk() {
   local name=$1 ctr=$2 note=$3; shift 3
   log "$name: warm-up ${WARM_S}s"
@@ -300,13 +321,13 @@ run_wrk() {
     || die "wrk warm-up failed or timed out (exit $?)"
   sleep 1
   log "$name: measuring ${DUR_S}s, $CONNECTIONS connections"
-  local marker="$WORK/sampling" stats="$OUT_DIR/stats-$name.txt" spid t0 t1 rss rc=0
+  local marker="$WORK/sampling" stats="$OUT_DIR/stats-$name.txt" spid t0 t1 rc=0
   : > "$stats"; touch "$marker"
   sample_stats "$ctr" "$stats" "$marker" < /dev/null > /dev/null 2>&1 &
   spid=$!
   proc_cpu "$ctr" > "$WORK/cpu0"; t0=$(date +%s.%N)
   timeout $((DUR_S + 30)) "${WRK[@]}" -t"$WRK_THREADS" -c"$CONNECTIONS" -d"${DUR_S}s" --latency "$@" > "$OUT_DIR/wrk-$name.txt" || rc=$?
-  t1=$(date +%s.%N); proc_cpu "$ctr" > "$WORK/cpu1"; rss=$(proc_rss "$ctr")
+  t1=$(date +%s.%N); proc_cpu "$ctr" > "$WORK/cpu1"; proc_rss "$ctr" > "$WORK/rss"
   rm -f "$marker"; timeout 15 tail --pid="$spid" -f /dev/null || kill "$spid" 2>/dev/null || true
   [ "$rc" = 0 ] || die "wrk failed or timed out (exit $rc)"
   cat "$OUT_DIR/wrk-$name.txt" >&2
@@ -317,11 +338,12 @@ run_wrk() {
   bad=$(sed -n 's/.*Non-2xx or 3xx responses: \([0-9][0-9]*\).*/\1/p' "$OUT_DIR/wrk-$name.txt" | head -1)
   [ "${total:-0}" -gt 0 ] || die "wrk completed no requests"
   [ "${bad:-0}" -le $((total / 100)) ] || die "${bad} of ${total} responses were not 2xx/3xx"
+  if [ -n "${POST_MEASURE:-}" ]; then "$POST_MEASURE"; fi
   log "$name: recording result"
-  python3 - "$name" "$OUT_DIR/wrk-$name.txt" "$stats" "$note" "$WORK/cpu0" "$WORK/cpu1" "$t0" "$t1" "$rss" >> "$RESULTS" <<'PY'
+  python3 - "$name" "$OUT_DIR/wrk-$name.txt" "$stats" "$note" "$WORK/cpu0" "$WORK/cpu1" "$t0" "$t1" "$WORK/rss" >> "$RESULTS" <<'PY'
 import json, re, sys
 from collections import defaultdict
-name, wrk_file, stats_file, note, cpu0, cpu1, t0, t1, rss = sys.argv[1:10]
+name, wrk_file, stats_file, note, cpu0, cpu1, t0, t1, rss_file = sys.argv[1:10]
 def proc(path):
     d = defaultdict(float)
     for line in open(path):
@@ -344,23 +366,42 @@ total = int(re.search(r"(\d+) requests in", txt).group(1))
 non2xx = int((re.search(r"Non-2xx or 3xx responses: (\d+)", txt) or [0, 0])[1])
 sock = re.search(r"Socket errors: connect (\d+), read (\d+), write (\d+), timeout (\d+)", txt)
 errors = sum(int(x) for x in sock.groups()) if sock else 0
+# one line per docker stats sample: "name cpu% used / limit;" per container; a sample's CPU and
+# memory are the sums over the containers
 cpu, mem = [], []
+per = defaultdict(lambda: {"cpu": [], "mem": []})
 units = {"B": 1 / 2**20, "KiB": 1 / 1024, "MiB": 1, "GiB": 1024, "kB": 1e3 / 2**20, "MB": 1e6 / 2**20, "GB": 1e9 / 2**20}
 for line in open(stats_file):
-    m = re.match(r"([\d.]+)%\s+([\d.]+)(\w+)\s*/", line)
-    if m:
-        cpu.append(float(m.group(1)))
-        mem.append(float(m.group(2)) * units.get(m.group(3), 1))
-print(json.dumps({
+    parts = [m for m in (re.match(r"\s*(\S+)\s+([\d.]+)%\s+([\d.]+)(\w+)\s*/", e) for e in line.split(";") if e.strip())]
+    if not parts or not all(parts):
+        continue
+    for m in parts:
+        per[m.group(1)]["cpu"].append(float(m.group(2)))
+        per[m.group(1)]["mem"].append(float(m.group(3)) * units.get(m.group(4), 1))
+    cpu.append(sum(float(m.group(2)) for m in parts))
+    mem.append(sum(float(m.group(3)) * units.get(m.group(4), 1) for m in parts))
+rss = {}
+for line in open(rss_file):
+    p = line.split()
+    if len(p) == 2 and float(p[1]) > 0:
+        rss[p[0]] = float(p[1])
+row = {
     "scenario": name, "rps": round(rps, 1), "requests": total,
     "p50_ms": round(lat.get("50", 0), 3), "p90_ms": round(lat.get("90", 0), 3), "p99_ms": round(lat.get("99", 0), 3),
     "non_2xx": non2xx, "socket_errors": errors,
     "cpu_mean_pct": round(sum(cpu) / len(cpu), 1) if cpu else None,
     "mem_peak_mb": round(max(mem), 1) if mem else None, "stats_samples": len(cpu),
-    "rss_anon_mb": float(rss) if rss and float(rss) > 0 else None,
+    "rss_anon_mb": round(sum(rss.values()), 1) if rss else None,
     "cpu_by_process_pct": by_proc,
     "note": note,
-}))
+}
+if len(per) > 1:
+    row["by_container"] = {k: {
+        "cpu_mean_pct": round(sum(v["cpu"]) / len(v["cpu"]), 1),
+        "mem_peak_mb": round(max(v["mem"]), 1),
+        "rss_anon_mb": rss.get(k),
+    } for k, v in per.items()}
+print(json.dumps(row))
 PY
   sleep 2
 }
@@ -500,8 +541,21 @@ host_body() { # domain extra-json-fields
   echo "{\"domains\":[\"$1\"],\"forward_scheme\":\"http\",\"forward_host\":\"127.0.0.1\",\"forward_port\":$BACKEND_PORT$2}"
 }
 
+# Activity check, the counterpart of nginx-modsec-crs-detect's: the attack request must be
+# answered 200 (detect-only) and its access log record (GET /api/traffic/logs, the console's
+# log view) must carry an attack-pattern category, so the pairing compares two detectors.
 s_default() {
-  run_wrk corvus-default "$C_CORVUS" "defaults (detect-only exploit patterns, access log)" "http://$H_PLAIN/"
+  local c found=""
+  c=$(code "http://$H_PLAIN/?$ATTACK_QUERY")
+  [ "$c" = 200 ] || die "exploit patterns not detect-only on the default host: the attack request answered $c, not 200"
+  for _ in $(seq 1 15); do
+    found=$(api "$A/api/traffic/logs?host=$H_PLAIN&limit=1000" 2>/dev/null \
+      | js 'next((i["exploit"] for i in d.get("items") or [] if i.get("exploit") and not i["exploit"].startswith("exempt:")), "")' 2>/dev/null || true)
+    [ -n "$found" ] && break
+    sleep 1
+  done
+  [ -n "$found" ] || die "no exploit detection in the access log for the attack request: detect-only logging is not active"
+  run_wrk corvus-default "$C_CORVUS" "defaults (detect-only exploit patterns, access log); the attack request was answered 200 and logged as a detection (category $found) before the run" "http://$H_PLAIN/"
 }
 
 # The corvus-default host with the request headers of a browser (wrk alone sends only Host):
@@ -967,7 +1021,7 @@ fi
 # header (as wrk sends for a URL with 127.0.0.1) and every request would then write an audit
 # log record. ModSecurity writes the matches of a transaction to its JSON audit log (stdout,
 # docker logs), in detection mode too.
-MODSEC_NGINX=""; MODSEC_LIB=""; MODSEC_CONNECTOR=""; MODSEC_CRS=""
+MODSEC_NGINX=""; MODSEC_LIB=""; MODSEC_CONNECTOR=""; MODSEC_CRS=""; MODSEC_CRS_RULES=""; AUDIT0=""
 s_modsec_setup() {
   timeout 300 docker pull -q "$MODSEC_IMAGE" >/dev/null || die "cannot pull $MODSEC_IMAGE"
   touch "$WORK/modsec_ready"
@@ -1023,22 +1077,32 @@ EOF
     grep -ao "ModSecurity-nginx v[0-9.]*" /etc/nginx/modules/ngx_http_modsecurity_module.so | head -1
     sed -n "s|^SecComponentSignature \"OWASP_CRS/\(.*\)\"|crs \1|p" /etc/modsecurity.d/owasp-crs/rules/REQUEST-901-INITIALIZATION.conf
     grep -i "^SecRuleEngine" /etc/modsecurity.d/modsecurity.conf
-    grep -c "^ *setvar:tx.blocking_paranoia_level=1\"" /etc/modsecurity.d/owasp-crs/crs-setup.conf' 2>/dev/null || true)
+    cd /etc/modsecurity.d/owasp-crs
+    echo "pl_blocking $(grep -c "^ *setvar:tx.blocking_paranoia_level=1\"" crs-setup.conf)"
+    echo "pl_detection $(grep -o "^ *setvar:tx.detection_paranoia_level=[0-9]*" crs-setup.conf | sed "s/.*=//" | sort -u | tr "\n" " ")"
+    echo "crs_rule_ids $(cat rules/*.conf | grep -o "id:[0-9]*" | sort -u | wc -l)"' 2>/dev/null || true)
   sed -n 's|^nginx version: nginx/||p' <<<"$v" | head -1 > "$WORK/modsec_nginx"
   sed -n 's/^libmodsecurity\.so\.\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p' <<<"$v" | head -1 > "$WORK/modsec_lib"
   sed -n 's/^ModSecurity-nginx v//p' <<<"$v" | head -1 > "$WORK/modsec_connector"
   sed -n 's/^crs //p' <<<"$v" | head -1 > "$WORK/modsec_crs"
   [ -s "$WORK/modsec_lib" ] && [ -s "$WORK/modsec_crs" ] || die "cannot read the ModSecurity and CRS versions from the container"
   grep -qix "SecRuleEngine $engine" <<<"$v" || die "SecRuleEngine is not $engine in the generated modsecurity.conf"
-  grep -qx '1' <<<"$v" || die "CRS blocking paranoia level is not 1 in crs-setup.conf"
-  # The measured request must not match any rule: ten of them, then no new audit log record.
-  # (docker logs: the audit log is on stdout, nginx's error log on stderr.)
-  n0=$(timeout 10 docker logs "$C_MODSEC" 2>/dev/null | grep -c '^{"transaction"' || true)
+  # exactly one uncommented "blocking_paranoia_level=1" line; detection level unset (it then
+  # defaults to the blocking level) or 1
+  grep -qx 'pl_blocking 1' <<<"$v" || die "CRS blocking paranoia level is not 1 in crs-setup.conf"
+  grep -qxE 'pl_detection (1 )?' <<<"$v" || die "CRS detection paranoia level is not 1 in crs-setup.conf ($(grep '^pl_detection' <<<"$v"))"
+  sed -n 's/^crs_rule_ids \([0-9][0-9]*\)$/\1/p' <<<"$v" | head -1 > "$WORK/modsec_crs_rules"
+  # The measured request must not match any rule: ten of them, sent like wrk's (Host only, no
+  # User-Agent or Accept; CRS has rules for a missing User-Agent or Accept at higher paranoia
+  # levels), then no new audit log record. After the measured run the audit log is checked again
+  # (modsec_no_audit_records). (docker logs: the audit log is on stdout, nginx's error log on
+  # stderr.)
+  n0=$(audit_records)
   for _ in $(seq 1 10); do
-    [ "$(code "http://$H_MODSEC:$MODSEC_PORT/")" = 200 ] || die "the plain request is not answered 200"
+    [ "$(code -A '' -H 'Accept:' "http://$H_MODSEC:$MODSEC_PORT/")" = 200 ] || die "the plain request is not answered 200"
   done
   sleep 1
-  n1=$(timeout 10 docker logs "$C_MODSEC" 2>/dev/null | grep -c '^{"transaction"' || true)
+  n1=$(audit_records)
   [ "$n1" = "$n0" ] || die "the plain request matched CRS rules (audit log records: $n0 before, $n1 after ten requests)"
   # Activity check: the attack request must reach the CRS anomaly threshold (rule 949110 in its
   # audit log record) and be answered 403 in blocking mode, 200 in detection mode.
@@ -1052,8 +1116,18 @@ EOF
   n1=$(timeout 10 docker logs "$C_MODSEC" 2>/dev/null | grep -c '"ruleId":"949110"' || true)
   [ "${n1:-0}" -gt "${n0:-0}" ] || die "no CRS match (rule 949110) in the audit log for the attack request: the WAF is not active"
   workers=$(timeout 10 docker top "$C_MODSEC" | grep -c "nginx: worker" || true)
-  run_wrk "$name" "$C_MODSEC" "nginx $(cat "$WORK/modsec_nginx") with ModSecurity $(cat "$WORK/modsec_lib") (ModSecurity-nginx $(cat "$WORK/modsec_connector")) and OWASP CRS $(cat "$WORK/modsec_crs"), paranoia level 1, SecRuleEngine $engine, image defaults otherwise (anomaly threshold 5, request and response body inspection); keep-alive upstream, buffered access log, $workers workers; the attack request was answered $c with a CRS match (rule 949110) in the audit log before the run" \
+  # the warm-up and the measured run must not add audit log records either: a record per
+  # request (a rule that matches wrk's requests) would measure audit logging in DetectionOnly
+  AUDIT0=$(audit_records)
+  POST_MEASURE=modsec_no_audit_records run_wrk "$name" "$C_MODSEC" "nginx $(cat "$WORK/modsec_nginx") with ModSecurity $(cat "$WORK/modsec_lib") (ModSecurity-nginx $(cat "$WORK/modsec_connector")) and OWASP CRS $(cat "$WORK/modsec_crs") ($(cat "$WORK/modsec_crs_rules") rule ids across all paranoia levels), paranoia level 1, SecRuleEngine $engine, image defaults otherwise (anomaly threshold 5, request and response body inspection); keep-alive upstream, buffered access log, $workers workers; the attack request was answered $c with a CRS match (rule 949110) in the audit log before the run, and the warm-up and measured requests added no audit log record" \
     "http://$H_MODSEC:$MODSEC_PORT/"
+}
+audit_records() { timeout 10 docker logs "$C_MODSEC" 2>/dev/null | grep -c '^{"transaction"' || true; }
+modsec_no_audit_records() {
+  local n
+  sleep 1
+  n=$(audit_records)
+  [ "$n" = "$AUDIT0" ] || die "the measured requests matched CRS rules (audit log records: $AUDIT0 before the warm-up, $n after the run)"
 }
 s_modsec_detect() { s_modsec nginx-modsec-crs-detect DetectionOnly; }
 s_modsec_block() { s_modsec nginx-modsec-crs-block On; }
@@ -1080,6 +1154,7 @@ if [ -n "$need_modsec" ]; then
   MODSEC_LIB=$(cat "$WORK/modsec_lib" 2>/dev/null || true)
   MODSEC_CONNECTOR=$(cat "$WORK/modsec_connector" 2>/dev/null || true)
   MODSEC_CRS=$(cat "$WORK/modsec_crs" 2>/dev/null || true)
+  MODSEC_CRS_RULES=$(cat "$WORK/modsec_crs_rules" 2>/dev/null || true)
 fi
 
 # ---------------------------------------------------------------- nginx + CrowdSec bouncer
@@ -1091,8 +1166,8 @@ fi
 # an address that is not in the bouncer's cache asks the local API; CACHE_EXPIRATION=1 s); only
 # API_URL and API_KEY are set. As for ModSecurity, nginx runs with a configuration like
 # nginx-baseline's plus the image's crowdsec_openresty.conf (bouncer init, access-phase check).
-# The local API runs on the gateway CPUs as well; the CPU and memory columns count the OpenResty
-# container only.
+# The local API runs on the gateway CPUs as well and is part of the setup: the CPU and memory
+# columns are the sums of both containers (run_wrk samples both; the split is in the details).
 CS_VERSION=""; CS_BOUNCER_VERSION=""; CS_OPENRESTY=""; CS_WORKERS=""
 cscli() { timeout 30 docker exec "$C_CROWDSEC" cscli "$@"; }
 s_crowdsec_setup() {
@@ -1195,7 +1270,7 @@ s_crowdsec() {
   wait_200 "http://127.0.0.1:$CS_BOUNCER_PORT/" || die "still blocked after the decision was deleted"
   list=$(cscli decisions list -o json 2>/dev/null) || die "cannot list the decisions"
   case "$(tr -d '[:space:]' <<<"$list")" in null|"[]"|"") ;; *) die "the decision list is not empty: $(head -c 200 <<<"$list")";; esac
-  run_wrk nginx-crowdsec-bouncer "$C_CS_BOUNCER" "OpenResty $CS_OPENRESTY with the CrowdSec Lua bouncer $CS_BOUNCER_VERSION (MODE=$(cat "$WORK/cs_mode" 2>/dev/null), image defaults) asking a local CrowdSec $CS_VERSION API (no agent, no Central API) with an empty decision list; keep-alive upstream, buffered access log, $CS_WORKERS workers; a ban decision for the client was enforced (403) and lifted before the run; the local API container is not counted in CPU/memory" \
+  run_wrk nginx-crowdsec-bouncer "$C_CS_BOUNCER $C_CROWDSEC" "OpenResty $CS_OPENRESTY with the CrowdSec Lua bouncer $CS_BOUNCER_VERSION (MODE=$(cat "$WORK/cs_mode" 2>/dev/null), image defaults) asking a local CrowdSec $CS_VERSION API (no agent, no Central API) with an empty decision list; keep-alive upstream, buffered access log, $CS_WORKERS workers; a ban decision for the client was enforced (403) and lifted before the run; CPU and memory are the sums of the OpenResty and the local API containers" \
     "http://127.0.0.1:$CS_BOUNCER_PORT/"
 }
 CROWDSEC_SCENARIOS="nginx-crowdsec-bouncer"
@@ -1239,7 +1314,7 @@ env = {
     "nginx_image": "$NGINX_IMAGE", "npm_image": "$NPM_IMAGE", "npm_version": "$NPM_VERSION", "npm_nginx_workers": "$NPM_WORKERS",
     "traefik_image": "$TRAEFIK_IMAGE", "traefik_version": "$TRAEFIK_VERSION", "traefik_go": "$TRAEFIK_GO", "wrk": "$WRK_VERSION", "date": "$RUN_DATE",
     "modsec_image": "$MODSEC_IMAGE", "modsec_nginx_version": "$MODSEC_NGINX", "modsecurity_version": "$MODSEC_LIB",
-    "modsecurity_nginx_version": "$MODSEC_CONNECTOR", "crs_version": "$MODSEC_CRS", "nginx_waf_workers": "$NGX_WORKERS",
+    "modsecurity_nginx_version": "$MODSEC_CONNECTOR", "crs_version": "$MODSEC_CRS", "crs_rule_ids": "$MODSEC_CRS_RULES", "nginx_waf_workers": "$NGX_WORKERS",
     "crowdsec_image": "$CROWDSEC_IMAGE", "crowdsec_version": "$CS_VERSION", "crowdsec_openresty_image": "$CS_OPENRESTY_IMAGE",
     "crowdsec_openresty_version": "$CS_OPENRESTY", "crowdsec_bouncer_version": "$CS_BOUNCER_VERSION",
     "kernel": "$KERNEL", "nproc": $NPROC, "cpu_model": "$CPU_MODEL",
@@ -1280,10 +1355,13 @@ lines += ["", "Scenario details:", ""]
 for r in rows:
     procs = ", ".join("%s %.0f %%" % kv for kv in (r.get("cpu_by_process_pct") or {}).items())
     rss = " — anonymous RSS %.0f MB" % r["rss_anon_mb"] if r.get("rss_anon_mb") else ""
-    lines.append("- **%s**: %s%s%s%s" % (r["scenario"], "SKIPPED: " if r.get("skipped") else "", r.get("note", ""), " — CPU by process: " + procs if procs else "", rss))
+    split = "; ".join("%s CPU %.0f %%, peak %.0f MB%s" % (k, v["cpu_mean_pct"], v["mem_peak_mb"], ", RSS %.0f MB" % v["rss_anon_mb"] if v.get("rss_anon_mb") else "")
+                      for k, v in (r.get("by_container") or {}).items())
+    split = " — per container: " + split if split else ""
+    lines.append("- **%s**: %s%s%s%s%s" % (r["scenario"], "SKIPPED: " if r.get("skipped") else "", r.get("note", ""), " — CPU by process: " + procs if procs else "", rss, split))
 lines += [
     "",
-    "Machine: %d CPUs (%s), kernel %s. CPU layout: wrk on CPUs %s (threads: %d), backend on %s, gateway on %s (%d vCPU; Corvus %s OpenResty workers, nginx baseline %s workers, Nginx Proxy Manager %s workers, Traefik %s built with %s, nginx with ModSecurity and with the CrowdSec bouncer worker_processes %s). CPU %% is per container (100 %% = one core) and includes Corvus' control plane and embedded Valkey; memory is the peak \`docker stats\` sample (it includes page cache charged to the container; the anonymous RSS of the container's processes at the end of the run is listed per scenario). Load generator, backend and gateway share the machine." % (
+    "Machine: %d CPUs (%s), kernel %s. CPU layout: wrk on CPUs %s (threads: %d), backend on %s, gateway on %s (%d vCPU; Corvus %s OpenResty workers, nginx baseline %s workers, Nginx Proxy Manager %s workers, Traefik %s built with %s, nginx with ModSecurity and with the CrowdSec bouncer worker_processes %s). CPU %% is per gateway setup (100 %% = one core): it includes Corvus' control plane and embedded Valkey, and for the CrowdSec bouncer the sum of the OpenResty and the local API containers; memory is the peak \`docker stats\` sample, summed over the containers of a setup (it includes page cache charged to the container; the anonymous RSS of the container's processes at the end of the run is listed per scenario). Load generator, backend and gateway share the machine." % (
         env["nproc"], env["cpu_model"], env["kernel"], env["cpus"]["wrk"], env["wrk_threads"], env["cpus"]["backend"], env["cpus"]["gateway"], gw_vcpus,
         env["corvus_openresty_workers"] or "?", env["baseline_nginx_workers"] or "?", env["npm_nginx_workers"] or "?", env["traefik_version"] or "?", env["traefik_go"] or "?",
         env["nginx_waf_workers"]),
@@ -1311,8 +1389,9 @@ labels = {
     "traefik-https-newconn": "Traefik %s, HTTPS, new TLS handshake per request" % tr_v,
     "nginx-modsec-crs-detect": "nginx + ModSecurity %s + OWASP CRS %s (PL1), detection only" % (env["modsecurity_version"] or "?", env["crs_version"] or "?"),
     "nginx-modsec-crs-block": "nginx + ModSecurity %s + OWASP CRS %s (PL1), blocking" % (env["modsecurity_version"] or "?", env["crs_version"] or "?"),
-    "nginx-crowdsec-bouncer": "OpenResty + CrowdSec bouncer %s, empty decision list" % (env["crowdsec_bouncer_version"] or "?"),
+    "nginx-crowdsec-bouncer": "OpenResty + CrowdSec bouncer %s + local API, empty decision list" % (env["crowdsec_bouncer_version"] or "?"),
 }
+WAF_ROWS = ("nginx-modsec-crs-detect", "nginx-modsec-crs-block", "nginx-crowdsec-bouncer")
 doc = ["| Scenario | req/s | p50 | p99 | Memory |", "|---|---:|---:|---:|---:|"]
 for r in rows:
     label = labels.get(r["scenario"], r["scenario"])
@@ -1322,6 +1401,8 @@ for r in rows:
     doc.append("| %s | %s%s | %s ms | %s ms | %s MB |" % (
         label, f(r["rps"]), " handshakes/s" if "handshakes_per_s" in r else "",
         f(r["p50_ms"], "{:.2f}"), f(r["p99_ms"], "{:.2f}"), f(r["mem_peak_mb"], "{:.0f}")))
+if any(r["scenario"] in WAF_ROWS for r in rows):
+    doc += ["", "WAF rows compare by role, not detection coverage: the OWASP CRS at PL1 evaluates far more rules than Corvus' exploit patterns and also inspects responses; the CrowdSec bouncer checks only the client address. The CrowdSec row counts the OpenResty and local API containers. See [docs/benchmark.md](https://github.com/corvus-gateway/corvus/blob/main/docs/benchmark.md#how-the-waf-scenarios-are-set-up)."]
 skipped = [r["scenario"] for r in rows if r.get("skipped")]
 if skipped:
     doc += ["", "Incomplete run, do not publish this table: not measured: %s." % ", ".join(skipped)]
