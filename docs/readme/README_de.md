@@ -207,7 +207,7 @@ Szenario, `GET /` mit einer 3-Byte-Antwort. Alle Zeilen stammen aus einem Lauf.
 | Corvus, Standard-Host | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
 | Corvus, Standard-Host, Anfrage-Header und Cookies eines Browsers | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
 | Corvus, Exploit-Blockierung an (keine Regeln) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
-| Corvus, 30 Regeln + Liste mit 1,000 CIDRs + Exploit-Blockierung + Header + Ratenbegrenzung | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, 30 Regeln + Liste mit 1.000 CIDRs + Exploit-Blockierung + Header + Ratenbegrenzung | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
 | Corvus, HTTPS (ECDSA P-256), Keep-Alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
 | Corvus, HTTPS, neuer TLS-Handshake pro Anfrage | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
 | Corvus, Zugriffswarteschlange (eingelassene Besucher) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
@@ -229,9 +229,10 @@ OpenResty und der lokalen API zusammen. Traefik mit dem Coraza-WAF-Plugin fehlt 
 Verbindungen ging ihm der Speicher aus ([Details](../benchmark.md#how-the-waf-scenarios-are-set-up)).
 
 Mit einem Standard-Host erreicht Corvus etwa 55 % des Durchsatzes von reinem nginx. Mit den Headern und
-Cookies, die ein Browser sendet, sind es etwa 36 %, weil die Exploit-Muster gegen jeden Header-Wert und
-jedes Cookie geprüft werden (die anderen Zeilen senden nur `Host`). Die Exploit-Blockierung allein kostet
-wenige Prozent; mit allen Schutzfunktionen (30 Regeln mit einer Liste von 1.000 CIDRs,
+Cookies, die ein Browser sendet, sind es etwa 36 %; Corvus prüft seine Exploit-Muster gegen jeden
+Header-Wert und jedes Cookie, und nginx wurde nicht mit diesen Headern gemessen (die anderen Zeilen senden
+nur `Host`), daher ist der Abstand zu nginx für solche Anfragen nicht gemessen. Die Exploit-Blockierung
+allein kostet wenige Prozent; mit allen Schutzfunktionen (30 Regeln mit einer Liste von 1.000 CIDRs,
 Exploit-Blockierung, Sicherheits-Header und Ratenbegrenzung) kommt Corvus auf etwa 43 % von nginx.
 
 Im selben Lauf erreichte Nginx Proxy Manager etwa 10 % von nginx (er öffnet für jede Anfrage eine neue
@@ -244,10 +245,10 @@ Client-Adresse nachschlägt.
 
 **Einschränkungen:** ein einziger GitHub-Runner-Typ, der Lastgenerator auf derselben Maschine und winzige
 Antworten; die Zeilen messen also den Aufwand pro Anfrage, den ungünstigsten Fall für alles, was mehr tut
-als nginx. Auf anderen CPUs fallen die Verhältnisse anders aus; zwei Läufe auf demselben CPU-Modell
-stimmten auf etwa 2 % überein. Die Zahlen dienen zum Vergleich von Szenarien und Versionen, nicht als
-Kapazitätsgarantie. Der Speicher umfasst die Steuerungsebene und das eingebettete Valkey von Corvus.
-Methode und vollständige Ergebnisse: [docs/benchmark.md](../benchmark.md).
+als nginx. Auf anderen CPUs fallen die Verhältnisse anders aus; beim Durchsatz stimmten zwei Läufe auf
+demselben CPU-Modell auf etwa 2 % überein. Die Zahlen dienen zum Vergleich von Szenarien und Versionen,
+nicht als Kapazitätsgarantie. Der Speicher umfasst die Steuerungsebene und das eingebettete Valkey von
+Corvus. Methode und vollständige Ergebnisse: [docs/benchmark.md](../benchmark.md).
 
 ## Entwicklung
 

@@ -206,7 +206,7 @@ una respuesta de 3 bytes. Todas las filas proceden de una sola ejecución.
 | Corvus, host predeterminado | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
 | Corvus, host predeterminado, cabeceras y cookies de un navegador | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
 | Corvus, bloqueo de exploits activado (sin reglas) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
-| Corvus, 30 reglas + lista de 1,000 CIDR + bloqueo de exploits + cabeceras + límite de tasa | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, 30 reglas + lista de 1000 CIDR + bloqueo de exploits + cabeceras + límite de tasa | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
 | Corvus, HTTPS (ECDSA P-256), keep-alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
 | Corvus, HTTPS, nuevo handshake TLS en cada solicitud | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
 | Corvus, cola de acceso (visitantes admitidos) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
@@ -228,8 +228,9 @@ CrowdSec suma los contenedores de OpenResty y de la API local. Traefik con el pl
 la tabla: con 64 conexiones se quedó sin memoria ([detalles](../benchmark.md#how-the-waf-scenarios-are-set-up)).
 
 Con un host predeterminado, Corvus alcanza alrededor del 55 % del rendimiento de nginx sin más. Con las
-cabeceras y cookies que envía un navegador alcanza alrededor del 36 %, porque los patrones de exploits se
-comprueban en cada valor de cabecera y cada cookie (las demás filas solo envían `Host`). El bloqueo de
+cabeceras y cookies que envía un navegador alcanza alrededor del 36 %; Corvus comprueba sus patrones de
+exploits en cada valor de cabecera y cada cookie, y nginx no se midió con estas cabeceras (las demás filas
+solo envían `Host`), así que la diferencia con nginx para esas peticiones no está medida. El bloqueo de
 exploits por sí solo cuesta unos pocos puntos porcentuales; con el conjunto completo de protección (30
 reglas con una lista de 1000 CIDR, bloqueo de exploits, cabeceras de seguridad y límite de tasa) Corvus
 queda en alrededor del 43 % de nginx.
@@ -244,10 +245,11 @@ dirección del cliente.
 
 **Advertencias:** un único tipo de runner de GitHub, con el generador de carga en la misma máquina y
 respuestas diminutas, de modo que las filas miden el coste por solicitud, el caso menos favorable para
-cualquier cosa que haga más que nginx. Las proporciones cambian en otras CPU; dos ejecuciones en el mismo
-modelo de CPU coincidieron con una diferencia de alrededor del 2 %. Las cifras sirven para comparar
-escenarios y versiones, no como garantía de capacidad. La memoria incluye el plano de control y el Valkey
-integrado de Corvus. Método y resultados completos: [docs/benchmark.md](../benchmark.md).
+cualquier cosa que haga más que nginx. Las proporciones cambian en otras CPU; el rendimiento de dos
+ejecuciones en el mismo modelo de CPU coincidió con una diferencia de alrededor del 2 %. Las cifras sirven
+para comparar escenarios y versiones, no como garantía de capacidad. La memoria incluye el plano de
+control y el Valkey integrado de Corvus. Método y resultados completos:
+[docs/benchmark.md](../benchmark.md).
 
 ## Desarrollo
 

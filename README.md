@@ -250,8 +250,9 @@ API containers. Traefik with the Coraza WAF plugin is not in the table: under 64
 out of memory ([details](docs/benchmark.md#how-the-waf-scenarios-are-set-up)).
 
 With a default host Corvus reaches about 55 % of plain nginx's throughput. With the headers and
-cookies a browser sends it reaches about 36 %, because the exploit patterns are checked against
-every header value and cookie (the other rows send only `Host`). Exploit blocking on its own costs
+cookies a browser sends it reaches about 36 %; Corvus checks its exploit patterns against every
+header value and cookie, and nginx was not run with these headers (the other rows send only
+`Host`), so the gap to nginx for such requests is not measured. Exploit blocking on its own costs
 a few percent; the full protection set (30 rules with a 1,000-CIDR list, exploit blocking,
 security headers and a rate limit) brings Corvus to about 43 % of nginx.
 
@@ -264,9 +265,9 @@ served about 8 % more than Corvus' default host, since it only looks up the clie
 
 **Caveats:** one GitHub runner type, with the load generator on the same machine and tiny
 responses, so the rows measure per-request overhead, the least favourable case for anything that
-does more than nginx. Ratios differ on other CPUs; two runs on the same CPU model agreed within
-about 2 %. The numbers are for comparing scenarios and versions, not capacity guarantees. Memory
-includes Corvus' control plane and embedded Valkey. Method and full results:
+does more than nginx. Ratios differ on other CPUs; on the same CPU model the throughput of two
+runs agreed within about 2 %. The numbers are for comparing scenarios and versions, not capacity
+guarantees. Memory includes Corvus' control plane and embedded Valkey. Method and full results:
 [docs/benchmark.md](docs/benchmark.md).
 
 ## Development

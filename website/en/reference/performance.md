@@ -49,9 +49,10 @@ from that setup would not describe a WAF
 What the run shows:
 
 - **Corvus against plain nginx.** A default host reaches about 55 % of nginx's throughput. With the
-  13 request headers and 4 cookies a browser typically sends it reaches about 36 %, because Corvus
-  checks its exploit patterns against every header value and cookie; the other rows send only a
-  `Host` header. Exploit blocking on its own costs a few percent against the default host, the full
+  13 request headers and 4 cookies a browser typically sends it reaches about 36 %. Corvus checks
+  its exploit patterns against every header value and cookie, and the other rows send only a
+  `Host` header; nginx was not run with these headers, so the gap to nginx for such requests is not
+  measured. Exploit blocking on its own costs a few percent against the default host, the full
   protection set (30 rules with a 1,000-CIDR list, exploit blocking, security headers and a rate
   limit) about 22 %, which puts it at about 43 % of nginx.
 - **Nginx Proxy Manager** reaches about 10 % of nginx with or without "Block Common Exploits": it
@@ -71,7 +72,7 @@ What the run shows:
   the cached decision for the single client address expires every second.
 
 Memory includes Corvus' control plane and the built-in access-queue store. A second run on the
-same CPU model agreed with these numbers within about 2 %.
+same CPU model gave req/s within about 2 % of these (latency percentiles and memory varied more).
 
 ## Method { #method }
 
@@ -141,13 +142,13 @@ a request is blocked.
 - **WAF rows compare by role, not detection coverage.** ModSecurity with the CRS inspects far more
   than Corvus' exploit patterns, and the CrowdSec bouncer inspects nothing but the address. The
   rows show what each setup costs on the request path, not how well it protects.
-- **Throughput at saturation.** In the keep-alive rows the gateway CPUs were fully used (about
-  200 % of 2 vCPU), so those numbers are an upper limit on 2 vCPU, not what a typical
-  installation needs, and not a capacity guarantee. The new-handshake rows are different: the
-  gateway used 124 % of 200 % for Corvus and 146 % for Traefik, so the single load-generator CPU,
-  which opens a connection per request, limits both figures, and they are not a comparison of the
-  two gateways' limits. The workflow's full table has a CPU % column for every row; read each row
-  together with it.
+- **Throughput at saturation.** In the keep-alive rows the gateway CPUs were fully used (about 200 %
+  of 2 vCPU), so those numbers are an upper limit on 2 vCPU, not what a typical installation needs,
+  and not a capacity guarantee. The new-handshake rows are different: the gateway used 124 % of 200
+  % for Corvus and 146 % for Traefik, so neither figure is a gateway limit, and they are not a
+  comparison of the two gateways' limits. Most likely wrk, which opens a connection per request on
+  its single CPU, limits both (its CPU use is not recorded). The workflow's full table has a CPU %
+  column for every row; read each row together with it.
 - **TLS handshakes.** The handshake rows are only comparable when both products negotiate the
   same key exchange. Which one is chosen depends on the OpenSSL version of the load generator;
   the workflow prints the negotiated protocol, cipher and key exchange group for every HTTPS row

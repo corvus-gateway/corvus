@@ -227,7 +227,7 @@ met een antwoord van 3 bytes. Alle rijen komen uit één run.
 | Corvus, standaardhost | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
 | Corvus, standaardhost, request-headers en cookies van een browser | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
 | Corvus, exploitblokkering aan (geen regels) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
-| Corvus, 30 regels + lijst met 1,000 CIDR's + exploitblokkering + headers + snelheidslimiet | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, 30 regels + lijst met 1.000 CIDR's + exploitblokkering + headers + snelheidslimiet | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
 | Corvus, HTTPS (ECDSA P-256), keep-alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
 | Corvus, HTTPS, nieuwe TLS-handshake per verzoek | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
 | Corvus, wachtrij (toegelaten bezoekers) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
@@ -249,9 +249,10 @@ lokale API samen. Traefik met de Coraza-WAF-plug-in staat niet in de tabel: bij 
 geheugen op ([details](../benchmark.md#how-the-waf-scenarios-are-set-up)).
 
 Met een standaardhost haalt Corvus ongeveer 55 % van de doorvoer van kale nginx. Met de headers en cookies
-die een browser meestuurt is dat ongeveer 36 %, omdat de exploitpatronen tegen elke headerwaarde en elke
-cookie worden gecontroleerd (de andere rijen sturen alleen `Host`). Exploitblokkering alleen kost een paar
-procent; met de volledige bescherming (30 regels met een lijst van 1.000 CIDR's, exploitblokkering,
+die een browser meestuurt is dat ongeveer 36 %; Corvus controleert zijn exploitpatronen tegen elke
+headerwaarde en elke cookie, en nginx is niet met deze headers gemeten (de andere rijen sturen alleen
+`Host`), dus het verschil met nginx voor zulke verzoeken is niet gemeten. Exploitblokkering alleen kost een
+paar procent; met de volledige bescherming (30 regels met een lijst van 1.000 CIDR's, exploitblokkering,
 beveiligingsheaders en een snelheidslimiet) komt Corvus op ongeveer 43 % van nginx.
 
 In dezelfde run haalde Nginx Proxy Manager ongeveer 10 % van nginx (het opent voor elk verzoek een nieuwe
@@ -264,8 +265,8 @@ het clientadres opzoekt.
 
 **Kanttekeningen:** één type GitHub-runner, met de lastgenerator op dezelfde machine en heel kleine
 antwoorden; de rijen meten dus de kosten per verzoek, het minst gunstige geval voor alles wat meer doet
-dan nginx. Op andere CPU's liggen de verhoudingen anders; twee runs op hetzelfde CPU-model kwamen tot op
-ongeveer 2 % overeen. De cijfers zijn bedoeld om scenario's en versies te vergelijken, niet als
+dan nginx. Op andere CPU's liggen de verhoudingen anders; de doorvoer van twee runs op hetzelfde CPU-model
+kwam tot op ongeveer 2 % overeen. De cijfers zijn bedoeld om scenario's en versies te vergelijken, niet als
 capaciteitsgarantie. Het geheugen omvat het controlplane en de ingebouwde Valkey van Corvus. Methode en
 volledige resultaten: [docs/benchmark.md](../benchmark.md).
 

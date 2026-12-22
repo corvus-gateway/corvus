@@ -204,11 +204,11 @@ docker compose up -d
 
 WAF 相关的行按角色比较，而不是按检测覆盖范围比较：偏执级别（PL）1 的 OWASP CRS 覆盖的攻击类型远多于 Corvus 内置的漏洞利用特征，并且还检查响应；CrowdSec bouncer 只检查客户端地址。CrowdSec 这一行是 OpenResty 和本地 API 两个容器的合计。使用 Coraza WAF 插件的 Traefik 没有列入表中：在 64 个连接下它耗尽了内存（[详情](../benchmark.md#how-the-waf-scenarios-are-set-up)）。
 
-使用默认主机时，Corvus 的吞吐量约为原生 nginx 的 55 %。带上浏览器发送的请求头和 Cookie 时约为 36 %，因为漏洞利用特征会与每个请求头值和每个 Cookie 匹配（其他行只发送 `Host`）。单独开启漏洞利用拦截只降低几个百分点；启用完整防护（含 1,000 个 CIDR 列表的 30 条规则、漏洞利用拦截、安全响应头和速率限制）后，Corvus 约为 nginx 的 43 %。
+使用默认主机时，Corvus 的吞吐量约为原生 nginx 的 55 %。带上浏览器发送的请求头和 Cookie 时约为 36 %；Corvus 会将漏洞利用特征与每个请求头值和每个 Cookie 匹配，而 nginx 没有用这些请求头测量（其他行只发送 `Host`），因此这类请求与 nginx 的差距并未测量。单独开启漏洞利用拦截只降低几个百分点；启用完整防护（含 1,000 个 CIDR 列表的 30 条规则、漏洞利用拦截、安全响应头和速率限制）后，Corvus 约为 nginx 的 43 %。
 
 在同一次运行中，Nginx Proxy Manager 约为 nginx 的 10 %（它为每个请求新建到后端的连接），Traefik 约为 20 %。因此在默认设置下，Corvus 处理的请求约为 Nginx Proxy Manager 的 5.5 倍、Traefik 的 2.8 倍。Traefik 使用的内存更少（50 MB 对 94 MB）。带 ModSecurity 和 CRS 的 nginx 约为 2,700 req/s，开启漏洞利用拦截的 Corvus 约为其 30 倍，但检测范围要窄得多。CrowdSec bouncer 只查询客户端地址，因此处理的请求比 Corvus 默认主机多约 8 %。
 
-**注意：** 只使用了一种 GitHub 运行器，负载生成器与网关在同一台机器上，且响应极小，因此各行测量的是每个请求的开销，这对任何比 nginx 做更多事情的网关都是最不利的情况。在其他 CPU 上比例会不同；在同一 CPU 型号上的两次运行结果相差约 2 % 以内。这些数字用于比较不同场景和版本，而非容量保证。内存包括 Corvus 的控制平面和内置的 Valkey。方法和完整结果：[docs/benchmark.md](../benchmark.md)。
+**注意：** 只使用了一种 GitHub 运行器，负载生成器与网关在同一台机器上，且响应极小，因此各行测量的是每个请求的开销，这对任何比 nginx 做更多事情的网关都是最不利的情况。在其他 CPU 上比例会不同；在同一 CPU 型号上的两次运行吞吐量相差约 2 % 以内。这些数字用于比较不同场景和版本，而非容量保证。内存包括 Corvus 的控制平面和内置的 Valkey。方法和完整结果：[docs/benchmark.md](../benchmark.md)。
 
 ## 开发
 

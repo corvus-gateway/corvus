@@ -203,9 +203,10 @@ corrected:
   across runs. The CPU model is recorded with every result.
 - The "CPU % (mean)" column shows whether a row is a limit of the gateway. In the keep-alive
   scenarios the gateway CPUs are saturated. In the new-handshake scenarios they may not be
-  (124 % for Corvus and 146 % for Traefik of 200 % in the published run): wrk opens a connection
-  per request on its own single CPU, so the load generator limits part of that figure. A handshake comparison between two
-  products is a comparison of gateway limits only if both rows show saturated gateway CPUs.
+  (124 % for Corvus and 146 % for Traefik of 200 % in the published run), so that figure is not a
+  gateway limit. Most likely wrk, which opens a connection per request on its single CPU, limits
+  it; wrk's own CPU use is not recorded. A handshake comparison between two products is a
+  comparison of gateway limits only if both rows show saturated gateway CPUs.
 - Every gateway runs with its default configuration except where the scenario table says
   otherwise. Tuning any of them (worker counts, buffers, log settings, Go garbage collector
   settings) changes the result; the benchmark does not try to find each product's best case.
@@ -282,8 +283,9 @@ namespace.
 GitHub-hosted `ubuntu-24.04` runner (4 vCPU Intel Xeon 6975P-C, kernel 7.0.0-1018-aws), commit
 `522c6ab` on `main`, measured on 22 December 2026 (workflow run 51046216030), 64 connections, 20 s
 per scenario after a 5 s warm-up, `GET /` with a 3-byte response. wrk on CPU 0, backend on CPU 1,
-gateway on CPUs 2-3 (2 vCPU, 2 workers each). A second run of the same commit on the same CPU model
-(run 51046192767) agreed with every row within about 2 %.
+gateway on CPUs 2-3 (2 vCPU; nginx-based gateways with 2 workers, Traefik with Go defaults). A
+second run of the same commit on the same CPU model (run 51046192767) agreed with every row's req/s
+within about 2 % (latency percentiles and memory varied more).
 
 | Scenario | req/s | req/s per gateway vCPU | p50 | p90 | p99 | CPU % (mean) | Peak MB | vs nginx | Errors |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -313,8 +315,9 @@ the CrowdSec bouncer checks only the client address.
 CPU by process (Corvus scenarios): OpenResty 184–187 %, corvus-control 10–13 % (access-log
 ingestion; 1 % in the handshake scenario). The gateway CPUs are saturated in every keep-alive
 scenario of every product, so req/s is the throughput limit of 2 vCPU there. In the
-new-handshake scenarios the gateway used 124 % (Corvus) and 146 % (Traefik) of 200 %, so both
-figures are limited by wrk on its single CPU and do not compare the two gateways' limits.
+new-handshake scenarios the gateway used 124 % (Corvus) and 146 % (Traefik) of 200 %, so neither
+figure is a gateway limit and they do not compare the two gateways' limits. Most likely wrk, which
+opens a connection per request on its single CPU, limits both (its CPU use is not recorded).
 
 Observations:
 
@@ -322,8 +325,10 @@ Observations:
   CPU attributed most of the gap to the two Lua phases per request; that has not been repeated on
   this CPU.
 - With browser request headers and cookies Corvus reaches 36 % of the baseline (65 % of
-  `corvus-default`): the exploit patterns are matched against every header value and cookie, and
-  wrk's other scenarios send only `Host`. The baseline is not repeated with these headers.
+  `corvus-default`). Corvus matches its exploit patterns against every header value and cookie and
+  parses the 13 headers and 4 cookies in its Lua phases; wrk's other scenarios send only `Host`.
+  The baseline is not repeated with these headers and no row turns the patterns off, so neither the
+  gap to nginx for such requests nor the share of each cause is measured.
 - Exploit blocking alone costs 2–4 % against `corvus-default` (53 % of the baseline). The full
   protection set costs 22–23 % (43 %), TLS on keep-alive connections 17–18 %, the access
   queue fast path 20–23 % and a challenge pass 14–16 % (ranges over the two runs).
