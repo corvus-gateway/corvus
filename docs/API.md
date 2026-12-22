@@ -641,6 +641,16 @@ a regular expression that cannot be evaluated); those of allow and log rules do 
 limit on a host whose `body_oversize` is `pass` (or under one of its `body_oversize_pass` paths) are
 matched as far as they were read.
 
+**Security rule limits**: 200 rules in total — `POST /api/security-rules` and
+`POST /api/security-rules/from-template` return `409 conflict` ("at most 200 security rules") once
+that many exist. An `expression` holds 1-10 OR groups of 1-10 conditions each (`422` on
+`expression`, code `required`, `invalid` or `too_many`). A condition takes 1-1000 values with
+`in` and `not_in` and exactly one value with every other operator; values are trimmed and empty
+ones dropped, each value is at most 1024 bytes on a single line (no NUL, CR or LF) and a regular
+expression at most 512 bytes — these return `422` on `expression.groups.<group>.<condition>` with
+code `invalid`. `name` is 1-100 characters and `description` at most 500 characters. For more than
+1000 addresses in one condition, keep them in an IP list and match that list instead.
+
 A **challenge** answers matching requests with a challenge page (status `403`, `Cache-Control: no-store`,
 `X-Corvus-Challenge: js|cookie`, localized client-side in 9 languages, no external resources). Requests
 that are not page loads (`OPTIONS`, `X-Requested-With: XMLHttpRequest`, a `Sec-Fetch-Mode` other than
