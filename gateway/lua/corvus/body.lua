@@ -171,8 +171,8 @@ end
 -- bodies stream to the backend (proxy_request_buffering off), and reading it here would
 -- hold large uploads back until they are complete. A body without a Content-Length is
 -- read by nginx anyway: its first max bytes are inspected.
-local function read_raw(max)
-  if not may_have_body() then return "", false end
+local function read_raw(max, has_body)
+  if not has_body then return "", false end
   local cl = tonumber(ngx.var.content_length)
   if cl and cl > max then return nil, "too_large" end
   ngx.req.read_body()
@@ -844,17 +844,26 @@ function _M.text(max)
     if ctx.corvus_body_text == false then return nil, ctx.corvus_body_err end
     return ctx.corvus_body_text, nil, ctx.corvus_body_meta
   end
-  local enc = ngx.var.http_content_encoding
-  if may_have_body() and enc and enc ~= "" and lower(enc) ~= "identity" then
-    ctx.corvus_body_text, ctx.corvus_body_err = false, "encoded"
-    return nil, "encoded"
+  local has_body = may_have_body()
+  if has_body then
+    local enc = ngx.var.http_content_encoding
+    if enc and enc ~= "" and lower(enc) ~= "identity" then
+      ctx.corvus_body_text, ctx.corvus_body_err = false, "encoded"
+      return nil, "encoded"
+    end
   end
-  local raw, x = read_raw(max)
+  local raw, x = read_raw(max, has_body)
   if not raw then
     ctx.corvus_body_text, ctx.corvus_body_err = false, x
     return nil, x
   end
-  local text, meta = normalise(raw, ngx.var.content_type, x)
+  -- nothing to normalise (no body: most requests)
+  local text, meta
+  if raw == "" and not x then
+    text, meta = "", {}
+  else
+    text, meta = normalise(raw, ngx.var.content_type, x)
+  end
   ctx.corvus_body_text, ctx.corvus_body_meta = text, meta
   return text, nil, meta
 end
