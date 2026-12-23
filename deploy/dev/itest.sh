@@ -1546,13 +1546,13 @@ if [ -z "${CORVUS_H3_IMAGE:-}" ]; then
 elif ! grep -q 'ngtcp2' <<<"$(docker run --rm "$CORVUS_H3_IMAGE" curl -V 2>&1)"; then
   # curl's other QUIC backend (OpenSSL's, as in Debian trixie's curl 8.14) leaves a request
   # unanswered now and then, which reads like a gateway fault: see the note below.
-  bad "HTTP/3 checks not run: the curl in $CORVUS_H3_IMAGE is not built with ngtcp2 (curl -V does not name it); ci-itest.sh builds a client that is"
+  bad "HTTP/3 checks not run: the curl in $CORVUS_H3_IMAGE is not built with ngtcp2 (curl -V does not name it) or the image cannot be run; ci-itest.sh builds a client that is"
 else
 # HTTP/3 client: curl with HTTP/3 (ngtcp2) in its own container on the host's network; UDP
 # 443 of the gateway is published on 8443. Every request is a new QUIC connection.
 #
 # Reading a failure here. No check is repeated when it fails, and a failed one says how
-# curl ended, "got 000 (curl exit 28 after 10.0s)":
+# curl ended, "got 000, want 200; curl exit 28 after 10.0s":
 #   - exit 28 after the whole --max-time (10 s): the request was never answered. With the
 #     client used until #1122 was found (curl 8.14 on OpenSSL's QUIC) that was the client's
 #     own fault, about 1 request in 100 to 1000; with ngtcp2 it was not seen, so look at the
@@ -1626,10 +1626,10 @@ h3chk 200 "HTTP/3: a clean body passes" -X POST -H 'Content-Type: application/js
 H3R=$(rule "$(cond itest-h3-rule block '' '{"field":"http.path","operator":"starts_with","value":["/itest-h3-blocked"]}')")
 h3chk 403 "HTTP/3: security rule applied" "$H3U/itest-h3-blocked/x"
 c -o /dev/null -X DELETE $A/api/security-rules/$H3R
-h3 -o /dev/null "$H3U/itest-h3-logged"
+H3L=$(h3 -o /dev/null -w "%{http_code}$H3X" "$H3U/itest-h3-logged")
 sleep 3
 IP3=$(c "$A/api/traffic/logs?q=/itest-h3-logged&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
-[ -n "$IP3" ] && ok "HTTP/3 request in the access log (client $IP3)" || bad "HTTP/3 request not in the access log"
+[ -n "$IP3" ] && ok "HTTP/3 request in the access log (client $IP3)" || bad "HTTP/3 request not in the access log (the request: status, curl exit, seconds = ${H3L:-nothing})"
 if [ -n "$IP3" ]; then
   BID3=$(c -X POST $A/api/bans -d "{\"ip\":\"$IP3\",\"duration_s\":600,\"reason\":\"itest-h3\"}" | js "d['id']")
   sleep 2

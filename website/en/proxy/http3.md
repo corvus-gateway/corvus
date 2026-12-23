@@ -81,11 +81,13 @@ add a short delay to the first request.
 ## Known limitation { #known-limitation }
 
 After a configuration change (anything saved in the console that reloads the gateway), **new
-HTTP/3 connections can fail for a while**. Usually that is a matter of seconds. It lasts longer
+HTTP/3 connections can fail for a while**. Usually that lasts from a few seconds to some tens of seconds, and mostly when HTTP/3 requests are
+being served at the moment of the change. It lasts longer
 while long-lived connections such as WebSockets or downloads are still open from before the change,
 up to 10 minutes.
 
-- Browsers fall back to HTTP/2 over TCP, so pages keep loading.
+- Browsers normally fall back to HTTP/2 over TCP, so pages should still load, though the first
+  requests can be slow or stall for a moment. This has not been tested with browsers.
 - Clients that speak only HTTP/3 (`curl --http3-only`, for example) see errors during that time.
 - HTTP/2 and HTTP/1.1 are not affected, and neither are hosts with HTTP/3 off.
 
