@@ -25,19 +25,22 @@ func TestAcceptingWorkersRealProc(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	ws, err := acceptingWorkers("/proc", os.Getpid())
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Right after Start the child's /proc/<pid>/cmdline can still read empty (the exec has
+	// not finished), and a process without a worker title is skipped: look until it shows.
+	// Real nginx workers are forked from the master and carry a title from the start.
 	var w *procWorker
-	for i := range ws {
-		if ws[i].pid == cmd.Process.Pid {
-			w = &ws[i]
+	waitFor(t, func() bool {
+		ws, err := acceptingWorkers("/proc", os.Getpid())
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if w == nil {
-		t.Fatalf("worker %d not found in %+v", cmd.Process.Pid, ws)
-	}
+		for i := range ws {
+			if ws[i].pid == cmd.Process.Pid {
+				w = &ws[i]
+			}
+		}
+		return w != nil
+	})
 	if !stillAccepting("/proc", *w) {
 		t.Fatal("running worker")
 	}
