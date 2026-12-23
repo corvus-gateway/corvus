@@ -156,6 +156,12 @@ DNS. In versions after 1.12.1, set `CORVUS_ACME_RESOLVER` to public resolvers, f
 `CORVUS_RESOLVER`; see [Configuration](configuration.md)), restart Corvus and use **Renew now**.
 Name lookups for forward hosts are not affected; they use `CORVUS_RESOLVER`.
 
+In 1.12.1 and earlier there is no such setting. Give the Corvus container public DNS servers
+instead, for example with `dns: [1.1.1.1, 1.0.0.1]` on the service in `docker-compose.yml`, or use
+the HTTP-01 challenge if the certificate is not a wildcard. With `dns:` set, every lookup from the
+container goes to those servers, so a forward host name that only the local DNS knows stops
+resolving; use its IP address.
+
 ### CAA record forbids Let's Encrypt { #acme-caa }
 
 `urn:ietf:params:acme:error:caa`. A CAA record on the domain (or a parent domain) allows other CAs

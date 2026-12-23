@@ -152,6 +152,11 @@ Corvus는 `/etc/resolv.conf`의 DNS 서버로 영역과 네임서버를
 (`CORVUS_RESOLVER`처럼 공백으로 구분, [설정](configuration.md) 참고). 그런 다음 Corvus를 다시 시작하고
 **지금 갱신**을 누르세요. 전달 대상 호스트 이름 조회에는 영향이 없으며, 그쪽은 `CORVUS_RESOLVER`를 씁니다.
 
+1.12.1까지는 이 설정이 없습니다. 대신 Corvus 컨테이너가 공개 DNS 서버를 쓰도록 하세요. 예를 들어
+`docker-compose.yml`의 서비스에 `dns: [1.1.1.1, 1.0.0.1]`을 추가합니다. 와일드카드 인증서가 아니라면
+HTTP-01 챌린지를 써도 됩니다. `dns:`를 설정하면 컨테이너의 모든 조회가 그 서버로 가므로, 내부 DNS만 아는
+전달 대상 호스트 이름은 더 이상 조회되지 않습니다. 그런 호스트는 IP 주소로 지정하세요.
+
 ### CAA 레코드가 Let's Encrypt를 막습니다 { #acme-caa }
 
 `urn:ietf:params:acme:error:caa`. 도메인(또는 상위 도메인)의 CAA 레코드가 다른 인증 기관만 허용합니다.

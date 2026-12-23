@@ -64,7 +64,7 @@ FEATURES = {
         "Free Let's Encrypt certificates with automatic renewal, wildcard certificates via 12 DNS providers",
         "Built-in web application firewall: known exploit paths and request bodies checked by default",
         "Security rules on IP, country, path, header and User-Agent, with a log-only mode",
-        "Automatic IP bans for repeat attackers, also on TCP/UDP streams, and per-host rate limits",
+        "Automatic IP bans for repeat attackers, applied to TCP/UDP streams too, and per-host rate limits",
         "Behaviour scenarios against path probing and sensitive-file sweeps, starting in simulation",
         "Security exceptions for false positives, suggested from a refused request with an impact preview",
         "Login page in front of any host: one PIN, or users in groups with two-step verification",
