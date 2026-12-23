@@ -18,7 +18,7 @@ cd "$script_dir/../.." || exit 1
 
 min="${1:-80}"
 case "$min" in
-  ''|*[!0-9]*)
+  ''|*[!0-9]*|????*)
     echo "usage: $0 [minimum-percent]" >&2
     exit 2
     ;;
@@ -36,7 +36,7 @@ if ! command -v luajit >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! luajit -e "require('luacov')" >/dev/null 2>&1; then
+if ! luajit -e "require('luacov.runner')" >/dev/null 2>&1; then
   echo "LuaCov is required to measure the gateway Lua coverage. Install it with:" >&2
   echo "  luarocks install luacov 0.16.0" >&2
   exit 1
