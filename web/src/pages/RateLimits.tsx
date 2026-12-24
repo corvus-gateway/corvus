@@ -34,7 +34,7 @@ export default function RateLimits() {
   const ro = !can;
   const list = useResource<RateLimit[]>("/api/rate-limits", { poll: 20000 });
   const [q, setQ] = useState("");
-  const [editing, setEditing] = useState<{ id: number | null; form: Form } | null>(null);
+  const [editing, setEditing] = useState<{ id: number | null; form: Form; perMinute: boolean } | null>(null);
   const dirty = useDirty(editing && !ro ? editing.form : null);
   const [deleting, setDeleting] = useState<RateLimit | null>(null);
   const { busy, error, setError, run } = useSubmit();
@@ -47,7 +47,7 @@ export default function RateLimits() {
     return rows;
   }, [list.data, q, sort]);
   const onSort = (key: RateLimitSort["key"]) => setSort((cur) => toggleSort(cur, key));
-  const open = (r?: RateLimit) => { setError(null); setEditing({ id: r?.id ?? null, form: r ? pick(r) : { ...blank } }); };
+  const open = (r?: RateLimit) => { setError(null); setEditing({ id: r?.id ?? null, form: r ? pick(r) : { ...blank }, perMinute: !!r?.requests_per_minute }); };
   const done = () => { list.reload(); window.dispatchEvent(new Event("corvus:refresh")); };
 
   const save = async () => {
@@ -68,9 +68,16 @@ export default function RateLimits() {
   const f = editing?.form;
   const set = (p: Partial<Form>) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...p } } : e));
   // The rate is entered once with its unit: per minute sets requests_per_minute (requests_per_second 0).
-  const perMinute = !!f?.requests_per_minute;
+  // Keep the unit as an explicit part of the form state: NumberInput reports an
+  // empty field as NaN, so deriving it from !!requests_per_minute would flip the
+  // unit back to "per second" while the user is clearing and retyping the rate.
+  const perMinute = editing?.perMinute ?? false;
   const rate = f ? (perMinute ? f.requests_per_minute ?? 0 : f.requests_per_second) : 0;
-  const setRate = (v: number, minute = perMinute) => set(minute ? { requests_per_minute: v, requests_per_second: 0 } : { requests_per_second: v, requests_per_minute: 0 });
+  const setRate = (v: number, minute = perMinute) => setEditing((e) => e ? {
+    ...e,
+    perMinute: minute,
+    form: { ...e.form, ...(minute ? { requests_per_minute: v, requests_per_second: 0 } : { requests_per_second: v, requests_per_minute: 0 }) },
+  } : e);
 
   return (
     <>
