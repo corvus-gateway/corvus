@@ -19,12 +19,22 @@ export function fmtBytes(n: number | null | undefined, locale = "en-US"): string
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0; let v = n;
   while (Math.abs(v) >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return `${fmtFixed(v, i === 0 || v >= 100 ? 0 : 1, locale)} ${u[i]}`;
+  // Round before choosing the unit and decimals: 1048575 is 1024.0 KB, i.e. 1.0 MB;
+  // 102369 is 99.97 KB, which rounds to 100 KB (not 100.0 KB).
+  let shown = Number(v.toFixed(1));
+  if (i < u.length - 1 && Math.abs(shown) >= 1024) {
+    i += 1;
+    v = n / 1024 ** i;
+    shown = Number(v.toFixed(1));
+  }
+  const digits = i === 0 || Math.abs(shown) >= 100 ? 0 : 1;
+  return `${fmtFixed(shown, digits, locale)} ${u[i]}`;
 }
 
 export function fmtMs(n: number | null | undefined, locale = "en-US"): string {
   if (n == null || Number.isNaN(n)) return "–";
-  if (n >= 1000) return fmtFixed(n / 1000, 2, locale) + " s";
+  // 999.6 ms rounds to 1000 ms, so move to seconds first.
+  if (n >= 999.5) return fmtFixed(n / 1000, 2, locale) + " s";
   return fmtFixed(n, 0, locale) + " ms";
 }
 
