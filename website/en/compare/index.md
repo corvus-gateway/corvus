@@ -71,8 +71,9 @@ detection and community blocklists to the proxy you run ([details](crowdsec.md))
   Corvus, not through your identity provider.
 - **You need the OWASP Core Rule Set** with paranoia levels for compliance. Corvus uses its own,
   smaller signature set tuned to be on by default.
-- **Your server has no public IP.** Corvus needs ports 80 and 443 reachable; use a tunnel such as
-  Pangolin or Cloudflare Tunnel in front, or instead.
+- **Your server has no public IP.** Corvus can still run behind a tunnel such as Cloudflare Tunnel
+  without forwarding ports 80 or 443 ([Cloudflare Tunnel](../guides/cloudflare-tunnel.md)); if you
+  want SSO in front of your apps, [Pangolin](pangolin.md) is the better fit.
 - **You want a long track record.** Corvus is young (1.x) and has one maintainer; NPM, Caddy and
   Traefik have years of production use and large communities.
 
