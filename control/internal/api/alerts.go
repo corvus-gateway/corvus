@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -283,7 +284,11 @@ func (s *Server) putAlertRules(w http.ResponseWriter, r *http.Request) {
 		in.Rules = map[string]alerts.Rule{}
 	}
 	if err := in.Validate(); err != nil {
-		fail(w, validate.Errors{{Field: "settings", Code: "invalid", Message: err.Error()}})
+		var fields validate.Errors
+		if !errors.As(err, &fields) {
+			fields = validate.Errors{{Field: "settings", Code: "invalid", Message: err.Error()}}
+		}
+		fail(w, fields)
 		return
 	}
 	raw, _ := json.Marshal(in)
