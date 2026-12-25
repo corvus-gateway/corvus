@@ -2,7 +2,7 @@
 
 export interface RateFields {
   requests_per_second: number;
-  requests_per_minute: number;
+  requests_per_minute?: number;
 }
 
 /** Starting unit for a new policy or an existing one. */
@@ -16,12 +16,12 @@ export function shownRate(f: RateFields, perMinute: boolean): number {
 }
 
 /** Apply a typed value or a unit change, keeping the chosen unit explicit. */
-export function applyRate(
-  f: RateFields,
+export function applyRate<T extends RateFields>(
+  f: T,
   perMinute: boolean,
   value: number,
   minute = perMinute,
-): { fields: RateFields; perMinute: boolean } {
+): { fields: T; perMinute: boolean } {
   return {
     perMinute: minute,
     fields: minute
