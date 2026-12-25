@@ -670,8 +670,8 @@ func (s *Server) provisionSSOUser(ctx context.Context, issuer, sub string, cl ss
 	if name == "" {
 		name = strings.SplitN(cl.Email, "@", 2)[0]
 	}
-	if r := []rune(name); len(r) > 64 {
-		name = string(r[:64])
+	if r := []rune(name); len(r) > maxUserName {
+		name = string(r[:maxUserName])
 	}
 	hash, err := auth.HashPassword(auth.RandomToken(32))
 	if err != nil {

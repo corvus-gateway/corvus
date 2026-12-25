@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"corvus/control/internal/auth"
+	"corvus/control/internal/sso"
 	"corvus/control/internal/store"
 )
 
@@ -212,5 +213,52 @@ func TestZZLastAdminErr(t *testing.T) {
 	other := errors.New("boom")
 	if lastAdminErr(other) != other {
 		t.Fatal("other errors must pass through")
+	}
+}
+
+// The name limit counts characters, not bytes: a Korean name of 64 characters is 192 bytes.
+func TestZZUsersNameLimitCountsCharacters(t *testing.T) {
+	e := newFullEnv(t)
+	ctx := context.Background()
+	ok := strings.Repeat("김", 64)
+	long := strings.Repeat("김", 65)
+
+	m := e.must(201, "POST", "/api/users", map[string]any{"email": "kim@example.com", "name": ok, "role": "viewer", "password": zaPassword})
+	if m["name"] != ok {
+		t.Fatalf("64 characters refused or changed: %v", m["name"])
+	}
+	code, m := e.call("POST", "/api/users", map[string]any{"email": "kim2@example.com", "name": long, "role": "viewer", "password": zaPassword})
+	if f := zaFields(m); code != 422 || f["name"] != "invalid" {
+		t.Fatalf("65 characters on create: %d %v", code, m)
+	}
+
+	u, _ := zaUser(t, e.s, "op@example.com", "operator")
+	path := fmt.Sprintf("/api/users/%d", u.ID)
+	if m := e.must(200, "PUT", path, map[string]any{"name": ok}); m["name"] != ok {
+		t.Fatalf("64 characters on update: %v", m["name"])
+	}
+	code, m = e.call("PUT", path, map[string]any{"name": long})
+	if f := zaFields(m); code != 422 || f["name"] != "invalid" {
+		t.Fatalf("65 characters on update: %d %v", code, m)
+	}
+	if got, _ := e.s.Store.UserByID(ctx, u.ID); got.Name != ok {
+		t.Fatalf("refused update changed the name: %q", got.Name)
+	}
+}
+
+// A user whose name came from SSO (64 characters, over 64 bytes) can still be edited
+// when the console sends the name back unchanged.
+func TestZZUsersEditWithSSOName(t *testing.T) {
+	e := newFullEnv(t)
+	ctx := context.Background()
+	name := strings.Repeat("김", 64)
+	cl := sso.ParseClaims(map[string]any{"sub": "sub-kim", "email": "kim@example.com", "name": strings.Repeat("김", 70)})
+	u, err := e.s.provisionSSOUser(ctx, "https://idp.example.com", "sub-kim", cl, "viewer")
+	if err != nil || u.Name != name {
+		t.Fatalf("provision: %v %q", err, u.Name)
+	}
+	m := e.must(200, "PUT", fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"name": u.Name, "role": "operator"})
+	if m["role"] != "operator" || m["name"] != name {
+		t.Fatalf("role change with unchanged name: %v", m)
 	}
 }

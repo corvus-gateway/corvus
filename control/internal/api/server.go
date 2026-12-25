@@ -534,6 +534,9 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(in.Name) == "" {
 		in.Name = strings.SplitN(in.Email, "@", 2)[0]
 	}
+	if userNameTooLong(strings.TrimSpace(in.Name)) {
+		verr = append(verr, errUserNameTooLong)
+	}
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
 		verr = append(verr, validate.FieldError{Field: "password", Code: "weak", Message: err.Error()})

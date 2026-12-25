@@ -123,8 +123,9 @@ gets `429` `rate_limited` with `Retry-After` before anything else is checked. If
 returns `409` `already_setup`; a wrong token returns `403` `invalid_token` and counts against the
 per-address limit. `email` is trimmed and stored in lower case, must contain `@` and be at most 254 bytes,
 otherwise `422` `validation` with field `email`, code `invalid`. An empty `name` becomes the part of the
-email before `@`. `password` needs at least 10 characters and at most 72 bytes, otherwise `422` with field
-`password`, code `weak`; after a `422` the same token can be used again. Success returns `201` with the
+email before `@`; a `name` over 64 characters returns `422` with field `name`, code `invalid`. `password`
+needs at least 10 characters and at most 72 bytes, otherwise `422` with field `password`, code `weak`;
+after a `422` the same token can be used again. Success returns `201` with the
 user object and sets the session cookie (`corvus_session`, HttpOnly, SameSite=Strict, valid for 12 hours).
 
 `POST /api/auth/login`: a wrong email or password, or a disabled user, returns `401`
@@ -1152,7 +1153,7 @@ one such as `traffic_spike`, `redis_down`, `login_failed`), so a client can buil
 
 **User fields** (`POST /api/users`, `PUT /api/users/{id}`): `email` (required on `POST`, trimmed and
 lower-cased; an invalid one returns `422` with code `invalid`, a duplicate `422` with code
-`duplicate`), `name` (at most 64 bytes; on `POST`, an empty one becomes the part of the email before
+`duplicate`), `name` (at most 64 characters; on `POST`, an empty one becomes the part of the email before
 `@`), `role` (`admin`, `operator` or `viewer`) and `password` (at least 10 characters and at most 72
 bytes, else `422` with code `weak`). On `PUT`, an omitted or empty `role`, an omitted `disabled` and an
 omitted `name` keep their values, `name: ""` clears the name (the email is shown instead), `email` is

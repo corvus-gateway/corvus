@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"corvus/control/internal/auth"
 	"corvus/control/internal/store"
@@ -23,6 +24,17 @@ func (s *Server) requireRole(min string, next http.HandlerFunc) http.Handler {
 		next(w, r)
 	})
 }
+
+// maxUserName is the longest console user name, counted in characters (runes), not bytes:
+// a name in Korean or another non-ASCII script takes 2-4 bytes per character.
+const maxUserName = 64
+
+// userNameTooLong reports whether name is over maxUserName characters.
+func userNameTooLong(name string) bool {
+	return utf8.RuneCountInString(name) > maxUserName
+}
+
+var errUserNameTooLong = validate.FieldError{Field: "name", Code: "invalid", Message: "name must be at most 64 characters"}
 
 type userInput struct {
 	Email    string  `json:"email"`
@@ -61,8 +73,8 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = strings.SplitN(in.Email, "@", 2)[0]
 	}
-	if len(name) > 64 {
-		errs = append(errs, validate.FieldError{Field: "name", Code: "invalid", Message: "name must be at most 64 characters"})
+	if userNameTooLong(name) {
+		errs = append(errs, errUserNameTooLong)
 	}
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
@@ -114,8 +126,8 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Name != nil {
 		name = strings.TrimSpace(*in.Name)
-		if len(name) > 64 {
-			fail(w, validate.Errors{{Field: "name", Code: "invalid", Message: "name must be at most 64 characters"}})
+		if userNameTooLong(name) {
+			fail(w, validate.Errors{errUserNameTooLong})
 			return
 		}
 	}

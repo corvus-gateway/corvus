@@ -447,3 +447,25 @@ func TestZZClientIP(t *testing.T) {
 		}
 	}
 }
+
+// The setup name has the same limit as every other user name (64 characters, not bytes),
+// and a refused request leaves the token usable.
+func TestZZSetupNameLimit(t *testing.T) {
+	const tok = "setup-token-0123456789"
+	e, _ := newSetupEnv(t, tok, 10)
+	body := func(name string) map[string]string {
+		return map[string]string{"token": tok, "email": "boss@example.com", "name": name, "password": zaPassword}
+	}
+	w, m := e.do("POST", "/api/setup", body(strings.Repeat("김", 65)), withCSRF())
+	if w.Code != 422 || zaFields(m)["name"] != "invalid" {
+		t.Fatalf("65 characters: %d %v", w.Code, m)
+	}
+	if e.s.Setup.Value() != tok {
+		t.Fatal("setup token consumed by a refused name")
+	}
+	name := strings.Repeat("김", 64)
+	w, m = e.do("POST", "/api/setup", body(name), withCSRF())
+	if w.Code != 201 || m["name"] != name {
+		t.Fatalf("64 characters with the same token: %d %v", w.Code, m)
+	}
+}
