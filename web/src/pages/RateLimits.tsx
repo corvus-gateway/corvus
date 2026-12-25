@@ -12,6 +12,7 @@ import { useResource } from "../hooks/useResource";
 import { SortTh } from "../components/hosts";
 import { useCan } from "../lib/rbac";
 import { sortRateLimits, type RateLimitSort } from "../lib/rateLimitSort";
+import { applyRate, shownRate, startingUnit } from "../lib/rateLimitUnit";
 import { toggleSort } from "../lib/sort";
 import { useI18n } from "../i18n";
 
@@ -47,7 +48,7 @@ export default function RateLimits() {
     return rows;
   }, [list.data, q, sort]);
   const onSort = (key: RateLimitSort["key"]) => setSort((cur) => toggleSort(cur, key));
-  const open = (r?: RateLimit) => { setError(null); setEditing({ id: r?.id ?? null, form: r ? pick(r) : { ...blank }, perMinute: !!r?.requests_per_minute }); };
+  const open = (r?: RateLimit) => { setError(null); setEditing({ id: r?.id ?? null, form: r ? pick(r) : { ...blank }, perMinute: startingUnit(r) }); };
   const done = () => { list.reload(); window.dispatchEvent(new Event("corvus:refresh")); };
 
   const save = async () => {
@@ -72,12 +73,12 @@ export default function RateLimits() {
   // empty field as NaN, so deriving it from !!requests_per_minute would flip the
   // unit back to "per second" while the user is clearing and retyping the rate.
   const perMinute = editing?.perMinute ?? false;
-  const rate = f ? (perMinute ? f.requests_per_minute ?? 0 : f.requests_per_second) : 0;
-  const setRate = (v: number, minute = perMinute) => setEditing((e) => e ? {
-    ...e,
-    perMinute: minute,
-    form: { ...e.form, ...(minute ? { requests_per_minute: v, requests_per_second: 0 } : { requests_per_second: v, requests_per_minute: 0 }) },
-  } : e);
+  const rate = f ? shownRate(f, perMinute) : 0;
+  const setRate = (v: number, minute = perMinute) => setEditing((e) => {
+    if (!e) return e;
+    const next = applyRate(e.form, e.perMinute, v, minute);
+    return { ...e, perMinute: next.perMinute, form: next.fields };
+  });
 
   return (
     <>
