@@ -145,7 +145,7 @@ and keeps every other protection.
 | Rules in total | 200. Saving one more answers `409 conflict` ("at most 200 security rules"), also for a rule created from a template |
 | OR groups in one rule | 10, and at least one |
 | Conditions in one group | 10, and at least one |
-| Values in one condition | 1000, for **is in** and **is not in**. Every other operator takes exactly one value |
+| Values in one condition | 1000, for **is in** and **is not in**. Every other operator takes exactly one value, except **exists** and **does not exist**, which take none |
 | Length of one value | 1024 bytes, on one line. Spaces around a value are removed and empty values are dropped, so at least one value has to be left |
 | Length of a regular expression | 512 bytes |
 | Rule name | 1 to 100 characters |
