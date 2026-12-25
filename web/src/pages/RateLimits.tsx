@@ -122,16 +122,16 @@ export default function RateLimits() {
           {error && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
           <fieldset disabled={ro} className="min-w-0">
             <FormSection title={t("secBasic")}>
-              <IdField label={t("name")} required error={fieldErr(error, "name")}>{(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="api-default" invalid={!!fieldErr(error, "name")} />}</IdField>
+              <IdField label={t("name")} required error={fieldErr(error, "name")}>{(id) => <Input id={id} maxLength={64} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="api-default" invalid={!!fieldErr(error, "name")} />}</IdField>
             </FormSection>
             <FormSection title={t("secThreshold")} description={t("secThresholdDesc")}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <IdField label={t("rlRate")} required hint={t("rlRateHint")} error={fieldErr(error, perMinute ? "requests_per_minute" : "requests_per_second")}>{(id) => <NumberInput id={id} min={1} value={rate} onChange={(v) => setRate(v)} suffix={perMinute ? "r/m" : "r/s"} />}</IdField>
+                <IdField label={t("rlRate")} required hint={t("rlRateHint")} error={fieldErr(error, perMinute ? "requests_per_minute" : "requests_per_second")}>{(id) => <NumberInput id={id} min={1} max={perMinute ? 6000000 : 100000} value={rate} onChange={(v) => setRate(v)} suffix={perMinute ? "r/m" : "r/s"} />}</IdField>
                 <IdField label={t("rlUnit")}>{(id) => <Select id={id} value={perMinute ? "m" : "s"} onChange={(e) => setRate(rate, e.target.value === "m")}><option value="s">{t("rlPerSecond")}</option><option value="m">{t("rlPerMinute")}</option></Select>}</IdField>
-                <IdField label={t("burst")} hint={t("burstHint")} error={fieldErr(error, "burst")}>{(id) => <NumberInput id={id} min={0} value={f.burst} onChange={(v) => set({ burst: v })} />}</IdField>
+                <IdField label={t("burst")} hint={t("burstHint")} error={fieldErr(error, "burst")}>{(id) => <NumberInput id={id} min={0} max={100000} value={f.burst} onChange={(v) => set({ burst: v })} />}</IdField>
                 <IdField label={t("rlBurstMode")} hint={f.burst_mode === "delay" ? t("rlBurstDelayHint") : t("rlBurstNoDelayHint")} error={fieldErr(error, "burst_mode")}>{(id) => <Select id={id} value={f.burst_mode ?? "nodelay"} onChange={(e) => set({ burst_mode: e.target.value as "nodelay" | "delay" })}><option value="nodelay">{t("rlBurstNoDelay")}</option><option value="delay">{t("rlBurstDelay")}</option></Select>}</IdField>
                 {f.burst_mode === "delay" && <IdField label={t("rlDelay")} hint={t("rlDelayHint")} error={fieldErr(error, "burst_delay")}>{(id) => <NumberInput id={id} min={0} max={f.burst} value={f.burst_delay ?? 0} onChange={(v) => set({ burst_delay: v })} />}</IdField>}
-                <IdField label={t("maxConnPerIp")} hint={t("maxConnHint")} error={fieldErr(error, "max_connections")}>{(id) => <NumberInput id={id} min={0} value={f.max_connections} onChange={(v) => set({ max_connections: v })} />}</IdField>
+                <IdField label={t("maxConnPerIp")} hint={t("maxConnHint")} error={fieldErr(error, "max_connections")}>{(id) => <NumberInput id={id} min={0} max={100000} value={f.max_connections} onChange={(v) => set({ max_connections: v })} />}</IdField>
                 <IdField label={t("statusCode")} hint={t("statusCodeHint")} error={fieldErr(error, "status_code")}>{(id) => <Select id={id} value={String(f.status_code)} onChange={(e) => set({ status_code: Number(e.target.value) })}>{STATUS_CODES.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}</Select>}</IdField>
               </div>
             </FormSection>
