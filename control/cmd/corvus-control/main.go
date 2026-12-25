@@ -323,6 +323,65 @@ func http3Port(raw string, def int) int {
 	return n
 }
 
+// redisMaxMemory reads CORVUS_REDIS_MAXMEMORY, the memory limit of the built-in Valkey (its
+// --maxmemory). A value Valkey accepts is kept as written, trimmed. Empty means the default,
+// 256mb, without a warning. Any other value is logged and the default used: Valkey refuses
+// some invalid values at startup and accepts others in ways Corvus does not copy, so an
+// invalid or ambiguous value is avoided rather than passed on.
+func redisMaxMemory(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "256mb"
+	}
+	if _, ok := parseRedisMaxMemory(raw); !ok {
+		warnUnknownWord("CORVUS_REDIS_MAXMEMORY", raw, "256mb",
+			"a number of bytes with an optional unit: b, k, kb, m, mb, g or gb, such as 256mb; 0 means no limit")
+		return "256mb"
+	}
+	return raw
+}
+
+// redisMemoryUnits maps a CORVUS_REDIS_MAXMEMORY unit, in lower case, to its multiplier as
+// Valkey's memtoull defines it: k, m and g are decimal, kb, mb and gb are binary.
+var redisMemoryUnits = map[string]uint64{
+	"": 1, "b": 1,
+	"k": 1000, "kb": 1024,
+	"m": 1000 * 1000, "mb": 1024 * 1024,
+	"g": 1000 * 1000 * 1000, "gb": 1024 * 1024 * 1024,
+}
+
+// parseRedisMaxMemory returns the byte count of a CORVUS_REDIS_MAXMEMORY value. It refuses
+// anything that is not digits with a known unit, and a count that does not fit in 64 bits,
+// including after the unit is applied. Valkey copies the digits into a 128-byte buffer, so
+// 128 or more digits are refused there, leading zeros included; Corvus refuses them too. The
+// unit is matched in ASCII only, as Valkey's strcasecmp does. Valkey reads a unit with no
+// digits, such as "mb", as zero and does not check the unit product for overflow; Corvus
+// refuses both.
+func parseRedisMaxMemory(raw string) (uint64, bool) {
+	i := 0
+	for i < len(raw) && raw[i] >= '0' && raw[i] <= '9' {
+		i++
+	}
+	if i == 0 || i >= 128 {
+		return 0, false
+	}
+	unit := raw[i:]
+	for j := 0; j < len(unit); j++ {
+		if unit[j] >= 0x80 {
+			return 0, false
+		}
+	}
+	mul, ok := redisMemoryUnits[strings.ToLower(unit)]
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(raw[:i], 10, 64)
+	if err != nil || n > ^uint64(0)/mul {
+		return 0, false
+	}
+	return n * mul, true
+}
+
 // compressionSetting reads CORVUS_COMPRESSION: the response compression algorithms the
 // gateway offers, words out of gzip, br and zstd separated by spaces or commas ("off":
 // none). Empty means the default, gzip only (Brotli and Zstandard are opt-in). A value
@@ -845,7 +904,7 @@ func run() error {
 	var rd *gateway.Redis
 	if embeddedRedis {
 		rd = &gateway.Redis{Bin: env("CORVUS_REDIS_BIN", "/usr/bin/valkey-server"), Port: redisPort, ACLFile: aclPath,
-			Dir: filepath.Join(dataDir, "run", "redis"), MaxMemory: env("CORVUS_REDIS_MAXMEMORY", "256mb"),
+			Dir: filepath.Join(dataDir, "run", "redis"), MaxMemory: redisMaxMemory(os.Getenv("CORVUS_REDIS_MAXMEMORY")),
 			LuaModule: env("CORVUS_REDIS_LUA_MODULE", "/usr/lib/valkey/modules/lua.so")}
 		startRedis(ctx, rd)
 	}
