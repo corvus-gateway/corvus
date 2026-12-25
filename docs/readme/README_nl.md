@@ -15,6 +15,13 @@
 
 Zelf gehoste reverse proxy met ingebouwde WAF: net zo eenvoudig als Nginx Proxy Manager, plus het blokkeren van aanvallen, automatische blokkades, snelheidslimieten, een botcontrole en een wachtrij. Eén container, Apache-2.0, alle functies gratis.
 
+<a href="https://trendshift.io/repositories/388181"><img src="https://trendshift.io/api/badge/trendshift/repositories/388181/daily?language=Go" alt="Corvus on Trendshift: daily Go repository ranking" width="250" height="55"></a>
+<a href="https://upstar.dev/r/corvus-gateway/corvus"><picture><source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/corvus-gateway/corvus/day/networking-dark.svg"><img alt="Upstar: #4 Riser Of The Day in Networking, December 11, 2026" src="https://upstar.dev/badge/corvus-gateway/corvus/day/networking.svg" width="250" height="55"></picture></a>
+
+[![corvus-gateway/corvus on Git of Anton](https://gitofanton.com/badge/repo/corvus-gateway/corvus.svg)](https://gitofanton.com/repo/corvus-gateway/corvus/)
+
+<br>
+
 <a href="https://github.com/corvus-gateway/corvus/releases/latest"><img src="https://img.shields.io/github/v/release/corvus-gateway/corvus?label=version&color=2ea44f&style=for-the-badge" alt="Latest release"></a>
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=for-the-badge" alt="License: Apache-2.0"></a>
 <a href="https://github.com/corvus-gateway/corvus/pkgs/container/gateway"><img src="https://img.shields.io/badge/ghcr.io-corvus--gateway%2Fgateway-24292f.svg?style=for-the-badge&logo=docker&logoColor=white" alt="Container image: ghcr.io/corvus-gateway/gateway"></a>
