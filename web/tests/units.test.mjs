@@ -30,6 +30,7 @@ describe("fmtBytes", () => {
       [102400, "100 KB"],
       [102369, "100 KB"], // 99.97 KB rounds to 100 KB, not 100.0 KB
       [1048575, "1.0 MB"], // 1024.0 KB rounds up into MB
+      [1048166, "1.0 MB"], // 1023.6 KB displays as 1024 KB at 0 decimals, so it is MB
       [1073741000, "1.0 GB"], // 1024.0 MB rounds up into GB
       [1048576, "1.0 MB"],
       [3 * 1024 ** 5, "3072 TB"],

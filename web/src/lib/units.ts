@@ -19,15 +19,20 @@ export function fmtBytes(n: number | null | undefined, locale = "en-US"): string
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0; let v = n;
   while (Math.abs(v) >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  // Round before choosing the unit and decimals: 1048575 is 1024.0 KB, i.e. 1.0 MB;
-  // 102369 is 99.97 KB, which rounds to 100 KB (not 100.0 KB).
+  // Round at the precision the value will actually be shown with before deciding
+  // whether to promote the unit: 1023.6 KB displays as 1024 KB (0 decimals), so
+  // it belongs to MB; 99.97 KB displays as 100 KB (not 100.0 KB).
+  const digitsFor = (x: number) => Math.abs(x) >= 100 ? 0 : 1;
   let shown = Number(v.toFixed(1));
+  let digits = i === 0 ? 0 : digitsFor(shown);
+  shown = Number(v.toFixed(digits));
   if (i < u.length - 1 && Math.abs(shown) >= 1024) {
     i += 1;
     v = n / 1024 ** i;
     shown = Number(v.toFixed(1));
+    digits = digitsFor(shown);
+    shown = Number(v.toFixed(digits));
   }
-  const digits = i === 0 || Math.abs(shown) >= 100 ? 0 : 1;
   return `${fmtFixed(shown, digits, locale)} ${u[i]}`;
 }
 
