@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"corvus/control/internal/store"
+	"corvus/control/internal/validate"
 )
 
 // perIPMaxWindowS is the longest window of the rules that count per client IP
@@ -137,16 +138,16 @@ func Load(ctx context.Context, st *store.Store) Settings {
 // Validate normalizes and checks settings before they are stored.
 func (s *Settings) Validate() error {
 	if s.CooldownS < 60 || s.CooldownS > 86400 {
-		return fmt.Errorf("cooldown must be between 60 and 86400 seconds")
+		return validate.Errors{{Field: "cooldown_s", Code: "invalid", Message: "cooldown must be between 60 and 86400 seconds"}}
 	}
 	if s.Language != "ko" && s.Language != "en" {
-		return fmt.Errorf("language must be ko or en")
+		return validate.Errors{{Field: "language", Code: "invalid", Message: "language must be ko or en"}}
 	}
 	s.PublicURL = strings.TrimRight(strings.TrimSpace(s.PublicURL), "/")
 	if s.PublicURL != "" {
 		u, err := url.Parse(s.PublicURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("public_url must be an http(s) URL")
+			return validate.Errors{{Field: "public_url", Code: "invalid", Message: "public_url must be an http(s) URL"}}
 		}
 	}
 	def := DefaultSettings()

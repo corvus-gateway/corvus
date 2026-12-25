@@ -232,17 +232,20 @@ func TestSecAlertRules(t *testing.T) {
 		t.Fatalf("defaults: %v", m)
 	}
 
-	for _, bad := range []map[string]any{
-		{"cooldown_s": 10, "language": "en"},
-		{"cooldown_s": 600, "language": "fr"},
-		{"cooldown_s": 600, "language": "en", "public_url": "ftp://x"},
-		{"cooldown_s": 600, "language": "en", "rules": map[string]any{"nope": map[string]any{"enabled": true, "severity": "info"}}},
-		{"cooldown_s": 600, "language": "en", "rules": map[string]any{"error_rate": map[string]any{"enabled": true, "severity": "loud"}}},
-		{"cooldown_s": 600, "language": "en", "rules": map[string]any{"error_rate": map[string]any{"enabled": true, "severity": "info", "window_s": 5}}},
+	for _, tc := range []struct {
+		field string
+		input map[string]any
+	}{
+		{"cooldown_s", map[string]any{"cooldown_s": 10, "language": "en"}},
+		{"language", map[string]any{"cooldown_s": 600, "language": "fr"}},
+		{"public_url", map[string]any{"cooldown_s": 600, "language": "en", "public_url": "ftp://x"}},
+		{"settings", map[string]any{"cooldown_s": 600, "language": "en", "rules": map[string]any{"nope": map[string]any{"enabled": true, "severity": "info"}}}},
+		{"settings", map[string]any{"cooldown_s": 600, "language": "en", "rules": map[string]any{"error_rate": map[string]any{"enabled": true, "severity": "loud"}}}},
+		{"settings", map[string]any{"cooldown_s": 600, "language": "en", "rules": map[string]any{"error_rate": map[string]any{"enabled": true, "severity": "info", "window_s": 5}}}},
 	} {
-		m := e.must(422, "PUT", "/api/alerts/rules", bad)
-		if zsField(m) != "settings" {
-			t.Errorf("%v: %v", bad, m)
+		m := e.must(422, "PUT", "/api/alerts/rules", tc.input)
+		if zsField(m) != tc.field {
+			t.Errorf("%v: want field %s, got %v", tc.input, tc.field, m)
 		}
 	}
 	e.must(400, "PUT", "/api/alerts/rules", map[string]any{"cooldown": 1})
