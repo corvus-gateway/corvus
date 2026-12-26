@@ -1,6 +1,8 @@
 // System screens: deployments, audit log, alerts, users, SSO, API tokens, retention and
 // backup, import, and the account page.
 import { readFile } from "node:fs/promises";
+import type { Request } from "@playwright/test";
+import type { AlertSettings } from "../../src/api";
 import { ADMIN, apiCall, dialog, expect, expectToast, gotoPage, openDialog, row, rowAction, saveDialog, snap, test } from "./fixtures";
 
 
@@ -125,6 +127,56 @@ test("alerts: channel, detection rules, history", async ({ page, a11y }) => {
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(dialog(page)).toHaveAccessibleName(/Delete channel/);
   await page.keyboard.press("Escape");
+});
+
+test("alerts: rule limits block invalid saves and Enter saves changed settings", async ({ page }) => {
+  const path = "/api/alerts/rules";
+  const { settings: original } = await apiCall<{ settings: AlertSettings }>(page.request, "GET", path);
+  await gotoPage(page, "/alerts", "Alerts");
+  await page.getByRole("tab", { name: "Detection rules" }).click();
+  const cooldown = page.getByRole("spinbutton", { name: "Re-notify interval", exact: true });
+  const window = page.getByRole("spinbutton", { name: "5xx error rate, Window", exact: true });
+  const save = page.getByRole("button", { name: "Save rules", exact: true });
+  const originalCooldown = await cooldown.inputValue();
+  const originalWindow = await window.inputValue();
+  const isRulesPut = (req: Request) => req.method() === "PUT" && new URL(req.url()).pathname === path;
+  let puts = 0;
+  const countPut = (req: Request) => { if (isRulesPut(req)) puts++; };
+  page.on("request", countPut);
+  try {
+    await expect(save).toBeDisabled();
+    await cooldown.press("Enter");
+
+    await cooldown.fill("2000");
+    await save.click();
+    await expect(cooldown).toBeFocused();
+    expect(await cooldown.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow)).toBe(true);
+    expect(puts).toBe(0);
+    await cooldown.fill(originalCooldown);
+
+    const maxWindow = Number(await window.getAttribute("max"));
+    expect(maxWindow).toBeGreaterThan(0);
+    await window.fill(String(maxWindow + 1));
+    await save.click();
+    await expect(window).toBeFocused();
+    expect(await window.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow)).toBe(true);
+    expect(puts).toBe(0);
+    await window.fill(originalWindow);
+
+    const minutes = originalCooldown === "1" ? 2 : 1;
+    await cooldown.fill(String(minutes));
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => isRulesPut(r.request())),
+      cooldown.press("Enter"),
+    ]);
+    expect(response.ok()).toBe(true);
+    const { settings } = await apiCall<{ settings: AlertSettings }>(page.request, "GET", path);
+    expect(settings).toEqual({ ...original, cooldown_s: minutes * 60 });
+    expect(puts).toBe(1);
+  } finally {
+    page.off("request", countPut);
+    await apiCall(page.request, "PUT", path, original);
+  }
 });
 
 test("alerts: leaving unsaved rules with the arrow keys ends on the selected tab", async ({ page }) => {
