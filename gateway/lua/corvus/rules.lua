@@ -175,7 +175,7 @@ function _M.init(path)
     for gi, g in ipairs(r.groups or {}) do
       local cs = {}
       for ci, c in ipairs(g) do
-        cs[ci] = cond.compile(c)
+        cs[ci] = cond.compile(c, false, "security rule " .. tostring(r.id))
         -- outcome of a regex that cannot be evaluated (see test): fail closed
         cs[ci].on_error = r.action == "block" or r.action == "challenge"
         -- a repeated argument (see test): allow rules need every value to satisfy the

@@ -154,10 +154,21 @@ end
 -- reset_lists forgets the mapped IP list files (a new configuration maps them again).
 function _M.reset_lists() LIST_FILES = {} end
 
+-- Regex log messages show at most this many bytes of the pattern.
+local PATTERN_SHOWN = 64
+
+-- shown: the start of pattern p for a log message, marked when cut.
+local function shown(p)
+  p = tostring(p)
+  if #p > PATTERN_SHOWN then return sub(p, 1, PATTERN_SHOWN) .. "..." end
+  return p
+end
+
 -- compile_cond: a condition of rules.json. exception: a condition of a security exception
--- (path conditions get the guard, see the top of this file).
-local function compile_cond(c, exception)
-  local cc = { f = c.f, op = c.op, ci = c.ci and true or false }
+-- (path conditions get the guard, see the top of this file). src names where the condition
+-- comes from for log messages (e.g. "security rule 7").
+local function compile_cond(c, exception, src)
+  local cc = { f = c.f, op = c.op, ci = c.ci and true or false, src = src }
   if exception and c.f == "http.path_normalized" then cc.guard = true end
   if c.f == "http.header" then cc.var = "http_" .. c.n:gsub("-", "_") end
   if c.f == "http.query_arg" or c.f == "http.body_arg" then
@@ -189,7 +200,15 @@ local function compile_cond(c, exception)
     -- ngx.re.find returns nil, nil, err for a pattern PCRE rejects (pcall catches the rest)
     local ok, r1, _, err = pcall(re_find, "", cc.re, cc.reopt)
     if not ok or err then
-      ngx.log(ngx.ERR, "corvus rules: invalid regex ignored: ", tostring(ok and err or r1))
+      ngx.log(
+        ngx.ERR,
+        "corvus rules: invalid regex ignored in ",
+        src or "a condition",
+        ' (pattern "',
+        shown(cc.re),
+        '"): ',
+        tostring(ok and err or r1)
+      )
       cc.re = nil
     end
   else
@@ -206,9 +225,13 @@ local function regex_error(c, err)
   regex_err_logged = now
   ngx.log(
     ngx.WARN,
-    "corvus rules: regex could not be evaluated (",
+    "corvus rules: regex could not be evaluated in ",
+    c.src or "a condition",
+    ' (pattern "',
+    shown(c.re),
+    '": ',
     tostring(err),
-    "), rule condition treated as ",
+    "), condition treated as ",
     c.on_error and "matching" or "not matching"
   )
 end

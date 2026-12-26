@@ -17,7 +17,8 @@ for _, m in ipairs({
 }) do
   package.loaded[m] = {}
 end
--- pattern "ERR" stands for a regex PCRE fails to evaluate (e.g. match limit exceeded);
+-- pattern "ERR..." stands for a regex PCRE fails to evaluate (e.g. match limit exceeded);
+-- pattern "BAD..." for one PCRE refuses to compile;
 -- (compiles fine, fails on a subject); other patterns are plain substrings, except the
 -- Unicode patterns below, which act as PCRE does in the gateway image in byte mode (no
 -- "u" option) and in checked UTF-8 mode ("u": a subject that is not valid UTF-8 fails)
@@ -48,7 +49,8 @@ ngx.re = {
   find = function(s, p, opt)
     options[p] = opt
     local u = opt:find("u", 1, true) ~= nil
-    if p == "ERR" and s ~= "" then return nil, nil, "pcre_exec() failed: -8" end
+    if p:sub(1, 3) == "BAD" then return nil, nil, "pcre_compile() failed: missing closing parenthesis" end
+    if p:sub(1, 3) == "ERR" and s ~= "" then return nil, nil, "pcre_exec() failed: -8" end
     if p == "\\x{4e2d}" and not u then
       return nil, nil, "pcre2_compile() failed: character code point value in \\x{} or \\o{} is too large"
     end
@@ -65,8 +67,11 @@ ngx.re = {
     return a, b
   end,
 }
-local logged = 0
-ngx.log = function() logged = logged + 1 end
+local logged, last = 0, nil
+ngx.log = function(_, ...)
+  logged = logged + 1
+  last = table.concat({ ... })
+end
 
 local rules = require("corvus.rules")
 local compile, test = rules._compile_cond, rules._test
@@ -122,6 +127,46 @@ eq(logged, 1, "error logged once")
 T.set_time(1800000061)
 run(cond("matches", "ERR", "block"), "/x")
 eq(logged, 2, "logged again after a minute")
+
+-- the messages name the rule or exception and show the start of the pattern
+T.set_time(1800000200)
+local rc = compile({ f = "http.path", op = "matches", v = { "ERR" } }, false, "security rule 7")
+rc.on_error = true
+run(rc, "/x")
+eq(
+  last,
+  'corvus rules: regex could not be evaluated in security rule 7 (pattern "ERR": pcre_exec() failed: -8), '
+    .. "condition treated as matching",
+  "evaluation error names the rule"
+)
+T.set_time(1800000300)
+local ec = compile({ f = "http.path", op = "matches", v = { "ERR" } }, true, "security exception 3")
+ec.on_error = false
+run(ec, "/x")
+eq(last:find("in security exception 3 ", 1, true) ~= nil, true, "evaluation error names the exception")
+eq(last:find("rule condition", 1, true), nil, "an exception's condition is not called a rule condition")
+eq(last:find("treated as not matching", 1, true) ~= nil, true, "exception: treated as not matching")
+-- still once a minute with a label
+logged = 0
+run(ec, "/x")
+eq(logged, 0, "labelled error still logged at most once a minute")
+-- a long pattern is cut in the message
+T.set_time(1800000400)
+local long = compile({ f = "http.path", op = "matches", v = { "ERR" .. string.rep("a", 100) } }, false, "security rule 9")
+long.on_error = true
+run(long, "/x")
+eq(last:find('(pattern "ERR' .. string.rep("a", 61) .. '...":', 1, true) ~= nil, true, "long pattern cut to 64 bytes")
+
+-- load time: an invalid pattern names its source and shows the pattern
+last = nil
+local bad = compile({ f = "http.path", op = "matches", v = { "BAD(" } }, true, "security exception 4")
+eq(bad.re, nil, "invalid regex ignored")
+eq(
+  last,
+  'corvus rules: invalid regex ignored in security exception 4 (pattern "BAD("): '
+    .. "pcre_compile() failed: missing closing parenthesis",
+  "load-time message names the exception and the pattern"
+)
 
 -- ---------------------------------------------------------------- normalised fields
 -- Virtual patches must see what the application sees: http.query stays the raw query,
