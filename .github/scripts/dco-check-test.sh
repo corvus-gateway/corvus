@@ -57,6 +57,8 @@ expect nonzero "Signed-off-by text outside the trailer block does not count" "$c
 
 c=$(commit --author="dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>" -m "bump a dependency")
 expect 0 "a commit by dependabot[bot] is skipped" "$c~1..$c" "all 0 commit(s) are signed off"
+c=$(commit --author="github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>" -m "automated update")
+expect 0 "a commit by github-actions[bot] is skipped" "$c~1..$c" "all 0 commit(s) are signed off"
 c=$(commit --author="Mallory [bot] <mallory@example.com>" -m "no sign-off")
 expect nonzero "a [bot] name with a non-GitHub email is not skipped" "$c~1..$c" "missing sign-off: $(g log -1 --format=%h "$c")"
 
