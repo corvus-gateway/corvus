@@ -734,6 +734,7 @@ local pow_token = out.body:match("^js|12|([^|]+)|")
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = { t = pow_token, c = "x", r = "//evil.example" } })
 rules.challenge_verify(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:7:challenge_fail", "wrong proof of work: a fresh challenge")
+eq(ngx.var.corvus_why, "challenge@rule:7", "why: the rule whose challenge failed")
 eq(out.body:match("|([^|]*)$"), "/", "an off-site return target becomes the site root")
 local nonce = pow_token:match("%.(%x+)%.[%w_-]+$")
 local counter = 0
@@ -743,6 +744,7 @@ end
 request({ uri = challenge.VERIFY_PATH, method = "POST", scheme = "http", post = { t = pow_token, c = tostring(counter) } })
 rules.challenge_verify(1)
 eq(out.exit .. ":" .. out.redirect .. ":" .. ngx.var.corvus_rule, "303:/:7:challenge_pass", "solved proof of work")
+eq(ngx.var.corvus_why, nil, "why: empty after a solved challenge")
 eq(out.headers["Set-Cookie"]:find("Secure", 1, true), nil, "http: pass cookie without Secure")
 
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = "not a table" })
@@ -778,6 +780,7 @@ eq(out.exit, nil, "visitor with a pass goes through")
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = { t = (ua_token:gsub("%.[%w_-]+$", ".AAAA")) } })
 rules.challenge_verify(3)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge_fail", "forged under-attack token: a fresh challenge")
+eq(ngx.var.corvus_why, "challenge@under_attack", "why: the failed under-attack challenge")
 
 -- clients without a pass are marked for the log ("c"), also when an earlier check refuses
 -- them: their blocked requests must not keep an automatic activation on
@@ -2313,6 +2316,7 @@ eq(res(), "nil::f:googlebot", "fake-bot challenge: the pass from the verify endp
 request({ ip = FAKE_IP, uri = challenge.VERIFY_PATH, method = "POST", post = { t = (bot_token:gsub("%.[%w_-]+$", ".AAAA")) } })
 rules.challenge_verify(73)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge_fail", "fake-bot challenge: a forged token gets a fresh challenge")
+eq(ngx.var.corvus_why, "challenge@bot", "why: the failed fake-bot challenge")
 -- fake bots: log only
 bot_req(74, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::f:googlebot", "fake_bots=log: logged only")

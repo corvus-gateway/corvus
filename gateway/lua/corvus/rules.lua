@@ -1030,6 +1030,14 @@ function _M.challenge_verify(host_id)
   local rule = rid and challenge_rule(host, rid)
   if not rule then return deny(403) end
   ngx.var.corvus_rule = tag .. ":challenge_fail"
+  -- the same reason as the first challenge page (see _M.rewrite and fake-bot checks)
+  if rid ~= underattack.RULE then
+    set_why("challenge", "rule:" .. rid)
+  elseif rule == host.under_attack_rule then
+    set_why("challenge", "under_attack")
+  else
+    set_why("challenge", "bot")
+  end
   return send_challenge(rule, ret)
 end
 
