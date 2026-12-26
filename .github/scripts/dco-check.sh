@@ -5,7 +5,8 @@
 #
 #   .github/scripts/dco-check.sh <base>..<head>      e.g. origin/main..HEAD
 #
-# Skipped: merge commits (GitHub's "Update branch") and commits authored by bots ("name[bot]").
+# Skipped: merge commits (GitHub's "Update branch") and commits authored by GitHub bots
+# (a "[bot]" name suffix together with a "[bot]@users.noreply.github.com" author email).
 # Exit status 1 lists the commits that need a sign-off and how to add one; 2 means the range
 # could not be read (for example a base branch that was not fetched).
 set -eu
@@ -22,9 +23,16 @@ fi
 
 for c in $commits; do
   author=$(git log -1 --format='%an' "$c")
-  case "$author" in *"[bot]") continue ;; esac
-  total=$((total + 1))
   ae=$(git log -1 --format='%ae' "$c" | tr '[:upper:]' '[:lower:]')
+  # Only GitHub's own bot addresses are exempt; a "[bot]" author name alone is not.
+  case "$author" in
+    *"[bot]")
+      case "$ae" in
+        *"[bot]@users.noreply.github.com") continue ;;
+      esac
+      ;;
+  esac
+  total=$((total + 1))
   ce=$(git log -1 --format='%ce' "$c" | tr '[:upper:]' '[:lower:]')
   ok=0
   # one "Name <email>" per line; the trailer parser ignores "Signed-off-by" text in the body
