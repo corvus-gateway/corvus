@@ -297,76 +297,78 @@ function Rules({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
 
   return (
     <fieldset disabled={!can} className="min-w-0 space-y-5">
-      <ErrorBox error={error} />
-      {/* the API reports rule settings errors under the field "settings" */}
-      {fieldErr(error, "settings") && <p role="alert" className="text-sm text-danger">{fieldErr(error, "settings")}</p>}
-      <Card>
-        <CardHeader icon={Bell} title={t("globalSettings")} />
-        <div className="grid gap-5 px-4 pb-4 pt-1 md:grid-cols-2">
-          <IdField label={t("cooldown")} hint={t("cooldownHint")} error={fieldErr(error, "cooldown_s")}>
-            {(id) => <NumberInput id={id} min={1} value={Math.round(s.cooldown_s / 60)} onChange={(v) => setS({ ...s, cooldown_s: v * 60 })} suffix={t("unitMin")} />}
-          </IdField>
-          <Field label={t("alertLang")}>
-            <Segmented label={t("alertLang")} value={s.language} onChange={(v) => setS({ ...s, language: v })} options={[{ value: "ko", label: "한국어" }, { value: "en", label: "English" }]} />
-          </Field>
-          <IdField label={t("publicUrl")} hint={t("publicUrlHint")} error={fieldErr(error, "public_url")}>
-            {(id) => <Input id={id} className="font-mono" value={s.public_url} onChange={(e) => setS({ ...s, public_url: e.target.value })} placeholder="https://corvus.example.com:9443" />}
-          </IdField>
-          <div className="self-end"><SwitchRow label={t("sendResolved")} description={t("sendResolvedDesc")} checked={s.send_resolved} onChange={(v) => setS({ ...s, send_resolved: v })} /></div>
-        </div>
-      </Card>
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="space-y-5">
+        <ErrorBox error={error} />
+        {/* the API reports rule settings errors under the field "settings" */}
+        {fieldErr(error, "settings") && <p role="alert" className="text-sm text-danger">{fieldErr(error, "settings")}</p>}
+        <Card>
+          <CardHeader icon={Bell} title={t("globalSettings")} />
+          <div className="grid gap-5 px-4 pb-4 pt-1 md:grid-cols-2">
+            <IdField label={t("cooldown")} hint={t("cooldownHint")} error={fieldErr(error, "cooldown_s")}>
+              {(id) => <NumberInput id={id} min={1} max={1440} value={Math.round(s.cooldown_s / 60)} onChange={(v) => setS({ ...s, cooldown_s: v * 60 })} suffix={t("unitMin")} />}
+            </IdField>
+            <Field label={t("alertLang")}>
+              <Segmented label={t("alertLang")} value={s.language} onChange={(v) => setS({ ...s, language: v })} options={[{ value: "ko", label: "한국어" }, { value: "en", label: "English" }]} />
+            </Field>
+            <IdField label={t("publicUrl")} hint={t("publicUrlHint")} error={fieldErr(error, "public_url")}>
+              {(id) => <Input id={id} className="font-mono" value={s.public_url} onChange={(e) => setS({ ...s, public_url: e.target.value })} placeholder="https://corvus.example.com:9443" />}
+            </IdField>
+            <div className="self-end"><SwitchRow label={t("sendResolved")} description={t("sendResolvedDesc")} checked={s.send_resolved} onChange={(v) => setS({ ...s, send_resolved: v })} /></div>
+          </div>
+        </Card>
 
-      <Card>
-        <ul className="divide-y divide-line">
-          {infos.map((info) => {
-            const cfg = s.rules[info.id] ?? info.default;
-            const known = ruleKeys[`rule_${info.id}`];
-            const has = (p: string) => info.params?.includes(p);
-            const unitKey = THR_UNIT[info.id];
-            const name = ruleName(t, info.id);
-            const fieldName = (label: string) => `${name}, ${label}`;
-            const thresholdLabel = known && unitKey !== undefined ? t(`thrl_${info.id}` as Key) : t("threshold");
-            const minRequestsLabel = info.id === "traffic_spike" ? t("minRps") : t("minRequests");
-            return (
-              <li key={info.id} className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="pt-0.5"><Switch checked={cfg.enabled} onCheckedChange={(v) => setRule(info.id, { enabled: v })} label={name} disabled={!can} /></div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold">{name}</div>
-                    <p className="mt-0.5 text-xs text-fg-subtle">{known ? t(`ruled_${info.id}` as Key) : ""}</p>
+        <Card>
+          <ul className="divide-y divide-line">
+            {infos.map((info) => {
+              const cfg = s.rules[info.id] ?? info.default;
+              const known = ruleKeys[`rule_${info.id}`];
+              const has = (p: string) => info.params?.includes(p);
+              const unitKey = THR_UNIT[info.id];
+              const name = ruleName(t, info.id);
+              const fieldName = (label: string) => `${name}, ${label}`;
+              const thresholdLabel = known && unitKey !== undefined ? t(`thrl_${info.id}` as Key) : t("threshold");
+              const minRequestsLabel = info.id === "traffic_spike" ? t("minRps") : t("minRequests");
+              return (
+                <li key={info.id} className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="pt-0.5"><Switch checked={cfg.enabled} onCheckedChange={(v) => setRule(info.id, { enabled: v })} label={name} disabled={!can} /></div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold">{name}</div>
+                      <p className="mt-0.5 text-xs text-fg-subtle">{known ? t(`ruled_${info.id}` as Key) : ""}</p>
+                    </div>
                   </div>
-                </div>
-                <div className={cn("flex flex-wrap items-end gap-3", !cfg.enabled && "opacity-50")}>
-                  {has("threshold") && (
-                    <label className="w-36 text-xs text-fg-subtle">{thresholdLabel}
-                      <NumberInput min={0} step={info.id === "traffic_spike" ? 0.5 : 1} value={cfg.threshold ?? 0} onChange={(v) => setRule(info.id, { threshold: v })}
-                        suffix={THR_SUFFIX[info.id] ?? (unitKey ? t(unitKey) : info.unit)} aria-label={fieldName(thresholdLabel)} />
+                  <div className={cn("flex flex-wrap items-end gap-3", !cfg.enabled && "opacity-50")}>
+                    {has("threshold") && (
+                      <label className="w-36 text-xs text-fg-subtle">{thresholdLabel}
+                        <NumberInput min={0} max={1000000000} step={info.id === "traffic_spike" ? 0.5 : 1} value={cfg.threshold ?? 0} onChange={(v) => setRule(info.id, { threshold: v })}
+                          suffix={THR_SUFFIX[info.id] ?? (unitKey ? t(unitKey) : info.unit)} aria-label={fieldName(thresholdLabel)} />
+                      </label>
+                    )}
+                    {has("window_s") && (
+                      <label className="w-28 text-xs text-fg-subtle">{t("windowMin")}
+                        <NumberInput min={1} max={HOUR_WINDOW_RULES.has(info.id) ? 60 : 1440} value={Math.round((cfg.window_s ?? 60) / 60)} onChange={(v) => setRule(info.id, { window_s: v * 60 })} aria-label={fieldName(t("windowMin"))} suffix={t("unitMin")} />
+                      </label>
+                    )}
+                    {has("min_requests") && (
+                      <label className="w-32 text-xs text-fg-subtle">{minRequestsLabel}
+                        <NumberInput min={0} max={1000000000} value={cfg.min_requests ?? 0} onChange={(v) => setRule(info.id, { min_requests: v })} aria-label={fieldName(minRequestsLabel)} suffix={info.id === "traffic_spike" ? "rps" : t("unitCount")} />
+                      </label>
+                    )}
+                    <label className="w-28 text-xs text-fg-subtle">{t("severity")}
+                      <Select value={cfg.severity} onChange={(e) => setRule(info.id, { severity: e.target.value as AlertSeverity })} aria-label={fieldName(t("severity"))}>
+                        {SEV.map((x) => <option key={x} value={x}>{t(sevKey[x])}</option>)}
+                      </Select>
                     </label>
-                  )}
-                  {has("window_s") && (
-                    <label className="w-28 text-xs text-fg-subtle">{t("windowMin")}
-                      <NumberInput min={1} max={HOUR_WINDOW_RULES.has(info.id) ? 60 : 1440} value={Math.round((cfg.window_s ?? 60) / 60)} onChange={(v) => setRule(info.id, { window_s: v * 60 })} aria-label={fieldName(t("windowMin"))} suffix={t("unitMin")} />
-                    </label>
-                  )}
-                  {has("min_requests") && (
-                    <label className="w-32 text-xs text-fg-subtle">{minRequestsLabel}
-                      <NumberInput min={0} value={cfg.min_requests ?? 0} onChange={(v) => setRule(info.id, { min_requests: v })} aria-label={fieldName(minRequestsLabel)} suffix={info.id === "traffic_spike" ? "rps" : t("unitCount")} />
-                    </label>
-                  )}
-                  <label className="w-28 text-xs text-fg-subtle">{t("severity")}
-                    <Select value={cfg.severity} onChange={(e) => setRule(info.id, { severity: e.target.value as AlertSeverity })} aria-label={fieldName(t("severity"))}>
-                      {SEV.map((x) => <option key={x} value={x}>{t(sevKey[x])}</option>)}
-                    </Select>
-                  </label>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      {can && <div className="sticky bottom-0 -mx-4 flex justify-end border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-        <Button variant="primary" loading={busy} disabled={!dirty} onClick={save}><Save className="h-4 w-4" />{t("rulesSave")}</Button>
-      </div>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+        {can && <div className="sticky bottom-0 -mx-4 flex justify-end border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <Button type="submit" variant="primary" loading={busy} disabled={!dirty}><Save className="h-4 w-4" />{t("rulesSave")}</Button>
+        </div>}
+      </form>
     </fieldset>
   );
 }
