@@ -8,7 +8,7 @@ import { ErrorBox, useSubmit } from "./common";
 import { ErrorHint } from "./ErrorHint";
 import { Button } from "./ui/button";
 import { Badge, Callout, Card, TableSkeleton } from "./ui/display";
-import { Field, FormSection, IdField, Input, Segmented, Select, SwitchRow, fieldErr } from "./ui/form";
+import { Field, FormSection, IdField, Input, Segmented, Select, SwitchRow, fieldErr, radioKeys } from "./ui/form";
 import { Sheet } from "./ui/overlay";
 import { MultiPicker } from "./ui/picker";
 import { useResource } from "../hooks/useResource";
@@ -41,6 +41,8 @@ export function TemplateSheet({ open, onClose, hosts, lists, onCreated }: {
   const sub = useSubmit();
   useEffect(() => { if (open) { setSel(""); setAction("log"); setScope("all"); setHostIds([]); setExempt(""); sub.setError(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const tpl = useMemo(() => res.data?.find((x) => x.id === sel), [res.data, sel]);
+  const templateIds = useMemo(() => (res.data ?? []).map((x) => x.id), [res.data]);
+  const tplKeys = radioKeys(templateIds, sel || null, setSel);
 
   const create = async () => {
     if (!tpl) return;
@@ -56,22 +58,20 @@ export function TemplateSheet({ open, onClose, hosts, lists, onCreated }: {
       footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={sub.busy} disabled={!tpl}>{t("tplApply")}</Button></>}>
       <FormSection title={t("tplSelect")}>
         {res.loading ? <TableSkeleton cols={2} rows={5} /> : res.error && !res.data ? <ErrorBox error={res.error} /> : (
-          <ul className="max-h-[22rem] space-y-2 overflow-y-auto pr-1" role="listbox" aria-label={t("tplSelect")}>
+          <div className="max-h-[22rem] space-y-2 overflow-y-auto pr-1" role="radiogroup" aria-label={t("tplSelect")} onKeyDown={tplKeys.onKeyDown}>
             {(res.data ?? []).map((x) => (
-              <li key={x.id} role="presentation">
-                <button type="button" role="option" aria-selected={sel === x.id} onClick={() => setSel(x.id)}
-                  className={cn("w-full rounded-md border px-3 py-2.5 text-left transition", sel === x.id ? "border-brand bg-brand/5" : "border-line hover:border-fg-subtle")}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">{pickLang(x.title, lang)}</span>
-                    <Badge tone={x.severity === "critical" ? "danger" : "warn"}>{x.severity === "critical" ? t("tplSevCritical") : t("tplSevHigh")}</Badge>
-                    {x.cves.map((c) => <span key={c} className="font-mono text-2xs text-fg-subtle">{c}</span>)}
-                  </div>
-                  <p className="mt-1 text-xs text-fg-muted">{pickLang(x.description, lang)}</p>
-                  <p className="mt-1 text-2xs text-fg-subtle">{t("tplProducts")}: {x.products}</p>
-                </button>
-              </li>
+              <button key={x.id} type="button" role="radio" aria-checked={sel === x.id} tabIndex={tplKeys.tabIndex(x.id)} onClick={() => setSel(x.id)}
+                className={cn("w-full rounded-md border px-3 py-2.5 text-left transition", sel === x.id ? "border-brand bg-brand/5" : "border-line hover:border-fg-subtle")}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{pickLang(x.title, lang)}</span>
+                  <Badge tone={x.severity === "critical" ? "danger" : "warn"}>{x.severity === "critical" ? t("tplSevCritical") : t("tplSevHigh")}</Badge>
+                  {x.cves.map((c) => <span key={c} className="font-mono text-2xs text-fg-subtle">{c}</span>)}
+                </div>
+                <p className="mt-1 text-xs text-fg-muted">{pickLang(x.description, lang)}</p>
+                <p className="mt-1 text-2xs text-fg-subtle">{t("tplProducts")}: {x.products}</p>
+              </button>
             ))}
-          </ul>
+          </div>
         )}
       </FormSection>
       {tpl && (

@@ -123,13 +123,20 @@ test("security rules: builder, template, keyboard reorder, events", async ({ pag
   await saveDialog(page);
   await expect(row(page, "Admin paths from office only")).toBeVisible();
 
-  // rule 2: from a virtual-patch template (a listbox: arrow keys choose)
+  // rule 2: from a virtual-patch template (a radio group: arrow keys choose)
   d = await openDialog(page, "Add from template");
   await a11y("rule-template-dialog");
-  const list = d.getByRole("listbox", { name: "Select a template" });
-  await list.getByRole("option").first().click();
+  const list = d.getByRole("radiogroup", { name: "Select a template" });
+  const options = list.getByRole("radio");
+  await expect(options.first()).toHaveAttribute("tabindex", "0");
+  await expect(options.nth(1)).toHaveAttribute("tabindex", "-1");
+  await options.first().click();
+  await expect(options.first()).toHaveAttribute("aria-checked", "true");
   await snap(page, "rule-template-selected");
   await page.keyboard.press("ArrowDown");
+  await expect(options.nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect(options.nth(1)).toBeFocused();
+  await expect(options.nth(1)).toHaveAttribute("tabindex", "0");
   await d.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByRole("main").getByRole("row")).toHaveCount(4, { timeout: 15_000 }).catch(() => undefined);
   await snap(page, "rules-list");
