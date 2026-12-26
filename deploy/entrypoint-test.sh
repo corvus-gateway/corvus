@@ -16,6 +16,8 @@ stub() { # stub <name> <body>
   chmod +x "$work/bin/$1"
 }
 stub id 'echo 0'
+stub stat 'echo 10:10'
+stub find ':'
 stub chown 'echo "chown $*"'
 # Which of the two drops privileges depends on the capabilities in /proc/self/status; both stubs
 # print the same "drop <uid>:<gid>" line.
@@ -65,6 +67,10 @@ PUID=1 PGID=1 expect 0 "PUID=1 PGID=1 drops privileges to 1:1" "+drop 1:1" "-$re
 PUID=2147483647 PGID=2147483647 expect 0 "max valid PUID/PGID 2147483647 drops privileges" "+drop 2147483647:2147483647" "-$refused"
 PUID=1000 PGID=100 expect 0 "PUID=1000 PGID=100 drops privileges to 1000:100" "+drop 1000:100" "-$refused"
 PUID=99 PGID=100 expect 0 "the Unraid example 99/100 drops privileges to 99:100" "+drop 99:100" "-$refused"
+PUID=10 PGID=10 expect 0 "PUID=10 PGID=10 on an already-owned directory does not chown" "+drop 10:10" "-setting owner" "-chown "
+PUID=010 PGID=010 expect 0 "zero-padded PUID/PGID 010 behaves like 10:10 (no chown)" "+drop 10:10" "-setting owner" "-chown " "-drop 010:010"
+PUID=08 PGID=009 expect 0 "zero-padded 08/009 drops privileges to 8:9 (not octal)" "+drop 8:9" "-drop 08:009"
+PUID=001000 PGID=0000100 expect 0 "multiple leading zeros are stripped" "+drop 1000:100" "-drop 001000:0000100"
 expect 0 "the default drops privileges to 10001:10001" "+drop 10001:10001" "-$refused"
 
 if [ "$failures" -gt 0 ]; then
