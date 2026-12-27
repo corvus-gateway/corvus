@@ -61,7 +61,7 @@ FEATURES = {
     "en": [
         "Reverse proxy with a web console: proxy hosts, custom locations, redirections, TCP/UDP streams",
         "HTTP/3 (QUIC) per proxy host, opt-in",
-        "Free Let's Encrypt certificates with automatic renewal, wildcard certificates via 12 DNS providers",
+        "Free Let's Encrypt certificates with automatic renewal, wildcard certificates via 15 DNS providers",
         "Built-in web application firewall: known exploit paths and request bodies checked by default",
         "Security rules on IP, country, path, header and User-Agent, with a log-only mode",
         "Automatic IP bans for repeat attackers, applied to TCP/UDP streams too, and per-host rate limits",

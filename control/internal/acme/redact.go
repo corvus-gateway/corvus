@@ -40,6 +40,10 @@ func redactError(msg string, cred Credentials) string {
 			continue
 		}
 		add(v)
+		if k == "dns_dnspod_api_token" {
+			_, token, _ := strings.Cut(v, ",")
+			add(token)
+		}
 		// a key JSON (Google service account): its fields can be quoted on their own
 		var key map[string]any
 		if strings.HasPrefix(strings.TrimSpace(v), "{") && json.Unmarshal([]byte(v), &key) == nil {

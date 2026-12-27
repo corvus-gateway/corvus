@@ -1,4 +1,4 @@
-# English documentation. The Korean site (mkdocs.ko.yml) inherits this file.
+# English documentation. The Korean and Simplified Chinese sites inherit this file.
 # The docs live under /docs/; the product homepage at / is website/landing/.
 # Build everything: website/build.sh  ·  preview the docs: mkdocs serve -f website/mkdocs.yml
 site_name: Corvus AWPG
@@ -56,6 +56,10 @@ extra:
       link: /ko/docs/
       home: /
       lang: ko
+    - name: 简体中文
+      link: /zh/docs/
+      home: /zh/
+      lang: zh
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/corvus-gateway/corvus

@@ -34,6 +34,7 @@ const SAMPLE = [
   '/docs/', '/docs/getting-started/install/', '/docs/reference/configuration/',
   '/docs/security/rules/', '/docs/compare/', '/docs/reference/api/',
   '/ko/docs/', '/ko/docs/getting-started/install/', '/ko/docs/reference/configuration/',
+  '/zh/docs/', '/zh/docs/getting-started/install/', '/zh/docs/proxy/certificates/',
   '/404.html',
 ];
 
@@ -66,7 +67,7 @@ async function pages(dir = siteDir, base = '/') {
   const out = [];
   for (const e of (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
     if (e.isDirectory()) out.push(...await pages(join(dir, e.name), `${base}${e.name}/`));
-    else if (e.name === 'index.html' || (base === '/' && e.name === '404.html') || (base === '/docs/' && e.name === '404.html') || (base === '/ko/docs/' && e.name === '404.html')) {
+    else if (e.name === 'index.html' || (base === '/' && e.name === '404.html') || (base === '/docs/' && e.name === '404.html') || (['/ko/docs/', '/zh/docs/'].includes(base) && e.name === '404.html')) {
       const html = await readFile(join(dir, e.name), 'utf8');
       if (/http-equiv=["']?refresh/i.test(html)) continue;
       out.push(e.name === 'index.html' ? base : `${base}${e.name}`);
@@ -117,7 +118,7 @@ async function structure(page, where) {
         .filter((t) => ['here', 'click here', 'this', 'link', 'more', 'read more', '여기', '클릭'].includes(t)),
     };
   });
-  const want = where.startsWith('/ko/') ? 'ko' : 'en';
+  const want = where.startsWith('/ko/') ? 'ko' : where.startsWith('/zh/') ? 'zh' : 'en';
   check(where, `html lang is "${want}"`, s.lang === want, `lang="${s.lang}"`);
   check(where, 'page has a title', s.title.trim().length > 0);
   check(where, 'exactly one h1', s.h1 === 1, `${s.h1} h1 elements`);
@@ -307,20 +308,27 @@ async function docs(browser, all) {
   // Keyboard on two pages per language: skip link, focus indicators, search.
   ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
   page = await ctx.newPage();
-  for (const p of ['/docs/', '/docs/getting-started/install/', '/ko/docs/', '/ko/docs/getting-started/install/']) {
+  for (const p of ['/docs/', '/docs/getting-started/install/', '/ko/docs/', '/ko/docs/getting-started/install/', '/zh/docs/', '/zh/docs/getting-started/install/']) {
     await page.goto(origin + p);
     await page.keyboard.press('Tab');
     const skip = await page.evaluate(() => { const e = document.activeElement; const r = e.getBoundingClientRect(); return { cls: e.className, href: e.getAttribute('href'), top: r.top, h: r.height }; });
     check(p, 'keyboard: the first tab stop is the skip link, visible when focused', /md-skip/.test(skip.cls) && skip.top >= 0 && skip.h > 0, JSON.stringify(skip));
     await tabStops(page, `${p} [desktop]`);
   }
-  for (const p of ['/docs/', '/ko/docs/']) {
+  for (const p of ['/docs/', '/ko/docs/', '/zh/docs/']) {
     await page.goto(origin + p);
     await page.locator('label.md-search__icon[for="__search"], .md-search__input').first().waitFor({ state: 'attached' });
     await page.keyboard.press('/');   // Material: "/" focuses the search
     const focused = await page.evaluate(() => document.activeElement?.classList.contains('md-search__input'));
     check(p, 'search: "/" moves focus to the search field', focused);
-    await page.keyboard.type(p.startsWith('/ko/') ? '인증서' : 'certificate');
+    // Wait for Material's language-specific search worker to accept input.
+    await page.waitForFunction(() => {
+      const config = JSON.parse(document.querySelector('#__config').textContent);
+      return document.querySelector('.md-search-result__meta').textContent.trim() === config.translations['search.result.placeholder'];
+    });
+    await page.keyboard.type(p.startsWith('/ko/') ? '인증서' : p.startsWith('/zh/') ? '证书' : 'certificate');
+    // Playwright inserts non-ASCII characters without the keyup sent by a real keyboard.
+    await page.keyboard.press("End");
     await page.locator('.md-search-result__item').first().waitFor({ timeout: 15000 }).catch(() => {});
     const hits = await page.locator('.md-search-result__item').count();
     check(p, 'search: results are listed', hits > 0, `${hits} results`);
@@ -336,7 +344,7 @@ async function docs(browser, all) {
   for (const reduced of [false, true]) {
     ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     page = await ctx.newPage();
-    for (const p of ['/docs/', '/ko/docs/']) {
+    for (const p of ['/docs/', '/ko/docs/', '/zh/docs/']) {
       await page.goto(origin + p, { waitUntil: 'load' });
       const gifs = await page.locator('.md-typeset img[src$=".gif"]').count();
       const buttons = await page.locator('.md-typeset .gif-toggle').count();
@@ -368,7 +376,7 @@ async function docs(browser, all) {
       if (scheme === 'light') await reflow(page, `${p} [320px]`);
       await axe(page, `${p} [320px, ${scheme}]`);
     }
-    for (const p of ['/docs/getting-started/install/', '/ko/docs/getting-started/install/']) {
+    for (const p of ['/docs/getting-started/install/', '/ko/docs/getting-started/install/', '/zh/docs/getting-started/install/']) {
       await page.goto(origin + p);
       const drawerButton = page.locator('label.md-header__button[for="__drawer"]');
       const sem = await drawerButton.evaluate((l) => ({ role: l.getAttribute('role'), tab: l.tabIndex, name: l.getAttribute('aria-label'), expanded: l.getAttribute('aria-expanded') }));

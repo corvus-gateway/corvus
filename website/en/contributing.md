@@ -58,7 +58,7 @@ Corvus runs as one container with three parts:
 | `control/internal/…` | `acme`, `certs`, `traffic`, `history`, `alerts`, `autoban`, `sigs`, `feeds`, `npmimport`, … one package per feature |
 | `web/src/` | Console pages, components and `locales/` |
 | `deploy/` | Dockerfile, compose files; `deploy/dev/` test stack and integration checks |
-| `website/` | This documentation (`en/`, `ko/`) and the homepage (`landing/`) |
+| `website/` | This documentation (`en/`, `ko/`, `zh/`) and the homepage (`landing/`) |
 
 More detail, including how a configuration change is applied step by step, is in
 [docs/ARCHITECTURE.md](https://github.com/corvus-gateway/corvus/blob/main/docs/ARCHITECTURE.md).
@@ -153,11 +153,11 @@ gateway also joins one and the HTTP/3 check is repeated over IPv6; elsewhere, or
 
 ```sh
 pip install --require-hashes -r website/requirements.txt
-sh website/build.sh                      # homepage + en/ko docs into site/, strict mode
+sh website/build.sh                      # homepage + en/ko/zh docs into site/, strict mode
 mkdocs serve -f website/mkdocs.yml       # live preview of the English docs
 ```
 
-`build.sh` first verifies that `website/en/` and `website/ko/` have the same Markdown pages and
+`build.sh` first verifies that `website/en/`, `website/ko/` and `website/zh/` have the same Markdown pages and
 matching `nav:` order, then runs MkDocs in strict mode, so a missing translation page or a broken
 internal link fails the build, as it does in CI.
 
@@ -193,8 +193,8 @@ What reviewers look for (we can help with any of it):
   [Coding style](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#coding-style).
 - **Upgrades keep working.** The rendered configuration stays valid and existing installations
   keep working after an upgrade.
-- **Docs and strings.** User-facing changes update the documentation (`website/en` and
-  `website/ko`) and add console strings.
+- **Docs and strings.** User-facing changes update the documentation (`website/en`,
+  `website/ko` and `website/zh`) and add console strings.
 - **License and sign-off.** Contributions are licensed under the Apache License 2.0. Sign off each
   commit with `git commit -s`: the `Signed-off-by` line states that you have the right to
   contribute the change under the [Developer Certificate of Origin](https://developercertificate.org/).
@@ -271,9 +271,10 @@ first. The pieces to add, using `xx` for the language code:
 
 ### Documentation
 
-The documentation is in English (`website/en/`) and Korean (`website/ko/`), with the same file
-names in both. A change to a page goes into both languages; if you can write only one of them,
-say so in the pull request and we will do the other. The docs are not translated into other
-languages. The README exists in 9 languages (`README.md` and `docs/readme/`).
+English (`website/en/`), Korean (`website/ko/`) and Simplified Chinese (`website/zh/`) use
+the same page paths and navigation order. The Chinese guides summarize each topic and link to
+the full English page. Update all three versions when changing a feature. If you can write only
+one language, mention that in your pull request so maintainers can help.
+The README exists in 9 languages (`README.md` and `docs/readme/`).
 Every docs page has a pencil button at the top that opens its file in the GitHub web editor;
 it is the quickest way to fix a typo.

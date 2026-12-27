@@ -175,7 +175,7 @@ sign-in), `mfa_enabled` and `disabled`.
 | POST | `/api/certificates/acme` | operator | Order a Let's Encrypt certificate (HTTP-01 or DNS-01) |
 | POST | `/api/certificates/{id}/renew` | operator | Renew now |
 | DELETE | `/api/certificates/{id}` | operator | Delete |
-| GET | `/api/acme/dns-providers` | viewer | Supported DNS-01 providers: `id`, `name`, `credentials_template`. IDs: `cloudflare`, `desec`, `digitalocean`, `duckdns`, `gandi`, `godaddy`, `google`, `hetzner`, `namecheap`, `rfc2136`, `route53`, `transip` (see [DNS credential keys](#dns-credential-keys)) |
+| GET | `/api/acme/dns-providers` | viewer | Supported DNS-01 providers: `id`, `name`, `credentials_template`. IDs: `aliyun`, `dnspod`, `tencentcloud`, `cloudflare`, `desec`, `digitalocean`, `duckdns`, `gandi`, `godaddy`, `google`, `hetzner`, `namecheap`, `rfc2136`, `route53`, `transip` (see [DNS credential keys](#dns-credential-keys)) |
 | GET | `/api/dns-credentials` | viewer | Saved DNS-01 credentials: `id`, `name`, `provider`, `used_by` (certificates), timestamps; the secret is never returned |
 | POST | `/api/dns-credentials` | operator | Save one: `provider`, `credentials` (certbot ini text), optional `name` (default: provider name, "Cloudflare 2", …) |
 | PUT | `/api/dns-credentials/{id}` | operator | Rename (`name`) and/or replace the secret (`credentials`, optional `provider`); certificates use a new secret from their next renewal |

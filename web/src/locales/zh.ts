@@ -172,7 +172,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   acmeStepDomains: "域名", acmeStepChallenge: "验证", acmeStepReview: "确认", acmeDomainsHint: "列出要包含的所有域名。通配符域名需要使用 DNS-01。",
   acmeEmail: "通知邮箱", acmeEmailHint: "接收过期及续期失败通知的邮箱。", acmeChallengeDesc: "选择证明域名所有权的方式。",
   http01Desc: "在 80 端口响应验证请求。域名必须已解析到此服务器。",
-  dns01Title: "DNS-01", dns01Desc: "在 DNS 服务商（Cloudflare、DigitalOcean、Hetzner 等）创建 TXT 记录。适合通配符证书和无法从外部访问的服务器。",
+  dns01Title: "DNS-01", dns01Desc: "在 DNS 服务商（阿里云、腾讯云 DNSPod、Cloudflare 等）创建 TXT 记录。适合通配符证书和无法从外部访问的服务器。",
   wildcardNeedsDns: "通配符域名只能通过 DNS-01 签发。", cfApiToken: "Cloudflare API 令牌", cfApiTokenHint: "需要 Zone:DNS:Edit 权限。用于续期，保存后不再显示。",
   acmeStaging: "使用测试环境（staging）", acmeStagingDesc: "用于测试，不受速率限制影响。签发的证书不受浏览器信任。",
   acmeReviewDesc: "将按以下信息开始签发。", acmeAsyncNote: "签发在后台进行。列表中的“签发中”可能需要几分钟才会变为“有效”。",

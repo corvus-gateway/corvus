@@ -10,14 +10,17 @@ import (
 
 	"github.com/go-acme/lego/v4/challenge"
 	"github.com/go-acme/lego/v4/challenge/dns01"
+	"github.com/go-acme/lego/v4/providers/dns/alidns"
 	"github.com/go-acme/lego/v4/providers/dns/cloudflare"
 	"github.com/go-acme/lego/v4/providers/dns/desec"
 	"github.com/go-acme/lego/v4/providers/dns/digitalocean"
+	"github.com/go-acme/lego/v4/providers/dns/dnspod"
 	"github.com/go-acme/lego/v4/providers/dns/duckdns"
 	"github.com/go-acme/lego/v4/providers/dns/gandiv5"
 	"github.com/go-acme/lego/v4/providers/dns/godaddy"
 	"github.com/go-acme/lego/v4/providers/dns/hetzner"
 	"github.com/go-acme/lego/v4/providers/dns/namecheap"
+	"github.com/go-acme/lego/v4/providers/dns/tencentcloud"
 	"github.com/go-acme/lego/v4/providers/dns/transip"
 
 	"corvus/control/internal/secretfile"
@@ -77,6 +80,15 @@ func atLeast(d *time.Duration) {
 }
 
 var Providers = []Provider{
+	{ID: "aliyun", Name: "Aliyun (Alibaba Cloud DNS)",
+		Template: tmpl("# Aliyun (Alibaba Cloud DNS)", "dns_aliyun_access_key=TOKEN", "dns_aliyun_access_key_secret=TOKEN"),
+		oneOf:    [][]string{{"dns_aliyun_access_key", "dns_aliyun_access_key_secret"}},
+		build: func(v map[string]string) (challenge.Provider, error) {
+			cfg := alidns.NewDefaultConfig()
+			cfg.APIKey, cfg.SecretKey = v["dns_aliyun_access_key"], v["dns_aliyun_access_key_secret"]
+			atLeast(&cfg.PropagationTimeout)
+			return alidns.NewDNSProviderConfig(cfg)
+		}},
 	{ID: "cloudflare", Name: "Cloudflare",
 		Template: tmpl("# Cloudflare API token (Zone · DNS · Edit)", "dns_cloudflare_api_token=TOKEN"),
 		oneOf:    [][]string{{"dns_cloudflare_api_token"}, {"dns_cloudflare_email", "dns_cloudflare_api_key"}},
@@ -106,6 +118,22 @@ var Providers = []Provider{
 			cfg.AuthToken = v["dns_digitalocean_token"]
 			atLeast(&cfg.PropagationTimeout)
 			return digitalocean.NewDNSProviderConfig(cfg)
+		}},
+	{ID: "dnspod", Name: "DNSPod (API token)",
+		Template: tmpl("# DNSPod API token (ID,token)", "dns_dnspod_api_token=TOKEN"),
+		oneOf:    [][]string{{"dns_dnspod_api_token"}},
+		check: func(v map[string]string) error {
+			id, token, ok := strings.Cut(v["dns_dnspod_api_token"], ",")
+			if !ok || id == "" || token == "" || strings.ContainsAny(token, ", \t\r\n") || strings.Trim(id, "0123456789") != "" {
+				return errors.New("dns_dnspod_api_token must be ID,token")
+			}
+			return nil
+		},
+		build: func(v map[string]string) (challenge.Provider, error) {
+			cfg := dnspod.NewDefaultConfig()
+			cfg.LoginToken = v["dns_dnspod_api_token"]
+			atLeast(&cfg.PropagationTimeout)
+			return dnspod.NewDNSProviderConfig(cfg)
 		}},
 	{ID: "duckdns", Name: "DuckDNS",
 		Template: tmpl("# DuckDNS token", "dns_duckdns_token=TOKEN"),
@@ -159,6 +187,15 @@ var Providers = []Provider{
 		}},
 	rfc2136Entry,
 	route53Entry,
+	{ID: "tencentcloud", Name: "Tencent Cloud DNSPod",
+		Template: tmpl("# Tencent Cloud DNSPod", "dns_tencentcloud_secret_id=TOKEN", "dns_tencentcloud_secret_key=TOKEN"),
+		oneOf:    [][]string{{"dns_tencentcloud_secret_id", "dns_tencentcloud_secret_key"}},
+		build: func(v map[string]string) (challenge.Provider, error) {
+			cfg := tencentcloud.NewDefaultConfig()
+			cfg.SecretID, cfg.SecretKey = v["dns_tencentcloud_secret_id"], v["dns_tencentcloud_secret_key"]
+			atLeast(&cfg.PropagationTimeout)
+			return tencentcloud.NewDNSProviderConfig(cfg)
+		}},
 	{ID: "transip", Name: "TransIP",
 		Template: "# TransIP account name and API private key (control panel · Account · API)\n" +
 			"# or the key from a file: dns_transip_key=file:/run/secrets/transip.key\n" +

@@ -1,7 +1,7 @@
-"""Check that English and Korean docs have the same pages and nav order.
+"""Check that English, Korean and Chinese docs have the same pages and nav order.
 
-The docs site assumes website/en/ and website/ko/ contain the same pages (the
-language switcher and hreflang tags link to the same path in both languages).
+The docs site assumes website/en/, website/ko/ and website/zh/ contain the same pages (the
+language switcher and hreflang tags link to the same path in all languages).
 Run by website/build.sh before the MkDocs builds so a missing translation or
 diverged nav fails early with a clear message. Standard library only.
 """
@@ -106,8 +106,15 @@ def main() -> int:
                 f"  - nav entry counts differ: mkdocs.yml has {len(en_nav)}, mkdocs.ko.yml has {len(ko_nav)}"
             )
 
+    zh_pages = list_markdown_pages(os.path.join(WEBSITE, "zh"))
+    zh_nav = extract_nav_pages(os.path.join(WEBSITE, "mkdocs.zh.yml"))
+    if zh_pages != en_pages:
+        errors.append(f"Chinese page mismatch: {sorted(zh_pages ^ en_pages)}")
+    if zh_nav != en_nav:
+        errors.append("Chinese navigation must match the English page order.")
+
     if errors:
-        print("check_pages: EN/KO documentation mismatch:", file=sys.stderr)
+        print("check_pages: EN/KO/ZH documentation mismatch:", file=sys.stderr)
         for line in errors:
             print(line, file=sys.stderr)
         print(
@@ -117,7 +124,7 @@ def main() -> int:
         )
         return 1
 
-    print(f"check_pages: ok ({len(en_pages)} pages and {len(en_nav)} nav entries match in en/ and ko/)")
+    print(f"check_pages: ok ({len(en_pages)} pages and {len(en_nav)} nav entries match in en/, ko/ and zh/)")
     return 0
 
 

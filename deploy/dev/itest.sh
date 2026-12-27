@@ -849,9 +849,10 @@ case "$issuer" in *ebble*) ok "HTTPS served with ACME certificate ($issuer)";; *
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/certificates/acme -d '{"domains":["*.corvus.test"],"email":"ops@corvus.test","challenge":"http-01"}')" 422 "wildcard requires DNS-01"
 
 echo "[host with new certificate request (NPM-style)]"
-TPL=$(c $A/api/acme/dns-providers | js "d[0]['credentials_template']")
+TPL=$(c $A/api/acme/dns-providers | js "next(p['credentials_template'] for p in d if p['id']=='cloudflare')")
 case "$TPL" in *dns_cloudflare_api_token=*) ok "Cloudflare credentials template served";; *) bad "template: $TPL";; esac
 chk "$(c $A/api/acme/dns-providers | js "[p['id'] for p in d if p['id'] in ('google','rfc2136','route53')]")" "['google', 'rfc2136', 'route53']" "Google Cloud DNS, RFC2136 and Route 53 offered"
+chk "$(c $A/api/acme/dns-providers | js "[p['id'] for p in d if p['id'] in ('aliyun','dnspod','tencentcloud')]")" "['aliyun', 'dnspod', 'tencentcloud']" "Aliyun and both DNSPod credential types offered"
 TSIG=c2VjcmV0LXRzaWcta2V5LXZhbHVlLTEyMzQ1Ng==
 dnscred() { $PY -c "import json,sys; print(json.dumps({'provider':sys.argv[1],'credentials':sys.argv[2],'name':sys.argv[3]}))" "$@"; }
 R=$(c -X POST $A/api/dns-credentials -d "$(dnscred rfc2136 "dns_rfc2136_server = 192.0.2.1

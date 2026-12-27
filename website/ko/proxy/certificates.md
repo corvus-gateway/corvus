@@ -34,6 +34,9 @@ Corvus가 DNS 업체에 TXT 레코드를 만듭니다. **와일드카드 인증�
 | 업체 | 키 | 참고 |
 |---|---|---|
 | **Amazon Route 53** | `aws_access_key_id` + `aws_secret_access_key`. 선택: `aws_region`, `aws_hosted_zone_id`, `aws_role_arn`, `aws_external_id` | 아래 [Amazon Route 53](#amazon-route-53) 참고 |
+| **Aliyun** | `dns_aliyun_access_key` + `dns_aliyun_access_key_secret` | RAM AccessKey ID와 시크릿 |
+| **DNSPod** | `dns_dnspod_api_token` | DNSPod 전용 토큰을 `ID,token` 형식으로 입력 |
+| **Tencent Cloud DNSPod** | `dns_tencentcloud_secret_id` + `dns_tencentcloud_secret_key` | Tencent Cloud API 키 쌍 사용 |
 | **Cloudflare** | `dns_cloudflare_api_token`, 또는 `dns_cloudflare_email` + `dns_cloudflare_api_key` (Global API Key) | 토큰에 해당 영역의 **Zone → DNS → Edit** 및 **Zone → Read** 권한 필요 |
 | **deSEC** | `dns_desec_token` | desec.io의 Token management에서 만든 토큰. NPM의 `dns_desec_endpoint` 줄은 그대로 둬도 됨 |
 | **DigitalOcean** | `dns_digitalocean_token` | 읽기/쓰기 토큰 |

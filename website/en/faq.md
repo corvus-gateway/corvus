@@ -153,7 +153,7 @@ a redirect loop behind Cloudflare, see
 
 ### Does Corvus support wildcard certificates?
 
-Yes, with a DNS challenge. Saved DNS credentials are supported for Amazon Route 53, Cloudflare, deSEC,
+Yes, with a DNS challenge. Saved DNS credentials are supported for Aliyun, Amazon Route 53, Cloudflare, DNSPod, Tencent Cloud DNSPod, deSEC,
 DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9 and other
 servers with TSIG dynamic updates) and TransIP. You can also upload your own certificates. See
 [Certificates](proxy/certificates.md).

@@ -242,3 +242,37 @@ func TestCredentialFileReference(t *testing.T) {
 		t.Fatalf("legacy: %+v %v", got, err)
 	}
 }
+
+func TestChinaDNSCredentialFiles(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CORVUS_SECRETS_DIR", dir)
+	for _, tc := range []struct{ provider, key, prefix, secret string }{
+		{"aliyun", "dns_aliyun_access_key_secret", "dns_aliyun_access_key=access-id\n", "ram-secret"},
+		{"tencentcloud", "dns_tencentcloud_secret_key", "dns_tencentcloud_secret_id=secret-id\n", "cloud-secret"},
+		{"dnspod", "dns_dnspod_api_token", "", "12345,dns-secret"},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			f := filepath.Join(dir, tc.provider)
+			if err := os.WriteFile(f, []byte(tc.secret+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			cred, err := ParseCredentials(tc.provider, tc.prefix+tc.key+"=file:"+f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cred.Values[tc.key] != "file:"+f {
+				t.Fatal("file reference replaced by secret")
+			}
+			resolved, err := cred.resolved(nil)
+			if err != nil || resolved.Values[tc.key] != tc.secret {
+				t.Fatalf("resolve credentials: %v", err)
+			}
+			if _, err := dnsProvider(tc.provider, resolved, ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ParseCredentials(tc.provider, tc.prefix); err == nil {
+				t.Fatal("missing secret accepted")
+			}
+		})
+	}
+}

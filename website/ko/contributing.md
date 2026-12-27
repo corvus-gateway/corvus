@@ -153,11 +153,11 @@ v2), curl, python3, openssl이 필요합니다.
 
 ```sh
 pip install --require-hashes -r website/requirements.txt
-sh website/build.sh                      # 홈페이지와 영어·한국어 문서를 site/에 빌드(strict 모드)
-mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어는 mkdocs.ko.yml)
+sh website/build.sh                      # 홈페이지와 영어·한국어·중국어 문서를 site/에 빌드(strict 모드)
+mkdocs serve -f website/mkdocs.yml       # 영어 문서 미리 보기(한국어는 mkdocs.ko.yml, 중국어는 mkdocs.zh.yml)
 ```
 
-`build.sh`는 먼저 `website/en/`과 `website/ko/`의 마크다운 페이지 목록과 `nav:` 순서가
+`build.sh`는 먼저 `website/en/`, `website/ko/`, `website/zh/`의 마크다운 페이지 목록과 `nav:` 순서가
 일치하는지 검사한 뒤 MkDocs를 strict 모드로 실행하므로, 빠진 번역 페이지나 깨진 내부 링크가
 있으면 CI처럼 빌드가 실패합니다.
 
@@ -192,7 +192,7 @@ CI는 빌드한 사이트의 접근성도 검사합니다(모든 페이지에 ax
   StyLua)입니다. 가이드와 도구 버전, 명령은
   [Coding style](https://github.com/corvus-gateway/corvus/blob/main/CONTRIBUTING.md#coding-style)에 있습니다.
 - **업그레이드.** 생성되는 설정이 유효하고, 기존 설치가 업그레이드 후에도 그대로 동작해야 합니다.
-- **문서와 문구.** 사용자에게 보이는 변경은 문서(`website/en`, `website/ko`)와 콘솔 문구를 함께
+- **문서와 문구.** 사용자에게 보이는 변경은 문서(`website/en`, `website/ko`, `website/zh`)와 콘솔 문구를 함께
   고칩니다.
 - **라이선스와 서명(sign-off).** 기여한 내용은 Apache License 2.0으로 배포됩니다. 커밋마다
   `git commit -s`로 서명해 주세요. `Signed-off-by` 줄은
@@ -268,8 +268,9 @@ CI는 빌드한 사이트의 접근성도 검사합니다(모든 페이지에 ax
 
 ### 문서
 
-문서는 영어(`website/en/`)와 한국어(`website/ko/`)로 쓰며, 두 언어의 파일 이름이 같습니다. 페이지를
-고치면 두 언어 모두 고칩니다. 한 언어만 쓸 수 있다면 PR에 적어 주세요. 나머지는 메인테이너가
-맡습니다. 문서는 다른 언어로 번역하지 않습니다. README는 9개 언어(`README.md`와 `docs/readme/`)로
+영어(`website/en/`), 한국어(`website/ko/`), 중국어 간체(`website/zh/`) 문서는 경로와 메뉴 순서가 같습니다.
+중국어 문서는 각 주제의 핵심 절차를 설명하고 영어 상세 문서로 연결합니다. 기능을 변경하면 세 언어의
+문서를 함께 수정해 주세요. 한 언어만 쓸 수 있다면 PR에 적어 주세요. 나머지는 메인테이너가 맡습니다.
+README는 9개 언어(`README.md`와 `docs/readme/`)로
 있습니다. 문서 페이지 위쪽의 **이 페이지를 편집** 버튼을 누르면 GitHub 웹
 편집기에서 그 페이지의 원본 파일이 열립니다. 오타를 고칠 때 가장 빠른 방법입니다.

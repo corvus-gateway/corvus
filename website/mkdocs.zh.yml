@@ -1,0 +1,79 @@
+INHERIT: mkdocs.yml
+docs_dir: zh
+site_dir: ../site/zh/docs
+edit_uri: edit/main/website/zh/
+site_url: https://corvusgateway.org/zh/docs/
+site_description: Corvus 简体中文文档。部署自托管反向代理，配置 HTTPS、Web 应用防火墙、实时监控和访问队列。
+extra:
+  tagline: 自托管反向代理与 Web 应用防火墙
+  docs_title: 简体中文文档
+theme:
+  language: zh
+nav:
+  - 文档首页: index.md
+  - 快速入门:
+      - 工作原理: getting-started/how-it-works.md
+      - 安装: getting-started/install.md
+      - 安装到 NAS: getting-started/nas.md
+      - 第一个代理主机: getting-started/first-host.md
+      - 从 NPM 迁移: getting-started/migrate-npm.md
+      - 升级与回退: getting-started/upgrade.md
+  - 代理:
+      - 代理主机: proxy/proxy-hosts.md
+      - 自定义路径: proxy/locations.md
+      - HTTP/3 与 QUIC: proxy/http3.md
+      - 证书与 DNS 验证: proxy/certificates.md
+      - 重定向主机: proxy/redirection-hosts.md
+      - TCP 与 UDP 转发: proxy/streams.md
+  - 安全防护:
+      - 防护流程: security/index.md
+      - 安全规则: security/rules.md
+      - 安全例外: security/exceptions.md
+      - IP 列表: security/ip-lists.md
+      - 浏览器验证与攻击应对: security/challenge.md
+      - 已验证的机器人: security/bots.md
+      - 行为场景: security/behaviour.md
+      - 封禁与限速: security/bans.md
+      - 登录保护: security/login-page.md
+  - 访问队列: access-queue.md
+  - 实用指南:
+      - 保护自托管服务: guides/secure-self-hosted.md
+      - 拦截机器人与扫描器: guides/block-bots.md
+      - 流量高峰与 DDoS: guides/ddos.md
+      - 为 NPM 增加 WAF: guides/waf-for-npm.md
+      - Home Assistant: guides/home-assistant.md
+      - Vaultwarden: guides/vaultwarden.md
+      - Immich: guides/immich.md
+      - n8n: guides/n8n.md
+      - Forgejo 与 Gitea: guides/forgejo.md
+      - Uptime Kuma: guides/uptime-kuma.md
+      - Grafana: guides/grafana.md
+      - Cloudflare Tunnel: guides/cloudflare-tunnel.md
+      - 主备部署: guides/standby-pair.md
+  - 产品对比:
+      - 如何选择反向代理: compare/index.md
+      - 对比 Nginx Proxy Manager: getting-started/compare-npm.md
+      - 对比 NPMplus: compare/npmplus.md
+      - 对比 Caddy: compare/caddy.md
+      - 对比 Traefik: compare/traefik.md
+      - 对比 Zoraxy: compare/zoraxy.md
+      - 对比 BunkerWeb: compare/bunkerweb.md
+      - 对比 SafeLine: compare/safeline.md
+      - 对比 CrowdSec: compare/crowdsec.md
+      - 对比 Pangolin: compare/pangolin.md
+  - 运维:
+      - 流量监控: operations/traffic.md
+      - 告警: operations/alerts.md
+      - 备份与恢复: operations/backup.md
+      - 用户与登录: operations/users.md
+      - 拦截页与错误页: operations/pages.md
+  - 参考:
+      - 环境变量: reference/configuration.md
+      - 加固部署: reference/hardened.md
+      - HTTP API: reference/api.md
+      - 性能测试: reference/performance.md
+      - 故障排查: reference/troubleshooting.md
+      - 常见问题: faq.md
+  - 社区:
+      - 社区与反馈: community.md
+      - 参与贡献: contributing.md

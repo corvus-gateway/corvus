@@ -50,7 +50,8 @@ func TestDNSCredentialsAPI(t *testing.T) {
 	if code, body, _ := do("POST", "/api/dns-credentials", map[string]any{"name": "main zone", "credentials": "dns_cloudflare_api_token=x"}); code != 422 || !strings.Contains(body, "name") {
 		t.Fatalf("duplicate name: %d %s", code, body)
 	}
-	if code, _, _ := do("POST", "/api/dns-credentials", map[string]any{"credentials": acme.Providers[0].Template}); code != 422 {
+	cfProvider, _ := acme.ProviderByID("cloudflare")
+	if code, _, _ := do("POST", "/api/dns-credentials", map[string]any{"credentials": cfProvider.Template}); code != 422 {
 		t.Fatalf("template placeholder accepted: %d", code)
 	}
 
