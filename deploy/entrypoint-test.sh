@@ -18,9 +18,15 @@ stub() { # stub <name> <body>
 # The stub bodies are written out literally on purpose: they expand when the stub runs.
 # shellcheck disable=SC2016
 stub id 'case "$1" in -u) echo "${FAKE_UID:-0}";; -g) echo "${FAKE_GID:-0}";; esac'
-stub stat 'echo 10:10'
+# shellcheck disable=SC2016
+stub stat 'echo "${FAKE_OWNER:-10:10}"'
 stub find ':'
-stub chown 'echo "chown $*"'
+# shellcheck disable=SC2016
+stub chown 'echo "chown $*"
+if [ -n "${CHOWN_FAIL:-}" ]; then
+  echo "chown: changing ownership: Operation not permitted" >&2
+  exit 1
+fi'
 # Which of the two drops privileges depends on the capabilities in /proc/self/status; both stubs
 # print the same "drop <uid>:<gid>" line.
 # shellcheck disable=SC2016
@@ -28,7 +34,7 @@ stub setpriv 'for a; do case "$a" in --reuid=*) u=${a#*=} ;; --regid=*) g=${a#*=
 echo "drop $u:$g (setpriv)"'
 # shellcheck disable=SC2016
 stub su-exec 'echo "drop $1 (su-exec)"'
-unset PUID PGID
+unset PUID PGID FAKE_UID FAKE_GID FAKE_OWNER CHOWN_FAIL DATA_MODE DATA_SUBDIRS CORVUS_BIN
 
 # expect <status> <description> [+text the output must contain | -text it must not contain]...
 # PUID and PGID come from the caller's environment.
@@ -82,6 +88,9 @@ PUID=010 PGID=010 expect 0 "zero-padded PUID/PGID 010 behaves like 10:10 (no cho
 PUID=08 PGID=009 expect 0 "zero-padded 08/009 drops privileges to 8:9 (not octal)" "+drop 8:9" "-drop 08:009"
 PUID=001000 PGID=0000100 expect 0 "multiple leading zeros are stripped" "+drop 1000:100" "-drop 001000:0000100"
 expect 0 "the default drops privileges to 10001:10001" "+drop 10001:10001" "-$refused"
+PUID=10001 PGID=10001 FAKE_OWNER=1000:1000 CHOWN_FAIL=1 expect 1 "failed chown suggests matching PUID/PGID and host chown" "+cannot change owner" "+1000:1000" "+PUID=1000 PGID=1000" "+sudo chown -R 10001:10001" "-drop "
+PUID=10001 PGID=10001 FAKE_OWNER=0:0 CHOWN_FAIL=1 expect 1 "failed chown on root-owned data does not suggest PUID=0" "+cannot change owner" "+0:0" "+sudo chown -R 10001:10001" "-PUID=0" "-PGID=0" "-drop "
+PUID=10001 PGID=10001 FAKE_OWNER=0:1000 CHOWN_FAIL=1 expect 1 "failed chown with root uid does not suggest PUID=0" "+cannot change owner" "+0:1000" "+sudo chown -R 10001:10001" "-PUID=0" "-drop "
 
 # Started as a non-root user (hardened compose): no privilege drop, and a data directory that
 # exists but cannot be written is refused with one line. CORVUS_BIN replaces corvus-control.
