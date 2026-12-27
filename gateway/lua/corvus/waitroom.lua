@@ -711,9 +711,7 @@ function _M.endpoint()
     if res and res.code == LIMITED then return send_too_many(room) end
     if not res then
       -- The breaker opening is logged once by trip(); polling pages must not repeat it.
-      if err ~= "circuit open" then
-        ngx.log(ngx.ERR, "corvus waitroom ", room.name, ": status failed: ", tostring(err))
-      end
+      if err ~= "circuit open" then ngx.log(ngx.ERR, "corvus waitroom ", room.name, ": status failed: ", tostring(err)) end
       if room.fail == "open" then return send_json(200, { status = "active", room = room.name, degraded = true }) end
       return send_json(503, { status = "unavailable", room = room.name, retry_after = 10 })
     end
