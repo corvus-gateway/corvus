@@ -562,6 +562,14 @@ calls = redis.connects
 request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
 wr.access()
 eq(redis.connects - calls .. ":" .. ngx.ctx.corvus_wr, "0:fail-open", "breaker open (down): no connection, fail policy")
+errors = 0
+request({ uri = "/__corvus/wr/shop/status", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.endpoint()
+eq(
+  out.status .. ":" .. out.body.status .. ":" .. tostring(out.body.degraded) .. ":" .. errors,
+  "200:active:true:0",
+  "status poll with the breaker open: degraded, no repeated ERR log"
+)
 redis.down = false
 at(now + 124)
 request({ room = "shop", uri = "/", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
@@ -725,5 +733,25 @@ eq(out.status .. ":" .. out.body.status, "404:not_found", "unknown action")
 request({ uri = "/__corvus/wr/shop/status", method = "DELETE" })
 wr.endpoint()
 eq(out.status, 404, "wrong method")
+
+-- A status poll with the breaker open on a fail-closed room stays 503 without logging;
+-- a different error while the breaker is closed still logs one ERR line.
+at(now + 260)
+errors = 0
+request({ room = "vip-room", uri = "/", ip = "2001:db8:1:2::9", cookies = { corvus_q_vip_room = q_v } })
+wr.access()
+eq(wr._breaker_state({ name = "vip-room" }), "open", "vip-room breaker open")
+errors = 0
+request({ uri = "/__corvus/wr/vip-room/status", ip = "2001:db8:1:2::9", cookies = { corvus_q_vip_room = q_v } })
+wr.endpoint()
+eq(out.status .. ":" .. out.body.status .. ":" .. errors, "503:unavailable:0", "fail-closed status poll: 503 and no ERR log")
+at(now + 360)
+redis.down = false
+redis.reply_err = "ERR broken connection"
+errors = 0
+request({ uri = "/__corvus/wr/shop/status", ip = "203.0.113.9", cookies = { corvus_q_shop = q_c } })
+wr.endpoint()
+eq(errors, 1, "a non-circuit-open status error still logs one ERR line")
+redis.reply_err = nil
 
 T.done("waitroom_access_test")
