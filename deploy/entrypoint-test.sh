@@ -15,14 +15,18 @@ stub() { # stub <name> <body>
   printf '#!/bin/sh\n%s\n' "$2" > "$work/bin/$1"
   chmod +x "$work/bin/$1"
 }
-stub id 'echo 0'
+# The stub bodies are written out literally on purpose: they expand when the stub runs.
+# shellcheck disable=SC2016
+stub id 'case "$1" in -u) echo "${FAKE_UID:-0}";; -g) echo "${FAKE_GID:-0}";; esac'
 stub stat 'echo 10:10'
 stub find ':'
 stub chown 'echo "chown $*"'
 # Which of the two drops privileges depends on the capabilities in /proc/self/status; both stubs
 # print the same "drop <uid>:<gid>" line.
+# shellcheck disable=SC2016
 stub setpriv 'for a; do case "$a" in --reuid=*) u=${a#*=} ;; --regid=*) g=${a#*=} ;; esac; done
 echo "drop $u:$g (setpriv)"'
+# shellcheck disable=SC2016
 stub su-exec 'echo "drop $1 (su-exec)"'
 unset PUID PGID
 
@@ -32,7 +36,13 @@ expect() {
   want=$1
   desc=$2
   shift 2
+  chmod 755 "$work/data" 2>/dev/null # a read-only directory from an earlier case must be emptied
   rm -rf "$work/data"
+  if [ -n "${DATA_MODE:-}" ]; then # DATA_MODE: create the data directory with this mode
+    mkdir -p "$work/data"
+    for d in ${DATA_SUBDIRS:-}; do mkdir -p "$work/data/$d"; done # DATA_SUBDIRS: subfolders to create first
+    chmod "$DATA_MODE" "$work/data"
+  fi
   out=$(PATH="$work/bin:$PATH" CORVUS_DATA_DIR="$work/data" sh "$script" 2>&1)
   rc=$?
   ok=1
@@ -72,6 +82,27 @@ PUID=010 PGID=010 expect 0 "zero-padded PUID/PGID 010 behaves like 10:10 (no cho
 PUID=08 PGID=009 expect 0 "zero-padded 08/009 drops privileges to 8:9 (not octal)" "+drop 8:9" "-drop 08:009"
 PUID=001000 PGID=0000100 expect 0 "multiple leading zeros are stripped" "+drop 1000:100" "-drop 001000:0000100"
 expect 0 "the default drops privileges to 10001:10001" "+drop 10001:10001" "-$refused"
+
+# Started as a non-root user (hardened compose): no privilege drop, and a data directory that
+# exists but cannot be written is refused with one line. CORVUS_BIN replaces corvus-control.
+export FAKE_UID=10001 FAKE_GID=10001
+export CORVUS_BIN="$work/corvus-control"
+printf '#!/bin/sh\necho "corvus-control started"\n' > "$CORVUS_BIN"
+chmod +x "$CORVUS_BIN"
+expect 0 "non-root start with no data directory yet is left to corvus-control" "+corvus-control started" "-is not writable"
+DATA_MODE=755
+expect 0 "non-root start with a writable data directory starts corvus-control" "+corvus-control started" "-is not writable"
+DATA_MODE=555 DATA_SUBDIRS="nginx run certs secrets"
+if [ "$(id -u)" = "0" ]; then
+  echo "skip: the read-only data directory cases need a non-root user (as root, [ -w ] is always true)"
+else
+  expect 0 "a read-only data directory whose subfolders are all writable starts corvus-control" "+corvus-control started" "-is not writable"
+  DATA_SUBDIRS="nginx run certs"
+  expect 1 "a read-only data directory for uid 10001 is refused when a subfolder is missing" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
+  DATA_SUBDIRS=""
+  expect 1 "a read-only data directory for uid 10001 is refused with no subfolders" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
+fi
+unset DATA_MODE DATA_SUBDIRS
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures entrypoint test(s) failed"
