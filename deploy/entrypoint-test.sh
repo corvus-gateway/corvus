@@ -96,7 +96,7 @@ DATA_MODE=555 DATA_SUBDIRS="nginx run certs secrets"
 if [ "$(id -u)" = "0" ]; then
   echo "skip: the read-only data directory cases need a non-root user (as root, [ -w ] is always true)"
 else
-  expect 0 "a read-only data directory whose subfolders are all writable starts corvus-control" "+corvus-control started" "-is not writable"
+  expect 1 "a read-only data directory for uid 10001 is refused even when all subfolders are writable" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
   DATA_SUBDIRS="nginx run certs"
   expect 1 "a read-only data directory for uid 10001 is refused when a subfolder is missing" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
   DATA_SUBDIRS=""
