@@ -129,6 +129,7 @@ nav:
       - Traffic floods and DDoS: guides/ddos.md
       - A WAF for Nginx Proxy Manager: guides/waf-for-npm.md
       - Home Assistant behind Corvus: guides/home-assistant.md
+      - Jellyfin behind Corvus: guides/jellyfin.md
       - Vaultwarden behind Corvus: guides/vaultwarden.md
       - Immich behind Corvus: guides/immich.md
       - n8n behind Corvus: guides/n8n.md
