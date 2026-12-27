@@ -237,4 +237,14 @@ end
 eq(req("http.path", admin, { uri = "/public/..;/admin/" }), false, "http.path stays as nginx decoded it")
 eq(req("http.path_normalized", admin, { uri = "/public/admin" }), false, "other path")
 
+-- ends_with: suffix match, ignore case, absent value and repeated arguments
+eq(req("http.path", { op = "ends_with", v = { ".php" } }, { uri = "/x/index.php" }), true, "ends_with: suffix matches")
+eq(req("http.path", { op = "ends_with", v = { ".php" } }, { uri = "/x/index.html" }), false, "ends_with: no match")
+eq(req("http.path", { op = "ends_with", v = { "/index.php" } }, { uri = ".php" }), false, "ends_with: rule value longer than subject")
+eq(req("http.path", { op = "ends_with", v = { ".PHP" }, ci = true }, { uri = "/A.Php" }), true, "ends_with: ignore case")
+eq(req("http.user_agent", { op = "ends_with", v = { "bot" } }, {}), false, "ends_with: absent value is false")
+local two_ext = { args = "f=a.txt&f=b.exe" }
+eq(req("http.query_arg", { op = "ends_with", v = { ".exe" } }, two_ext, "f"), true, "ends_with: block rule, any value")
+eq(req("http.query_arg", { op = "ends_with", v = { ".exe" }, action = "allow" }, two_ext, "f"), false, "ends_with: allow rule, every value")
+
 T.done("rules_test")
