@@ -26,6 +26,10 @@ const DURATIONS: { v: number; k: "dur15m" | "dur1h" | "dur24h" | "dur7d" | "durF
   { v: 900, k: "dur15m" }, { v: 3600, k: "dur1h" }, { v: 86400, k: "dur24h" }, { v: 7 * 86400, k: "dur7d" }, { v: 0, k: "durForever" },
 ];
 
+// Fields the server names in settings errors ("autoban": the settings as a whole).
+const AUTOBAN_FIELDS = ["autoban", "threshold", "window_s", "duration_s", "max_duration_s", "permanent_after", "scan_threshold", "scan_exclude", "exempt",
+  "bad_behaviour_codes", "bad_behaviour_threshold", "bad_behaviour_window_s", "bad_behaviour_exclude"];
+
 export default function Bans() {
   const { t, lang } = useI18n();
   const { can } = useCan();
@@ -81,6 +85,15 @@ export default function Bans() {
   };
 
   const minutes = (sec: number) => Math.round(sec / 60);
+  const settingErr = (...fields: string[]) => fieldErr(saveSettings.error, ...fields);
+  // an error on a setting whose switch is off has no input to appear under
+  const shownFields = [
+    "scan_exclude",
+    ...(s?.enabled ? ["threshold", "window_s", "duration_s", "max_duration_s", "permanent_after", "exempt"] : []),
+    ...(s?.enabled && s.include_scans ? ["scan_threshold"] : []),
+    ...(s?.enabled && s.bad_behaviour ? ["bad_behaviour_codes", "bad_behaviour_threshold", "bad_behaviour_window_s", "bad_behaviour_exclude"] : []),
+  ];
+  const hiddenErr = settingErr(...AUTOBAN_FIELDS.filter((f) => !shownFields.includes(f)));
   const scenarioLabel = (id: string) => {
     const k = `bhName_${id.replace(/^corvus\//, "").replace(/-/g, "_")}` as Key;
     const s = t(k);
@@ -102,49 +115,50 @@ export default function Bans() {
                   {s.enabled && (
                     <>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <IdField label={t("banThreshold")}>{(id) => <NumberInput id={id} min={3} max={100000} value={s.threshold} onChange={(v) => setS({ ...s, threshold: v })} />}</IdField>
-                        <IdField label={t("banWindow")}>{(id) => <NumberInput id={id} min={1} max={60} value={minutes(s.window_s)} onChange={(v) => setS({ ...s, window_s: v * 60 })} />}</IdField>
-                        <IdField label={t("banDuration")}>{(id) => <NumberInput id={id} min={1} max={1440} value={minutes(s.duration_s)} onChange={(v) => setS({ ...s, duration_s: v * 60 })} />}</IdField>
+                        <IdField label={t("banThreshold")} error={settingErr("threshold")}>{(id) => <NumberInput id={id} min={3} max={100000} value={s.threshold} onChange={(v) => setS({ ...s, threshold: v })} />}</IdField>
+                        <IdField label={t("banWindow")} error={settingErr("window_s")}>{(id) => <NumberInput id={id} min={1} max={60} value={minutes(s.window_s)} onChange={(v) => setS({ ...s, window_s: v * 60 })} />}</IdField>
+                        <IdField label={t("banDuration")} error={settingErr("duration_s")}>{(id) => <NumberInput id={id} min={1} max={1440} value={minutes(s.duration_s)} onChange={(v) => setS({ ...s, duration_s: v * 60 })} />}</IdField>
                       </div>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <IdField label={t("banMaxDuration")}>{(id) => <NumberInput id={id} min={1} max={30} value={Math.max(1, Math.round((s.max_duration_s || 604800) / 86400))} onChange={(v) => setS({ ...s, max_duration_s: v * 86400 })} />}</IdField>
-                        <IdField label={t("banPermanentAfter")} hint={t("banPermanentAfterHint")}>{(id) => <NumberInput id={id} min={0} max={100} value={s.permanent_after ?? 0} onChange={(v) => setS({ ...s, permanent_after: v === 1 ? 2 : v })} />}</IdField>
+                        <IdField label={t("banMaxDuration")} error={settingErr("max_duration_s")}>{(id) => <NumberInput id={id} min={1} max={30} value={Math.max(1, Math.round((s.max_duration_s || 604800) / 86400))} onChange={(v) => setS({ ...s, max_duration_s: v * 86400 })} />}</IdField>
+                        <IdField label={t("banPermanentAfter")} hint={t("banPermanentAfterHint")} error={settingErr("permanent_after")}>{(id) => <NumberInput id={id} min={0} max={100} value={s.permanent_after ?? 0} onChange={(v) => setS({ ...s, permanent_after: v === 1 ? 2 : v })} />}</IdField>
                       </div>
                       <SwitchRow label={t("banIncludeScans")} description={t("banIncludeScansDesc")} checked={s.include_scans} onChange={(v) => setS({ ...s, include_scans: v })} />
                       {s.include_scans && (
                         <div className="sm:w-1/3">
-                          <IdField label={t("banScanThreshold")}>{(id) => <NumberInput id={id} min={20} max={100000} value={s.scan_threshold} onChange={(v) => setS({ ...s, scan_threshold: v })} />}</IdField>
+                          <IdField label={t("banScanThreshold")} error={settingErr("scan_threshold")}>{(id) => <NumberInput id={id} min={20} max={100000} value={s.scan_threshold} onChange={(v) => setS({ ...s, scan_threshold: v })} />}</IdField>
                         </div>
                       )}
                       <SwitchRow label={t("banBadBehaviour")} description={t("banBadBehaviourDesc")} checked={!!s.bad_behaviour} onChange={(v) => setS({ ...s, bad_behaviour: v })} />
                       {s.bad_behaviour && (
                         <div className="grid gap-4 sm:grid-cols-3">
-                          <IdField label={t("banBbThreshold")}>{(id) => <NumberInput id={id} min={3} max={100000} value={s.bad_behaviour_threshold || 10} onChange={(v) => setS({ ...s, bad_behaviour_threshold: v })} />}</IdField>
-                          <IdField label={t("banBbWindow")}>{(id) => <NumberInput id={id} min={10} max={3600} value={s.bad_behaviour_window_s || 60} onChange={(v) => setS({ ...s, bad_behaviour_window_s: v })} />}</IdField>
-                          <Field label={t("banBbCodes")}>
+                          <IdField label={t("banBbThreshold")} error={settingErr("bad_behaviour_threshold")}>{(id) => <NumberInput id={id} min={3} max={100000} value={s.bad_behaviour_threshold || 10} onChange={(v) => setS({ ...s, bad_behaviour_threshold: v })} />}</IdField>
+                          <IdField label={t("banBbWindow")} error={settingErr("bad_behaviour_window_s")}>{(id) => <NumberInput id={id} min={10} max={3600} value={s.bad_behaviour_window_s || 60} onChange={(v) => setS({ ...s, bad_behaviour_window_s: v })} />}</IdField>
+                          <Field label={t("banBbCodes")} error={settingErr("bad_behaviour_codes")}>
                             <TagInput label={t("banBbCodes")} value={(s.bad_behaviour_codes ?? []).map(String)} validate={(v) => /^[45]\d\d$/.test(v.trim())}
                               onChange={(v) => setS({ ...s, bad_behaviour_codes: [...new Set(v.map((x) => Number(x.trim())))].filter((n) => n >= 400 && n <= 599) })} placeholder="404, 403" disabled={!can} />
                           </Field>
                         </div>
                       )}
                       {s.bad_behaviour && (
-                        <Field label={t("banBbExclude")} hint={t("banBbExcludeHint")}>
+                        <Field label={t("banBbExclude")} hint={t("banBbExcludeHint")} error={settingErr("bad_behaviour_exclude")}>
                           <TagInput label={t("banBbExclude")} value={s.bad_behaviour_exclude ?? []} validate={isScanExclude}
                             onChange={(v) => setS({ ...s, bad_behaviour_exclude: [...new Set(v.map((x) => normalizeScanExclude(x) ?? x.trim()))] })} placeholder="ha.example.com/api/" disabled={!can} />
                         </Field>
                       )}
-                      <Field label={t("banExempt")} hint={t("banExemptHint")} error={fieldErr(saveSettings.error, "autoban")}>
+                      <Field label={t("banExempt")} hint={t("banExemptHint")} error={settingErr("exempt")}>
                         <TagInput label={t("banExempt")} value={s.exempt} onChange={(v) => setS({ ...s, exempt: v })} placeholder="203.0.113.0/24, 10.0.0.0/8" disabled={!can} />
                       </Field>
                       <Callout tone="warn">{t("banNatWarn")}</Callout>
                     </>
                   )}
                   {/* also quiets the "possible scanner" alert, so shown with automatic bans or scanner bans off */}
-                  <Field label={t("banScanExclude")} hint={t("banScanExcludeHint")} error={s.enabled ? undefined : fieldErr(saveSettings.error, "autoban")}>
+                  <Field label={t("banScanExclude")} hint={t("banScanExcludeHint")} error={settingErr("scan_exclude")}>
                     <TagInput label={t("banScanExclude")} value={s.scan_exclude ?? []} validate={isScanExclude}
                       onChange={(v) => setS({ ...s, scan_exclude: [...new Set(v.map((x) => normalizeScanExclude(x) ?? x.trim()))] })} placeholder="app.example.com/api/auth/" />
                   </Field>
-                  {saveSettings.error != null && !fieldErr(saveSettings.error, "autoban") && <ErrorBox error={saveSettings.error} />}
+                  {hiddenErr && <Callout tone="danger">{hiddenErr}</Callout>}
+                  {saveSettings.error != null && !settingErr(...AUTOBAN_FIELDS) && <ErrorBox error={saveSettings.error} />}
                   {can && <div className="flex justify-end"><Button type="submit" variant="primary" loading={saveSettings.busy} disabled={!dirty}><Save className="h-4 w-4" />{t("save")}</Button></div>}
                 </>
               )}

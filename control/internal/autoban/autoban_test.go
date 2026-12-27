@@ -284,3 +284,21 @@ func TestKindsIncludeBlockedBot(t *testing.T) {
 		t.Fatalf("banned %v, want only the client blocked as a fake bot", got)
 	}
 }
+
+// A scanner threshold above the limit, stored when there was none, is read as the limit, so
+// the other settings can still be saved.
+func TestScanThresholdStoredAboveLimit(t *testing.T) {
+	_, _, st := setup(t)
+	ctx := context.Background()
+	s := DefaultSettings()
+	s.ScanThreshold = 1000000000
+	raw, _ := json.Marshal(s)
+	_ = st.SetMeta(ctx, "autoban", string(raw))
+	got := Load(ctx, st)
+	if got.ScanThreshold != maxScanThreshold {
+		t.Fatalf("scan threshold: %d", got.ScanThreshold)
+	}
+	if err := Validate(&got); err != nil {
+		t.Fatalf("loaded settings refused: %v", err)
+	}
+}

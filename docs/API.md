@@ -860,7 +860,7 @@ result are refused (`not_skippable`); rules stored before 1.11.0 with one are de
 | `threshold`, `window_s` | `20`, `600` | Security detections from one IP within the window (3–100000, 60–3600 s; per-IP counts cover the last hour, and a longer stored window is read as 3600) |
 | `duration_s`, `max_duration_s` | `900`, `604800` | First ban; doubles for each repeat offense up to the longest ban (at most 30 days) |
 | `permanent_after` | `0` | Ban permanently from this offense on (2–100, `0` = never) |
-| `include_scans`, `scan_threshold` | `false`, `200` | Also ban IPs with many 4xx responses (at least half of their requests) within the window |
+| `include_scans`, `scan_threshold` | `false`, `200` | Also ban IPs with many 4xx responses (at least half of their requests) within the window (20–100000) |
 | `scan_exclude` | `[]` | Hosts (`app.example.com`) or path prefixes on a host (`app.example.com/api/auth/`) whose 4xx responses are not counted toward `include_scans` or the suspected scanner alert (at most 100) |
 | `exempt` | `[]` | CIDRs never banned automatically (loopback is always exempt) |
 | `bad_behaviour` | `false` | Ban on bad behaviour immediately (requires `enabled`) |
