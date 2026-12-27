@@ -193,10 +193,7 @@ func (s *Server) npmApply(w http.ResponseWriter, r *http.Request) {
 				skips = append(skips, skipped{"certificate", c.NPMID, err.Error()})
 				continue
 			}
-			xc := &store.Certificate{Name: c.Name, Kind: "custom", Domains: info.Domains, NotAfter: info.NotAfter, Status: "valid"}
-			if xc.Name == "" {
-				xc.Name = strings.Join(info.Domains, ", ")
-			}
+			xc := &store.Certificate{Name: npmCertName(c.Name, info.Domains, c.NPMID), Kind: "custom", Domains: info.Domains, NotAfter: info.NotAfter, Status: "valid"}
 			// Let's Encrypt certificates are renewed by Corvus's own ACME client later.
 			if c.Provider == "letsencrypt" && c.Email != "" {
 				xc.Kind, xc.AutoRenew = "acme", true
@@ -443,6 +440,43 @@ func npmStream(h npmimport.Stream, certMap map[int64]int64) *store.Stream {
 		xs.CertificateID = &id
 	}
 	return xs
+}
+
+// npmCertName turns an NPM certificate name into a name that passes certNameError
+// (1 to 100 characters, one line), so an imported certificate can always be saved
+// again from the console. A name that already passes is kept as it is; otherwise
+// the domains joined with ", " are used, cut on a rune boundary when they are too
+// long; if neither passes, the certificate falls back to npm-certificate-<NPM id>.
+func npmCertName(name string, domains []string, id int64) string {
+	if validate.DisplayName(name, certNameMaxRunes) {
+		return name
+	}
+	joined := strings.Join(domains, ", ")
+	if validate.DisplayName(joined, certNameMaxRunes) {
+		return joined
+	}
+	if cut := cutRunes(joined, certNameMaxRunes); validate.DisplayName(cut, certNameMaxRunes) {
+		return strings.TrimSpace(cut)
+	}
+	return fmt.Sprintf("npm-certificate-%d", id)
+}
+
+// cutRunes shortens s to at most max runes on a rune boundary, dropping control
+// characters, so a name built from a long list of domains stays one valid line.
+func cutRunes(s string, max int) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			continue
+		}
+		if n == max {
+			break
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return b.String()
 }
 
 // npmPolicyName turns an NPM access list name into a valid Corvus policy name (letters,

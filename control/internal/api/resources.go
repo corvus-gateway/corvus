@@ -747,8 +747,11 @@ func certError(err error) validate.Errors {
 	return validate.Errors{{Field: field, Code: "invalid", Message: err.Error()}}
 }
 
+// certNameMaxRunes is the length limit certNameError applies to a certificate name.
+const certNameMaxRunes = 100
+
 func certNameError(name string) validate.Errors {
-	if name == "" || validate.DisplayName(name, 100) {
+	if name == "" || validate.DisplayName(name, certNameMaxRunes) {
 		return nil
 	}
 	return validate.Errors{{Field: "name", Code: "invalid", Message: "name must be 1-100 characters"}}
