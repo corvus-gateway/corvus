@@ -51,10 +51,10 @@ func TestUnderAttackRuleEvents(t *testing.T) {
 	}
 }
 
-// Access queue answers (429 + Retry-After) are visitors told to wait: not rate limited,
-// not blocked, not server errors. The per-IP entry limit stays a rate limit.
+// Access queue answers (429 + Retry-After), including the per-IP entry limit, are
+// visitors told to wait: not rate limited, not blocked, not server errors.
 func TestWaitroomHeldNotRateLimited(t *testing.T) {
-	for _, wr := range []string{"cookie-check", "queue", "wait", "full"} {
+	for _, wr := range []string{"cookie-check", "queue", "wait", "full", "ip-limit"} {
 		blocked, kinds := classify(&Record{S: 429, WR: wr})
 		for _, k := range kinds {
 			if k == "rate_limited" || k == "server_error" {
@@ -64,9 +64,6 @@ func TestWaitroomHeldNotRateLimited(t *testing.T) {
 		if blocked {
 			t.Errorf("%s: blocked", wr)
 		}
-	}
-	if blocked, _ := classify(&Record{S: 429, WR: "ip-limit"}); !blocked {
-		t.Error("ip-limit 429 must stay a rate limit")
 	}
 }
 
