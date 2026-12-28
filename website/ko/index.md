@@ -61,6 +61,7 @@ Corvus가 80·443 포트로 요청을 받아 뒤에 있는 알맞은 앱이나 �
   [Corvus 뒤의 Forgejo · Gitea](guides/forgejo.md) ·
   [Corvus 뒤의 Uptime Kuma](guides/uptime-kuma.md) ·
   [Corvus 뒤의 Grafana](guides/grafana.md) ·
+  [Corvus 뒤의 AdGuard Home](guides/adguard-home.md) ·
   [Cloudflare Tunnel 뒤의 Corvus](guides/cloudflare-tunnel.md)
 - **비교:** [Corvus와 다른 리버스 프록시·WAF](compare/index.md): Nginx Proxy Manager, NPMplus, Caddy,
   Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, 그리고 Corvus가 맞지 않는 경우

@@ -48,6 +48,7 @@ nav:
       - Forgejo 与 Gitea: guides/forgejo.md
       - Uptime Kuma: guides/uptime-kuma.md
       - Grafana: guides/grafana.md
+      - AdGuard Home: guides/adguard-home.md
       - Cloudflare Tunnel: guides/cloudflare-tunnel.md
       - 主备部署: guides/standby-pair.md
   - 产品对比:

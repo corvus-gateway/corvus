@@ -139,6 +139,7 @@ nav:
       - Forgejo or Gitea behind Corvus: guides/forgejo.md
       - Uptime Kuma behind Corvus: guides/uptime-kuma.md
       - Grafana behind Corvus: guides/grafana.md
+      - AdGuard Home behind Corvus: guides/adguard-home.md
       - Corvus behind a Cloudflare Tunnel: guides/cloudflare-tunnel.md
       - A standby Corvus with keepalived: guides/standby-pair.md
   - Compare:

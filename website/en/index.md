@@ -63,6 +63,7 @@ server you already run.
   [Forgejo or Gitea behind Corvus](guides/forgejo.md) ·
   [Uptime Kuma behind Corvus](guides/uptime-kuma.md) ·
   [Grafana behind Corvus](guides/grafana.md) ·
+  [AdGuard Home behind Corvus](guides/adguard-home.md) ·
   [Corvus behind a Cloudflare Tunnel](guides/cloudflare-tunnel.md)
 - **Compare:** [Corvus and other reverse proxies and WAFs](compare/index.md): Nginx Proxy Manager,
   NPMplus, Caddy, Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, and when Corvus is the

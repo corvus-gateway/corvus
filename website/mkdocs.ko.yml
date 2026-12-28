@@ -50,6 +50,7 @@ nav:
       - Corvus 뒤의 Forgejo · Gitea: guides/forgejo.md
       - Corvus 뒤의 Uptime Kuma: guides/uptime-kuma.md
       - Corvus 뒤의 Grafana: guides/grafana.md
+      - Corvus 뒤의 AdGuard Home: guides/adguard-home.md
       - Cloudflare Tunnel 뒤의 Corvus: guides/cloudflare-tunnel.md
       - keepalived로 대기 Corvus 두기: guides/standby-pair.md
   - 비교:
