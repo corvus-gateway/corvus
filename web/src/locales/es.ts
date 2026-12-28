@@ -144,7 +144,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "Todos los visitantes pasarán directamente sin esperar. Un pico repentino puede sobrecargar su upstream.", deleteRoomTitle: "Eliminar cola de acceso",
   // rate limits
   rateLimitsDesc: "Limite las solicitudes por segundo y las conexiones simultáneas por IP para proteger su upstream de abusos.",
-  addRateLimit: "Añadir política", editRateLimit: "Editar política", viewRateLimit: "Ver política", viewStream: "Ver stream", viewRedirect: "Ver redirección", rateLimitSheetDesc: "Defina los umbrales, el estado de respuesta y los rangos exentos.",
+  addRateLimit: "Añadir política", editRateLimit: "Editar política", viewRateLimit: "Ver política", viewStream: "Ver stream", viewRedirect: "Ver redirección", viewHost: "Ver host proxy", rateLimitSheetDesc: "Defina los umbrales, el estado de respuesta y los rangos exentos.",
   noRateLimits: "No hay políticas de límite de tasa", searchRateLimits: "Buscar nombre de política", noRateLimitsDesc: "Cree una política y asóciela a un host proxy. Empiece en modo observación para ver primero el impacto.",
   rpsLimit: "Solicitudes / s", burst: "Ráfaga", maxConn: "Conexiones", mode: "Modo", dryRunBadge: "Observación", enforcing: "Aplicar · {code}", exemptN: "{n} rangos exentos",
   deleteRateLimitTitle: "Eliminar política",
