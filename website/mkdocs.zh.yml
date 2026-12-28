@@ -42,6 +42,7 @@ nav:
       - 流量高峰与 DDoS: guides/ddos.md
       - 为 NPM 增加 WAF: guides/waf-for-npm.md
       - Home Assistant: guides/home-assistant.md
+      - Nextcloud: guides/nextcloud.md
       - Vaultwarden: guides/vaultwarden.md
       - Immich: guides/immich.md
       - n8n: guides/n8n.md
