@@ -279,6 +279,16 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 
 Corvus는 AI 코딩 도우미의 도움을 받아 개발합니다. 어디에 얼마나 쓰는지, 모든 변경을 어떻게 검증하는지는 [AI-DECLARATION.md](../../AI-DECLARATION.md)(영어)에 정리되어 있습니다.
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=timeline&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=timeline&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=timeline&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=timeline&legend=bottom-right" />
+ </picture>
+</a>
+
 ## 라이선스
 
 [Apache License 2.0](../../LICENSE) © 2026 Jikwang Moon.

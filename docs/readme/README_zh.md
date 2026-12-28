@@ -245,6 +245,16 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 
 Corvus 在 AI 编程助手的帮助下开发。AI 用在哪里、用了多少，以及每项变更如何验证，请参阅 [AI-DECLARATION.md](../../AI-DECLARATION.md)（英文）。
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=timeline&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=timeline&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=timeline&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=timeline&legend=bottom-right" />
+ </picture>
+</a>
+
 ## 许可证
 
 [Apache License 2.0](../../LICENSE) © 2026 Jikwang Moon。
