@@ -36,7 +36,7 @@ docker compose up -d
 사용하세요.
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.12.2'
+    image: 'ghcr.io/corvus-gateway/gateway:1.13.0'
 ```
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -53,6 +53,22 @@ docker compose up -d
 
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
+
+## 1.13.0 참고 사항 { #notes-1-13-0 }
+
+- **Host를 검사하는 보안 규칙이 대문자가 섞인 호스트 이름에도 맞습니다.** "Host equals
+  Shop.Example.COM"처럼 전에는 한 번도 맞지 않던 규칙이 업그레이드 뒤부터 적용됩니다. 호스트 이름을
+  대문자로 적은 차단·챌린지 규칙이 있다면 확인하세요.
+- **`/..`로 끝나는 경로를 거부합니다.** 프록시 호스트의 대기열 경로와 로그인 없이 여는 경로가
+  대상입니다. 그런 경로는 원래 적용되지 않았지만, 켜진 호스트에 저장되어 있으면 고칠 때까지 설정이
+  적용되지 않습니다.
+- **`CORVUS_REDIS_PORT`를 시작할 때 검사합니다.** 1~65535 숫자가 아니면 설정 이름을 알려 주는 오류와
+  함께 시작을 멈춥니다. 잘못된 `CORVUS_REDIS_MAXMEMORY`는 로그에 남기고 `256mb`를 씁니다.
+- **`user:`를 지정한 경우([하드닝 compose](../reference/hardened.md))** 데이터 폴더가 있는데 쓸 수
+  없으면 실행할 `chown` 명령을 알려 주는 한 줄과 함께 시작을 멈춥니다.
+- **API:** 자동 차단, 데이터 보관, 전역 알림 설정, 텔레그램 채널의 설정 오류가 묶음 이름 대신 문제가
+  된 필드 이름을 알려 줍니다. 대기열의 IP별 제한 응답은 더 이상 rate limit으로 세지 않으므로 자동
+  차단에도 들어가지 않습니다.
 
 ## 1.12.2 참고 사항 { #notes-1-12-2 }
 

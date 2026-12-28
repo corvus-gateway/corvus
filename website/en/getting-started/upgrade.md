@@ -37,7 +37,7 @@ After an upgrade, both places should show the version you pulled. With `latest`,
 instead:
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.12.2'
+    image: 'ghcr.io/corvus-gateway/gateway:1.13.0'
 ```
 
 Release notes: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -54,6 +54,23 @@ Database migrations only go forward: when a new version starts, it applies datab
 
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
+
+## Notes for 1.13.0 { #notes-1-13-0 }
+
+- **Security rules that test the Host now match host names with capital letters.** A rule such as
+  "Host equals Shop.Example.COM" never matched before and starts to apply after the upgrade. Check
+  your block and challenge rules on the Host if you typed host names with capitals.
+- **Paths ending in `/..` are refused** for the access queue path and the paths without sign-in of a
+  proxy host. Such a path never applied, but if an enabled host has one saved, the configuration is
+  not applied until you correct it.
+- **`CORVUS_REDIS_PORT` is checked at startup.** A value that is not a number from 1 to 65535 stops
+  startup with an error naming the setting. An invalid `CORVUS_REDIS_MAXMEMORY` is logged and
+  `256mb` is used.
+- **With `user:` set ([hardened compose](../reference/hardened.md)),** a data directory that exists
+  but cannot be written stops startup with one line that gives the `chown` command to run.
+- **API:** settings errors for automatic bans, data retention, global alert settings and Telegram
+  channels name the field at fault instead of a group name. The access queue's per-IP limit answers
+  no longer count as rate limited, so they no longer count toward automatic bans.
 
 ## Notes for 1.12.2 { #notes-1-12-2 }
 
