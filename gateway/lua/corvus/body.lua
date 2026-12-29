@@ -124,6 +124,7 @@ for _, g in ipairs({
   {
     [=[\$\{(?:jndi|lower:|upper:|env:|sys:|java:|ctx:|main:|date:|k8s:|docker:|base64:|::-|\$\{)|\$\{[^}${\s\x60'"]{1,32}\$\{]=],
     "joim",
+    -- "\$" (from react2shell) already covers "${" in the combined gate.
     { [=[\$\{]=] },
   },
   {
@@ -136,18 +137,23 @@ for _, g in ipairs({
 end
 
 -- header_gate(list): the gate of a signature list (one alternation of the alternatives
--- of its signatures, each once), or nil when a signature has none.
+-- of its signatures, each once, dropping literals covered by a shorter one such as "${"
+-- under "$"), or nil when a signature has none.
 local function header_gate(list)
-  local out, seen = {}, {}
+  local raw, seen, out = {}, {}, {}
   for _, s in ipairs(list) do
     local g = HEADER_GATES[s[2] .. "\0" .. s[3]]
     if not g then return nil end
     for _, alt in ipairs(g) do
       if not seen[alt] then
         seen[alt] = true
-        out[#out + 1] = alt
+        raw[#raw + 1] = alt
       end
     end
+  end
+  local has_dollar = seen[ [=[\$]=] ] == true
+  for _, alt in ipairs(raw) do
+    if not (has_dollar and alt == [=[\$\{]=]) then out[#out + 1] = alt end
   end
   return concat(out, "|")
 end
@@ -908,7 +914,7 @@ local function match(text, keep, skip)
   return nil, regex_err
 end
 
--- inspect(max, skip): returns a signature id when the body matches, an id from UNINSPECTED
+-- inspect(max, skip, has_body): returns a signature id when the body matches, an id from UNINSPECTED
 -- when the body was read but could not be inspected completely, "multipart-anomaly" for
 -- a malformed multipart body, or nil; and, second, true when the body is above the limit
 -- (not read, or only its start inspected; for such a body the first result is only ever
@@ -916,7 +922,10 @@ end
 -- skip (optional): set of ids left out (security rules with a skip action, security
 -- exceptions): those signatures are not matched and those results are not returned,
 -- except the NEVER_SKIP results.
-local function inspect(max, skip)
+-- has_body (optional): when false (caller already verified HTTP/1 with no body), returns
+-- immediately without touching ngx.ctx or re-reading request headers.
+local function inspect(max, skip, has_body)
+  if has_body == false then return nil, false end
   local text, err, meta = _M.text(max)
   if not text then
     if err == "too_large" then return nil, true end
@@ -944,8 +953,8 @@ end
 
 -- Returns the result (or nil), whether the body was above max, and the result the skip
 -- set left out (body:encoded), if any.
-function _M.inspect(max, skip)
-  local sig, too_large = inspect(max, skip)
+function _M.inspect(max, skip, has_body)
+  local sig, too_large = inspect(max, skip, has_body)
   if sig and skip and skip[sig] and not _M.NEVER_SKIP[sig] then return nil, too_large, sig end
   return sig, too_large
 end
@@ -1009,20 +1018,62 @@ local function gate_open(gate, s)
   return from ~= nil or err ~= nil
 end
 
+-- Longer than the longest fixed gate literal (php_session_upload_progress: 27 bytes).
+local GATE_PAD = 28
+
+-- last_byte: position of the last occurrence of b in s (plain backward scan).
+local function last_byte(s, b, from)
+  for i = #s, from, -1 do
+    if byte(s, i) == b then return i end
+  end
+  return from
+end
+
+-- is_obj_prefix_byte: bytes that can belong to the variable-length prefix of [oc]:\d+:".
+local function is_obj_prefix_byte(b) return (b >= 48 and b <= 58) or b == 111 or b == 79 or b == 99 or b == 67 end
+
+-- percent_window: smallest slice of s containing every byte whose decoding can create a
+-- new gate match. Raw s was already checked against the gate, so any new match must
+-- overlap at least one "%XX" escape. Fixed literals need GATE_PAD bytes of context; the
+-- variable-length [oc]:\d+:" alternative extends across adjacent digits, ":", "o" and "c".
+local function percent_window(s, p1)
+  local n = #s
+  local p2 = last_byte(s, 37, p1) -- 37 == '%'
+  local lo = p1 - GATE_PAD
+  if lo < 1 then lo = 1 end
+  while lo > 1 and is_obj_prefix_byte(byte(s, lo - 1)) do
+    lo = lo - 1
+  end
+  local hi = p2 + 2 + GATE_PAD
+  if hi > n then hi = n end
+  while hi < n do
+    local b = byte(s, hi + 1)
+    if (b >= 48 and b <= 58) or b == 34 then -- 0-9, ':', '"'
+      hi = hi + 1
+    else
+      break
+    end
+  end
+  if lo == 1 and hi == n then return s end
+  return sub(s, lo, hi)
+end
+
 local function header_gate_open(gate, s)
   if gate_open(gate, s) then return true end
-  if not find(s, "%", 1, true) then return false end
-  s = unescape(s)
+  local p1 = find(s, "%", 1, true)
+  if not p1 then return false end
+  s = unescape(percent_window(s, p1))
   if gate_open(gate, s) then return true end
-  if not find(s, "%", 1, true) then return false end
-  return gate_open(gate, unescape(s))
+  p1 = find(s, "%", 1, true)
+  if not p1 then return false end
+  return gate_open(gate, unescape(percent_window(s, p1)))
 end
 _M._header_gate_open = function(s) return HEADER_GATE == nil or header_gate_open(HEADER_GATE, s) end -- tests
 
 -- header_string: the request headers as one string for the gate (and the header table,
 -- when it had to be read for that).
-local function header_string()
-  local v = ngx.req.http_version()
+local function header_string(v)
+  v = v or ngx.req.http_version()
   if v == 1.1 or v == 1.0 then
     local ok, raw = pcall(ngx.req.raw_header, true)
     if ok and type(raw) == "string" then return raw end
@@ -1041,12 +1092,12 @@ local function header_string()
   return concat(out, "\n"), h
 end
 
-function _M.inspect_headers(skip)
+function _M.inspect_headers(skip, ver)
   local h
   local gate = HEADER_GATE
   if gate then
     local s
-    s, h = header_string()
+    s, h = header_string(ver)
     if not header_gate_open(gate, s) then return nil end
   end
   local text = header_items(h)

@@ -301,10 +301,11 @@ end
 -- the budget and is charged with the size read afterwards (body_settle).
 -- A request without a body to read (cost 0: most requests) spends nothing whoever sends
 -- it, so neither the exemptions nor the client key are looked up for it.
-local function body_budget(ctx, host)
+local function body_budget(ctx, host, ver)
   local ok = ctx.__body_ok
   if ok == nil then
-    local cost = limiter.body_cost(host.body_max)
+    local cost, has_body = limiter.body_cost(host.body_max, ver)
+    ctx.__has_body = has_body
     if cost == 0 or budget_exempt() then
       ok = true
     else
@@ -318,7 +319,7 @@ local function body_budget(ctx, host)
     end
     ctx.__body_ok = ok
   end
-  return ok
+  return ok, ctx.__has_body
 end
 
 -- body_settle charges a body of unannounced length with the size read, once.
@@ -730,7 +731,8 @@ function _M.rewrite(host_id)
   -- Banned client addresses (automatic or manual bans pushed by corvus-control).
   -- Certificate validation is never blocked.
   local bans = ngx.shared.corvus_bans
-  if bans and banned(bans, (ipkey.remote())) then
+  local addr, bin = ipkey.remote()
+  if bans and banned(bans, addr) then
     if is_acme(ngx.var.uri) then return end
     ngx.var.corvus_ban = "1"
     set_why("ban")
@@ -743,6 +745,10 @@ function _M.rewrite(host_id)
   if is_acme(uri) then return end
 
   local ctx = {}
+  if #host.rules > 0 then
+    if bin then ctx["ip.src"] = bin end
+    ctx["http.path"] = uri
+  end
   -- Security exceptions (corvus/exceptions.lua): evaluated at the first check that asks,
   -- or now when they change a later phase (rate limit, access queue, automatic bans),
   -- which reads the outcome from $corvus_rlx and the flags of $corvus_exc.
@@ -856,7 +862,7 @@ function _M.rewrite(host_id)
   -- category only the decoded check found, or "exempt:<category>" for a request that
   -- passed only because of an exemption (not a detection: it does not count toward
   -- automatic bans or security alerts).
-  local x = (host.exploits or ctx.__skip or hex) and ngx.var.corvus_exploit or ""
+  local x = (host.exploits or ctx.__skip or hex) and ngx.var.corvus_exploit_v or ""
   local xskipped = x ~= "" and skipped_at(ctx, host, ST_DETECT, "exploits", x)
   if xskipped then
     ngx.var.corvus_xskip = "1"
@@ -937,10 +943,12 @@ function _M.rewrite(host_id)
     local s = ctx.__skip
     local skip_sigs = s and s.body or nil
     if skip_sigs == true then skip_sigs = nil end
-    local sig, too_large, dropped = body.inspect_headers(skip_sigs), false, nil
+    local http_ver = ngx.req.http_version()
+    local sig, too_large, dropped = body.inspect_headers(skip_sigs, http_ver), false, nil
     if not sig then
-      if not body_budget(ctx, host) then return refuse_budget() end
-      sig, too_large, dropped = body.inspect(host.body_max, skip_sigs)
+      local budget_ok, has_body = body_budget(ctx, host, http_ver)
+      if not budget_ok then return refuse_budget() end
+      sig, too_large, dropped = body.inspect(host.body_max, skip_sigs, has_body)
       body_settle(ctx)
     end
     -- a result the skip set left out (body:encoded): not inspected, logged as such

@@ -738,10 +738,23 @@ for _, s in ipairs({
   "Cookie: rO0ABXNyABFqYXZh\r\n",
   "X: \172\237\0\5\r\n",
   "Cookie: x=%25%37%32O0ABxxxxxxxxx\r\n",
+  "Cookie: a=o:12345678901234567890123456789012345:%22x%22\r\n",
+  "User-Agent: Mozilla/5.0\r\nCookie: x=1; y=o%3A12345678901234567890123456789012345%3A%22a%22\r\n",
+  "User-Agent: Mozilla/5.0\r\nCookie: k=re%73olved_model\r\n",
   "Next-Action: RESOLVED_MODEL\r\n",
 }) do
   eq(open(s), true, "gate open: " .. s)
 end
+-- no-body fast path: has_body == false skips ngx.ctx entirely
+local old_ctx = ngx.ctx
+ngx.ctx = setmetatable({}, {
+  __index = function() error("ngx.ctx read on no-body fast path") end,
+  __newindex = function() error("ngx.ctx written on no-body fast path") end,
+})
+local s0, tl0 = fresh.inspect(1024, nil, false)
+eq(s0, nil, "no-body fast path: nil sig")
+eq(tl0, false, "no-body fast path: not too_large")
+ngx.ctx = old_ctx
 -- HTTP/2 (no raw header): the header values joined; HTTP/1 with the raw header block.
 -- Whether the signatures ran is read from sig_calls: on HTTP/2 the headers are read
 -- for the gate either way.

@@ -182,6 +182,7 @@ local function request(o)
     corvus_rule = "",
     corvus_body = "",
     corvus_exploit = o.exploit or "",
+    corvus_exploit_v = o.exploit or "",
     corvus_host = "app.example",
     status = o.status,
     -- a page load unless the test says otherwise (fetch = "cors" | false: no header)

@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -98,7 +99,7 @@ func (c *Collector) WriteSnapshot(w io.Writer, now time.Time) error {
 		}
 		sm := snapMinute{Start: m.start, HIPs: map[string][]string{}}
 		for k, p := range m.paths {
-			sm.Paths = append(sm.Paths, snapPath{Key: k, Requests: p.requests, Errors: p.errors, Lat: toSnap(&p.lat)})
+			sm.Paths = append(sm.Paths, snapPath{Key: k.host + "\x00" + k.path, Requests: p.requests, Errors: p.errors, Lat: toSnap(&p.lat)})
 		}
 		for ip := range m.ips {
 			sm.IPs = append(sm.IPs, ip)
@@ -157,7 +158,7 @@ func (c *Collector) ReadSnapshot(r io.Reader, now time.Time) error {
 				if len(c.hosts) >= maxHosts {
 					continue
 				}
-				s = &series{}
+				s = &series{name: ss.Host}
 				c.hosts[ss.Host] = s
 			}
 		}
@@ -175,10 +176,11 @@ func (c *Collector) ReadSnapshot(r io.Reader, now time.Time) error {
 		if sm.Start <= now.Unix()-60*pathMinutes || sm.Start > now.Unix() {
 			continue
 		}
-		m := minute{start: sm.Start, paths: map[string]*pathStat{}, ips: map[string]struct{}{},
+		m := minute{start: sm.Start, paths: map[pathKey]*pathStat{}, ips: map[string]struct{}{},
 			hips: map[string]map[string]struct{}{}, ipst: map[string]*ipStat{}}
 		for _, p := range sm.Paths {
-			m.paths[p.Key] = &pathStat{requests: p.Requests, errors: p.Errors, lat: fromSnap(p.Lat)}
+			h, path, _ := strings.Cut(p.Key, "\x00")
+			m.paths[pathKey{host: h, path: path}] = &pathStat{requests: p.Requests, errors: p.Errors, lat: fromSnap(p.Lat)}
 		}
 		for _, ip := range sm.IPs {
 			m.ips[ip] = struct{}{}

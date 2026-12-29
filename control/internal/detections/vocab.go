@@ -89,6 +89,17 @@ var exploitPatterns = []Pattern{
 // ExploitPatterns returns the attack-pattern table in map order.
 func ExploitPatterns() []Pattern { return slices.Clone(exploitPatterns) }
 
+// ExploitGatePCRE returns a single PCRE matching any entry of exploitPatterns.
+// nginx.conf checks it once per request before running the per-category map so
+// ordinary requests pay one PCRE match instead of one per pattern.
+func ExploitGatePCRE() string {
+	parts := make([]string, len(exploitPatterns))
+	for i, p := range exploitPatterns {
+		parts[i] = "(?:" + p.PCRE + ")"
+	}
+	return strings.Join(parts, "|")
+}
+
 // exploitCategories: the categories of the map and of the gateway's decoded-target
 // check (corvus/exploits.lua), with the category each belongs to.
 var exploitCategories = []struct{ id, cat string }{

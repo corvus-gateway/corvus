@@ -12,10 +12,48 @@ import (
 // /64). Counting per address would let one client spread its detections over many
 // addresses of its /64 and fill the tracking limits with entries of one request each.
 
+// isPlainIPv4 reports whether ip is a canonical dotted-quad IPv4 address (no leading
+// zeros, each octet 0..255), matching netip.ParseAddr's acceptance of IPv4 literals.
+func isPlainIPv4(ip string) bool {
+	if len(ip) < 7 || len(ip) > 15 {
+		return false
+	}
+	dots := 0
+	val := 0
+	digits := 0
+	for i := 0; i < len(ip); i++ {
+		c := ip[i]
+		if c == '.' {
+			if digits == 0 || dots >= 3 {
+				return false
+			}
+			dots++
+			val = 0
+			digits = 0
+			continue
+		}
+		if c < '0' || c > '9' {
+			return false
+		}
+		if digits == 1 && val == 0 {
+			return false // leading zero
+		}
+		val = val*10 + int(c-'0')
+		if val > 255 {
+			return false
+		}
+		digits++
+	}
+	return dots == 3 && digits > 0
+}
+
 // ClientKey returns the client key of an address: the IPv4 address ("192.0.2.7", also
 // for an IPv4-mapped IPv6 address such as ::ffff:192.0.2.7), or the IPv6 /64 written as
 // a CIDR ("2001:db8:1:2::/64"). "" for anything else (an invalid address, a zone ID).
 func ClientKey(ip string) string {
+	if isPlainIPv4(ip) {
+		return ip
+	}
 	a, err := netip.ParseAddr(ip)
 	if err != nil || a.Zone() != "" {
 		return ""
