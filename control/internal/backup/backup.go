@@ -371,7 +371,7 @@ func extract(r io.Reader, dir string, maxBytes int64) (*Manifest, error) {
 			if _, dup := got[name]; dup || (name == ManifestName && manifest != nil) {
 				return nil, invalid("duplicate entry %q", h.Name)
 			}
-			if h.Size < 0 || total+h.Size > maxBytes {
+			if h.Size < 0 || h.Size > maxBytes-total {
 				return nil, invalid("archive is larger than %d MB uncompressed", maxBytes>>20)
 			}
 			total += h.Size

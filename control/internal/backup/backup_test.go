@@ -6,11 +6,13 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -394,6 +396,71 @@ func TestArchiveLayoutIsDataDir(t *testing.T) {
 		if top != "corvus.db" && top != "manifest.json" && top != "secrets" && top != "certs" && top != "rules" {
 			t.Fatalf("unexpected top-level entry %q", n)
 		}
+	}
+}
+
+// TestExtractRejectsInt64SizeOverflow verifies that a crafted entry with
+// h.Size = math.MaxInt64 after a small file cannot wrap total+h.Size negative
+// and bypass maxBytes.
+func TestExtractRejectsInt64SizeOverflow(t *testing.T) {
+	var raw bytes.Buffer
+	tw := tar.NewWriter(&raw)
+	payload := []byte("0123456789")
+	if err := tw.WriteHeader(&tar.Header{Name: "secrets/data_key", Mode: 0o600, Size: int64(len(payload)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(payload); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Craft a raw 512-byte GNU tar header with base-256 size = math.MaxInt64.
+	var hdr [512]byte
+	copy(hdr[0:], "secrets/blob")
+	copy(hdr[100:], "0000600\x00")
+	copy(hdr[108:], "0000000\x00")
+	copy(hdr[116:], "0000000\x00")
+	// GNU base-256 positive encoding: high bit 0x80 followed by big-endian int64.
+	hdr[124] = 0x80
+	binary.BigEndian.PutUint64(hdr[128:136], uint64(math.MaxInt64))
+	copy(hdr[136:], "00000000000\x00")
+	copy(hdr[148:], "        ")
+	hdr[156] = tar.TypeReg
+	copy(hdr[257:], "ustar  \x00")
+	var sum int64
+	for _, b := range hdr {
+		sum += int64(b)
+	}
+	oct := []byte("000000")
+	for i := 5; i >= 0; i-- {
+		oct[i] = byte('0' + sum%8)
+		sum /= 8
+	}
+	copy(hdr[148:154], oct)
+	hdr[154] = 0
+	hdr[155] = ' '
+	raw.Write(hdr[:])
+	// Write more bytes than maxBytes (1024) so the unfixed code writes past the cap.
+	raw.Write(make([]byte, 2048))
+
+	var gz bytes.Buffer
+	gw := gzip.NewWriter(&gz)
+	if _, err := gw.Write(raw.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	dst := t.TempDir()
+	_, err := extract(&gz, dst, 1024)
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("expected size-limit ErrInvalid, got %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dst, "secrets", "blob")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("overflowed entry should not have been created on disk (stat err: %v)", statErr)
 	}
 }
 
