@@ -115,7 +115,11 @@ test.describe("frame", () => {
     await page.getByRole("banner").getByRole("button", { name: "Collapse sidebar" }).click();
     const nav = page.getByRole("navigation", { name: "Main navigation" });
     await expect(nav.getByRole("link", { name: "Proxy hosts" })).toBeVisible(); // icon only, still named
-    await nav.getByRole("link", { name: "Proxy hosts" }).focus();
+    // Reach the link with the Tab key: Radix tooltips do not open on focus that follows a
+    // pointer interaction (the click above), only on keyboard focus.
+    await nav.getByRole("link", { name: "Dashboard" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(nav.getByRole("link", { name: "Proxy hosts" })).toBeFocused();
     await expect(page.getByRole("tooltip")).toContainText("Proxy hosts");
     await a11y("sidebar-collapsed");
     await page.keyboard.press("Enter");
