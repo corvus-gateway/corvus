@@ -122,7 +122,7 @@ allowing DNS clients to use `/dns-query` without a browser session.
 2. Set **Require sign-in** to **Login page** and configure the authentication
    method.
 3. Add `/dns-query` to **Paths without sign-in**.
-4. Save and deploy.
+4. Click **Save & deploy**.
 
 Without this exception, unauthenticated DoH requests receive HTTP `401`
 instead of a DNS response.
