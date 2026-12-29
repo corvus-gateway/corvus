@@ -568,6 +568,9 @@ func waitroomHeld(wr string) bool {
 // isChallenge reports whether the gateway answered with a challenge page (issued, or
 // re-issued after a failed answer) instead of the site's response.
 func isChallenge(r *Record) bool {
+	if r.R == BotRule+":challenge" {
+		return true
+	}
 	action, ok := ruleAction(r.R)
 	return ok && (action == "challenge" || action == "challenge_fail")
 }
