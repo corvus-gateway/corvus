@@ -230,7 +230,7 @@ function Channels({ res }: { res: ReturnType<typeof useResource<AlertChannel[]>>
             <p className="text-xs leading-5 text-fg-subtle">{t(meta.hint)}</p>
           </FormSection>
           <FormSection title={t("secBasic")}>
-            <IdField label={t("name")} required error={fieldErr(error, "name")}>{(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="ops-alerts" invalid={!!fieldErr(error, "name")} />}</IdField>
+            <IdField label={t("name")} required error={fieldErr(error, "name")}>{(id) => <Input id={id} maxLength={64} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="ops-alerts" invalid={!!fieldErr(error, "name")} />}</IdField>
             {f.kind === "telegram" ? (<>
               <IdField label={t("fBotToken")} required={!isEdit} error={fieldErr(error, "bot_token")}>{(id) => <Input id={id} type="password" autoComplete="off" className="font-mono" value={f.bot_token} onChange={(e) => set({ bot_token: e.target.value })} placeholder={secretPh ?? "123456:ABC-DEF…"} />}</IdField>
               <IdField label={t("fChatId")} required={!isEdit} error={fieldErr(error, "chat_id")}>{(id) => <Input id={id} className="font-mono" value={f.chat_id} onChange={(e) => set({ chat_id: e.target.value })} placeholder={secretPh ?? "-1001234567890"} />}</IdField>

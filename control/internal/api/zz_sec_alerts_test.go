@@ -29,6 +29,29 @@ func zsTarget(t *testing.T, e *fullEnv, chID int64) alerts.Target {
 	return tg
 }
 
+// The name limit counts characters, not bytes, and control characters are refused.
+func TestAlertChannelNameLimit(t *testing.T) {
+	e := newFullEnv(t)
+	op := e.as("operator")
+	for _, c := range []struct {
+		desc, name string
+		ok         bool
+	}{
+		{"64 Hangul characters", strings.Repeat("가", 64), true},
+		{"65 Hangul characters", strings.Repeat("가", 65), false},
+		{"line break", "ops\nalerts", false},
+		{"NUL", "ops\x00alerts", false},
+	} {
+		w, m := e.zsAs(op, "POST", "/api/alerts/channels", map[string]any{"name": c.name, "kind": "slack", "url": "https://hooks.example.com/x"})
+		switch {
+		case c.ok && (w.Code != 201 || objOf(t, m, "channel")["name"] != c.name):
+			t.Errorf("%s: not saved: %d %s", c.desc, w.Code, w.Body)
+		case !c.ok && (w.Code != 422 || zsField(m) != "name"):
+			t.Errorf("%s: %d, field %q", c.desc, w.Code, zsField(m))
+		}
+	}
+}
+
 func TestSecAlertChannels(t *testing.T) {
 	e := newFullEnv(t)
 	viewer := e.as("viewer")

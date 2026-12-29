@@ -56,7 +56,7 @@ func (s *Server) buildChannel(in channelInput, c *store.AlertChannel) error {
 		errs = append(errs, validate.FieldError{Field: f, Code: code, Message: msg})
 	}
 	c.Name = strings.TrimSpace(in.Name)
-	if c.Name == "" || len(c.Name) > 64 {
+	if !validate.DisplayName(c.Name, 64) {
 		add("name", "invalid", "name must be 1-64 characters")
 	}
 	if c.ID == 0 || in.Kind != "" {
