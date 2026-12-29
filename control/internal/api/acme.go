@@ -146,8 +146,8 @@ func credentialNameError(ctx context.Context, st *store.Store, name string, id i
 	if name == "" {
 		return ""
 	}
-	if len(name) > 100 {
-		return "name is too long"
+	if !validate.DisplayName(name, 100) {
+		return "name must be 1-100 characters"
 	}
 	list, _ := st.ListDNSCredentials(ctx)
 	for _, c := range list {

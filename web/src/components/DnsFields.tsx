@@ -81,7 +81,7 @@ export function DnsFields({ providers, value, onChange, fieldError }: {
           onChange={(x) => onChange({ ...value, ...x })} />
         {list.length > 0 && (
           <IdField label={t("dnsCredName")} hint={t("dnsCredNameHint")} error={nameErr}>
-            {(id) => <Input id={id} value={value.name} invalid={!!nameErr} placeholder={autoCredName(list, providers, value.provider)} onChange={(e) => onChange({ ...value, name: e.target.value })} />}
+            {(id) => <Input id={id} maxLength={100} value={value.name} invalid={!!nameErr} placeholder={autoCredName(list, providers, value.provider)} onChange={(e) => onChange({ ...value, name: e.target.value })} />}
           </IdField>
         )}
       </>}
