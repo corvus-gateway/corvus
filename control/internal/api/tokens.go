@@ -188,7 +188,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 	me := userFrom(r)
 	var errs validate.Errors
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == "" || len(in.Name) > 64 || strings.ContainsAny(in.Name, "\r\n\t\"\\") {
+	if !validate.DisplayName(in.Name, 64) || strings.ContainsAny(in.Name, "\"\\") {
 		errs = append(errs, validate.FieldError{Field: "name", Code: "invalid", Message: "name is required (at most 64 characters, no quotes or control characters)"})
 	}
 	if !store.ValidRole(in.Role) {
