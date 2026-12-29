@@ -196,6 +196,26 @@ func TestSecAccessListsCRUD(t *testing.T) {
 	}
 }
 
+func TestSecTrafficDuplicateRename(t *testing.T) {
+	e := newFullEnv(t)
+
+	// renaming a rate limit onto an existing name returns 422 duplicate, not 500
+	e.must(201, "POST", "/api/rate-limits", map[string]any{"name": "rl-a", "requests_per_second": 5})
+	otherRL := id(objOf(t, e.must(201, "POST", "/api/rate-limits", map[string]any{"name": "rl-b", "requests_per_second": 5}), "rate_limit"))
+	m := e.must(422, "PUT", fmt.Sprintf("/api/rate-limits/%d", otherRL), map[string]any{"name": "rl-a", "requests_per_second": 5})
+	if zsField(m) != "name" || zsCode(m) != "duplicate" {
+		t.Fatalf("rate limit duplicate rename: %v", m)
+	}
+
+	// renaming an access list onto an existing name returns 422 duplicate, not 500
+	e.must(201, "POST", "/api/access-lists", map[string]any{"name": "al-a", "users": []map[string]any{{"username": "u", "password": "password1"}}})
+	otherAL := id(objOf(t, e.must(201, "POST", "/api/access-lists", map[string]any{"name": "al-b", "users": []map[string]any{{"username": "u", "password": "password1"}}}), "access_list"))
+	m = e.must(422, "PUT", fmt.Sprintf("/api/access-lists/%d", otherAL), map[string]any{"name": "al-a", "users": []map[string]any{{"username": "u"}}})
+	if zsField(m) != "name" || zsCode(m) != "duplicate" {
+		t.Fatalf("access list duplicate rename: %v", m)
+	}
+}
+
 // ------------------------------------------------------------------ network settings
 
 func TestSecNetworkSettings(t *testing.T) {
