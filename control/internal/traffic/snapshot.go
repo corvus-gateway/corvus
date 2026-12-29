@@ -22,6 +22,7 @@ const snapshotMaxAge = time.Hour
 
 type snapBucket struct {
 	Start, Count, S2, S3, S4, S5, Blocked, Queued, Bytes, Banned int64
+	Unverified, UnverifiedBlocked                                int64
 	Hist                                                         [nLat]uint32
 }
 
@@ -61,12 +62,14 @@ type snapshot struct {
 
 func toSnap(b *bucket) snapBucket {
 	return snapBucket{Start: b.start, Count: b.count, S2: b.s2, S3: b.s3, S4: b.s4, S5: b.s5,
-		Blocked: b.blocked, Queued: b.queued, Bytes: b.bytes, Banned: b.banned, Hist: b.hist}
+		Blocked: b.blocked, Queued: b.queued, Bytes: b.bytes, Banned: b.banned,
+		Unverified: b.unverified, UnverifiedBlocked: b.unverifiedBlocked, Hist: b.hist}
 }
 
 func fromSnap(s snapBucket) bucket {
 	return bucket{start: s.Start, count: s.Count, s2: s.S2, s3: s.S3, s4: s.S4, s5: s.S5,
-		blocked: s.Blocked, queued: s.Queued, bytes: s.Bytes, banned: s.Banned, hist: s.Hist}
+		blocked: s.Blocked, queued: s.Queued, bytes: s.Bytes, banned: s.Banned,
+		unverified: s.Unverified, unverifiedBlocked: s.UnverifiedBlocked, hist: s.Hist}
 }
 
 // WriteSnapshot writes the in-memory live state (gzip-compressed) to w.
