@@ -31,6 +31,8 @@ import { exceptionsStrings } from "./fr/exceptions";
 import { signinStrings } from "./fr/signin";
 import { inspectionStrings } from "./fr/inspection";
 import { signinSecStrings } from "./fr/signinsec";
+import { a11yStrings } from "./fr/a11y";
+import { backendTlsStrings } from "./fr/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -39,7 +41,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   // common
   save: "Enregistrer", cancel: "Annuler", delete: "Supprimer", edit: "Modifier", close: "Fermer", back: "Retour", next: "Suivant", remove: "Retirer",
   enabled: "Activé", disabled: "Désactivé", on: "Activé", off: "Désactivé", actions: "Actions", status: "Statut", name: "Nom", message: "Message",
-  search: "Rechercher", clear: "Effacer", copy: "Copier", copied: "Copié dans le presse-papiers", copyAll: "Tout copier", download: "Télécharger",
+  search: "Rechercher", clear: "Effacer", copy: "Copier", copied: "Copié dans le presse-papiers", copyFailed: "Impossible de copier dans le presse-papiers", copyAll: "Tout copier", download: "Télécharger",
   upload: "Importer", select: "Sélectionner", selectAll: "Tout sélectionner", selectNone: "Effacer la sélection", details: "Détails", when: "Date", who: "Auteur",
   action: "Action", target: "Cible", host: "Hôte", request: "Requête", size: "Taille", rows: "Lignes", category: "Catégorie",
   allCategories: "Toutes les catégories", nItems: "{n} éléments", lastN: "{n} derniers", unavailable: "Indisponible", range: "Période", ranges: "plages",
@@ -52,8 +54,9 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   themeSystem: "Système", themeLight: "Clair", themeDark: "Sombre", expandSidebar: "Développer la barre latérale", collapseSidebar: "Réduire la barre latérale",
   saveAndDeploy: "Enregistrer et déployer", savedDeployed: "Enregistré et déployé", deletedDeployed: "Supprimé et déployé", versionN: "Version #{n}",
   confirmDelete: "Supprimer cet élément ? La modification est déployée immédiatement sur la passerelle.",
-  // from a11y.i18n.ts; the rest of that module is still missing here (#583)
-  notValid: "invalide",
+  deleteHostsChecking: "Vérification des hôtes proxy qui utilisent cet élément…",
+  deleteHostsUnavailable: "Impossible de vérifier quels hôtes proxy utilisent cet élément. Fermez cette boîte de dialogue et réessayez.",
+  deleteHostsInUse: "Retirez cet élément de ces hôtes proxy avant de le supprimer : {hosts}.",
   // nav
   navGroupOverview: "Vue d'ensemble", navGroupTraffic: "Trafic", navGroupSecurity: "Sécurité", navGroupSystem: "Système",
   navDashboard: "Tableau de bord", navHosts: "Hôtes proxy", navRooms: "Files d'accès", navTraffic: "Supervision du trafic", navRateLimits: "Limitation de débit",
@@ -119,7 +122,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   hostEnabledDesc: "Lorsque désactivé, la configuration est conservée mais exclue de la passerelle.",
   // rooms
   roomsDesc: "Lors de pics soudains, n'admettez que le nombre de visiteurs correspondant à votre capacité et placez les autres en file dans l'ordre d'arrivée.",
-  addRoom: "Ajouter une file d'accès", editRoom: "Modifier la file d'accès", roomSheetDesc: "Définissez la capacité, le débit d'admission et les délais d'expiration.", noRoomsDescLong: "Créez une file d'accès et associez-la à un hôte proxy pour gérer en toute sécurité les événements et les ventes flash.",
+  addRoom: "Ajouter une file d'accès", editRoom: "Modifier la file d'accès", viewRoom: "Voir la file d'accès", roomSheetDesc: "Définissez la capacité, le débit d'admission et les délais d'expiration.", noRoomsDescLong: "Créez une file d'accès et associez-la à un hôte proxy pour gérer en toute sécurité les événements et les ventes flash.",
   roomActive: "Active", roomReleasedBadge: "Levée", roomEnabled: "File d'accès réactivée", roomReleased: "File d'accès levée. Toutes les requêtes passent désormais sans attente",
   noAttachedHosts: "Aucun hôte associé", secBasic: "Paramètres de base", roomName: "Nom", roomNameHint: "Lettres minuscules, chiffres et tirets. Non modifiable après la création.",
   roomNameImmutable: "Le nom ne peut pas être modifié après la création.", roomDisabledNote: "Lorsque désactivée, tout le monde passe sans attendre (levée d'urgence).",
@@ -130,7 +133,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   refresh: "Intervalle d'actualisation du ticket", refreshHint: "{n} s maximum (la moitié du délai d'inactivité)", refreshTooHigh: "Doit être au plus égal à la moitié du délai d'inactivité.",
   grantTTL: "Validité du tour", grantTTLHint: "Un visiteur dont le tour est venu doit entrer dans ce délai.",
   queueTTL: "Abandon de la file", queueTTLHint: "Retire les visiteurs qui ne se sont pas manifestés depuis cette durée.",
-  secFailure: "Gestion des défaillances", failMode: "Si la base de cache est indisponible", failOpenShort: "Laisser passer tout le monde", failClosedShort: "Bloquer l'accès",
+  secFailure: "Gestion des défaillances", failMode: "Si la base de cache est indisponible", failOpenShort: "Laisser passer tout le monde", failClosedShort: "Bloquer l'accès", failOpenBadge: "Ouvert en cas d'échec", failClosedBadge: "Fermé en cas d'échec",
   failOpenDesc: "fail-open : si la base de cache est injoignable, la file d'accès est ignorée et toutes les requêtes passent. Privilégie la disponibilité.",
   failClosedDesc: "fail-closed : si la base de cache est injoignable, les nouveaux visiteurs sont bloqués. Privilégie la protection de la capacité, mais peut bloquer les utilisateurs pendant une panne.",
   secAbuse: "Protection contre les abus", secAbuseDesc: "Empêche les bots d'inonder la file ou de partager des jetons d'admission.",
@@ -141,10 +144,10 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "Tous les visiteurs passeront directement, sans attente. Un pic soudain peut lourdement solliciter votre serveur en amont.", deleteRoomTitle: "Supprimer la file d'accès",
   // rate limits
   rateLimitsDesc: "Plafonnez les requêtes par seconde et les connexions simultanées par IP pour protéger votre serveur en amont contre les abus.",
-  addRateLimit: "Ajouter une politique", editRateLimit: "Modifier la politique", rateLimitSheetDesc: "Définissez les seuils, le code de réponse et les plages exemptées.",
+  addRateLimit: "Ajouter une politique", editRateLimit: "Modifier la politique", viewRateLimit: "Voir la politique", viewStream: "Voir le flux", viewRedirect: "Voir la redirection", viewHost: "Voir l'hôte proxy", rateLimitSheetDesc: "Définissez les seuils, le code de réponse et les plages exemptées.",
   noRateLimits: "Aucune politique de limitation de débit", noRateLimitsDesc: "Créez une politique et associez-la à un hôte proxy. Commencez en mode observation pour en mesurer l'impact.",
   rpsLimit: "Requêtes / s", burst: "Rafale", maxConn: "Connexions", mode: "Mode", dryRunBadge: "Observation", enforcing: "Application · {code}", exemptN: "{n} plages exemptées",
-  deleteRateLimitTitle: "Supprimer la politique",
+  deleteRateLimitTitle: "Supprimer la politique", searchRateLimits: "Rechercher un nom de politique",
   secThreshold: "Seuils", secThresholdDesc: "Limites qu'une même IP ne peut pas dépasser.", rpsHint: "Débit moyen autorisé par IP", burstHint: "Requêtes supplémentaires autorisées lors d'un pic bref",
   maxConnPerIp: "Connexions simultanées par IP", maxConnHint: "0 désactive la limite.", statusCode: "Code en cas de limitation", statusCodeHint: "Généralement 429",
   secMode: "Comportement", dryRun: "Mode observation (journaliser sans bloquer)", dryRunDesc: "Rien n'est bloqué ; les blocages potentiels sont enregistrés dans la supervision du trafic.",
@@ -160,12 +163,21 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   allowHint: "p. ex. 192.168.0.0/16, 203.0.113.7", denyHint: "Ajoutez généralement 'all' en dernier pour bloquer tout le reste.",
   basicAuthUsers: "Utilisateurs de l'authentification Basic", basicAuthDesc: "Ajouter des utilisateurs affiche une boîte de connexion du navigateur aux visiteurs.", username: "Nom d'utilisateur", keepPassword: "Laissez vide pour conserver le mot de passe actuel",
   addUser: "Ajouter un utilisateur", basicAuthWarn: "Avec « Toutes les règles » et aucune IP autorisée, personne ne peut accéder.",
+  rlRate: "Requêtes autorisées", rlRateHint: "Débit moyen autorisé par IP. Utilisez par minute pour les limites lentes comme la connexion.", rlUnit: "Par", rlPerSecond: "Seconde", rlPerMinute: "Minute",
+  rlBurstMode: "Gestion des rafales", rlBurstNoDelay: "Servir immédiatement", rlBurstDelay: "Ralentir au débit",
+  rlBurstNoDelayHint: "Les requêtes dans la rafale sont servies immédiatement ; au-delà de la rafale, elles sont refusées.",
+  rlBurstDelayHint: "Les requêtes dans la rafale sont ralenties au débit autorisé ; au-delà de la rafale, elles sont refusées.",
+  rlDelay: "Servies sans attente", rlDelayHint: "Ce nombre de requêtes de la rafale sont servies immédiatement (0 = toutes les ralentir).",
+  rlPaths: "Limites de débit par chemin", rlPathsDesc: "Appliquez une politique supplémentaire aux requêtes dont le chemin commence par ce préfixe (sans tenir compte de la casse). La politique de l'hôte ci-dessus s'applique également. Les politiques utilisées sur un même hôte doivent avoir le même code de statut et le même mode d'observation.",
+  rlPath: "Chemin", rlChoosePolicy: "Choisir une politique", rlAddPath: "Ajouter un chemin", rlRemovePath: "Supprimer la limite de débit pour {path}",
+  uaCookieDomain: "Partager le laissez-passer avec les hôtes frères (facultatif)", uaCookieDomainHint: "Un domaine parent de tous les noms de cet hôte, par ex. example.com. Les visiteurs ayant passé ici ne sont pas soumis à un nouveau défi sur les autres hôtes ayant le même réglage. Laissez vide pour limiter le laissez-passer à cet hôte.",
+
   // certificates
   certsDesc: "Importez des certificats TLS ou émettez-les et renouvelez-les automatiquement avec Let's Encrypt (ACME).", uploadCert: "Importer un certificat", issueAcme: "Émettre via ACME",
-  noCerts: "Aucun certificat", noCertsDesc: "Importez-en un ou obtenez un certificat gratuit auprès de Let's Encrypt.", expires: "Expiration", autoRenew: "Renouvellement auto",
+  noCerts: "Aucun certificat", searchCerts: "Rechercher un nom ou un domaine", noCertsDesc: "Importez-en un ou obtenez un certificat gratuit auprès de Let's Encrypt.", expires: "Expiration", autoRenew: "Renouvellement auto",
   selfSigned: "Auto-signé", custom: "Importé", certValid: "Valide", certPending: "Émission en cours", certError: "Erreur", expiringSoon: "Expire bientôt",
   renewNow: "Renouveler maintenant", renewStarted: "Renouvellement lancé", certDeleted: "Certificat supprimé", certUploaded: "Certificat importé",
-  deleteCertTitle: "Supprimer le certificat", uploadCertDesc: "Collez un certificat PEM (avec la chaîne) et sa clé privée.",
+  deleteCertTitle: "Supprimer le certificat", deleteCertUnused: "Aucun hôte proxy, hôte de redirection ni flux n'utilise ce certificat.", deleteCertChecking: "Vérification des hôtes et flux qui utilisent ce certificat…", deleteCertUnavailable: "Impossible de vérifier quels hôtes et flux utilisent ce certificat. Fermez cette boîte de dialogue et réessayez.", deleteCertInUse: "Retirez ce certificat de ces hôtes et flux avant de le supprimer : {items}.", uploadCertDesc: "Collez un certificat PEM (avec la chaîne) et sa clé privée.",
   secPem: "PEM", certPem: "Certificat (PEM, avec la chaîne)", keyPem: "Clé privée (PEM)", keyPemHint: "Elle ne sera plus affichée après l'enregistrement.",
   acmeWizardTitle: "Émettre un certificat ACME", acmeWizardDesc: "Obtenez un certificat gratuit de Let's Encrypt, renouvelé automatiquement avant son expiration.",
   acmeStepDomains: "Domaines", acmeStepChallenge: "Validation", acmeStepReview: "Vérification", acmeDomainsHint: "Indiquez tous les domaines à inclure. Les caractères génériques nécessitent DNS-01.",
@@ -173,7 +185,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   http01Desc: "Répond aux requêtes de validation sur le port 80. Le domaine doit déjà pointer vers ce serveur.",
   dns01Title: "DNS-01", dns01Desc: "Crée un enregistrement TXT chez votre fournisseur DNS (Cloudflare, DigitalOcean, Hetzner…). Idéal pour les certificats génériques et les serveurs non accessibles publiquement.",
   wildcardNeedsDns: "Les domaines génériques ne peuvent être émis qu'avec DNS-01.", cfApiToken: "Jeton d'API Cloudflare", cfApiTokenHint: "Nécessite Zone:DNS:Edit. Utilisé pour les renouvellements et jamais réaffiché.",
-  acmeStaging: "Utiliser l'environnement de préproduction (staging)", acmeStagingDesc: "Pour tester sans atteindre les limites de débit. Les certificats émis ne sont pas reconnus par les navigateurs.",
+  acmeStaging: "Utiliser l'environnement de préproduction (staging)", acmeStagingDesc: "Pour tester sans atteindre les limites de débit. Les certificats émis ne sont pas reconnus par les navigateurs.", acmeEnvStaging: "Préproduction", acmeEnvProduction: "Production",
   acmeReviewDesc: "L'émission démarrera avec les informations ci-dessous.", acmeAsyncNote: "L'émission s'exécute en arrière-plan. Le passage de « Émission en cours » à « Valide » dans la liste peut prendre quelques minutes.",
   http01Precheck: "Avant l'émission : le DNS du domaine doit pointer vers ce serveur et le port 80 doit être accessible depuis Internet.", issueNow: "Lancer l'émission", acmeStarted: "Émission du certificat lancée",
   // network
@@ -198,7 +210,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   // deployments
   deployDesc: "Chaque déploiement est versionné. Inspectez la configuration générée et revenez en arrière si nécessaire.", deployNow: "Déployer maintenant", deployNowDesc: "Déploie la configuration enregistrée sur la passerelle sous forme de nouvelle version.",
   messagePlaceholder: "Décrivez brièvement la modification (facultatif)", noDeployments: "Aucun déploiement pour le moment", noDeploymentsDesc: "L'enregistrement d'un hôte proxy crée la première version.",
-  statusActive: "Active", statusSuperseded: "Remplacée", statusFailed: "Échec", noMessage: "Aucun message", rollbackOf: "Retour à #{n}", viewFiles: "Fichiers de configuration", viewFailure: "Sortie de l'échec",
+  deploySystemAuthor: "Système", statusActive: "Active", statusSuperseded: "Remplacée", statusFailed: "Échec", noMessage: "Aucun message", rollbackOf: "Retour à #{n}", viewFiles: "Fichiers de configuration", viewFailure: "Sortie de l'échec",
   rollback: "Revenir en arrière", rollbackTitle: "Revenir à la version #{n}", confirmRollback: "La passerelle exécutera la configuration de cette version. Votre configuration enregistrée est conservée et vous pouvez y revenir avec « Redéployer ».",
   rolledBack: "Retour arrière effectué", generatedFiles: "Fichiers de configuration générés", generatedFilesDesc: "Configuration nginx appliquée à la passerelle dans cette version.", deployFailed: "Échec du déploiement",
   deployFailedDesc: "La passerelle a rejeté la configuration générée. La configuration précédente est toujours en service.", noOutput: "Aucune sortie.",
@@ -209,7 +221,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   npmDb: "Base de données NPM", npmDbSqlite: "SQLite (par défaut)", npmDbMysql: "MySQL / MariaDB", npmDbHost: "Hôte", npmDbHostHint: "Corvus doit pouvoir joindre la base de données de NPM, par exemple en rejoignant le réseau Docker de NPM et en utilisant le nom du service (db).", npmDbPort: "Port", npmDbName: "Base de données", npmDbUser: "Utilisateur", npmDbPassword: "Mot de passe", npmDbPasswordHint: "Utilisé uniquement pour cette importation, jamais enregistré. Les fichiers de certificats sont toujours lus depuis les volumes NPM montés.",
   npmPath: "Chemin des données NPM", npmPathHint: "Le chemin /data de NPM monté en lecture seule dans le conteneur.", preview: "Aperçu",
   importEmptyTitle: "Saisissez un chemin d'importation", importEmptyDesc: "Examinez les conflits dans l'aperçu, puis choisissez précisément ce qu'il faut importer.", importNothing: "Rien à importer.",
-  conflict: "Conflit", importable: "Prêt", warningsN: "{n} avertissements", importSelected: "{n} sélectionnés", importNow: "Importer la sélection",
+  conflict: "Conflit", importable: "Prêt", warningOne: "1 avertissement", warningsN: "{n} avertissements", importSelected: "{n} sélectionnés", importNow: "Importer la sélection",
   importDone: "Importation terminée", importDoneDesc: "Les éléments importés ont été déployés sur la passerelle.", skippedN: "{n} ignorés",
   // account
   accountDesc: "Protégez votre compte administrateur avec un mot de passe et la vérification en deux étapes.", role: "Rôle", lastLogin: "Dernière connexion",
@@ -298,7 +310,13 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   viewEvents: "Afficher les événements", moveUp: "Monter", moveDown: "Descendre", deleteRuleTitle: "Supprimer la règle",
   reorderHandle: "Réorganiser {name} (position {n})", reorderHelp: "Utilisez les flèches haut et bas pour déplacer. Origine et Fin déplacent tout en haut ou tout en bas.",
   movedTo: "{name} déplacée en position {n}", orderSaved: "Ordre enregistré et déployé", orderFailed: "Impossible d'enregistrer l'ordre ; l'ordre précédent a été rétabli",
-  actBlock: "Bloquer", actAllow: "Autoriser", actLog: "Journaliser", allActions: "Toutes les actions",
+  actBlock: "Bloquer", actAllow: "Autoriser", actLog: "Journaliser", actSkip: "Ignorer les vérifications", allActions: "Toutes les actions",
+  skipNone: "Aucune", skipChallenge: "Défi", skipChallengeDesc: "Aucun défi du mode « sous attaque » ni règle de défi pour les requêtes correspondantes. À utiliser pour les chemins d'API et les webhooks qui ne peuvent pas résoudre un défi.",
+  skipExploits: "Blocage par motifs d'attaque", skipExploitsDesc: "Les requêtes correspondant à un motif ne sont ni bloquées ni enregistrées comme détections.", skipAllPatterns: "Tous les motifs", skipSomeCategories: "Certaines catégories",
+  skipBody: "Inspection du corps", skipBodyDesc: "Le corps de la requête n'est pas inspecté, ou ne l'est pas par rapport aux signatures choisies.", skipAllBody: "Tout", skipSomeSignatures: "Certaines signatures",
+  skipSignatures: "Identifiants de signature", skipSignaturesHint: "Séparez-les par des virgules, par ex. react2shell. Les identifiants apparaissent dans les événements de sécurité des détections de corps.",
+  skipNote: "Les requêtes correspondantes ignorent uniquement les vérifications choisies ici et passent à la règle suivante. Les bannissements, les règles de blocage, les limites de débit, la page de connexion et tout ce qui n'est pas choisi s'appliquent toujours.",
+  skipRequired: "Choisissez au moins une vérification à ignorer.", skipBadSignature: "Les identifiants de signature sont composés de lettres minuscules, de chiffres et de tirets.",
   sc403: "403 Forbidden (par défaut)", sc401: "401 Unauthorized", sc404: "404 Not Found (masquer l'existence)", sc410: "410 Gone", sc429: "429 Too Many Requests", sc444: "444 Fermer la connexion (sans réponse)",
   sc444Hint: "Ferme la connexion sans réponse. Aucune page de blocage n'est affichée.", blockPageHint: "La page de blocage affiche un ID de requête afin de pouvoir tracer la requête si un utilisateur la signale.",
   ruleNamePh: "p. ex. Chemins d'administration depuis le bureau uniquement", description: "Description", ruleEnabledDesc: "Lorsque désactivée, la règle est ignorée mais conserve sa position.",
@@ -369,6 +387,8 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   ...inspectionStrings,
   ...signinSecStrings,
   ...consoleStrings,
+  ...backendTlsStrings,
+  ...a11yStrings,
 };
 
 export const frRuleLabels: RuleLabels = {
