@@ -1,9 +1,11 @@
 package autoban
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -300,5 +302,29 @@ func TestScanThresholdStoredAboveLimit(t *testing.T) {
 	}
 	if err := Validate(&got); err != nil {
 		t.Fatalf("loaded settings refused: %v", err)
+	}
+}
+
+// When ActiveBans fails (store unavailable / busy), Evaluate skips the round rather
+// than treating already-banned IPs as unbanned and escalating their offenses.
+func TestEvaluateSkipsWhenActiveBansFails(t *testing.T) {
+	s, tc, st := setup(t)
+	ctx := context.Background()
+	now := time.Now()
+	attacks(tc, "203.0.113.42", 25, now)
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	if got := s.Evaluate(ctx, now); len(got) != 0 {
+		t.Fatalf("banned %v, want none when ActiveBans fails", got)
+	}
+	if strings.Contains(buf.String(), "auto ban failed") {
+		t.Fatalf("Evaluate proceeded past ActiveBans error and attempted UpsertBan: %s", buf.String())
 	}
 }

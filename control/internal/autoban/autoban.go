@@ -340,6 +340,8 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 		for _, b := range list {
 			active[b.IP] = true
 		}
+	} else {
+		return nil // store unavailable: retry next round
 	}
 	type cand struct {
 		ip, reason string
