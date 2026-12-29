@@ -91,11 +91,16 @@ services:
       - OVERWRITECLIURL=https://cloud.example.com
 ```
 
-Restart Nextcloud after changing its environment variables. For all proxy
-options, see Nextcloud's
+Restart Nextcloud after changing `TRUSTED_PROXIES`, `OVERWRITEPROTOCOL`, or
+`OVERWRITECLIURL`. `NEXTCLOUD_TRUSTED_DOMAINS` is only applied when Nextcloud
+is first installed (during automated initial installation); on an existing
+install, add your domain in `config/config.php` or run
+`occ config:system:set trusted_domains` (for example,
+`php occ config:system:set trusted_domains 1 --value=cloud.example.com`) instead
+of restarting. For all proxy options, see Nextcloud's
 [reverse proxy configuration documentation](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/reverse_proxy_configuration.html)
 and the
-[official Nextcloud Docker image documentation](https://github.com/nextcloud/docker#using-the-apache-image-with-a-reverse-proxy).
+[official Nextcloud Docker image documentation](https://github.com/nextcloud/docker#using-the-image-behind-a-reverse-proxy-and-specifying-the-server-host-and-protocol).
 
 ## 3. Upload size, body inspection and timeouts { #uploads-and-timeouts }
 

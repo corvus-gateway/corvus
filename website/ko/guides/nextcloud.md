@@ -83,9 +83,15 @@ services:
       - OVERWRITECLIURL=https://cloud.example.com
 ```
 
-환경 변수를 바꾼 뒤 Nextcloud를 다시 시작하세요. 모든 프록시 옵션은 Nextcloud의
+`TRUSTED_PROXIES`, `OVERWRITEPROTOCOL`, `OVERWRITECLIURL`을 바꾼 뒤 Nextcloud를
+다시 시작하세요. `NEXTCLOUD_TRUSTED_DOMAINS`는 Nextcloud를 처음 설치할 때(자동
+초기 설치)에만 적용되므로, 이미 설치된 인스턴스에서는 다시 시작해도 반영되지
+않습니다. 대신 `config/config.php`를 수정하거나
+`occ config:system:set trusted_domains`(예:
+`php occ config:system:set trusted_domains 1 --value=cloud.example.com`)를
+실행하세요. 모든 프록시 옵션은 Nextcloud의
 [리버스 프록시 설정 문서](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/reverse_proxy_configuration.html)와
-[공식 Nextcloud Docker 이미지 문서](https://github.com/nextcloud/docker#using-the-apache-image-with-a-reverse-proxy)를
+[공식 Nextcloud Docker 이미지 문서](https://github.com/nextcloud/docker#using-the-image-behind-a-reverse-proxy-and-specifying-the-server-host-and-protocol)를
 참고하세요.
 
 ## 3. 업로드 크기, 본문 검사, 시간 초과 { #uploads-and-timeouts }
