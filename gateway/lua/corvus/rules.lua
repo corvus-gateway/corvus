@@ -1564,7 +1564,7 @@ local CHALLENGE_BB = 5
 -- per-IP limit on new queue entries ("ip-limit") is also not bad behaviour: it hits people
 -- behind a shared address (office, mobile carrier), whose retry page reloads by itself, and
 -- counting it would ban the whole address while everyone there is just waiting.
-local WR_HELD = { ["cookie-check"] = true, queue = true, full = true, ["ip-limit"] = true }
+local WR_HELD = { ["cookie-check"] = true, queue = true, wait = true, full = true, ["ip-limit"] = true }
 
 -- log_by_lua of every proxy host: access log record, then bad-behaviour counting. room: the host has an access queue (its decision is
 -- in ngx.ctx; ngx.ctx is not touched otherwise, creating it costs a table per request).

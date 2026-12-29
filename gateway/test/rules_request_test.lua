@@ -1347,7 +1347,7 @@ respond(404, { room = true, ctx = { corvus_wr = "queue" } })
 eq(ngx.var.corvus_wr, "queue", "the access queue decision is copied for the log")
 eq(bb:get("192.0.2.200|1"), nil, "gateway endpoints, challenges, allowed, banned and queued requests are not counted")
 -- #168: the queue's per-IP limit on new entries hits everyone behind a shared address
-for _, held in ipairs({ "cookie-check", "full", "ip-limit" }) do
+for _, held in ipairs({ "cookie-check", "wait", "full", "ip-limit" }) do
   respond(404, { room = true, ctx = { corvus_wr = held } })
   eq(bb:get("192.0.2.200|1"), nil, "access queue answer '" .. held .. "' is not bad behaviour")
 end
