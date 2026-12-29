@@ -1119,11 +1119,11 @@ function _M.set_signatures(list)
     if type(s) == "table" and type(s.id) == "string" and type(s.pattern) == "string" then
       local opts = (type(s.options) == "string" and s.options ~= "") and s.options or "jo"
       -- ngx.re.find returns nil, nil, err for a pattern PCRE rejects
-      local ok, _, _, err = pcall(re_find, "", s.pattern, opts)
+      local ok, r1, _, err = pcall(re_find, "", s.pattern, opts)
       if ok and not err then
         out[#out + 1] = { s.id, s.pattern, opts }
       else
-        ngx.log(ngx.ERR, "corvus body: invalid signature ", s.id, " ignored")
+        ngx.log(ngx.ERR, "corvus body: invalid signature ", s.id, " ignored: ", tostring(ok and err or r1))
       end
     end
   end

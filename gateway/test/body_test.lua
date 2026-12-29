@@ -118,6 +118,8 @@ package.loaded["cjson.safe"] = {
 ngx.re = {
   find = function(s, p)
     if p == "LIMIT" and s ~= "" then return nil, nil, "pcre_exec() failed: -8" end
+    if p == "BAD(" then return nil, nil, "pcre_compile() failed: missing )" end
+    if p == "BOOM(" then error("boom") end
     return (s:find(p, 1, true))
   end,
 }
@@ -677,6 +679,49 @@ HDR = { ["user-agent"] = "EVIL BAD" }
 eq(body.inspect_headers({ first = true }), "header:second", "skipped signature in a header")
 eq(body.inspect_headers({ first = true, second = true }), nil, "all signatures skipped in headers")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
+
+-- ---------------------------------------------------------------- invalid signatures
+-- set_signatures logs why a pattern was skipped: the PCRE error, or the error pcall caught.
+local function capturing_log(fn)
+  local logged, log = {}, ngx.log
+  ngx.log = function(level, ...)
+    local parts = {}
+    for i = 1, select("#", ...) do
+      parts[#parts + 1] = tostring(select(i, ...))
+    end
+    logged[#logged + 1] = tostring(level) .. " " .. table.concat(parts)
+  end
+  local ok, err = pcall(fn)
+  ngx.log = log
+  if not ok then error(err, 0) end
+  return logged
+end
+do
+  local logged = capturing_log(
+    function()
+      body.set_signatures({
+        { id = "marker", pattern = "EVIL" },
+        { id = "badpcre", pattern = "BAD(" },
+        { id = "boom", pattern = "BOOM(" },
+      })
+    end
+  )
+  eq(#logged, 2, "one log line per skipped signature")
+  eq(
+    logged[1],
+    ngx.ERR .. " corvus body: invalid signature badpcre ignored: pcre_compile() failed: missing )",
+    "PCRE reason logged"
+  )
+  local boom_prefix = ngx.ERR .. " corvus body: invalid signature boom ignored: "
+  eq(logged[2]:sub(1, #boom_prefix), boom_prefix, "pcall error logged")
+  eq(logged[2]:sub(-4), "boom", "pcall error reason logged")
+end
+-- a list with no valid pattern keeps the previous signatures
+local kept = capturing_log(
+  function() body.set_signatures({ { id = "badpcre", pattern = "BAD(" }, { id = "boom", pattern = "BOOM(" } }) end
+)
+eq(#kept, 2, "all-invalid list logged")
+eq(inspect('{"a":"EVIL"}', "application/json"), "marker", "previous signatures kept when no pattern is valid")
 
 -- ---------------------------------------------------------------- header gate
 -- Signatures without a known gate (all of the above): headers always matched in full.
