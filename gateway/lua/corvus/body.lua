@@ -151,7 +151,8 @@ local function header_gate(list)
       end
     end
   end
-  local has_dollar = seen[ [=[\$]=] ] == true
+  local DOLLAR_KEY = [=[\$]=]
+  local has_dollar = seen[DOLLAR_KEY] == true
   for _, alt in ipairs(raw) do
     if not (has_dollar and alt == [=[\$\{]=]) then out[#out + 1] = alt end
   end

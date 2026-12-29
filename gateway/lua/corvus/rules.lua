@@ -787,7 +787,7 @@ function _M.rewrite(host_id)
     local until_ = d and d:get("h:" .. tostring(host_id))
     local now = ngx.time()
     if underattack.active(host.under_attack, until_, now) then
-      local ex, bin = under_attack_exempt(), select(2, ipkey.remote())
+      local ex = under_attack_exempt()
       local ip_ex = (ex ~= nil and bin ~= nil and ip_in(ex, bin)) or false
       local bot = host.under_attack.vb and goodbot.in_use() and function() return goodbot.check(ctx) end or nil
       local dec =
