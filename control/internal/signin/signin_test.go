@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -272,5 +274,60 @@ func TestHandler(t *testing.T) {
 	}
 	if resp, _ := http.Post(srv.URL+"/v1/signin", "application/json", strings.NewReader(strings.Repeat("x", 9000))); resp.StatusCode != 400 {
 		t.Fatalf("oversized: %d", resp.StatusCode)
+	}
+}
+
+type barrierStore struct {
+	*store.Store
+	reached atomic.Int32
+	gate    chan struct{}
+}
+
+func (b *barrierStore) UseSigninRecoveryCode(ctx context.Context, userID int64, hash string) (bool, error) {
+	b.reached.Add(1)
+	<-b.gate
+	return false, nil
+}
+
+func TestSecondFactorConcurrentStepAttemptsCapped(t *testing.T) {
+	e := newEnv(t)
+	e.svc.IP = auth.NewLimiter(20, 10*time.Minute)
+	e.svc.Account = auth.NewLimiter(20, 15*time.Minute)
+	bs := &barrierStore{Store: e.st, gate: make(chan struct{})}
+	e.svc.Store = bs
+
+	g := e.group("family")
+	h := e.host(store.HostLogin{Enabled: true, Mode: store.LoginUsers, GroupIDs: []int64{g}, SessionHours: 24})
+	u := e.user("anna", "correct horse", true, g)
+	secret := "JBSWY3DPEHPK3PXP"
+	sealed, err := seal.Seal(e.svc.DataKey, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.TOTPSecret = sealed
+	if err := e.st.SaveSigninUser(e.ctx, u); err != nil {
+		t.Fatal(err)
+	}
+
+	stepResp := e.sign(Request{HostID: h.ID, Username: "anna", Secret: "correct horse", Client: "198.51.100.5"})
+	if stepResp.Result != ResultTOTP || stepResp.Step == "" {
+		t.Fatalf("expected totp step, got %+v", stepResp)
+	}
+
+	const workers = 10
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			_, _ = e.svc.SignIn(e.ctx, Request{HostID: h.ID, Step: stepResp.Step, Recovery: "AAAA-BBBB", Client: "198.51.100.5"})
+		}()
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(bs.gate)
+	wg.Wait()
+
+	if got := bs.reached.Load(); got > stepAttempts {
+		t.Fatalf("concurrent secondFactor calls allowed %d guesses on one step token, want <= %d", got, stepAttempts)
 	}
 }

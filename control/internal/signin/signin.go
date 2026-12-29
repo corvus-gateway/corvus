@@ -330,8 +330,8 @@ func (s *Service) pin(ctx context.Context, h *store.ProxyHost, in Request, ipKey
 }
 
 func (s *Service) secondFactor(ctx context.Context, h *store.ProxyHost, in Request, ipKey string) (Response, error) {
-	p := s.get(in.Step)
-	if p == nil || p.hostID != h.ID {
+	p := s.takeAttempt(in.Step, h.ID)
+	if p == nil {
 		s.failed(h, in.Host)
 		return Response{Result: ResultFail, Event: "login_failed"}, nil
 	}
@@ -342,6 +342,7 @@ func (s *Service) secondFactor(ctx context.Context, h *store.ProxyHost, in Reque
 	}
 	if err != nil {
 		s.IP.Refund(ipKey)
+		s.refundAttempt(in.Step)
 		return Response{}, err
 	}
 	acctKey := "user:" + u.Username
@@ -353,6 +354,7 @@ func (s *Service) secondFactor(ctx context.Context, h *store.ProxyHost, in Reque
 		return Response{Result: ResultFail, Event: "login_failed"}, nil
 	}
 	if ok, d := s.Account.AllowFor(acctKey); !ok {
+		s.refundAttempt(in.Step)
 		s.failed(h, in.Host)
 		return limitedFor(d), nil
 	}
@@ -360,11 +362,12 @@ func (s *Service) secondFactor(ctx context.Context, h *store.ProxyHost, in Reque
 	if err != nil {
 		s.IP.Refund(ipKey)
 		s.Account.Refund(acctKey)
+		s.refundAttempt(in.Step)
 		return Response{}, err
 	}
 	if !ok {
 		s.failed(h, in.Host)
-		if !s.attempt(in.Step) {
+		if !s.finishFailedAttempt(in.Step) {
 			return Response{Result: ResultFail, Event: "login_failed"}, nil
 		}
 		// keep the step: the visitor may retype the code
@@ -542,7 +545,11 @@ func (s *Service) put(p *pending) string {
 	return tok
 }
 
-func (s *Service) get(tok string) *pending {
+// takeAttempt atomically reserves one guess against a pending step token,
+// preventing concurrent requests from exceeding stepAttempts. It leaves the
+// entry in s.steps until finishFailedAttempt sees the limit reached so a valid
+// final attempt can still succeed.
+func (s *Service) takeAttempt(tok string, hostID int64) *pending {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.steps[tok]
@@ -553,20 +560,29 @@ func (s *Service) get(tok string) *pending {
 		delete(s.steps, tok)
 		return nil
 	}
+	if p.hostID != hostID {
+		return nil
+	}
+	p.attempts++
 	cp := *p
 	return &cp
 }
 
-// attempt counts a wrong code; false when the step is used up.
-func (s *Service) attempt(tok string) bool {
+func (s *Service) refundAttempt(tok string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p := s.steps[tok]; p != nil && p.attempts > 0 {
+		p.attempts--
+	}
+}
+
+// finishFailedAttempt reports whether the step may be retried after a wrong
+// code and drops it once all attempts have been consumed.
+func (s *Service) finishFailedAttempt(tok string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.steps[tok]
-	if p == nil {
-		return false
-	}
-	p.attempts++
-	if p.attempts >= stepAttempts {
+	if p == nil || p.attempts >= stepAttempts {
 		delete(s.steps, tok)
 		return false
 	}
