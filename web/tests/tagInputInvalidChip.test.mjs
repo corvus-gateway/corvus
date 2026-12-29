@@ -48,10 +48,10 @@ describe("notValid a11y text", () => {
     "locales/en/a11y.ts": "en",
     "locales/de/a11y.ts": "de",
     "locales/es/a11y.ts": "es",
+    "locales/fr/a11y.ts": "fr",
     "locales/nl/a11y.ts": "nl",
     "locales/zh/a11y.ts": "zh",
     // No a11y.ts yet (#583), so the key sits in the main dictionary.
-    "locales/fr.ts": "fr",
     "locales/ja.ts": "ja",
     "locales/ru.ts": "ru",
   };
