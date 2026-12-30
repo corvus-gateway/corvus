@@ -30,15 +30,18 @@ func TestSecRetentionWithoutHistory(t *testing.T) {
 	if w, _ := e.zsAs(op, "PUT", "/api/settings/retention", map[string]any{"log_mode": "all"}); w.Code != 403 {
 		t.Fatalf("operator put: %d", w.Code)
 	}
-	for _, bad := range []map[string]any{
-		{"log_mode": "some", "log_days": 1, "log_max_mb": 100, "stats_days": 1, "events_days": 1},
-		{"log_mode": "all", "log_days": 0, "log_max_mb": 100, "stats_days": 1, "events_days": 1},
-		{"log_mode": "all", "log_days": 1, "log_max_mb": 10, "stats_days": 1, "events_days": 1},
-		{"log_mode": "all", "log_days": 1, "log_max_mb": 100, "stats_days": 500, "events_days": 1},
+	for _, tc := range []struct {
+		field, message string
+		input          map[string]any
+	}{
+		{"log_mode", "log mode must be off, notable or all", map[string]any{"log_mode": "some", "log_days": 1, "log_max_mb": 100, "stats_days": 1, "events_days": 1}},
+		{"log_days", "log retention must be 1-365 days", map[string]any{"log_mode": "all", "log_days": 0, "log_max_mb": 100, "stats_days": 1, "events_days": 1}},
+		{"log_max_mb", "log size limit must be 50 MB - 1 TB", map[string]any{"log_mode": "all", "log_days": 1, "log_max_mb": 10, "stats_days": 1, "events_days": 1}},
+		{"stats_days", "statistics retention must be 1-400 days", map[string]any{"log_mode": "all", "log_days": 1, "log_max_mb": 100, "stats_days": 500, "events_days": 1}},
+		{"events_days", "event retention must be 1-400 days", map[string]any{"log_mode": "all", "log_days": 1, "log_max_mb": 100, "stats_days": 1, "events_days": 999}},
 	} {
-		if m := e.must(422, "PUT", "/api/settings/retention", bad); zsField(m) != "retention" {
-			t.Errorf("%v: %v", bad, m)
-		}
+		m := e.must(422, "PUT", "/api/settings/retention", tc.input)
+		zzhHasFieldMessage(t, m, tc.field, "invalid", tc.message)
 	}
 	e.must(400, "PUT", "/api/settings/retention", map[string]any{"days": 1})
 

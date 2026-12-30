@@ -90,7 +90,7 @@ export function DnsCredentialsCard({ list, providers }: { list: Resource<DnsCred
           <FormSection title={edit.mode === "replace" ? edit.name : t("secBasic")}>
             {edit.mode !== "replace" && (
               <IdField label={t("name")} required={edit.mode === "rename"} error={nameErr}>
-                {(id) => <Input id={id} value={edit.name} invalid={!!nameErr} placeholder={edit.mode === "add" ? autoCredName(items, providers, edit.provider) : undefined} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}
+                {(id) => <Input id={id} maxLength={100} value={edit.name} invalid={!!nameErr} placeholder={edit.mode === "add" ? autoCredName(items, providers, edit.provider) : undefined} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}
               </IdField>
             )}
             {edit.mode !== "rename" && (

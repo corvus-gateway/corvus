@@ -51,10 +51,10 @@ func TestUnderAttackRuleEvents(t *testing.T) {
 	}
 }
 
-// Access queue answers (429 + Retry-After) are visitors told to wait: not rate limited,
-// not blocked, not server errors. The per-IP entry limit stays a rate limit.
+// Access queue answers (429 + Retry-After), including the per-IP entry limit, are
+// visitors told to wait: not rate limited, not blocked, not server errors.
 func TestWaitroomHeldNotRateLimited(t *testing.T) {
-	for _, wr := range []string{"cookie-check", "queue", "wait", "full"} {
+	for _, wr := range []string{"cookie-check", "queue", "wait", "full", "ip-limit"} {
 		blocked, kinds := classify(&Record{S: 429, WR: wr})
 		for _, k := range kinds {
 			if k == "rate_limited" || k == "server_error" {
@@ -64,9 +64,6 @@ func TestWaitroomHeldNotRateLimited(t *testing.T) {
 		if blocked {
 			t.Errorf("%s: blocked", wr)
 		}
-	}
-	if blocked, _ := classify(&Record{S: 429, WR: "ip-limit"}); !blocked {
-		t.Error("ip-limit 429 must stay a rate limit")
 	}
 }
 
@@ -80,5 +77,23 @@ func TestQueuedCountsNewPlacesOnly(t *testing.T) {
 	}
 	if q := c.SummaryFor(time.Hour, "", now.Add(time.Second)).Queued; q != 2 {
 		t.Fatalf("queued = %d, want 2", q)
+	}
+}
+
+// Fake-bot challenges (bot:challenge, HTTP 403) are challenge pages and must not count
+// toward scanner 4xx totals.
+func TestBotChallengeNotCountedAsScanner(t *testing.T) {
+	if !isChallenge(&Record{S: 403, R: "bot:challenge"}) {
+		t.Fatal("isChallenge(bot:challenge) = false, want true")
+	}
+	if isChallenge(&Record{S: 403, R: "bot:block"}) {
+		t.Fatal("isChallenge(bot:block) = true, want false")
+	}
+	c := New()
+	now := time.Now()
+	c.Add(&Record{T: float64(now.UnixMilli()) / 1000, S: 403, R: "bot:challenge", H: "a.example.com", IP: "192.0.2.10"})
+	counts := c.IPCounts(time.Minute, now.Add(time.Second))
+	if st := counts["192.0.2.10"]; st.S4xx != 0 {
+		t.Fatalf("bot:challenge counted as scanner 4xx: %+v", st)
 	}
 }

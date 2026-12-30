@@ -196,7 +196,7 @@ export default function IpLists() {
           {editing?.preset && <div className="px-6 pt-5"><Callout tone="info" icon={Sparkles}>{t("listPresetNote")}</Callout></div>}
           {error != null && !(error instanceof ApiError && error.kind === "validation" && error.fields.every((x) => x.field)) && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
           <FormSection title={t("secBasic")}>
-            <IdField label={t("name")} required error={err("name")}>{(id) => <Input id={id} value={f.name} disabled={ro} maxLength={100} onChange={(e) => set({ name: e.target.value })} placeholder={t("ipListNamePh")} invalid={!!err("name")} />}</IdField>
+            <IdField label={t("name")} required error={err("name")}>{(id) => <Input id={id} value={f.name} disabled={ro} maxLength={64} onChange={(e) => set({ name: e.target.value })} placeholder={t("ipListNamePh")} invalid={!!err("name")} />}</IdField>
             <IdField label={t("description")} error={err("description")}>{(id) => <Input id={id} value={f.description} disabled={ro} maxLength={500} onChange={(e) => set({ description: e.target.value })} />}</IdField>
             <IdField label={t("listKind")} error={err("kind")} hint={kindLocked ? t("listKindLocked") : undefined}>{() => (
               ro || kindLocked

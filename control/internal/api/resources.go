@@ -747,6 +747,16 @@ func certError(err error) validate.Errors {
 	return validate.Errors{{Field: field, Code: "invalid", Message: err.Error()}}
 }
 
+// certNameMaxRunes is the length limit certNameError applies to a certificate name.
+const certNameMaxRunes = 100
+
+func certNameError(name string) validate.Errors {
+	if name == "" || validate.DisplayName(name, certNameMaxRunes) {
+		return nil
+	}
+	return validate.Errors{{Field: "name", Code: "invalid", Message: "name must be 1-100 characters"}}
+}
+
 func (s *Server) uploadCertificate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name        string `json:"name"`
@@ -756,12 +766,16 @@ func (s *Server) uploadCertificate(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	name := strings.TrimSpace(in.Name)
+	if errs := certNameError(name); len(errs) > 0 {
+		fail(w, errs)
+		return
+	}
 	info, err := certs.Parse([]byte(in.Certificate), []byte(in.PrivateKey))
 	if err != nil {
 		fail(w, certError(err))
 		return
 	}
-	name := strings.TrimSpace(in.Name)
 	if name == "" && len(info.Domains) > 0 {
 		name = info.Domains[0]
 	}
@@ -805,14 +819,17 @@ func (s *Server) replaceCertificate(w http.ResponseWriter, r *http.Request) {
 		fail(w, validate.Errors{{Field: "certificate", Code: "not_custom", Message: "only uploaded certificates can be replaced; ACME certificates are renewed by Corvus"}})
 		return
 	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		name = before.Name
+	} else if errs := certNameError(name); len(errs) > 0 {
+		fail(w, errs)
+		return
+	}
 	info, err := certs.Parse([]byte(in.Certificate), []byte(in.PrivateKey))
 	if err != nil {
 		fail(w, certError(err))
 		return
-	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		name = before.Name
 	}
 	dir := filepath.FromSlash(s.Paths.CertDir(id))
 	oldCert, errC := os.ReadFile(filepath.Join(dir, "fullchain.pem"))

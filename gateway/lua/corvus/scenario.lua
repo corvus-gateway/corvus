@@ -145,7 +145,7 @@ end
 
 -- Access queue answers (corvus/waitroom.lua) that held the request: not the client's fault
 -- (as corvus/rules.lua WR_HELD).
-local WR_HELD = { ["cookie-check"] = true, queue = true, full = true, ["ip-limit"] = true }
+local WR_HELD = { ["cookie-check"] = true, queue = true, wait = true, full = true, ["ip-limit"] = true }
 
 -- The built-in scenarios, by gateway key. statuses / cats: what makes a request a
 -- candidate (looked up per request without a dict access); match(r): the predicate on

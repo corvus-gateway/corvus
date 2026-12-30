@@ -8,3 +8,4 @@ Allow: /
 
 Sitemap: https://corvusgateway.org/sitemap.xml
 Sitemap: https://corvusgateway.org/ko/sitemap.xml
+Sitemap: https://corvusgateway.org/zh/docs/sitemap.xml

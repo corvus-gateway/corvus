@@ -80,7 +80,7 @@ OpenResty, plan de contrôle en Go, console React) capable d'**importer une conf
 - Backends HTTPS : le certificat du backend est vérifié (activé par défaut pour les nouveaux hôtes), avec un nom de certificat optionnel et votre propre AC de confiance
 - Emplacements personnalisés : des chemins (ex. `/api`) vers leur propre upstream, avec les protections de l'hôte
 - Hôtes de redirection : renvoyer des domaines vers un autre domaine (301/302/303/307/308, en conservant éventuellement le chemin), avec le même TLS et la même protection
-- Certificats Let's Encrypt gratuits (HTTP-01, ou DNS-01 via Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, avec des identifiants de fournisseur enregistrés et réutilisables) avec renouvellement automatique, ou import des vôtres (remplaçables sur place lors du renouvellement)
+- Certificats Let's Encrypt gratuits (HTTP-01, ou DNS-01 via Aliyun, Amazon Route 53, Cloudflare, DNSPod, Tencent Cloud DNSPod, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, avec des identifiants de fournisseur enregistrés et réutilisables) avec renouvellement automatique, ou import des vôtres (remplaçables sur place lors du renouvellement)
 - Flux (streams) : rediriger des ports TCP/UDP (bases de données, SSH, MQTT, serveurs de jeu) vers un autre hôte, avec terminaison TLS et PROXY protocol (entrant et sortant) optionnels pour TCP
 - Les noms d’hôte inconnus reçoivent au choix une page 404, une connexion fermée ou une redirection
 - Véritable IP client derrière Cloudflare, des proxys de confiance ou via le PROXY protocol (FRP, HAProxy, répartiteurs de charge) ; protection par mot de passe optionnelle par hôte
@@ -285,6 +285,16 @@ Merci de signaler les vulnérabilités de manière privée — voir [SECURITY.md
 ## Utilisation de l'IA
 
 Corvus est développé avec l'aide d'un assistant de programmation IA. Où et dans quelle mesure il est utilisé, et comment chaque modification est vérifiée, est décrit dans [AI-DECLARATION.md](../../AI-DECLARATION.md) (en anglais).
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+ </picture>
+</a>
 
 ## Licence
 

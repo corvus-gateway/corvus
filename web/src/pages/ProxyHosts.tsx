@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Copy, FileText, Globe, Lock, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2, Users, Zap, Gauge, Server, KeyRound, ExternalLink, UserPlus, X, Siren, ShieldOff, LogIn } from "lucide-react";
+import { AlertTriangle, ArrowRight, Copy, Eye, FileText, Globe, Lock, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2, Users, Zap, Gauge, Server, KeyRound, ExternalLink, UserPlus, X, Siren, ShieldOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type BotsStatus, type UnderAttackStatus, type UpstreamError, type Waitroom, type NetworkSettings } from "../api";
@@ -80,6 +80,7 @@ function toForm(h: ProxyHost): Form {
 export default function ProxyHosts() {
   const { t, lang } = useI18n();
   const { can, isAdmin } = useCan();
+  const ro = !can;
   const hosts = useResource<ProxyHost[]>("/api/proxy-hosts", { poll: 15000 });
   const { certs, byId: certById } = useCertificates();
   const providers = useDnsProviders();
@@ -152,7 +153,7 @@ export default function ProxyHosts() {
   const newReq = (): CertReq => ({ email: user.email, dns: false, dnsc: newDnsChoice(providers[0]), staging: false, agree: false });
 
   const save = async () => {
-    if (!editing) return;
+    if (!editing || ro) return;
     const { id, form, req, auth } = editing;
     const body: Partial<Omit<Form, "page">> & {
       page?: Partial<StaticPage>;
@@ -279,11 +280,13 @@ export default function ProxyHosts() {
                         <NoteLine notes={h.notes} />
                       </Td>
                       <Td className="hidden md:table-cell">
-                        {h.content === "page" ? (
-                          <span className="inline-flex items-center gap-1.5 text-sm text-fg-muted"><FileText className="h-3 w-3 text-fg-subtle" aria-hidden />{t("spListPage", { name: pageLabel(t, h.page) })}</span>
-                        ) : (
-                          <Mono className="inline-flex items-center gap-1.5 text-fg-muted"><ArrowRight className="h-3 w-3 text-fg-subtle" aria-hidden />{h.forward_scheme}://{h.forward_host}:{h.forward_port}</Mono>
-                        )}
+                        <button type="button" onClick={() => open(h)} className="group text-left">
+                          {h.content === "page" ? (
+                            <span className="inline-flex items-center gap-1.5 text-sm text-fg-muted group-hover:text-brand"><FileText className="h-3 w-3 text-fg-subtle" aria-hidden />{t("spListPage", { name: pageLabel(t, h.page) })}</span>
+                          ) : (
+                            <Mono className="inline-flex items-center gap-1.5 text-fg-muted group-hover:text-brand"><ArrowRight className="h-3 w-3 text-fg-subtle" aria-hidden />{h.forward_scheme}://{h.forward_host}:{h.forward_port}</Mono>
+                          )}
+                        </button>
                         {h.content !== "page" && (h.extra_targets?.length ?? 0) > 0 && (
                           <Tip label={<span className="block font-mono">{[{ forward_host: h.forward_host, forward_port: h.forward_port }, ...h.extra_targets!].map((x) => <span key={`${x.forward_host}:${x.forward_port}`} className="block">{x.forward_host}:{x.forward_port}</span>)}</span>}>
                             <span tabIndex={0} className={cn(tipTrigger, "ml-1.5 align-middle")}><Badge tone="info" icon={Server}>{t("poolCount", { n: h.extra_targets!.length + 1 })}</Badge></span>
@@ -331,232 +334,235 @@ export default function ProxyHosts() {
       </Card>
 
       <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={save} dirty={dirty} error={error} width="max-w-[38rem]"
-        title={editing?.id ? t("editHost") : t("addHost")} description={t("hostSheetDesc")}
-        footer={<><SheetCancel /><Button type="submit" variant="primary" loading={busy} disabled={!!noDomain || (!!req && !req.agree)}>{t("saveAndDeploy")}</Button></>}>
+        title={ro ? t("viewHost") : editing?.id ? t("editHost") : t("addHost")} description={t("hostSheetDesc")}
+        footer={ro ? <Button onClick={() => setEditing(null)}>{t("close")}</Button> : <><SheetCancel /><Button type="submit" variant="primary" loading={busy} disabled={!!noDomain || (!!req && !req.agree)}>{t("saveAndDeploy")}</Button></>}>
         {f && (<>
+          {ro && <div className="px-6 pt-5"><Callout tone="neutral" icon={Eye}>{t("readOnlyNotice")}</Callout></div>}
           {error && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
           {editingConsole && <div className="px-6 pt-5"><Callout tone="warn" icon={AlertTriangle} title={t("consoleHostTitle")}>{t("consoleHostEdit")}</Callout></div>}
-          <FormSection title={t("secDomains")}>
-            <Field label={t("domains")} required hint={t("domainsHint")} error={fieldErr(error, "domains")}>
-              <TagInput label={t("domains")} value={f.domains} onChange={(v) => set({ domains: v })} placeholder="shop.example.com, *.example.com" invalid={!!fieldErr(error, "domains")} />
-            </Field>
-          </FormSection>
-
-          <FormSection title={f.content === "page" ? t("spPage") : t("secForward")}>
-            {showContent && (
-              <Segmented label={t("spContent")} value={f.content ?? "forward"} onChange={(v) => set({ content: v })}
-                options={[{ value: "forward", label: t("spForward") }, { value: "page", label: t("spPage") }]} />
-            )}
-            {f.content === "page" ? (<>
-              <p className="text-xs leading-5 text-fg-subtle">{t("spPageDesc")}</p>
-              <StaticPageFields value={pageOf(f.page)} onChange={(page) => set({ page })} error={error} host={f.domains[0] ?? ""} htmlMissing={!!editing?.htmlMissing} />
-            </>) : (<>
-              <Field label={t("scheme")}>
-                <Segmented label={t("scheme")} value={f.forward_scheme as "http" | "https"} onChange={(v) => set({ forward_scheme: v, forward_port: f.forward_port === 80 && v === "https" ? 443 : f.forward_port === 443 && v === "http" ? 80 : f.forward_port })}
-                  options={[{ value: "http", label: "http" }, { value: "https", label: "https" }]} />
+          <fieldset disabled={ro} className="min-w-0">
+            <FormSection title={t("secDomains")}>
+              <Field label={t("domains")} required hint={t("domainsHint")} error={fieldErr(error, "domains")}>
+                <TagInput label={t("domains")} value={f.domains} onChange={(v) => set({ domains: v })} placeholder="shop.example.com, *.example.com" invalid={!!fieldErr(error, "domains")} disabled={ro} />
               </Field>
-              <div className="grid grid-cols-[1fr_7rem] gap-3">
-                <IdField label={t("forwardHost")} required error={fieldErr(error, "forward_host")}>{(id) => <Input id={id} className="font-mono" value={f.forward_host} onChange={(e) => set({ forward_host: e.target.value })} placeholder="app / 10.0.0.12" invalid={!!fieldErr(error, "forward_host")} />}</IdField>
-                <IdField label={t("forwardPort")} required error={fieldErr(error, "forward_port")}>{(id) => <NumberInput id={id} min={1} max={65535} value={f.forward_port} onChange={(v) => set({ forward_port: v })} />}</IdField>
-              </div>
-              {showPool && <PoolFields value={f.extra_targets ?? []} onChange={(v) => set({ extra_targets: v })} error={error} port={f.forward_port} />}
-              {(f.forward_scheme === "https" || (f.locations ?? []).some((l) => l.forward_scheme === "https")) && (
-                <BackendTlsFields value={f.backend_tls ?? legacyBackendTls} onChange={(backend_tls) => set({ backend_tls })} error={error} />
-              )}
-              {can && <ConnCheck scheme={f.forward_scheme} host={f.forward_host} port={f.forward_port} extra={(f.extra_targets ?? []).map((x) => ({ host: x.forward_host, port: x.forward_port }))} tls={f.backend_tls} />}
-              {editing?.id != null && upErrById.has(editing.id) && <UpstreamCallout err={upErrById.get(editing.id)!} />}
-              <SwitchRow label={t("websocket")} description={t("websocketDesc")} checked={f.websocket} onChange={(v) => set({ websocket: v })} />
-            </>)}
-          </FormSection>
+            </FormSection>
 
-          {showLocations && <LocationsFields value={f.locations ?? []} onChange={(v) => set({ locations: v })} error={error} isAdmin={isAdmin} can={can} tls={f.backend_tls} />}
-
-          <FormSection title={t("secTls")}>
-            <IdField label={t("certificate")} error={fieldErr(error, "certificate_id")}>
-              {(id) => (
-                <Select id={id} value={req ? "__new" : f.certificate_id ?? ""} onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === "__new") setEditing((x) => (x ? { ...x, req: newReq(), form: { ...x.form, certificate_id: null } } : x));
-                  else setEditing((x) => (x ? { ...x, req: null, form: { ...x.form, certificate_id: v ? Number(v) : null, ssl_forced: v ? x.form.ssl_forced : false, http3: v ? x.form.http3 : false } } : x));
-                }}>
-                  <option value="">{t("certNone")}</option>
-                  {certs.data?.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.domains.slice(0, 2).join(", ")}{c.status === "pending" ? ` (${t("certStatusPending")})` : c.status === "error" ? ` (${t("certError")})` : ""}</option>)}
-                  <option value="__new">{t("newCertOption")}</option>
-                </Select>
+            <FormSection title={f.content === "page" ? t("spPage") : t("secForward")}>
+              {showContent && (
+                <Segmented label={t("spContent")} value={f.content ?? "forward"} onChange={(v) => set({ content: v })}
+                  options={[{ value: "forward", label: t("spForward") }, { value: "page", label: t("spPage") }]} />
               )}
-            </IdField>
-            {req && (
-              <div className="space-y-4 rounded-xl border border-brand/25 bg-brand/[0.04] p-4">
-                <IdField label={t("acmeEmail")} required error={fieldErr(error, "certificate_request.email")}>
-                  {(id) => <Input id={id} type="email" value={req.email} onChange={(e) => setReq({ email: e.target.value })} invalid={!!fieldErr(error, "certificate_request.email")} />}
-                </IdField>
-                <SwitchRow label={t("dnsChallenge")} description={wildcard ? t("dnsChallengeLocked") : t("dnsChallengeDesc")} checked={useDns} disabled={wildcard} onChange={(v) => setReq({ dns: v })} />
-                {useDns ? (
-                  <DnsFields providers={providers} value={req.dnsc} onChange={(dnsc) => setReq({ dnsc })} fieldError={(f) => fieldErr(error, `certificate_request.${f}`)} />
-                ) : <p className="text-xs leading-5 text-fg-subtle">{t("httpChallengeHint")}</p>}
-                {fieldErr(error, "certificate_request", "certificate_request.domains") && <p role="alert" className="text-xs text-danger">{fieldErr(error, "certificate_request", "certificate_request.domains")}</p>}
-                <p className="text-xs leading-5 text-fg-subtle">{t("autoRenewNote")}</p>
-                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                  <input type="checkbox" checked={req.agree} onChange={(e) => setReq({ agree: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--brand-solid))]" />{t("agreeTos")}
-                </label>
-              </div>
-            )}
-            <div className="divide-y divide-line">
-              <SwitchRow label={t("sslForced")} description={t("sslForcedDesc")} checked={f.ssl_forced} disabled={!hasCert} onChange={(v) => set({ ssl_forced: v })} />
-              <SwitchRow label="HTTP/2" description={t("http2Desc")} checked={f.http2} disabled={!hasCert} onChange={(v) => set({ http2: v })} />
-              {showHttp3 && <SwitchRow label="HTTP/3" description={t("http3Desc")} checked={!!f.http3} disabled={!hasCert} onChange={(v) => set({ http3: v })} />}
-            </div>
-            {showHttp3 && http3Notice(f.http3, net.data) && <Callout tone="warn" icon={AlertTriangle}>{t(http3Notice(f.http3, net.data)!)}</Callout>}
-            {showHeaders && (
-              <IdField label={t("secHeaders")} hint={t("secHeadersHint")} error={fieldErr(error, "security_headers")}>
+              {f.content === "page" ? (<>
+                <p className="text-xs leading-5 text-fg-subtle">{t("spPageDesc")}</p>
+                <StaticPageFields value={pageOf(f.page)} onChange={(page) => set({ page })} error={error} host={f.domains[0] ?? ""} htmlMissing={!!editing?.htmlMissing} preview={can} />
+              </>) : (<>
+                <Field label={t("scheme")}>
+                  <Segmented label={t("scheme")} value={f.forward_scheme as "http" | "https"} onChange={(v) => set({ forward_scheme: v, forward_port: f.forward_port === 80 && v === "https" ? 443 : f.forward_port === 443 && v === "http" ? 80 : f.forward_port })}
+                    options={[{ value: "http", label: "http" }, { value: "https", label: "https" }]} />
+                </Field>
+                <div className="grid grid-cols-[1fr_7rem] gap-3">
+                  <IdField label={t("forwardHost")} required error={fieldErr(error, "forward_host")}>{(id) => <Input id={id} className="font-mono" value={f.forward_host} onChange={(e) => set({ forward_host: e.target.value })} placeholder="app / 10.0.0.12" invalid={!!fieldErr(error, "forward_host")} />}</IdField>
+                  <IdField label={t("forwardPort")} required error={fieldErr(error, "forward_port")}>{(id) => <NumberInput id={id} min={1} max={65535} value={f.forward_port} onChange={(v) => set({ forward_port: v })} />}</IdField>
+                </div>
+                {showPool && <PoolFields value={f.extra_targets ?? []} onChange={(v) => set({ extra_targets: v })} error={error} port={f.forward_port} />}
+                {(f.forward_scheme === "https" || (f.locations ?? []).some((l) => l.forward_scheme === "https")) && (
+                  <BackendTlsFields value={f.backend_tls ?? legacyBackendTls} onChange={(backend_tls) => set({ backend_tls })} error={error} />
+                )}
+                {can && <ConnCheck scheme={f.forward_scheme} host={f.forward_host} port={f.forward_port} extra={(f.extra_targets ?? []).map((x) => ({ host: x.forward_host, port: x.forward_port }))} tls={f.backend_tls} />}
+                {editing?.id != null && upErrById.has(editing.id) && <UpstreamCallout err={upErrById.get(editing.id)!} />}
+                <SwitchRow label={t("websocket")} description={t("websocketDesc")} checked={f.websocket} onChange={(v) => set({ websocket: v })} />
+              </>)}
+            </FormSection>
+
+            {showLocations && <LocationsFields value={f.locations ?? []} onChange={(v) => set({ locations: v })} error={error} isAdmin={isAdmin} can={can} tls={f.backend_tls} />}
+
+            <FormSection title={t("secTls")}>
+              <IdField label={t("certificate")} error={fieldErr(error, "certificate_id")}>
                 {(id) => (
-                  <div className="space-y-2">
-                    <Select id={id} value={f.security_headers ?? "off"} onChange={(e) => set({ security_headers: e.target.value as SecurityHeaders })}>
-                      <option value="off">{t("shOff")}</option>
-                      <option value="basic">{t("shBasic")}</option>
-                      <option value="strict">{t("shStrict")}</option>
-                    </Select>
-                    <p className="text-xs leading-5 text-fg-subtle">{f.security_headers === "strict" ? t("shStrictDesc") : f.security_headers === "basic" ? t("shBasicDesc") : t("shOffDesc")}</p>
-                  </div>
+                  <Select id={id} value={req ? "__new" : f.certificate_id ?? ""} onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "__new") setEditing((x) => (x ? { ...x, req: newReq(), form: { ...x.form, certificate_id: null } } : x));
+                    else setEditing((x) => (x ? { ...x, req: null, form: { ...x.form, certificate_id: v ? Number(v) : null, ssl_forced: v ? x.form.ssl_forced : false, http3: v ? x.form.http3 : false } } : x));
+                  }}>
+                    <option value="">{t("certNone")}</option>
+                    {certs.data?.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.domains.slice(0, 2).join(", ")}{c.status === "pending" ? ` (${t("certStatusPending")})` : c.status === "error" ? ` (${t("certError")})` : ""}</option>)}
+                    {can && <option value="__new">{t("newCertOption")}</option>}
+                  </Select>
                 )}
               </IdField>
-            )}
-          </FormSection>
-
-          {showClientIp && (
-            <FormSection title={t("secClientIp")} description={t("clientIpDesc")}>
-              <Segmented label={t("secClientIp")} value={(f.client_ip ?? "direct") as ClientIPMode} onChange={(v) => set({ client_ip: v })}
-                options={[{ value: "direct", label: t("ipDirect") }, { value: "cloudflare", label: "Cloudflare" }, { value: "trusted_proxies", label: t("ipTrusted") }]} />
-              <p className="text-xs leading-5 text-fg-subtle">{f.client_ip === "cloudflare" ? t("ipCloudflareDesc") : f.client_ip === "trusted_proxies" ? t("ipTrustedDesc") : t("ipDirectDesc")}</p>
-            </FormSection>
-          )}
-
-          {(showLimits || showLists || showLogin || showExploits) && (
-            <FormSection title={t("secProtection")}>
-              {showLimits && (
-                <IdField label={t("rateLimitPolicy")} error={fieldErr(error, "rate_limit_id")}>
-                  {(id) => (
-                    <Select id={id} value={f.rate_limit_id ?? ""} onChange={(e) => set({ rate_limit_id: e.target.value ? Number(e.target.value) : null })}>
-                      <option value="">{t("noneUnlimited")}</option>
-                      {limits.data?.map((r) => <option key={r.id} value={r.id}>{r.name} · {rateLabel(r)}</option>)}
-                    </Select>
-                  )}
-                </IdField>
-              )}
-              {showLimitPaths && <RateLimitPathsFields value={f.rate_limit_paths ?? []} onChange={(v) => set({ rate_limit_paths: v })} limits={limits.data ?? []} error={error} />}
-              {(showLists || showLogin) && editing && (
-                <div className="space-y-3">
-                  <Field label={t("hlAccess")} error={fieldErr(error, "login")}>
-                    <Segmented label={t("hlAccess")} value={gate} onChange={setGate} options={[
-                      { value: "none", label: t("hlNone") },
-                      ...(showLists ? [{ value: "basic" as const, label: t("hlBasic") }] : []),
-                      ...(showLogin ? [{ value: "page" as const, label: t("hlPage") }] : []),
-                    ]} />
-                  </Field>
-                  <p className="text-xs leading-5 text-fg-subtle">{gate === "basic" ? t("basicAuthProtectDesc") : gate === "page" ? t("hlPageDesc") : t("hlNoneDesc")}</p>
-                  {gate === "page" && !hasCert && <Callout tone="warn" icon={AlertTriangle}>{t("hlNoHttps")}</Callout>}
-                  {gate === "page" && login && <LoginFields value={login} onChange={setLogin} error={error} groups={signinGroups.data ?? []}
-                    pinOpen={!!editing.pinOpen} onPinOpen={() => setEditing({ ...editing, pinOpen: true })} />}
-                  {editing.auth.enabled && (
-                    <div className="space-y-2 pl-1">
-                      {editing.auth.users.map((u, i) => {
-                        const setU = (p: Partial<AuthUser>) => setEditing({ ...editing, auth: { ...editing.auth, users: editing.auth.users.map((x, j) => (j === i ? { ...x, ...p } : x)) } });
-                        return (
-                          <div key={i} className="flex items-center gap-2">
-                            <Input aria-label={t("username")} placeholder={t("username")} value={u.username} autoComplete="off" onChange={(e) => setU({ username: e.target.value })} />
-                            <Input aria-label={t("password")} type="password" autoComplete="new-password" placeholder={u.existing && !u.password ? t("keepPassword") : t("password")}
-                              value={u.password} onChange={(e) => setU({ password: e.target.value })} />
-                            <IconButton label={t("remove")} onClick={() => setEditing({ ...editing, auth: { ...editing.auth, users: editing.auth.users.filter((_, j) => j !== i) } })}><X className="h-4 w-4" /></IconButton>
-                          </div>
-                        );
-                      })}
-                      <Button size="sm" onClick={() => setEditing({ ...editing, auth: { ...editing.auth, users: [...editing.auth.users, { username: "", password: "" }] } })}>
-                        <UserPlus className="h-3.5 w-3.5" />{t("addUser")}
-                      </Button>
-                      {fieldErr(error, "basic_auth") && <p className="text-xs text-danger">{fieldErr(error, "basic_auth")}</p>}
-                    </div>
-                  )}
+              {req && (
+                <div className="space-y-4 rounded-xl border border-brand/25 bg-brand/[0.04] p-4">
+                  <IdField label={t("acmeEmail")} required error={fieldErr(error, "certificate_request.email")}>
+                    {(id) => <Input id={id} type="email" value={req.email} onChange={(e) => setReq({ email: e.target.value })} invalid={!!fieldErr(error, "certificate_request.email")} />}
+                  </IdField>
+                  <SwitchRow label={t("dnsChallenge")} description={wildcard ? t("dnsChallengeLocked") : t("dnsChallengeDesc")} checked={useDns} disabled={wildcard} onChange={(v) => setReq({ dns: v })} />
+                  {useDns ? (
+                    <DnsFields providers={providers} value={req.dnsc} onChange={(dnsc) => setReq({ dnsc })} fieldError={(f) => fieldErr(error, `certificate_request.${f}`)} />
+                  ) : <p className="text-xs leading-5 text-fg-subtle">{t("httpChallengeHint")}</p>}
+                  {fieldErr(error, "certificate_request", "certificate_request.domains") && <p role="alert" className="text-xs text-danger">{fieldErr(error, "certificate_request", "certificate_request.domains")}</p>}
+                  <p className="text-xs leading-5 text-fg-subtle">{t("autoRenewNote")}</p>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={req.agree} onChange={(e) => setReq({ agree: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--brand-solid))]" />{t("agreeTos")}
+                  </label>
                 </div>
               )}
-              {showExploits && <SwitchRow label={t("blockExploits")} description={t("blockExploitsDesc")} checked={!!f.block_exploits} onChange={(v) => set({ block_exploits: v })} />}
-              {showExploits && showExempt && f.block_exploits && (
-                <ExploitExemptFields value={f.exploit_exempt ?? []} onChange={(v) => set({ exploit_exempt: v })} error={error} />
-              )}
-              {showBody && (
-                <Field label={t("bodyInspection")} hint={t("bodyInspectionDesc")} error={fieldErr(error, "body_inspection")}>
-                  <Segmented label={t("bodyInspection")} value={f.body_inspection ?? "off"} onChange={(v) => set({ body_inspection: v as "off" | "log" | "block" })}
-                    options={[{ value: "off", label: t("bodyOff") }, { value: "log", label: t("bodyLog") }, { value: "block", label: t("bodyBlock") }]} />
-                </Field>
-              )}
-              {showBody && (f.body_inspection ?? "off") !== "off" && (
-                <IdField label={t("bodyMaxKb")} hint={t("bodyMaxKbHint")} error={fieldErr(error, "body_max_kb")}>
-                  {(id) => <NumberInput id={id} min={16} max={8192} value={f.body_max_kb ?? 1024} onChange={(v) => set({ body_max_kb: v })} />}
+              <div className="divide-y divide-line">
+                <SwitchRow label={t("sslForced")} description={t("sslForcedDesc")} checked={f.ssl_forced} disabled={!hasCert} onChange={(v) => set({ ssl_forced: v })} />
+                <SwitchRow label="HTTP/2" description={t("http2Desc")} checked={f.http2} disabled={!hasCert} onChange={(v) => set({ http2: v })} />
+                {showHttp3 && <SwitchRow label="HTTP/3" description={t("http3Desc")} checked={!!f.http3} disabled={!hasCert} onChange={(v) => set({ http3: v })} />}
+              </div>
+              {showHttp3 && http3Notice(f.http3, net.data) && <Callout tone="warn" icon={AlertTriangle}>{t(http3Notice(f.http3, net.data)!)}</Callout>}
+              {showHeaders && (
+                <IdField label={t("secHeaders")} hint={t("secHeadersHint")} error={fieldErr(error, "security_headers")}>
+                  {(id) => (
+                    <div className="space-y-2">
+                      <Select id={id} value={f.security_headers ?? "off"} onChange={(e) => set({ security_headers: e.target.value as SecurityHeaders })}>
+                        <option value="off">{t("shOff")}</option>
+                        <option value="basic">{t("shBasic")}</option>
+                        <option value="strict">{t("shStrict")}</option>
+                      </Select>
+                      <p className="text-xs leading-5 text-fg-subtle">{f.security_headers === "strict" ? t("shStrictDesc") : f.security_headers === "basic" ? t("shBasicDesc") : t("shOffDesc")}</p>
+                    </div>
+                  )}
                 </IdField>
               )}
-              {showBody && showOversize && f.body_inspection === "block" && (
-                <Field label={t("bodyOversize")} hint={t("bodyOversizeDesc")} error={fieldErr(error, "body_oversize")}>
-                  <Segmented label={t("bodyOversize")} value={f.body_oversize ?? "pass"} onChange={(v) => set({ body_oversize: v as "pass" | "block" })}
-                    options={[{ value: "block", label: t("bodyOversizeBlock") }, { value: "pass", label: t("bodyOversizePass") }]} />
-                </Field>
-              )}
-              {showBody && showOversize && f.body_inspection === "block" && (f.body_oversize ?? "pass") === "pass" && (
-                <Callout tone="warn" icon={AlertTriangle}>{t("bodyOversizePassWarn")}</Callout>
-              )}
-              {showBody && showOversize && f.body_inspection === "block" && f.body_oversize === "block" && (
-                <Field label={t("bodyOversizePaths")} hint={t("bodyOversizePathsHint")} error={fieldErr(error, "body_oversize_pass")}>
-                  <TagInput label={t("bodyOversizePaths")} value={f.body_oversize_pass ?? []} onChange={(v) => set({ body_oversize_pass: v })} placeholder="/upload, /api/files"
-                    invalid={!!fieldErr(error, "body_oversize_pass")} />
-                </Field>
+            </FormSection>
+
+            {showClientIp && (
+              <FormSection title={t("secClientIp")} description={t("clientIpDesc")}>
+                <Segmented label={t("secClientIp")} value={(f.client_ip ?? "direct") as ClientIPMode} onChange={(v) => set({ client_ip: v })}
+                  options={[{ value: "direct", label: t("ipDirect") }, { value: "cloudflare", label: "Cloudflare" }, { value: "trusted_proxies", label: t("ipTrusted") }]} />
+                <p className="text-xs leading-5 text-fg-subtle">{f.client_ip === "cloudflare" ? t("ipCloudflareDesc") : f.client_ip === "trusted_proxies" ? t("ipTrustedDesc") : t("ipDirectDesc")}</p>
+              </FormSection>
+            )}
+
+            {(showLimits || showLists || showLogin || showExploits) && (
+              <FormSection title={t("secProtection")}>
+                {showLimits && (
+                  <IdField label={t("rateLimitPolicy")} error={fieldErr(error, "rate_limit_id")}>
+                    {(id) => (
+                      <Select id={id} value={f.rate_limit_id ?? ""} onChange={(e) => set({ rate_limit_id: e.target.value ? Number(e.target.value) : null })}>
+                        <option value="">{t("noneUnlimited")}</option>
+                        {limits.data?.map((r) => <option key={r.id} value={r.id}>{r.name} · {rateLabel(r)}</option>)}
+                      </Select>
+                    )}
+                  </IdField>
+                )}
+                {showLimitPaths && <RateLimitPathsFields value={f.rate_limit_paths ?? []} onChange={(v) => set({ rate_limit_paths: v })} limits={limits.data ?? []} error={error} />}
+                {(showLists || showLogin) && editing && (
+                  <div className="space-y-3">
+                    <Field label={t("hlAccess")} error={fieldErr(error, "login")}>
+                      <Segmented label={t("hlAccess")} value={gate} onChange={setGate} options={[
+                        { value: "none", label: t("hlNone") },
+                        ...(showLists ? [{ value: "basic" as const, label: t("hlBasic") }] : []),
+                        ...(showLogin ? [{ value: "page" as const, label: t("hlPage") }] : []),
+                      ]} />
+                    </Field>
+                    <p className="text-xs leading-5 text-fg-subtle">{gate === "basic" ? t("basicAuthProtectDesc") : gate === "page" ? t("hlPageDesc") : t("hlNoneDesc")}</p>
+                    {gate === "page" && !hasCert && <Callout tone="warn" icon={AlertTriangle}>{t("hlNoHttps")}</Callout>}
+                    {gate === "page" && login && <LoginFields value={login} onChange={setLogin} error={error} groups={signinGroups.data ?? []}
+                      pinOpen={!!editing.pinOpen} onPinOpen={() => setEditing({ ...editing, pinOpen: true })} disabled={ro} />}
+                    {editing.auth.enabled && (
+                      <div className="space-y-2 pl-1">
+                        {editing.auth.users.map((u, i) => {
+                          const setU = (p: Partial<AuthUser>) => setEditing({ ...editing, auth: { ...editing.auth, users: editing.auth.users.map((x, j) => (j === i ? { ...x, ...p } : x)) } });
+                          return (
+                            <div key={i} className="flex items-center gap-2">
+                              <Input aria-label={t("username")} placeholder={t("username")} value={u.username} autoComplete="off" onChange={(e) => setU({ username: e.target.value })} />
+                              <Input aria-label={t("password")} type="password" autoComplete="new-password" placeholder={u.existing && !u.password ? t("keepPassword") : t("password")}
+                                value={u.password} onChange={(e) => setU({ password: e.target.value })} />
+                              <IconButton label={t("remove")} onClick={() => setEditing({ ...editing, auth: { ...editing.auth, users: editing.auth.users.filter((_, j) => j !== i) } })}><X className="h-4 w-4" /></IconButton>
+                            </div>
+                          );
+                        })}
+                        <Button size="sm" onClick={() => setEditing({ ...editing, auth: { ...editing.auth, users: [...editing.auth.users, { username: "", password: "" }] } })}>
+                          <UserPlus className="h-3.5 w-3.5" />{t("addUser")}
+                        </Button>
+                        {fieldErr(error, "basic_auth") && <p className="text-xs text-danger">{fieldErr(error, "basic_auth")}</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {showExploits && <SwitchRow label={t("blockExploits")} description={t("blockExploitsDesc")} checked={!!f.block_exploits} onChange={(v) => set({ block_exploits: v })} />}
+                {showExploits && showExempt && f.block_exploits && (
+                  <ExploitExemptFields value={f.exploit_exempt ?? []} onChange={(v) => set({ exploit_exempt: v })} error={error} />
+                )}
+                {showBody && (
+                  <Field label={t("bodyInspection")} hint={t("bodyInspectionDesc")} error={fieldErr(error, "body_inspection")}>
+                    <Segmented label={t("bodyInspection")} value={f.body_inspection ?? "off"} onChange={(v) => set({ body_inspection: v as "off" | "log" | "block" })}
+                      options={[{ value: "off", label: t("bodyOff") }, { value: "log", label: t("bodyLog") }, { value: "block", label: t("bodyBlock") }]} />
+                  </Field>
+                )}
+                {showBody && (f.body_inspection ?? "off") !== "off" && (
+                  <IdField label={t("bodyMaxKb")} hint={t("bodyMaxKbHint")} error={fieldErr(error, "body_max_kb")}>
+                    {(id) => <NumberInput id={id} min={16} max={8192} value={f.body_max_kb ?? 1024} onChange={(v) => set({ body_max_kb: v })} />}
+                  </IdField>
+                )}
+                {showBody && showOversize && f.body_inspection === "block" && (
+                  <Field label={t("bodyOversize")} hint={t("bodyOversizeDesc")} error={fieldErr(error, "body_oversize")}>
+                    <Segmented label={t("bodyOversize")} value={f.body_oversize ?? "pass"} onChange={(v) => set({ body_oversize: v as "pass" | "block" })}
+                      options={[{ value: "block", label: t("bodyOversizeBlock") }, { value: "pass", label: t("bodyOversizePass") }]} />
+                  </Field>
+                )}
+                {showBody && showOversize && f.body_inspection === "block" && (f.body_oversize ?? "pass") === "pass" && (
+                  <Callout tone="warn" icon={AlertTriangle}>{t("bodyOversizePassWarn")}</Callout>
+                )}
+                {showBody && showOversize && f.body_inspection === "block" && f.body_oversize === "block" && (
+                  <Field label={t("bodyOversizePaths")} hint={t("bodyOversizePathsHint")} error={fieldErr(error, "body_oversize_pass")}>
+                    <TagInput label={t("bodyOversizePaths")} value={f.body_oversize_pass ?? []} onChange={(v) => set({ body_oversize_pass: v })} placeholder="/upload, /api/files"
+                      invalid={!!fieldErr(error, "body_oversize_pass")} disabled={ro} />
+                  </Field>
+                )}
+              </FormSection>
+            )}
+
+            {showUA && (
+              <UnderAttackFields mode={f.under_attack ?? "off"} cfg={uaConfig(f.under_attack_config)} error={error} fakeBots={fakeBotsOf(f.fake_bots)}
+                onChange={(mode, cfg) => set({ under_attack: mode, under_attack_config: cfg })}
+                status={editing?.id ? uaOf(editing.id) : undefined} onDeactivate={() => editing?.id && deactivate(editing.id)} busy={rowAction.busy} can={can} />
+            )}
+
+            {showFakeBots && (
+              <FakeBotsFields value={fakeBotsOf(f.fake_bots)} onChange={(v) => set({ fake_bots: v })} error={error} bots={botsSt.data} />
+            )}
+
+            <FormSection title={t("secWaitroom")}>
+              <IdField label={t("waitroom")} error={fieldErr(error, "waitroom_id")}>
+                {(id) => (
+                  <Select id={id} value={f.waitroom_id ?? ""} onChange={(e) => set({ waitroom_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">{t("noneNoWaiting")}</option>
+                    {rooms.data?.map((r) => <option key={r.id} value={r.id}>{r.name}{r.enabled ? "" : ` (${t("disabled")})`}</option>)}
+                  </Select>
+                )}
+              </IdField>
+              {f.waitroom_id != null && (
+                <IdField label={t("waitroomPath")} hint={t("waitroomPathHint")} error={fieldErr(error, "waitroom_path")}>
+                  {(id) => <Input id={id} className="font-mono" value={f.waitroom_path} onChange={(e) => set({ waitroom_path: e.target.value })} placeholder="/" invalid={!!fieldErr(error, "waitroom_path")} />}
+                </IdField>
               )}
             </FormSection>
-          )}
 
-          {showUA && (
-            <UnderAttackFields mode={f.under_attack ?? "off"} cfg={uaConfig(f.under_attack_config)} error={error} fakeBots={fakeBotsOf(f.fake_bots)}
-              onChange={(mode, cfg) => set({ under_attack: mode, under_attack_config: cfg })}
-              status={editing?.id ? uaOf(editing.id) : undefined} onDeactivate={() => editing?.id && deactivate(editing.id)} busy={rowAction.busy} can={can} />
-          )}
-
-          {showFakeBots && (
-            <FakeBotsFields value={fakeBotsOf(f.fake_bots)} onChange={(v) => set({ fake_bots: v })} error={error} bots={botsSt.data} />
-          )}
-
-          <FormSection title={t("secWaitroom")}>
-            <IdField label={t("waitroom")} error={fieldErr(error, "waitroom_id")}>
-              {(id) => (
-                <Select id={id} value={f.waitroom_id ?? ""} onChange={(e) => set({ waitroom_id: e.target.value ? Number(e.target.value) : null })}>
-                  <option value="">{t("noneNoWaiting")}</option>
-                  {rooms.data?.map((r) => <option key={r.id} value={r.id}>{r.name}{r.enabled ? "" : ` (${t("disabled")})`}</option>)}
-                </Select>
-              )}
-            </IdField>
-            {f.waitroom_id != null && (
-              <IdField label={t("waitroomPath")} hint={t("waitroomPathHint")} error={fieldErr(error, "waitroom_path")}>
-                {(id) => <Input id={id} className="font-mono" value={f.waitroom_path} onChange={(e) => set({ waitroom_path: e.target.value })} placeholder="/" invalid={!!fieldErr(error, "waitroom_path")} />}
+            <FormSection title={t("secAdvanced")}>
+              {showTuning && (<>
+                <IdField label={t("maxUpload")} hint={t("maxUploadHint")} error={fieldErr(error, "max_upload_mb")}>
+                  {(id) => <NumberInput id={id} min={0} max={1048576} suffix="MB" placeholder="100" value={f.max_upload_mb ?? NaN} onChange={(v) => set({ max_upload_mb: Number.isFinite(v) ? v : null })} />}
+                </IdField>
+                <IdField label={t("upstreamTimeout")} hint={t("upstreamTimeoutHint")} error={fieldErr(error, "upstream_timeout_s")}>
+                  {(id) => <NumberInput id={id} min={1} max={86400} suffix="s" placeholder={f.websocket ? "3600" : "60"} value={f.upstream_timeout_s ?? NaN} onChange={(v) => set({ upstream_timeout_s: Number.isFinite(v) ? v : null })} />}
+                </IdField>
+                <SwitchRow label={t("gzip")} description={t("gzipDesc")} checked={f.gzip ?? true} onChange={(v) => set({ gzip: v })} />
+              </>)}
+              <IdField label={t("advanced")} hint={isAdmin ? t("advancedHint") : t("advancedAdminOnly")} error={fieldErr(error, "advanced_config")}>
+                {(id) => <Textarea id={id} rows={7} spellCheck={false} readOnly={!isAdmin} className={cn("font-mono text-xs leading-5", !isAdmin && "bg-surface-2 text-fg-muted")} value={f.advanced_config} onChange={(e) => set({ advanced_config: e.target.value })} placeholder={"# proxy_set_header X-Foo bar;"} invalid={!!fieldErr(error, "advanced_config")} />}
               </IdField>
-            )}
-          </FormSection>
+            </FormSection>
 
-          <FormSection title={t("secAdvanced")}>
-            {showTuning && (<>
-              <IdField label={t("maxUpload")} hint={t("maxUploadHint")} error={fieldErr(error, "max_upload_mb")}>
-                {(id) => <NumberInput id={id} min={0} max={1048576} suffix="MB" placeholder="100" value={f.max_upload_mb ?? NaN} onChange={(v) => set({ max_upload_mb: Number.isFinite(v) ? v : null })} />}
-              </IdField>
-              <IdField label={t("upstreamTimeout")} hint={t("upstreamTimeoutHint")} error={fieldErr(error, "upstream_timeout_s")}>
-                {(id) => <NumberInput id={id} min={1} max={86400} suffix="s" placeholder={f.websocket ? "3600" : "60"} value={f.upstream_timeout_s ?? NaN} onChange={(v) => set({ upstream_timeout_s: Number.isFinite(v) ? v : null })} />}
-              </IdField>
-              <SwitchRow label={t("gzip")} description={t("gzipDesc")} checked={f.gzip ?? true} onChange={(v) => set({ gzip: v })} />
-            </>)}
-            <IdField label={t("advanced")} hint={isAdmin ? t("advancedHint") : t("advancedAdminOnly")} error={fieldErr(error, "advanced_config")}>
-              {(id) => <Textarea id={id} rows={7} spellCheck={false} readOnly={!isAdmin} className={cn("font-mono text-xs leading-5", !isAdmin && "bg-surface-2 text-fg-muted")} value={f.advanced_config} onChange={(e) => set({ advanced_config: e.target.value })} placeholder={"# proxy_set_header X-Foo bar;"} invalid={!!fieldErr(error, "advanced_config")} />}
-            </IdField>
-          </FormSection>
+            <NotesSection value={f.notes ?? ""} onChange={(v) => set({ notes: v })} error={error} disabled={!can} />
 
-          <NotesSection value={f.notes ?? ""} onChange={(v) => set({ notes: v })} error={error} disabled={!can} />
-
-          <FormSection title={t("status")}>
-            <SwitchRow label={t("enabled")} description={t("hostEnabledDesc")} checked={f.enabled} onChange={(v) => set({ enabled: v })} />
-          </FormSection>
+            <FormSection title={t("status")}>
+              <SwitchRow label={t("enabled")} description={t("hostEnabledDesc")} checked={f.enabled} onChange={(v) => set({ enabled: v })} />
+            </FormSection>
+          </fieldset>
         </>)}
       </Sheet>
 
@@ -575,8 +581,8 @@ export default function ProxyHosts() {
 }
 
 /** Settings of the login page in front of the host (#294); the fields of the API's `login`. */
-function LoginFields({ value: l, onChange, error, groups, pinOpen, onPinOpen }: {
-  value: HostLogin; onChange: (v: HostLogin) => void; error: unknown; groups: SigninGroup[]; pinOpen: boolean; onPinOpen: () => void;
+function LoginFields({ value: l, onChange, error, groups, pinOpen, onPinOpen, disabled = false }: {
+  value: HostLogin; onChange: (v: HostLogin) => void; error: unknown; groups: SigninGroup[]; pinOpen: boolean; onPinOpen: () => void; disabled?: boolean;
 }) {
   const { t } = useI18n();
   const set = (p: Partial<HostLogin>) => onChange({ ...l, ...p });
@@ -620,7 +626,7 @@ function LoginFields({ value: l, onChange, error, groups, pinOpen, onPinOpen }: 
         )}
       </IdField>
       <Field label={t("hlExclude")} hint={t("hlExcludeHint")} error={fieldErr(error, "login.exclude_paths")}>
-        <TagInput label={t("hlExclude")} value={l.exclude_paths} onChange={(v) => set({ exclude_paths: v })} placeholder="/api/webhook, /health" invalid={!!fieldErr(error, "login.exclude_paths")} />
+        <TagInput label={t("hlExclude")} value={l.exclude_paths} onChange={(v) => set({ exclude_paths: v })} placeholder="/api/webhook, /health" invalid={!!fieldErr(error, "login.exclude_paths")} disabled={disabled} />
       </Field>
       {l.mode === "users" && <SwitchRow label={t("hlPassUser")} description={t("hlPassUserDesc")} checked={l.pass_user} onChange={(v) => set({ pass_user: v })} />}
     </div>

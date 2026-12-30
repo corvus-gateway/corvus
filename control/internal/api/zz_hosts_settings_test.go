@@ -478,6 +478,22 @@ func TestZZHACME(t *testing.T) {
 	if len(rec.started) != 0 {
 		t.Fatalf("started for rejected orders: %v", rec.started)
 	}
+	for _, badName := range []string{strings.Repeat("x", 101), "a\nb"} {
+		m = e.must(422, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"a.example.com"}, "email": "ops@example.com", "name": badName})
+		zzhHasField(t, m, "name", "invalid")
+	}
+	if len(rec.started) != 0 {
+		t.Fatalf("started invalid name orders: %v", rec.started)
+	}
+	certificates, err := e.s.Store.ListCertificates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range certificates {
+		if c.Kind == "acme" {
+			t.Fatalf("invalid name saved ACME certificate: %+v", c)
+		}
+	}
 	if code, _ := e.zzhAs(viewer, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"a.example.com"}, "email": "ops@example.com"}); code != 403 {
 		t.Fatalf("viewer issue: %d", code)
 	}
@@ -493,6 +509,16 @@ func TestZZHACME(t *testing.T) {
 	}
 	if len(rec.started) != 1 || rec.started[0] != cid {
 		t.Fatalf("not started: %v", rec.started)
+	}
+	longDomain := strings.Repeat("d", 60) + "." + strings.Repeat("e", 60) + ".com"
+	m = e.must(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{longDomain}, "email": "ops@example.com"})
+	if m["name"] != longDomain {
+		t.Fatalf("long default ACME name: %v", m)
+	}
+	maxName := strings.Repeat("가", 100)
+	m = e.must(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"k.example.com"}, "email": "ops@example.com", "name": maxName})
+	if m["name"] != maxName {
+		t.Fatalf("100-character Korean ACME name: %v", m)
 	}
 	m = e.must(202, "POST", "/api/certificates/acme", map[string]any{"domains": []string{"*.b.example.com"}, "email": "ops@example.com",
 		"challenge": "dns-01", "dns_provider": "cloudflare", "dns_credentials": "dns_cloudflare_api_token=tok", "dns_credential_name": "B zone"})
@@ -520,7 +546,7 @@ func TestZZHACME(t *testing.T) {
 	if m := e.must(202, "POST", zzhPath("/api/certificates", cid)+"/renew", nil); m["status"] != "valid" {
 		t.Fatalf("renew valid: %v", m)
 	}
-	if n := len(rec.started); n != 4 || rec.started[n-1] != cid {
+	if n := len(rec.started); n != 6 || rec.started[n-1] != cid {
 		t.Fatalf("renewals not started: %v", rec.started)
 	}
 	if code, m := e.call("POST", zzhPath("/api/certificates", custom)+"/renew", nil); code != 409 || m["error"] != "not_acme" {

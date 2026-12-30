@@ -50,17 +50,17 @@ export default function Retention() {
               {res.error && !res.data ? <ErrorBox error={res.error} /> : !s ? <TableSkeleton cols={3} rows={3} /> : (
                 <>
                   <Callout tone="info">{t("retentionHow")}</Callout>
-                  <Field label={t("logMode")} hint={<>{t("logModeDesc")} {t("logModeAllHint")}</>} error={fieldErr(save.error, "retention")}>
+                  <Field label={t("logMode")} hint={<>{t("logModeDesc")} {t("logModeAllHint")}</>} error={fieldErr(save.error, "log_mode")}>
                     <Segmented label={t("logMode")} value={s.log_mode} onChange={(v) => setS({ ...s, log_mode: v as Settings["log_mode"] })}
                       options={[{ value: "off", label: t("logModeOff") }, { value: "notable", label: t("logModeNotable") }, { value: "all", label: t("logModeAll") }]} />
                   </Field>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <IdField label={t("logDays")}>{(id) => <NumberInput id={id} min={1} max={365} value={s.log_days} onChange={(v) => setS({ ...s, log_days: v })} />}</IdField>
-                    <IdField label={t("logMaxMb")} hint={t("logMaxHint")}>{(id) => <NumberInput id={id} min={50} max={1048576} value={s.log_max_mb} onChange={(v) => setS({ ...s, log_max_mb: v })} />}</IdField>
-                    <IdField label={t("statsDays")}>{(id) => <NumberInput id={id} min={1} max={400} value={s.stats_days} onChange={(v) => setS({ ...s, stats_days: v })} />}</IdField>
-                    <IdField label={t("eventsDays")}>{(id) => <NumberInput id={id} min={1} max={400} value={s.events_days} onChange={(v) => setS({ ...s, events_days: v })} />}</IdField>
+                    <IdField label={t("logDays")} error={fieldErr(save.error, "log_days")}>{(id) => <NumberInput id={id} min={1} max={365} value={s.log_days} onChange={(v) => setS({ ...s, log_days: v })} />}</IdField>
+                    <IdField label={t("logMaxMb")} hint={t("logMaxHint")} error={fieldErr(save.error, "log_max_mb")}>{(id) => <NumberInput id={id} min={50} max={1048576} value={s.log_max_mb} onChange={(v) => setS({ ...s, log_max_mb: v })} />}</IdField>
+                    <IdField label={t("statsDays")} error={fieldErr(save.error, "stats_days")}>{(id) => <NumberInput id={id} min={1} max={400} value={s.stats_days} onChange={(v) => setS({ ...s, stats_days: v })} />}</IdField>
+                    <IdField label={t("eventsDays")} error={fieldErr(save.error, "events_days")}>{(id) => <NumberInput id={id} min={1} max={400} value={s.events_days} onChange={(v) => setS({ ...s, events_days: v })} />}</IdField>
                   </div>
-                  {save.error != null && !fieldErr(save.error, "retention") && <ErrorBox error={save.error} />}
+                  {save.error != null && !fieldErr(save.error, "log_mode", "log_days", "log_max_mb", "stats_days", "events_days") && <ErrorBox error={save.error} />}
                   {isAdmin && <div className="flex justify-end"><Button type="submit" variant="primary" loading={save.busy} disabled={!dirty}><Save className="h-4 w-4" />{t("save")}</Button></div>}
                 </>
               )}

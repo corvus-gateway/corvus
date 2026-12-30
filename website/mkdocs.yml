@@ -1,4 +1,4 @@
-# English documentation. The Korean site (mkdocs.ko.yml) inherits this file.
+# English documentation. The Korean and Simplified Chinese sites inherit this file.
 # The docs live under /docs/; the product homepage at / is website/landing/.
 # Build everything: website/build.sh  ·  preview the docs: mkdocs serve -f website/mkdocs.yml
 site_name: Corvus AWPG
@@ -56,6 +56,10 @@ extra:
       link: /ko/docs/
       home: /
       lang: ko
+    - name: 简体中文
+      link: /zh/docs/
+      home: /zh/
+      lang: zh
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/corvus-gateway/corvus
@@ -130,12 +134,14 @@ nav:
       - A WAF for Nginx Proxy Manager: guides/waf-for-npm.md
       - Home Assistant behind Corvus: guides/home-assistant.md
       - Jellyfin behind Corvus: guides/jellyfin.md
+      - Nextcloud behind Corvus: guides/nextcloud.md
       - Vaultwarden behind Corvus: guides/vaultwarden.md
       - Immich behind Corvus: guides/immich.md
       - n8n behind Corvus: guides/n8n.md
       - Forgejo or Gitea behind Corvus: guides/forgejo.md
       - Uptime Kuma behind Corvus: guides/uptime-kuma.md
       - Grafana behind Corvus: guides/grafana.md
+      - AdGuard Home behind Corvus: guides/adguard-home.md
       - Corvus behind a Cloudflare Tunnel: guides/cloudflare-tunnel.md
       - A standby Corvus with keepalived: guides/standby-pair.md
   - Compare:

@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -22,6 +23,7 @@ const snapshotMaxAge = time.Hour
 
 type snapBucket struct {
 	Start, Count, S2, S3, S4, S5, Blocked, Queued, Bytes, Banned int64
+	Unverified, UnverifiedBlocked                                int64
 	Hist                                                         [nLat]uint32
 }
 
@@ -61,12 +63,14 @@ type snapshot struct {
 
 func toSnap(b *bucket) snapBucket {
 	return snapBucket{Start: b.start, Count: b.count, S2: b.s2, S3: b.s3, S4: b.s4, S5: b.s5,
-		Blocked: b.blocked, Queued: b.queued, Bytes: b.bytes, Banned: b.banned, Hist: b.hist}
+		Blocked: b.blocked, Queued: b.queued, Bytes: b.bytes, Banned: b.banned,
+		Unverified: b.unverified, UnverifiedBlocked: b.unverifiedBlocked, Hist: b.hist}
 }
 
 func fromSnap(s snapBucket) bucket {
 	return bucket{start: s.Start, count: s.Count, s2: s.S2, s3: s.S3, s4: s.S4, s5: s.S5,
-		blocked: s.Blocked, queued: s.Queued, bytes: s.Bytes, banned: s.Banned, hist: s.Hist}
+		blocked: s.Blocked, queued: s.Queued, bytes: s.Bytes, banned: s.Banned,
+		unverified: s.Unverified, unverifiedBlocked: s.UnverifiedBlocked, hist: s.Hist}
 }
 
 // WriteSnapshot writes the in-memory live state (gzip-compressed) to w.
@@ -95,7 +99,7 @@ func (c *Collector) WriteSnapshot(w io.Writer, now time.Time) error {
 		}
 		sm := snapMinute{Start: m.start, HIPs: map[string][]string{}}
 		for k, p := range m.paths {
-			sm.Paths = append(sm.Paths, snapPath{Key: k, Requests: p.requests, Errors: p.errors, Lat: toSnap(&p.lat)})
+			sm.Paths = append(sm.Paths, snapPath{Key: k.host + "\x00" + k.path, Requests: p.requests, Errors: p.errors, Lat: toSnap(&p.lat)})
 		}
 		for ip := range m.ips {
 			sm.IPs = append(sm.IPs, ip)
@@ -154,7 +158,7 @@ func (c *Collector) ReadSnapshot(r io.Reader, now time.Time) error {
 				if len(c.hosts) >= maxHosts {
 					continue
 				}
-				s = &series{}
+				s = &series{name: ss.Host}
 				c.hosts[ss.Host] = s
 			}
 		}
@@ -172,10 +176,11 @@ func (c *Collector) ReadSnapshot(r io.Reader, now time.Time) error {
 		if sm.Start <= now.Unix()-60*pathMinutes || sm.Start > now.Unix() {
 			continue
 		}
-		m := minute{start: sm.Start, paths: map[string]*pathStat{}, ips: map[string]struct{}{},
+		m := minute{start: sm.Start, paths: map[pathKey]*pathStat{}, ips: map[string]struct{}{},
 			hips: map[string]map[string]struct{}{}, ipst: map[string]*ipStat{}}
 		for _, p := range sm.Paths {
-			m.paths[p.Key] = &pathStat{requests: p.Requests, errors: p.Errors, lat: fromSnap(p.Lat)}
+			h, path, _ := strings.Cut(p.Key, "\x00")
+			m.paths[pathKey{host: h, path: path}] = &pathStat{requests: p.Requests, errors: p.Errors, lat: fromSnap(p.Lat)}
 		}
 		for _, ip := range sm.IPs {
 			m.ips[ip] = struct{}{}

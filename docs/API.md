@@ -175,10 +175,10 @@ sign-in), `mfa_enabled` and `disabled`.
 | POST | `/api/certificates/acme` | operator | Order a Let's Encrypt certificate (HTTP-01 or DNS-01) |
 | POST | `/api/certificates/{id}/renew` | operator | Renew now |
 | DELETE | `/api/certificates/{id}` | operator | Delete |
-| GET | `/api/acme/dns-providers` | viewer | Supported DNS-01 providers: `id`, `name`, `credentials_template`. IDs: `cloudflare`, `desec`, `digitalocean`, `duckdns`, `gandi`, `godaddy`, `google`, `hetzner`, `namecheap`, `rfc2136`, `route53`, `transip` (see [DNS credential keys](#dns-credential-keys)) |
+| GET | `/api/acme/dns-providers` | viewer | Supported DNS-01 providers: `id`, `name`, `credentials_template`. IDs: `aliyun`, `dnspod`, `tencentcloud`, `cloudflare`, `desec`, `digitalocean`, `duckdns`, `gandi`, `godaddy`, `google`, `hetzner`, `namecheap`, `rfc2136`, `route53`, `transip` (see [DNS credential keys](#dns-credential-keys)) |
 | GET | `/api/dns-credentials` | viewer | Saved DNS-01 credentials: `id`, `name`, `provider`, `used_by` (certificates), timestamps; the secret is never returned |
-| POST | `/api/dns-credentials` | operator | Save one: `provider`, `credentials` (certbot ini text), optional `name` (default: provider name, "Cloudflare 2", …) |
-| PUT | `/api/dns-credentials/{id}` | operator | Rename (`name`) and/or replace the secret (`credentials`, optional `provider`); certificates use a new secret from their next renewal |
+| POST | `/api/dns-credentials` | operator | Save one: `provider`, `credentials` (certbot ini text), optional `name` (1-100 characters, no control characters; default: provider name, "Cloudflare 2", …) |
+| PUT | `/api/dns-credentials/{id}` | operator | Rename (`name`, same limits) and/or replace the secret (`credentials`, optional `provider`); certificates use a new secret from their next renewal |
 | DELETE | `/api/dns-credentials/{id}` | operator | Delete; `422` (`in_use`) while certificates use it |
 | GET | `/api/deployments` | viewer | Configuration versions |
 | GET | `/api/deployments/{id}/files` | viewer | Generated files of a version |
@@ -441,8 +441,9 @@ countries and rate limits do not apply to them.
 `certificate_request` orders a Let's Encrypt certificate for the host's domains: `email`, `challenge`
 (`http-01` or `dns-01`), `dns_provider`, `dns_credentials` (e.g. `{"api_token": "…"}` for Cloudflare), `staging`.
 For DNS-01, `dns_credential_id` picks a saved DNS credential instead; new `dns_credentials` are saved
-as a DNS credential (named `dns_credential_name`, or automatically) and the certificate references it.
-The same fields work for `POST /api/certificates/acme`.
+as a DNS credential (named `dns_credential_name`, 1-100 characters with no control characters, or automatically) and the certificate references it.
+The same fields work for `POST /api/certificates/acme`. An optional certificate `name` must be 1-100
+characters with no control characters; when it is empty the first domain is used.
 
 <a id="dns-credential-keys"></a>**DNS credential keys**: `dns_credentials` as a string, and the `credentials` of
 `/api/dns-credentials`, are certbot-style `key = value` lines (as in Nginx Proxy Manager); lines starting with
@@ -457,7 +458,7 @@ The same fields work for `POST /api/certificates/acme`.
 Values are checked when they are saved (formats, the service account key, the TSIG secret); a `422` on
 `credentials` names the key that is wrong but never quotes the value. Unknown keys are dropped.
 
-**Certificate fields**: `POST /api/certificates` takes `certificate` and `private_key` (PEM text) and an optional `name`; when `name` is empty the first domain of the certificate is used. Success returns `201` with the certificate object, `kind` `custom` and `status` `valid`. Problems with the key (an empty key box or one without a usable private key, a certificate pasted in the key box, a key protected by a passphrase, a key that cannot be read, a key that does not belong to the first certificate, or a key larger than 64 KB) return `422` with field `private_key` and code `invalid`; problems with the certificate (no certificate, a certificate that cannot be read or has expired, a certificate larger than 256 KB, or a chain whose server certificate is not first) return `422` with field `certificate` and code `invalid`. The message says what to change. `PUT /api/certificates/{id}` takes the same body and reports the same errors; an empty `name` keeps the stored name. It returns `200` with `{ "certificate", "version" }`, where `certificate` is the updated object and `version` is the configuration version the redeploy created (an entry of `GET /api/deployments`). An ACME certificate returns `422` with field `certificate` and code `not_custom`; an unknown id returns `404` `not_found`. `DELETE /api/certificates/{id}` returns `200` with `{ "status": "ok" }`; while a proxy host, redirection host or stream still uses the certificate it returns `409` with error `conflict` and a message such as "certificate is used by 2 proxy host(s)" (or "redirection host(s)" / "stream(s)"). The certificate object, as listed by `GET /api/certificates` and returned above, has `id`, `name`, `kind` (`custom` or `acme`), `domains`, `not_after`, `created_at`, `status` (`valid`, `pending` or `error`), `last_error` and `auto_renew`, plus `challenge`, `dns_credential_id` and `last_error_hint` when they are set.
+**Certificate fields**: `POST /api/certificates` takes `certificate` and `private_key` (PEM text) and an optional `name`; a non-empty name must be 1-100 characters with no control characters, and when it is empty the first domain of the certificate is used. Success returns `201` with the certificate object, `kind` `custom` and `status` `valid`. Problems with the key (an empty key box or one without a usable private key, a certificate pasted in the key box, a key protected by a passphrase, a key that cannot be read, a key that does not belong to the first certificate, or a key larger than 64 KB) return `422` with field `private_key` and code `invalid`; problems with the certificate (no certificate, a certificate that cannot be read or has expired, a certificate larger than 256 KB, or a chain whose server certificate is not first) return `422` with field `certificate` and code `invalid`. An invalid name also returns `422` with field `name` and code `invalid`. The message says what to change. `PUT /api/certificates/{id}` takes the same body and reports the same errors; an empty `name` keeps the stored name. It returns `200` with `{ "certificate", "version" }`, where `certificate` is the updated object and `version` is the configuration version the redeploy created (an entry of `GET /api/deployments`). An ACME certificate returns `422` with field `certificate` and code `not_custom`; an unknown id returns `404` `not_found`. `DELETE /api/certificates/{id}` returns `200` with `{ "status": "ok" }`; while a proxy host, redirection host or stream still uses the certificate it returns `409` with error `conflict` and a message such as "certificate is used by 2 proxy host(s)" (or "redirection host(s)" / "stream(s)"). The certificate object, as listed by `GET /api/certificates` and returned above, has `id`, `name`, `kind` (`custom` or `acme`), `domains`, `not_after`, `created_at`, `status` (`valid`, `pending` or `error`), `last_error` and `auto_renew`, plus `challenge`, `dns_credential_id` and `last_error_hint` when they are set.
 
 **Deployment fields** (`/api/deployments`): `GET /api/deployments` accepts query parameters `limit`
 (default `50`; missing, non-numeric, or outside `1–200` falls back to `50`) and `offset` (default `0`;
@@ -859,7 +860,7 @@ result are refused (`not_skippable`); rules stored before 1.11.0 with one are de
 | `threshold`, `window_s` | `20`, `600` | Security detections from one IP within the window (3–100000, 60–3600 s; per-IP counts cover the last hour, and a longer stored window is read as 3600) |
 | `duration_s`, `max_duration_s` | `900`, `604800` | First ban; doubles for each repeat offense up to the longest ban (at most 30 days) |
 | `permanent_after` | `0` | Ban permanently from this offense on (2–100, `0` = never) |
-| `include_scans`, `scan_threshold` | `false`, `200` | Also ban IPs with many 4xx responses (at least half of their requests) within the window |
+| `include_scans`, `scan_threshold` | `false`, `200` | Also ban IPs with many 4xx responses (at least half of their requests) within the window (20–100000) |
 | `scan_exclude` | `[]` | Hosts (`app.example.com`) or path prefixes on a host (`app.example.com/api/auth/`) whose 4xx responses are not counted toward `include_scans` or the suspected scanner alert (at most 100) |
 | `exempt` | `[]` | CIDRs never banned automatically (loopback is always exempt) |
 | `bad_behaviour` | `false` | Ban on bad behaviour immediately (requires `enabled`) |
@@ -1040,7 +1041,7 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/traffic/summary`, `/timeseries`, `/hosts`, `/top-paths`, `/events` | viewer | Traffic statistics (parameters and response fields below) |
-| GET | `/api/traffic/logs` | viewer | Request log search (`q`, `host`, `status`, `limit`); `format=csv`, `json` or `combined` (nginx combined, for GoAccess) downloads the result. A `q` of 32 hexadecimal digits matches that request id only |
+| GET | `/api/traffic/logs` | viewer | Request log search (`q`, `host`, `status`, `limit`; `limit` defaults to `200`, and any value outside `1`–`1000` also gives `200`); `format=csv`, `json` or `combined` (nginx combined, for GoAccess) downloads the result. A `q` of 32 hexadecimal digits matches that request id only |
 | GET | `/api/traffic/logs/ref/{rid}` | viewer | Find a request by the reference a block or challenge page shows (below) |
 | GET | `/api/traffic/archives` | operator | Rotated request log files |
 | GET | `/api/traffic/archives/{name}` | operator | Download a daily log file (JSON lines); `?format=combined` converts it to nginx combined format |
@@ -1058,8 +1059,8 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 | `/api/traffic/summary` | `range`, `host` | `{ "range", "requests", "rps", "avg_rps", "s2xx", "s3xx", "s4xx", "s5xx", "error_rate", "p50", "p95", "p99", "bytes_out", "blocked", "queued", "unique_ips" }` (`rps` = last complete 10 s window, `error_rate` = 5xx share `0..1`, `unique_ips` over `min(range, 1h)`) |
 | `/api/traffic/timeseries` | `range`, `host` | `{ "step_s", "points" }`; `step_s` is `10` up to `1h` and `300` for `6h`/`24h`; gap-filled points `{ "t", "requests", "s2xx", "s3xx", "s4xx", "s5xx", "blocked", "queued", "p50", "p95", "p99", "bytes_out" }` |
 | `/api/traffic/hosts` | `range` | Array of `{ "host", "requests", "rps", "s4xx", "s5xx", "error_rate", "p95", "bytes_out", "blocked" }` for all hosts, sorted by `requests` descending |
-| `/api/traffic/top-paths` | `range` (capped at `1h`), `host`, `limit` (default `20`, max `100`) | Array of `{ "host", "path", "requests", "errors", "p95" }` |
-| `/api/traffic/events` | `kind` (e.g. `rate_limited`, `banned`), `limit` (default `100`, max `500`) | Array of `{ "ts", "kind", "host", "path", "ip", "rule"?, "count" }`, newest first (merged per minute); `ip` is masked when `Mask IPs in logs` is on |
+| `/api/traffic/top-paths` | `range` (capped at `1h`), `host`, `limit` (default `20`, and any value outside `1`–`100` also gives `20`) | Array of `{ "host", "path", "requests", "errors", "p95" }` |
+| `/api/traffic/events` | `kind` (e.g. `rate_limited`, `banned`), `limit` (default `100`, and any value outside `1`–`500` also gives `100`) | Array of `{ "ts", "kind", "host", "path", "ip", "rule"?, "count" }`, newest first (merged per minute); `ip` is masked when `Mask IPs in logs` is on |
 
 **Request log rows** (`/api/traffic/logs`): `ts`, `host`, `method`, `path`, `status`, `rt_ms`, `bytes`,
 `ip`, and when set `wr` (access queue), `ua`, `ref`, `utm_source`, `utm_medium`, `utm_campaign`,

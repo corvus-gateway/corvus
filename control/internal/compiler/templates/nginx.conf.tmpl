@@ -240,6 +240,16 @@ http {
         ""      $corvus_x;
         default $corvus_exploit_d;
     }
+    # Pre-gate: one PCRE match checks whether any attack pattern applies; ordinary
+    # requests skip the per-category map ($corvus_exploit) below.
+    map "$request_uri $uri" $corvus_exploit_hit {
+        default "";
+        "~*{{.ExploitGatePCRE}}" "1";
+    }
+    map $corvus_exploit_hit $corvus_exploit_v {
+        ""      "";
+        default $corvus_exploit;
+    }
     # Rendered from the attack-pattern table (control/internal/detections), which the
     # gateway also gets in rules.json ("exploit_patterns").
     map "$request_uri $uri" $corvus_exploit {
@@ -251,7 +261,7 @@ http {
     # The detection as logged: empty when a security rule with a skip action left the
     # request's category out ($corvus_xskip, set by corvus/rules.lua).
     map $corvus_xskip $corvus_x {
-        ""      $corvus_exploit;
+        ""      $corvus_exploit_v;
         default "";
     }
 {{range .RateLimits}}
@@ -288,6 +298,7 @@ http {
     # logs nothing rather than a part of the credentials.
     map $http_referer $corvus_ref {
         default "";
+        ""      "";
         "~*^([a-z][a-z0-9+.-]{0,31})://(?:[^/?#]*@)?((?:[a-z0-9._-]{1,200}|\[[0-9a-f:.]{1,64}\])(?::[0-9]{1,5})?)(?:[/?#]|$)" "$1://$2";
     }
     # Client-chosen values are cut to the lengths the Lua access log uses (accesslog.lua),

@@ -55,20 +55,24 @@ function _M.charge(d, kind, client, cost, now)
   d:set(key, new, new - now + 1)
 end
 
--- body_cost(max): KiB of request body the gateway will read to inspect it: the announced
+-- body_cost(max, ver): KiB of request body the gateway will read to inspect it: the announced
 -- length when it is within max (larger bodies are not read), 0 without a body, nil when
 -- the length is not announced (chunked, or HTTP/2 and HTTP/3 without Content-Length).
+-- Second return value: false only when the request definitely has no body (HTTP/1.x with
+-- no Transfer-Encoding and absent/zero Content-Length), true otherwise (including bodies
+-- larger than max, which still need the oversize check).
 -- Without a length the request may well have no body: HTTP/2 browsers send no
 -- Content-Length on GET. Such requests are charged once the body was read
 -- (corvus/rules.lua body_budget), with the size read.
-function _M.body_cost(max)
+function _M.body_cost(max, ver)
   local cl = tonumber(ngx.var.http_content_length or "")
   if cl then
-    if cl <= 0 or cl > max then return 0 end
-    return math.ceil(cl / 1024)
+    if cl <= 0 then return 0, false end
+    if cl > max then return 0, true end
+    return math.ceil(cl / 1024), true
   end
-  if (ngx.var.http_transfer_encoding or "") == "" and (ngx.req.http_version() or 1) < 2 then return 0 end
-  return nil
+  if (ngx.var.http_transfer_encoding or "") == "" and ((ver or ngx.req.http_version() or 1) < 2) then return 0, false end
+  return nil, true
 end
 
 -- Answer for a client over its budget: 429 with a short JSON body (no page to render).

@@ -106,6 +106,9 @@ func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if err := tx.SaveRateLimit(r.Context(), rl); err != nil {
+			if store.IsUnique(err) {
+				return validate.Errors{{Field: "name", Code: "duplicate", Message: "a policy with this name already exists"}}
+			}
 			return err
 		}
 		return rateLimitHostsCompatible(r.Context(), tx, id)
@@ -302,7 +305,13 @@ func (s *Server) updateAccessList(w http.ResponseWriter, r *http.Request) {
 		if err := in.build(a, before.Users); err != nil {
 			return err
 		}
-		return tx.SaveAccessList(r.Context(), a)
+		if err := tx.SaveAccessList(r.Context(), a); err != nil {
+			if store.IsUnique(err) {
+				return validate.Errors{{Field: "name", Code: "duplicate", Message: "an access list with this name already exists"}}
+			}
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		fail(w, err)

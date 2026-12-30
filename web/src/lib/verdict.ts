@@ -74,7 +74,7 @@ function legacy(l: LogLine): [string, string] | null {
   }
   if (r === "login:required") return ["login", ""];
   if (l.rl === "REJECTED") return ["ratelimit", ""];
-  if (l.wr === "queue" || l.wr === "wait" || l.wr === "full" || l.wr === "cookie-check") return ["waitroom", ""];
+  if (l.wr === "queue" || l.wr === "wait" || l.wr === "full" || l.wr === "cookie-check" || l.wr === "ip-limit" || l.wr === "fail-closed") return ["waitroom", ""];
   if (l.status === 429) return ["budget", ""];
   return null;
 }

@@ -361,6 +361,9 @@ server {
     location @corvus_limited {
         default_type application/json;
         add_header Retry-After 1 always;
+{{- if and .CertDir .SSLForced}}
+        add_header Strict-Transport-Security "max-age=31536000" always;
+{{- end}}
         return {{.RateLimit.StatusCode}} '{"error":"rate_limited","message":"Too many requests"}';
     }
 {{- end}}
@@ -483,6 +486,9 @@ server {
         default_type text/html;
         charset utf-8;
         add_header Cache-Control "public, max-age=60" always;
+{{- if and .CertDir .SSLForced}}
+        add_header Strict-Transport-Security "max-age=31536000" always;
+{{- end}}
         try_files /wait.html =404;
     }
 {{- if and .Room (ne .WaitroomPath "/")}}

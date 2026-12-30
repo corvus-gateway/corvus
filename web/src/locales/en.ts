@@ -147,7 +147,7 @@ export const en: Record<keyof typeof ko, string> = {
   emergencyOffDesc: "Every visitor will pass straight through without waiting. A sudden surge may hit your upstream hard.", deleteRoomTitle: "Delete access queue",
   // rate limits
   rateLimitsDesc: "Cap requests per second and concurrent connections per IP to protect your upstream from abuse.",
-  addRateLimit: "Add policy", editRateLimit: "Edit policy", viewRateLimit: "View policy", viewStream: "View stream", viewRedirect: "View redirection", rateLimitSheetDesc: "Set the thresholds, the response status and exempt ranges.",
+  addRateLimit: "Add policy", editRateLimit: "Edit policy", viewRateLimit: "View policy", viewStream: "View stream", viewRedirect: "View redirection", viewHost: "View proxy host", rateLimitSheetDesc: "Set the thresholds, the response status and exempt ranges.",
   noRateLimits: "No rate limit policies", searchRateLimits: "Search policy name", noRateLimitsDesc: "Create a policy and attach it to a proxy host. Start in observe mode to see the impact first.",
   rpsLimit: "Requests / s", burst: "Burst", maxConn: "Connections", mode: "Mode", dryRunBadge: "Observe", enforcing: "Enforce · {code}", exemptN: "{n} exempt ranges",
   deleteRateLimitTitle: "Delete policy",

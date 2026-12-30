@@ -125,21 +125,42 @@ func TestSecAutoBanSettings(t *testing.T) {
 	if w, _ := e.zsAs(viewer, "PUT", "/api/settings/autoban", valid); w.Code != 403 {
 		t.Fatalf("viewer put: %d", w.Code)
 	}
-	for _, bad := range []map[string]any{
-		{"threshold": 1, "window_s": 120, "duration_s": 600},
-		{"threshold": 5, "window_s": 10, "duration_s": 600},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "permanent_after": 1},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_codes": []int{200}},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "exempt": []string{"x"}},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"/api/auth"}},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/a?b"}},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/api%2Fauth"}},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_exclude": []string{"not a host"}},
-		{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_exclude": []string{"ha.example.com/a b"}},
+	for _, tc := range []struct {
+		field, message string
+		input          map[string]any
+	}{
+		{"threshold", "threshold must be 3-100000", map[string]any{"threshold": 1, "window_s": 120, "duration_s": 600}},
+		{"threshold", "threshold must be 3-100000", map[string]any{"threshold": nil, "window_s": 120, "duration_s": 600}},
+		{"window_s", "window must be 60-3600 seconds", map[string]any{"threshold": 5, "window_s": 10, "duration_s": 600}},
+		{"duration_s", "ban duration must be 60 seconds to 30 days", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 31 * 86400}},
+		{"max_duration_s", "maximum ban duration must be between the first ban duration and 30 days", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "max_duration_s": 60}},
+		{"permanent_after", "permanent ban must start at offense 2-100 (0 = never)", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "permanent_after": 1}},
+		{"scan_threshold", "scanner threshold must be at least 20", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_threshold": 19}},
+		{"scan_threshold", "scanner threshold must be at most 100000", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_threshold": 100001}},
+		{"bad_behaviour_codes", "bad behaviour status codes must be 400-599", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_codes": []int{200}}},
+		{"bad_behaviour_threshold", "bad behaviour threshold must be 3-100000", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_threshold": 2}},
+		{"bad_behaviour_window_s", "bad behaviour window must be 10-3600 seconds", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_window_s": 5}},
+		{"exempt", `"x"`, map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "exempt": []string{"x"}}},
+		{"scan_exclude", "is not a domain name", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"/api/auth"}}},
+		{"scan_exclude", "without spaces, query or fragment", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/a?b"}}},
+		{"scan_exclude", "write the path decoded", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_exclude": []string{"app.example.com/api%2Fauth"}}},
+		{"bad_behaviour_exclude", "is not a domain name", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_exclude": []string{"not a host"}}},
+		{"bad_behaviour_exclude", "without spaces, query or fragment", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "bad_behaviour_exclude": []string{"ha.example.com/a b"}}},
 	} {
-		m := e.must(422, "PUT", "/api/settings/autoban", bad)
-		if zsField(m) != "autoban" {
-			t.Errorf("%v: %v", bad, m)
+		m := e.must(422, "PUT", "/api/settings/autoban", tc.input)
+		zzhHasFieldMessage(t, m, tc.field, "invalid", tc.message)
+		if n := len(m["fields"].([]any)); n != 1 {
+			t.Errorf("%v: %d field errors, want 1: %v", tc.input, n, m)
+		}
+	}
+	// every refused field is reported at once
+	m = e.must(422, "PUT", "/api/settings/autoban", map[string]any{"threshold": 1, "window_s": 120, "duration_s": 600, "exempt": []string{"x"}})
+	zzhHasField(t, m, "threshold", "invalid")
+	zzhHasField(t, m, "exempt", "invalid")
+	for _, n := range []int{20, 100000} {
+		m = e.must(200, "PUT", "/api/settings/autoban", map[string]any{"threshold": 5, "window_s": 120, "duration_s": 600, "scan_threshold": n})
+		if m["scan_threshold"].(float64) != float64(n) {
+			t.Errorf("scan_threshold %d: %v", n, m)
 		}
 	}
 	e.must(400, "PUT", "/api/settings/autoban", map[string]any{"threshold": "five"})
@@ -168,7 +189,7 @@ func TestSecAutoBanSettings(t *testing.T) {
 	if m["window_s"].(float64) != 120 || m["include_scans"] != true {
 		t.Fatalf("get after put: %v", m)
 	}
-	if auditCount(t, e.s, "autoban.update") != 1 {
+	if auditCount(t, e.s, "autoban.update") != 3 {
 		t.Fatal("not audited")
 	}
 }

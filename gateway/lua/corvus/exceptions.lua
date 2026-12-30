@@ -209,7 +209,7 @@ function _M.compile(list)
       for gi, g in ipairs(type(e.m) == "table" and e.m or {}) do
         local cs = {}
         for ci, c in ipairs(g) do
-          cs[ci] = cond.compile(c, true)
+          cs[ci] = cond.compile(c, true, "security exception " .. tostring(e.id or i))
           cs[ci].on_error = false -- a condition that cannot be evaluated does not hold
           cs[ci].every = false
         end

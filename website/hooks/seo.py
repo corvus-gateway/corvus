@@ -1,6 +1,6 @@
 """Build hooks for search engines and AI assistants.
 
-The docs are served under /docs/ (English) and /ko/docs/ (Korean). The product homepage at / and
+The docs are served under /docs/, /ko/docs/ and /zh/docs/. The product homepage at / and
 /ko/ (website/landing/) carries the SoftwareApplication, SoftwareSourceCode and VideoObject nodes;
 the docs pages refer to them by @id.
 
@@ -235,6 +235,7 @@ LLMS_INTRO = {
         "One Docker container (OpenResty + Go), amd64 and arm64, console in 9 languages. It can import "
         "an existing Nginx Proxy Manager setup."
     ),
+    "zh": "Corvus 是一个开源自托管反向代理，集成 Web 应用防火墙、自动封禁和访问队列。",
     "ko": (
         "Corvus AWPG(Active Web Protection Gateway)는 웹 방화벽(WAF)을 내장한 무료 오픈소스(Apache-2.0) "
         "셀프 호스팅 리버스 프록시입니다. Nginx Proxy Manager처럼 웹 콘솔에서 프록시 호스트와 무료 "
@@ -255,6 +256,7 @@ LLMS_FACTS = {
         "Intro video (2 min): https://youtu.be/wtd2yBssBUk",
         "Not a fit: Kubernetes ingress, configuration from Docker labels, servers with no public IP (use a tunnel in front)",
     ],
+    "zh": ["支持 amd64 和 arm64，使用单个 Docker 容器部署。", "管理控制台默认使用 HTTPS 端口 9443。"],
     "ko": [
         "라이선스: Apache-2.0, 모든 기능 무료, 유료 버전 없음",
         f"소스: {GITHUB}",
@@ -327,16 +329,19 @@ def on_post_build(config):
     lines = [f"# {config.site_name}", "", f"> {LLMS_INTRO.get(lang, LLMS_INTRO['en'])}", ""]
     lines += [f"- {fact}" for fact in LLMS_FACTS.get(lang, LLMS_FACTS["en"])]
     en = lang == "en"
-    lines += ["", f"{'Homepage' if en else '홈페이지'}: {home}",
-              f"{'Documentation' if en else '문서'}: {_abs(config)}",
-              f"{'Full documentation in one file' if en else '문서 전체를 한 파일로'}: {home}llms-full.txt"]
+    if lang == "zh":
+        lines += ["", f"主页: {home}", f"文档: {_abs(config)}", f"完整文档: {_origin(config)}/zh/llms-full.txt"]
+    else:
+        lines += ["", f"{'Homepage' if en else '홈페이지'}: {home}",
+                  f"{'Documentation' if en else '문서'}: {_abs(config)}",
+                  f"{'Full documentation in one file' if en else '문서 전체를 한 파일로'}: {home}llms-full.txt"]
     for alt in other:
         lines.append(f"{alt['name']}: {_origin(config)}{alt['home']}llms.txt")
 
     section = None
     for trail, page in order:
         title = _title(page)
-        start = "Start" if lang == "en" else "시작"
+        start = "Start" if lang == "en" else ("入门" if lang == "zh" else "시작")
         heading = trail[0] if trail else (start if page.is_homepage else _strip_title(page.title))
         if heading != section:
             lines += ["", f"## {heading}", ""]

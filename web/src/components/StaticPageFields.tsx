@@ -39,10 +39,12 @@ export function hostSearchText(h: ProxyHost, t: (k: Key) => string): string {
 }
 
 /** "Serve a page": template, status, texts or HTML, and a preview from the control plane. */
-export function StaticPageFields({ value, onChange, error, host, htmlMissing }: {
+export function StaticPageFields({ value, onChange, error, host, htmlMissing, preview = true }: {
   value: StaticPage; onChange: (p: StaticPage) => void; error: unknown; host: string;
   /** The stored HTML could not be loaded: it is kept unless new HTML is entered. */
   htmlMissing?: boolean;
+  /** Show the live preview (calls an operator-only endpoint). */
+  preview?: boolean;
 }) {
   const { t } = useI18n();
   const set = (p: Partial<StaticPage>) => onChange({ ...value, ...p });
@@ -87,7 +89,7 @@ export function StaticPageFields({ value, onChange, error, host, htmlMissing }: 
           {(id) => <Textarea id={id} rows={3} maxLength={2000} value={value.message} onChange={(e) => set({ message: e.target.value })} invalid={!!fieldErr(error, "page.message")} />}
         </IdField>
       </>)}
-      {!tooLarge && <PagePreview page={value} host={host} />}
+      {!tooLarge && preview && <PagePreview page={value} host={host} />}
     </div>
   );
 }

@@ -45,12 +45,14 @@ nav:
       - Nginx Proxy Manager용 WAF: guides/waf-for-npm.md
       - Corvus 뒤의 Home Assistant: guides/home-assistant.md
       - Corvus 뒤의 Jellyfin: guides/jellyfin.md
+      - Corvus 뒤의 Nextcloud: guides/nextcloud.md
       - Corvus 뒤의 Vaultwarden: guides/vaultwarden.md
       - Corvus 뒤의 Immich: guides/immich.md
       - Corvus 뒤의 n8n: guides/n8n.md
       - Corvus 뒤의 Forgejo · Gitea: guides/forgejo.md
       - Corvus 뒤의 Uptime Kuma: guides/uptime-kuma.md
       - Corvus 뒤의 Grafana: guides/grafana.md
+      - Corvus 뒤의 AdGuard Home: guides/adguard-home.md
       - Cloudflare Tunnel 뒤의 Corvus: guides/cloudflare-tunnel.md
       - keepalived로 대기 Corvus 두기: guides/standby-pair.md
   - 비교:

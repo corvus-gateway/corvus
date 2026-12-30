@@ -31,6 +31,8 @@ import { exceptionsStrings } from "./ru/exceptions";
 import { signinStrings } from "./ru/signin";
 import { inspectionStrings } from "./ru/inspection";
 import { signinSecStrings } from "./ru/signinsec";
+import { a11yStrings } from "./ru/a11y";
+import { backendTlsStrings } from "./ru/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -39,7 +41,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   // common
   save: "Сохранить", cancel: "Отмена", delete: "Удалить", edit: "Изменить", close: "Закрыть", back: "Назад", next: "Далее", remove: "Убрать",
   enabled: "Включено", disabled: "Отключено", on: "Вкл.", off: "Выкл.", actions: "Действия", status: "Статус", name: "Имя", message: "Сообщение",
-  search: "Поиск", clear: "Очистить", copy: "Копировать", copied: "Скопировано в буфер обмена", copyAll: "Копировать всё", download: "Скачать",
+  search: "Поиск", clear: "Очистить", copy: "Копировать", copied: "Скопировано в буфер обмена", copyFailed: "Не удалось скопировать в буфер обмена", copyAll: "Копировать всё", download: "Скачать",
   upload: "Загрузить", select: "Выбрать", selectAll: "Выбрать все", selectNone: "Снять выделение", details: "Подробности", when: "Время", who: "Пользователь",
   action: "Действие", target: "Объект", host: "Хост", request: "Запрос", size: "Размер", rows: "Строк", category: "Категория",
   allCategories: "Все категории", nItems: "Элементов: {n}", lastN: "Последние {n}", unavailable: "Недоступно", range: "Период", ranges: "диапазонов",
@@ -52,8 +54,9 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   themeSystem: "Системная", themeLight: "Светлая", themeDark: "Тёмная", expandSidebar: "Развернуть боковую панель", collapseSidebar: "Свернуть боковую панель",
   saveAndDeploy: "Сохранить и развернуть", savedDeployed: "Сохранено и развёрнуто", deletedDeployed: "Удалено и развёрнуто", versionN: "Версия #{n}",
   confirmDelete: "Удалить этот элемент? Изменение будет сразу развёрнуто на шлюзе.",
-  // from a11y.i18n.ts; the rest of that module is still missing here (#583)
-  notValid: "недопустимо",
+  deleteHostsChecking: "Проверка, какие прокси-хосты используют этот элемент…",
+  deleteHostsUnavailable: "Не удалось проверить, какие прокси-хосты используют этот элемент. Закройте диалог и повторите попытку.",
+  deleteHostsInUse: "Удалите этот элемент из этих прокси-хостов перед удалением: {hosts}.",
   // nav
   navGroupOverview: "Обзор", navGroupTraffic: "Трафик", navGroupSecurity: "Безопасность", navGroupSystem: "Система",
   navDashboard: "Панель мониторинга", navHosts: "Прокси-хосты", navRooms: "Очереди доступа", navTraffic: "Мониторинг трафика", navRateLimits: "Ограничение запросов",
@@ -119,7 +122,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   hostEnabledDesc: "Если выключено, конфигурация сохраняется, но не применяется на шлюзе.",
   // rooms
   roomsDesc: "При внезапных всплесках пропускайте посетителей только в пределах ёмкости, а остальных ставьте в очередь по порядку.",
-  addRoom: "Добавить очередь доступа", editRoom: "Изменить очередь доступа", roomSheetDesc: "Задайте ёмкость, скорость допуска и сроки истечения.", noRoomsDescLong: "Создайте очередь доступа и подключите её к прокси-хосту, чтобы безопасно проводить акции и распродажи.",
+  addRoom: "Добавить очередь доступа", editRoom: "Изменить очередь доступа", viewRoom: "Просмотр очереди доступа", roomSheetDesc: "Задайте ёмкость, скорость допуска и сроки истечения.", noRoomsDescLong: "Создайте очередь доступа и подключите её к прокси-хосту, чтобы безопасно проводить акции и распродажи.",
   roomActive: "Активна", roomReleasedBadge: "Снята", roomEnabled: "Очередь доступа снова включена", roomReleased: "Очередь доступа снята. Все запросы проходят без ожидания",
   noAttachedHosts: "Нет подключённых хостов", secBasic: "Основное", roomName: "Имя", roomNameHint: "Строчные буквы, цифры и дефисы. Изменить после создания нельзя.",
   roomNameImmutable: "Имя нельзя изменить после создания.", roomDisabledNote: "Если выключено, все проходят без ожидания (экстренное снятие).",
@@ -130,7 +133,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   refresh: "Интервал обновления билета", refreshHint: "Не более {n} с (половина срока неактивности)", refreshTooHigh: "Должно быть не больше половины срока неактивности.",
   grantTTL: "Срок действия очереди", grantTTLHint: "Посетитель, чья очередь подошла, должен войти в течение этого времени.",
   queueTTL: "Выбывание из очереди", queueTTLHint: "Удалять посетителей, которые не отмечались в течение этого времени.",
-  secFailure: "Обработка сбоев", failMode: "При недоступности кеш-БД", failOpenShort: "Пропускать всех", failClosedShort: "Блокировать доступ",
+  secFailure: "Обработка сбоев", failMode: "При недоступности кеш-БД", failOpenShort: "Пропускать всех", failClosedShort: "Блокировать доступ", failOpenBadge: "Открыто при сбое", failClosedBadge: "Закрыто при сбое",
   failOpenDesc: "fail-open: если кеш-БД недоступна, очередь доступа пропускается и все запросы проходят. Приоритет — доступность.",
   failClosedDesc: "fail-closed: если кеш-БД недоступна, новые посетители блокируются. Приоритет — защита ёмкости, но во время сбоя пользователи могут не получить доступ.",
   secAbuse: "Защита от злоупотреблений", secAbuseDesc: "Не позволяет ботам переполнять очередь или передавать друг другу токены допуска.",
@@ -141,10 +144,10 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "Все посетители будут проходить сразу, без ожидания. Внезапный всплеск может сильно нагрузить upstream-сервер.", deleteRoomTitle: "Удаление очереди доступа",
   // rate limits
   rateLimitsDesc: "Ограничивайте число запросов в секунду и одновременных соединений с одного IP, чтобы защитить upstream от злоупотреблений.",
-  addRateLimit: "Добавить политику", editRateLimit: "Изменить политику", rateLimitSheetDesc: "Задайте пороги, код ответа и исключённые диапазоны.",
+  addRateLimit: "Добавить политику", editRateLimit: "Изменить политику", viewRateLimit: "Просмотр политики", viewStream: "Просмотр потока", viewRedirect: "Просмотр перенаправления", viewHost: "Просмотр прокси-хоста", rateLimitSheetDesc: "Задайте пороги, код ответа и исключённые диапазоны.",
   noRateLimits: "Нет политик ограничения запросов", noRateLimitsDesc: "Создайте политику и подключите её к прокси-хосту. Начните с режима наблюдения, чтобы сначала оценить влияние.",
   rpsLimit: "Запросов/с", burst: "Всплеск", maxConn: "Соединения", mode: "Режим", dryRunBadge: "Наблюдение", enforcing: "Применение · {code}", exemptN: "Исключённых диапазонов: {n}",
-  deleteRateLimitTitle: "Удаление политики",
+  deleteRateLimitTitle: "Удаление политики", searchRateLimits: "Поиск названия политики",
   secThreshold: "Пороги", secThresholdDesc: "Ограничения, которые не может превысить один IP.", rpsHint: "Средняя допустимая частота на IP", burstHint: "Дополнительные запросы, допустимые при кратковременном всплеске",
   maxConnPerIp: "Одновременных соединений на IP", maxConnHint: "0 отключает ограничение.", statusCode: "Код ответа при ограничении", statusCodeHint: "Обычно 429",
   secMode: "Поведение", dryRun: "Режим наблюдения (только журнал, без блокировки)", dryRunDesc: "Ничего не блокируется; потенциальные блокировки записываются в мониторинг трафика.",
@@ -160,12 +163,21 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   allowHint: "например, 192.168.0.0/16, 203.0.113.7", denyHint: "Обычно в конце добавляют 'all', чтобы заблокировать всё остальное.",
   basicAuthUsers: "Пользователи Basic-аутентификации", basicAuthDesc: "При наличии пользователей посетителям показывается окно входа браузера.", username: "Имя пользователя", keepPassword: "Оставьте пустым, чтобы сохранить текущий пароль",
   addUser: "Добавить пользователя", basicAuthWarn: "При условии «Все правила» и отсутствии разрешённых IP войти не сможет никто.",
+  rlRate: "Разрешённые запросы", rlRateHint: "Средняя разрешённая скорость на IP. Для медленных ограничений, например входа, используйте «в минуту».", rlUnit: "За", rlPerSecond: "секунду", rlPerMinute: "минуту",
+  rlBurstMode: "Обработка всплесков", rlBurstNoDelay: "Обслуживать сразу", rlBurstDelay: "Замедлить до скорости",
+  rlBurstNoDelayHint: "Запросы внутри всплеска обслуживаются сразу; сверх всплеска отклоняются.",
+  rlBurstDelayHint: "Запросы внутри всплеска замедляются до разрешённой скорости; сверх всплеска отклоняются.",
+  rlDelay: "Обслуживаются без задержки", rlDelayHint: "Столько запросов из всплеска обслуживаются сразу (0 = замедлить все).",
+  rlPaths: "Ограничения скорости по путям", rlPathsDesc: "Применить ещё одну политику к запросам, путь которых начинается с этого префикса (без учёта регистра). Политика хоста выше также применяется. Политики на одном хосте должны иметь одинаковый код ответа и режим наблюдения.",
+  rlPath: "Путь", rlChoosePolicy: "Выберите политику", rlAddPath: "Добавить путь", rlRemovePath: "Удалить ограничение скорости для {path}",
+  uaCookieDomain: "Делиться пропуском с соседними хостами (необязательно)", uaCookieDomainHint: "Родительский домен для всех имён этого хоста, например example.com. Посетители, прошедшие проверку здесь, не будут проходить её повторно на других хостах с такой же настройкой. Оставьте пустым, чтобы пропуск действовал только на этом хосте.",
+
   // certificates
   certsDesc: "Загружайте TLS-сертификаты или выпускайте и автоматически продлевайте их через Let's Encrypt (ACME).", uploadCert: "Загрузить сертификат", issueAcme: "Выпустить через ACME",
-  noCerts: "Нет сертификатов", noCertsDesc: "Загрузите сертификат или получите бесплатный от Let's Encrypt.", expires: "Истекает", autoRenew: "Автопродление",
+  noCerts: "Нет сертификатов", searchCerts: "Поиск по названию или домену", noCertsDesc: "Загрузите сертификат или получите бесплатный от Let's Encrypt.", expires: "Истекает", autoRenew: "Автопродление",
   selfSigned: "Самоподписанный", custom: "Загруженный", certValid: "Действителен", certPending: "Выпускается", certError: "Ошибка", expiringSoon: "Скоро истекает",
   renewNow: "Продлить сейчас", renewStarted: "Продление запущено", certDeleted: "Сертификат удалён", certUploaded: "Сертификат загружен",
-  deleteCertTitle: "Удаление сертификата", uploadCertDesc: "Вставьте сертификат PEM (с цепочкой) и его закрытый ключ.",
+  deleteCertTitle: "Удаление сертификата", deleteCertUnused: "Ни один прокси-хост, хост перенаправления или поток не использует этот сертификат.", deleteCertChecking: "Проверка, какие хосты и потоки используют этот сертификат…", deleteCertUnavailable: "Не удалось проверить, какие хосты и потоки используют этот сертификат. Закройте диалог и повторите попытку.", deleteCertInUse: "Удалите этот сертификат из этих хостов и потоков перед удалением: {items}.", uploadCertDesc: "Вставьте сертификат PEM (с цепочкой) и его закрытый ключ.",
   secPem: "PEM", certPem: "Сертификат (PEM, с цепочкой)", keyPem: "Закрытый ключ (PEM)", keyPemHint: "После сохранения он больше не будет показан.",
   acmeWizardTitle: "Выпуск сертификата ACME", acmeWizardDesc: "Получите бесплатный сертификат Let's Encrypt, который автоматически продлевается до истечения срока.",
   acmeStepDomains: "Домены", acmeStepChallenge: "Проверка", acmeStepReview: "Обзор", acmeDomainsHint: "Перечислите все домены, которые нужно включить. Для подстановочных доменов требуется DNS-01.",
@@ -173,7 +185,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   http01Desc: "Отвечает на проверочные запросы на порту 80. Домен уже должен указывать на этот сервер.",
   dns01Title: "DNS-01", dns01Desc: "Создаёт TXT-запись у вашего DNS-провайдера (Cloudflare, DigitalOcean, Hetzner и др.). Подходит для wildcard-сертификатов и серверов, недоступных извне.",
   wildcardNeedsDns: "Подстановочные домены можно выпустить только через DNS-01.", cfApiToken: "API-токен Cloudflare", cfApiTokenHint: "Требуется Zone:DNS:Edit. Используется для продления и больше не отображается.",
-  acmeStaging: "Использовать тестовую среду (staging)", acmeStagingDesc: "Для тестирования без риска превысить лимиты. Выпущенные сертификаты не являются доверенными для браузеров.",
+  acmeStaging: "Использовать тестовую среду (staging)", acmeStagingDesc: "Для тестирования без риска превысить лимиты. Выпущенные сертификаты не являются доверенными для браузеров.", acmeEnvStaging: "Тестовая", acmeEnvProduction: "Рабочая",
   acmeReviewDesc: "Выпуск начнётся с указанными ниже параметрами.", acmeAsyncNote: "Выпуск выполняется в фоновом режиме. Смена статуса «Выпускается» на «Действителен» в списке может занять несколько минут.",
   http01Precheck: "Перед выпуском: DNS домена должен указывать на этот сервер, а порт 80 должен быть доступен из интернета.", issueNow: "Начать выпуск", acmeStarted: "Выпуск сертификата запущен",
   // network
@@ -198,7 +210,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   // deployments
   deployDesc: "Каждое развёртывание версионируется. Просматривайте сгенерированную конфигурацию и при необходимости выполняйте откат.", deployNow: "Развернуть сейчас", deployNowDesc: "Развернуть сохранённую конфигурацию на шлюзе как новую версию.",
   messagePlaceholder: "Кратко опишите изменение (необязательно)", noDeployments: "Развёртываний пока нет", noDeploymentsDesc: "Первая версия создаётся при сохранении прокси-хоста.",
-  statusActive: "Активна", statusSuperseded: "Заменена", statusFailed: "Ошибка", noMessage: "Без сообщения", rollbackOf: "Откат к #{n}", viewFiles: "Файлы конфигурации", viewFailure: "Вывод ошибки",
+  deploySystemAuthor: "Система", statusActive: "Активна", statusSuperseded: "Заменена", statusFailed: "Ошибка", noMessage: "Без сообщения", rollbackOf: "Откат к #{n}", viewFiles: "Файлы конфигурации", viewFailure: "Вывод ошибки",
   rollback: "Откатить", rollbackTitle: "Откат к версии #{n}", confirmRollback: "Шлюз будет использовать конфигурацию этой версии. Сохранённая конфигурация не изменится, и к ней можно вернуться с помощью «Развернуть повторно».",
   rolledBack: "Откат выполнен", generatedFiles: "Сгенерированные файлы конфигурации", generatedFilesDesc: "Конфигурация nginx, применённая на шлюзе в этой версии.", deployFailed: "Ошибка развёртывания",
   deployFailedDesc: "Шлюз отклонил сгенерированную конфигурацию. Продолжает работать предыдущая конфигурация.", noOutput: "Нет вывода.",
@@ -209,7 +221,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   npmDb: "База данных NPM", npmDbSqlite: "SQLite (по умолчанию)", npmDbMysql: "MySQL / MariaDB", npmDbHost: "Хост", npmDbHostHint: "Corvus должен иметь доступ к базе данных NPM, например подключите Corvus к Docker-сети NPM и укажите имя сервиса (db).", npmDbPort: "Порт", npmDbName: "База данных", npmDbUser: "Пользователь", npmDbPassword: "Пароль", npmDbPasswordHint: "Используется только для этого импорта и не сохраняется. Файлы сертификатов по-прежнему читаются из подключённых томов NPM.",
   npmPath: "Путь к данным NPM", npmPathHint: "Путь /data NPM, смонтированный в контейнер только для чтения.", preview: "Предпросмотр",
   importEmptyTitle: "Укажите путь для импорта", importEmptyDesc: "Проверьте конфликты в предпросмотре и выберите, что именно импортировать.", importNothing: "Нечего импортировать.",
-  conflict: "Конфликт", importable: "Готово", warningsN: "Предупреждений: {n}", importSelected: "Выбрано: {n}", importNow: "Импортировать выбранное",
+  conflict: "Конфликт", importable: "Готово", warningOne: "1 предупреждение", warningsN: "Предупреждений: {n}", importSelected: "Выбрано: {n}", importNow: "Импортировать выбранное",
   importDone: "Импорт завершён", importDoneDesc: "Импортированные элементы развёрнуты на шлюзе.", skippedN: "Пропущено: {n}",
   // account
   accountDesc: "Защитите учётную запись администратора паролем и двухэтапной проверкой.", role: "Роль", lastLogin: "Последний вход",
@@ -244,7 +256,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   sendResolved: "Уведомлять об устранении", sendResolvedDesc: "Отправлять сообщение, когда проблема устранена.", alertLang: "Язык оповещений", publicUrl: "URL консоли", publicUrlHint: "Используется для ссылок в сообщениях, например https://corvus.example.com:9443",
   unitMin: "мин", unitCount: "", unitPeopleShort: "", unitDays: "дн.", unitTimes: "×", severity: "Важность", windowMin: "Окно", minRequests: "Мин. запросов", minRps: "Мин. RPS", threshold: "Порог",
   noParams: "Дополнительных настроек нет", rulesUnavailable: "Не удалось загрузить список правил",
-  history: "История оповещений", noHistory: "Истории оповещений нет", noHistoryDesc: "Здесь фиксируются события, соответствующие правилам обнаружения.",
+  history: "История оповещений", historySearch: "Поиск по названию, хосту, IP или правилу", noHistory: "Истории оповещений нет", noHistoryDesc: "Здесь фиксируются события, соответствующие правилам обнаружения.",
   stFiring: "Активно", stResolved: "Устранено", stTest: "Тест", activeNow: "Активные сейчас", activeNowN: "Активных оповещений: {n}", alViewLogs: "Показать запросы", alBanIp: "Заблокировать на 24 ч", alBanned: "{ip} заблокирован на 24 часа", alBanConfirm: "Заблокировать {ip} на 24 часа?", alBanConfirmDesc: "Все запросы с этого адреса блокируются на всех хостах, в том числе для тех, кто использует тот же общий адрес (офис, мобильная сеть). Снять блокировку можно в разделе «Блокировка IP».", alViewTraffic: "Показать трафик", alOpen: "Открыть", noActive: "Активных оповещений нет", since: "с {t}",
   delivery: "Доставка", noDelivery: "Нет получателей", showMessage: "Показать сообщение",
   rule_error_rate: "Доля ошибок 5xx", ruled_error_rate: "Оповещение, когда доля ответов 5xx хоста превышает порог.",
@@ -282,6 +294,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   resetMfa: "Сбросить MFA", resetMfaTitle: "Сбросить двухэтапную проверку?", resetMfaDesc: "Двухэтапная проверка для этого пользователя будет отключена, и ему потребуется настроить её заново.", mfaResetDone: "MFA сброшена",
   disableUser: "Отключить", enableUser: "Включить", userDisabledToast: "Пользователь отключён", userEnabledToast: "Пользователь включён", disableUserTitle: "Отключить {name}?",
   disableUserDesc: "Отключённый пользователь не может войти, а его текущие сеансы немедленно завершаются.", deleteUser: "Удалить", deleteUserTitle: "Удаление пользователя", deleteUserDesc: "Учётная запись будет удалена безвозвратно. Записи аудита сохраняются.",
+  disableSelfDesc: "Вы не можете отключить свою учётную запись. Попросите другого администратора сделать это.", deleteSelfDesc: "Вы не можете удалить свою учётную запись. Попросите другого администратора сделать это.",
   conflictTitle: "Не удалось применить запрос", forbidden: "Недостаточно прав", noPermissionTitle: "Доступ запрещён", noPermissionDesc: "Эта страница доступна только администраторам. Если вам нужен доступ, обратитесь к администратору.",
   advancedAdminOnly: "Изменять дополнительные настройки могут только администраторы.", readOnlyNotice: "Вы вошли с доступом только для чтения. Действия по изменению скрыты.", adminOnlyNotice: "Изменять эти настройки могут только администраторы.",
   you: "вы",
@@ -298,7 +311,13 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   viewEvents: "Просмотр событий", moveUp: "Переместить вверх", moveDown: "Переместить вниз", deleteRuleTitle: "Удаление правила",
   reorderHandle: "Переместить {name} (позиция {n})", reorderHelp: "Перемещайте клавишами со стрелками вверх и вниз. Home и End перемещают в начало или конец.",
   movedTo: "{name} перемещено на позицию {n}", orderSaved: "Порядок сохранён и развёрнут", orderFailed: "Не удалось сохранить порядок; восстановлен прежний порядок",
-  actBlock: "Блокировать", actAllow: "Разрешить", actLog: "Журнал", allActions: "Все действия",
+  actBlock: "Блокировать", actAllow: "Разрешить", actLog: "Журнал", actSkip: "Пропустить проверки", allActions: "Все действия",
+  skipNone: "Нет", skipChallenge: "Проверка браузера", skipChallengeDesc: "Не применять проверку браузера в режиме «под атакой» и правила «Проверка браузера» к совпадающим запросам. Используйте для API-путей и вебхуков, которые не могут пройти проверку.",
+  skipExploits: "Блокировка по шаблонам атак", skipExploitsDesc: "Запросы, совпадающие с шаблоном, не блокируются и не фиксируются как обнаружения.", skipAllPatterns: "Все шаблоны", skipSomeCategories: "Некоторые категории",
+  skipBody: "Проверка тела запроса", skipBodyDesc: "Тело запроса не проверяется либо проверяется не по выбранным сигнатурам.", skipAllBody: "Всё", skipSomeSignatures: "Некоторые сигнатуры",
+  skipSignatures: "Идентификаторы сигнатур", skipSignaturesHint: "Разделяйте запятыми, например react2shell. Идентификаторы показываются в событиях безопасности при обнаружении в теле.",
+  skipNote: "Совпадающие запросы пропускают только выбранные здесь проверки и переходят к следующему правилу. Баны, правила блокировки, ограничения скорости, страница входа и всё невыбранное по-прежнему применяются.",
+  skipRequired: "Выберите хотя бы одну проверку для пропуска.", skipBadSignature: "Идентификаторы сигнатур содержат только строчные буквы, цифры и дефисы.",
   sc403: "403 Forbidden (по умолчанию)", sc401: "401 Unauthorized", sc404: "404 Not Found (скрыть существование)", sc410: "410 Gone", sc429: "429 Too Many Requests", sc444: "444 Закрыть соединение (без ответа)",
   sc444Hint: "Соединение закрывается без ответа. Страница блокировки не отображается.", blockPageHint: "На странице блокировки показывается ID запроса, чтобы его можно было отследить по обращению пользователя.",
   ruleNamePh: "например, Административные пути только из офиса", description: "Описание", ruleEnabledDesc: "Если выключено, правило пропускается, но сохраняет свою позицию.",
@@ -369,6 +388,8 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   ...inspectionStrings,
   ...signinSecStrings,
   ...consoleStrings,
+  ...backendTlsStrings,
+  ...a11yStrings,
 };
 
 export const ruRuleLabels: RuleLabels = {

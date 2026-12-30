@@ -80,7 +80,7 @@ Go-Steuerungsebene, React-Konsole), die ein **bestehendes NPM-Setup importieren*
 - HTTPS-Backends: das Zertifikat des Backends wird geprüft (bei neuen Hosts standardmäßig an), optional mit Zertifikatsnamen und eigener vertrauenswürdiger CA
 - Eigene Locations: Pfade (z. B. `/api`) an einen eigenen Upstream weiterleiten, mit dem Schutz des Hosts
 - Weiterleitungs-Hosts: Domains auf eine andere Domain umleiten (301/302/303/307/308, optional mit Beibehaltung des Pfads), mit demselben TLS und Schutz
-- Kostenlose Let's-Encrypt-Zertifikate (HTTP-01 oder DNS-01 über Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, mit gespeicherten, wiederverwendbaren Anbieter-Zugangsdaten) mit automatischer Erneuerung oder eigene Zertifikate per Upload (bei Erneuerung direkt ersetzbar)
+- Kostenlose Let's-Encrypt-Zertifikate (HTTP-01 oder DNS-01 über Aliyun, Amazon Route 53, Cloudflare, DNSPod, Tencent Cloud DNSPod, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, mit gespeicherten, wiederverwendbaren Anbieter-Zugangsdaten) mit automatischer Erneuerung oder eigene Zertifikate per Upload (bei Erneuerung direkt ersetzbar)
 - Streams: TCP/UDP-Ports (Datenbanken, SSH, MQTT, Spieleserver) an einen anderen Host weiterleiten, für TCP optional mit TLS-Terminierung und PROXY protocol (eingehend und ausgehend)
 - Unbekannte Hostnamen erhalten wahlweise eine 404-Seite, eine geschlossene Verbindung oder eine Weiterleitung
 - Echte Client-IP hinter Cloudflare, vertrauenswürdigen Proxys oder per PROXY protocol (FRP, HAProxy, Load Balancer); optionaler Passwortschutz pro Host
@@ -284,6 +284,16 @@ Bitte melden Sie Sicherheitslücken vertraulich — siehe [SECURITY.md](../../SE
 ## KI-Nutzung
 
 Corvus wird mit Hilfe eines KI-Programmierassistenten entwickelt. Wo und in welchem Umfang er eingesetzt wird und wie jede Änderung geprüft wird, steht in [AI-DECLARATION.md](../../AI-DECLARATION.md) (Englisch).
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+ </picture>
+</a>
 
 ## Lizenz
 

@@ -1,9 +1,11 @@
 package autoban
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -282,5 +284,47 @@ func TestKindsIncludeBlockedBot(t *testing.T) {
 	got := s.Evaluate(ctx, now)
 	if len(got) != 1 || got[0] != "203.0.113.20" {
 		t.Fatalf("banned %v, want only the client blocked as a fake bot", got)
+	}
+}
+
+// A scanner threshold above the limit, stored when there was none, is read as the limit, so
+// the other settings can still be saved.
+func TestScanThresholdStoredAboveLimit(t *testing.T) {
+	_, _, st := setup(t)
+	ctx := context.Background()
+	s := DefaultSettings()
+	s.ScanThreshold = 1000000000
+	raw, _ := json.Marshal(s)
+	_ = st.SetMeta(ctx, "autoban", string(raw))
+	got := Load(ctx, st)
+	if got.ScanThreshold != maxScanThreshold {
+		t.Fatalf("scan threshold: %d", got.ScanThreshold)
+	}
+	if err := Validate(&got); err != nil {
+		t.Fatalf("loaded settings refused: %v", err)
+	}
+}
+
+// When ActiveBans fails (store unavailable / busy), Evaluate skips the round rather
+// than treating already-banned IPs as unbanned and escalating their offenses.
+func TestEvaluateSkipsWhenActiveBansFails(t *testing.T) {
+	s, tc, st := setup(t)
+	ctx := context.Background()
+	now := time.Now()
+	attacks(tc, "203.0.113.42", 25, now)
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	if got := s.Evaluate(ctx, now); len(got) != 0 {
+		t.Fatalf("banned %v, want none when ActiveBans fails", got)
+	}
+	if strings.Contains(buf.String(), "auto ban failed") {
+		t.Fatalf("Evaluate proceeded past ActiveBans error and attempted UpsertBan: %s", buf.String())
 	}
 }

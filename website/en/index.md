@@ -58,11 +58,12 @@ server you already run.
 - **Guides:** [Securing self-hosted services exposed to the internet](guides/secure-self-hosted.md) ·
   [Blocking bots and scanners](guides/block-bots.md) · [Traffic floods and DDoS](guides/ddos.md) ·
   [A WAF for Nginx Proxy Manager](guides/waf-for-npm.md) ·
-  [Home Assistant behind Corvus](guides/home-assistant.md) · [Jellyfin behind Corvus](guides/jellyfin.md) · [Vaultwarden behind Corvus](guides/vaultwarden.md) ·
+  [Home Assistant behind Corvus](guides/home-assistant.md) · [Jellyfin behind Corvus](guides/jellyfin.md) · [Nextcloud behind Corvus](guides/nextcloud.md) · [Vaultwarden behind Corvus](guides/vaultwarden.md) ·
   [Immich behind Corvus](guides/immich.md) · [n8n behind Corvus](guides/n8n.md) ·
   [Forgejo or Gitea behind Corvus](guides/forgejo.md) ·
   [Uptime Kuma behind Corvus](guides/uptime-kuma.md) ·
   [Grafana behind Corvus](guides/grafana.md) ·
+  [AdGuard Home behind Corvus](guides/adguard-home.md) ·
   [Corvus behind a Cloudflare Tunnel](guides/cloudflare-tunnel.md)
 - **Compare:** [Corvus and other reverse proxies and WAFs](compare/index.md): Nginx Proxy Manager,
   NPMplus, Caddy, Traefik, Zoraxy, BunkerWeb, SafeLine, CrowdSec, Pangolin, and when Corvus is the

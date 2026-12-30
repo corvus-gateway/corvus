@@ -120,7 +120,7 @@ func (v View) Deciding() (id, where string) {
 	switch {
 	case v.RL == "REJECTED":
 		return "ratelimit", ""
-	case v.WR == "queue" || v.WR == "wait" || v.WR == "full" || v.WR == "cookie-check":
+	case v.WR == "queue" || v.WR == "wait" || v.WR == "full" || v.WR == "cookie-check" || v.WR == "ip-limit" || v.WR == "fail-closed":
 		return "waitroom", ""
 	case v.Status == 429:
 		return "budget", ""

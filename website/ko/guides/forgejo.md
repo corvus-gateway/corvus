@@ -99,9 +99,45 @@ Forgejo에 `[server] SSH_PORT = 2222`를 설정하세요.
    기본적으로 `SSH_PORT`를 따릅니다. 내장 SSH 서버를 쓴다면 `SSH_LISTEN_PORT`도
    컨테이너 포트(예: `2222`)로 함께 지정해야 리스너 포트가 바뀌지 않습니다.
 
+이 절차는 Corvus 1.13.0과 Forgejo 표준 이미지(`codeberg.org/forgejo/forgejo:17.0.5`,
+OpenSSH는 `22`번 포트)로 테스트했으며, HTTPS와 스트림을 거친 SSH 모두에서 클론과
+푸시가 정상적으로 동작했습니다. 이 이미지에서는 `SSH_PORT = 2222`를 설정해도
+OpenSSH의 포트가 바뀌지 않으므로, **전달 대상**의 포트는 `22`로 그대로 둡니다.
+
 스트림에는 요청 로그가 남지 않고 보안 규칙도 적용되지 않지만,
 [IP 차단은 적용됩니다](../proxy/streams.md#ip-bans). 차단된 주소는 새 SSH 연결을
-열 수 없습니다.
+열 수 없습니다. 다음 절의 설정을 하지 않으면, Forgejo는 SSH 연결이 방문자가 아니라
+Corvus 컨테이너에서 들어온 것으로 인식합니다.
+
+### 선택 사항: SSH에서 방문자 주소 받기 { #ssh-proxy-protocol }
+
+Forgejo의 내장 SSH 서버는 Corvus가 보내는 PROXY protocol 헤더에서 방문자 주소를
+읽을 수 있습니다. 표준 이미지에 포함된 OpenSSH는 이 헤더를 읽지 못하므로, 이 방법은
+내장 SSH 서버를 사용할 때만 적용됩니다.
+
+1. Forgejo에서 내장 SSH 서버와 PROXY protocol을 켭니다.
+
+    ```ini
+    [server]
+    START_SSH_SERVER = true
+    SSH_LISTEN_PORT = 2222
+    SSH_SERVER_USE_PROXY_PROTOCOL = true
+    ```
+
+    환경 변수로 설정한다면 `FORGEJO__server__START_SSH_SERVER=true`,
+    `FORGEJO__server__SSH_LISTEN_PORT=2222`,
+    `FORGEJO__server__SSH_SERVER_USE_PROXY_PROTOCOL=true`를 사용합니다. Gitea에서는
+    접두사로 `GITEA__`를 사용합니다.
+
+2. 스트림의 **전달 대상** 포트를 `2222`로 바꾸고 **백엔드에 PROXY protocol 보내기**를
+   켭니다. 자세한 내용은 [PROXY protocol](../proxy/streams.md#proxy-protocol)을
+   참고하세요.
+
+두 설정은 반드시 함께 바꿔야 합니다. Forgejo가 헤더를 기다리는 상태에서는 헤더가 없는
+SSH 연결이 실패하며, `git`은 "Please make sure you have the correct access rights
+and the repository exists"라는 일반적인 메시지만 출력합니다. 이 방법은 같은 이미지에서
+내장 SSH 서버를 `2222`번 포트로 띄워 테스트했으며, 두 설정을 모두 켰을 때 Forgejo가
+헤더로 방문자 주소를 전달받았고 클론도 정상적으로 동작했습니다.
 
 ## 4. 대용량 푸시를 위해 업로드 크기 제한 늘리기 { #upload-size }
 

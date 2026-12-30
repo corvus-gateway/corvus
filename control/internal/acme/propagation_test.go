@@ -11,6 +11,9 @@ import (
 // provider defaults (Gandi, Namecheap) are kept.
 func TestDNSPropagationTimeout(t *testing.T) {
 	values := map[string]string{
+		"dns_tencentcloud_secret_id": "id", "dns_tencentcloud_secret_key": "secret",
+		"dns_dnspod_api_token":  "123,secret",
+		"dns_aliyun_access_key": "id", "dns_aliyun_access_key_secret": "secret",
 		"dns_cloudflare_api_token": "t", "dns_digitalocean_token": "t", "dns_duckdns_token": "t",
 		"dns_gandi_token": "t", "dns_godaddy_key": "k", "dns_godaddy_secret": "s",
 		"dns_hetzner_cloud_token": "t", "dns_namecheap_username": "u", "dns_namecheap_api_key": "k",

@@ -100,7 +100,7 @@ Go-controlplane, React-console) die een **bestaande NPM-installatie kan importer
 - HTTPS-backends: het certificaat van de backend wordt gecontroleerd (standaard aan voor nieuwe hosts), met een optionele certificaatnaam en je eigen vertrouwde CA
 - Eigen locaties: stuur paden (bijv. `/api`) naar een eigen upstream, met de bescherming van de host
 - Doorverwijzingshosts: stuur domeinen door naar een ander domein (301/302/303/307/308, optioneel met behoud van het pad), met dezelfde TLS en bescherming
-- Gratis Let's Encrypt-certificaten (HTTP-01, of DNS-01 via Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, met opgeslagen, herbruikbare inloggegevens per provider) met automatische verlenging, of upload je eigen certificaat (en vervang het ter plekke wanneer het verlengd is)
+- Gratis Let's Encrypt-certificaten (HTTP-01, of DNS-01 via Aliyun, Amazon Route 53, Cloudflare, DNSPod, Tencent Cloud DNSPod, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, met opgeslagen, herbruikbare inloggegevens per provider) met automatische verlenging, of upload je eigen certificaat (en vervang het ter plekke wanneer het verlengd is)
 - Streams: stuur TCP/UDP-poorten (databases, SSH, MQTT, gameservers) door naar een andere host, voor TCP optioneel met TLS-terminatie en PROXY protocol (inkomend en uitgaand)
 - Onbekende hostnamen krijgen een 404-pagina, een gesloten verbinding of een doorverwijzing: jij kiest
 - Echt client-IP achter Cloudflare, vertrouwde proxy's of het PROXY protocol (FRP, HAProxy, load balancers); optionele wachtwoordbeveiliging per host
@@ -304,6 +304,16 @@ Meld kwetsbaarheden alstublieft vertrouwelijk — zie [SECURITY.md](../../SECURI
 ## Gebruik van AI
 
 Corvus wordt ontwikkeld met hulp van een AI-programmeerassistent. Waar en hoeveel die wordt ingezet, en hoe elke wijziging wordt gecontroleerd, staat in [AI-DECLARATION.md](../../AI-DECLARATION.md) (Engels).
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+ </picture>
+</a>
 
 ## Licentie
 

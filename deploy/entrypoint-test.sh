@@ -15,16 +15,27 @@ stub() { # stub <name> <body>
   printf '#!/bin/sh\n%s\n' "$2" > "$work/bin/$1"
   chmod +x "$work/bin/$1"
 }
-stub id 'echo 0'
-stub stat 'echo 10:10'
-stub find ':'
-stub chown 'echo "chown $*"'
+# The stub bodies are written out literally on purpose: they expand when the stub runs.
+# shellcheck disable=SC2016
+stub id 'case "$1" in -u) echo "${FAKE_UID:-0}";; -g) echo "${FAKE_GID:-0}";; esac'
+# shellcheck disable=SC2016
+stub stat 'echo "${FAKE_OWNER:-10:10}"'
+# shellcheck disable=SC2016
+stub find '[ -z "${FAKE_FIND:-}" ] || echo "$FAKE_FIND"'
+# shellcheck disable=SC2016
+stub chown 'echo "chown $*"
+if [ -n "${CHOWN_FAIL:-}" ]; then
+  echo "chown: changing ownership: Operation not permitted" >&2
+  exit 1
+fi'
 # Which of the two drops privileges depends on the capabilities in /proc/self/status; both stubs
 # print the same "drop <uid>:<gid>" line.
+# shellcheck disable=SC2016
 stub setpriv 'for a; do case "$a" in --reuid=*) u=${a#*=} ;; --regid=*) g=${a#*=} ;; esac; done
 echo "drop $u:$g (setpriv)"'
+# shellcheck disable=SC2016
 stub su-exec 'echo "drop $1 (su-exec)"'
-unset PUID PGID
+unset PUID PGID FAKE_UID FAKE_GID FAKE_OWNER FAKE_FIND CHOWN_FAIL DATA_MODE DATA_SUBDIRS CORVUS_BIN
 
 # expect <status> <description> [+text the output must contain | -text it must not contain]...
 # PUID and PGID come from the caller's environment.
@@ -32,7 +43,13 @@ expect() {
   want=$1
   desc=$2
   shift 2
+  chmod 755 "$work/data" 2>/dev/null # a read-only directory from an earlier case must be emptied
   rm -rf "$work/data"
+  if [ -n "${DATA_MODE:-}" ]; then # DATA_MODE: create the data directory with this mode
+    mkdir -p "$work/data"
+    for d in ${DATA_SUBDIRS:-}; do mkdir -p "$work/data/$d"; done # DATA_SUBDIRS: subfolders to create first
+    chmod "$DATA_MODE" "$work/data"
+  fi
   out=$(PATH="$work/bin:$PATH" CORVUS_DATA_DIR="$work/data" sh "$script" 2>&1)
   rc=$?
   ok=1
@@ -72,6 +89,32 @@ PUID=010 PGID=010 expect 0 "zero-padded PUID/PGID 010 behaves like 10:10 (no cho
 PUID=08 PGID=009 expect 0 "zero-padded 08/009 drops privileges to 8:9 (not octal)" "+drop 8:9" "-drop 08:009"
 PUID=001000 PGID=0000100 expect 0 "multiple leading zeros are stripped" "+drop 1000:100" "-drop 001000:0000100"
 expect 0 "the default drops privileges to 10001:10001" "+drop 10001:10001" "-$refused"
+PUID=10001 PGID=10001 FAKE_OWNER=1000:1000 CHOWN_FAIL=1 expect 1 "failed chown suggests matching PUID/PGID and host chown" "+cannot change owner" "+1000:1000" "+PUID=1000 PGID=1000" "+sudo chown -R 10001:10001" "-drop "
+PUID=10001 PGID=10001 FAKE_OWNER=0:0 CHOWN_FAIL=1 expect 1 "failed chown on root-owned data does not suggest PUID=0" "+cannot change owner" "+0:0" "+sudo chown -R 10001:10001" "-PUID=0" "-PGID=0" "-drop "
+PUID=10001 PGID=10001 FAKE_OWNER=0:1000 CHOWN_FAIL=1 expect 1 "failed chown with root uid does not suggest PUID=0" "+cannot change owner" "+0:1000" "+sudo chown -R 10001:10001" "-PUID=0" "-drop "
+PUID=10 PGID=10 FAKE_FIND=/data/keys.db expect 0 "a file with another owner in an already-owned directory is chowned" "+setting owner of files in" "+chown -R 10:10" "+drop 10:10" "-could not be changed"
+PUID=10 PGID=10 FAKE_FIND=/data/keys.db CHOWN_FAIL=1 expect 0 "failed chown of a file inside an already-owned directory is not fatal" "+setting owner of files in" "+could not be changed" "+drop 10:10"
+
+# Started as a non-root user (hardened compose): no privilege drop, and a data directory that
+# exists but cannot be written is refused with one line. CORVUS_BIN replaces corvus-control.
+export FAKE_UID=10001 FAKE_GID=10001
+export CORVUS_BIN="$work/corvus-control"
+printf '#!/bin/sh\necho "corvus-control started"\n' > "$CORVUS_BIN"
+chmod +x "$CORVUS_BIN"
+expect 0 "non-root start with no data directory yet is left to corvus-control" "+corvus-control started" "-is not writable"
+DATA_MODE=755
+expect 0 "non-root start with a writable data directory starts corvus-control" "+corvus-control started" "-is not writable"
+DATA_MODE=555 DATA_SUBDIRS="nginx run certs secrets"
+if [ "$(id -u)" = "0" ]; then
+  echo "skip: the read-only data directory cases need a non-root user (as root, [ -w ] is always true)"
+else
+  expect 1 "a read-only data directory for uid 10001 is refused even when all subfolders are writable" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
+  DATA_SUBDIRS="nginx run certs"
+  expect 1 "a read-only data directory for uid 10001 is refused when a subfolder is missing" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
+  DATA_SUBDIRS=""
+  expect 1 "a read-only data directory for uid 10001 is refused with no subfolders" "+corvus: $work/data is not writable for uid 10001 gid 10001" "+sudo chown -R 10001:10001" "-corvus-control started"
+fi
+unset DATA_MODE DATA_SUBDIRS
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures entrypoint test(s) failed"

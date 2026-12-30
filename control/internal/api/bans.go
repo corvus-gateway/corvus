@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -143,7 +144,12 @@ func (s *Server) putAutoBan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := autoban.Validate(&in); err != nil {
-		fail(w, validate.Errors{{Field: "autoban", Code: "invalid", Message: err.Error()}})
+		var fields validate.Errors
+		if errors.As(err, &fields) {
+			fail(w, fields)
+		} else {
+			fail(w, validate.Errors{{Field: "autoban", Code: "invalid", Message: err.Error()}})
+		}
 		return
 	}
 	before := autoban.Load(r.Context(), s.Store)

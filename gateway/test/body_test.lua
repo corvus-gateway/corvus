@@ -118,6 +118,8 @@ package.loaded["cjson.safe"] = {
 ngx.re = {
   find = function(s, p)
     if p == "LIMIT" and s ~= "" then return nil, nil, "pcre_exec() failed: -8" end
+    if p == "BAD(" then return nil, nil, "pcre_compile() failed: missing )" end
+    if p == "BOOM(" then error("boom") end
     return (s:find(p, 1, true))
   end,
 }
@@ -678,6 +680,49 @@ eq(body.inspect_headers({ first = true }), "header:second", "skipped signature i
 eq(body.inspect_headers({ first = true, second = true }), nil, "all signatures skipped in headers")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
+-- ---------------------------------------------------------------- invalid signatures
+-- set_signatures logs why a pattern was skipped: the PCRE error, or the error pcall caught.
+local function capturing_log(fn)
+  local logged, log = {}, ngx.log
+  ngx.log = function(level, ...)
+    local parts = {}
+    for i = 1, select("#", ...) do
+      parts[#parts + 1] = tostring(select(i, ...))
+    end
+    logged[#logged + 1] = tostring(level) .. " " .. table.concat(parts)
+  end
+  local ok, err = pcall(fn)
+  ngx.log = log
+  if not ok then error(err, 0) end
+  return logged
+end
+do
+  local logged = capturing_log(
+    function()
+      body.set_signatures({
+        { id = "marker", pattern = "EVIL" },
+        { id = "badpcre", pattern = "BAD(" },
+        { id = "boom", pattern = "BOOM(" },
+      })
+    end
+  )
+  eq(#logged, 2, "one log line per skipped signature")
+  eq(
+    logged[1],
+    ngx.ERR .. " corvus body: invalid signature badpcre ignored: pcre_compile() failed: missing )",
+    "PCRE reason logged"
+  )
+  local boom_prefix = ngx.ERR .. " corvus body: invalid signature boom ignored: "
+  eq(logged[2]:sub(1, #boom_prefix), boom_prefix, "pcall error logged")
+  eq(logged[2]:sub(-4), "boom", "pcall error reason logged")
+end
+-- a list with no valid pattern keeps the previous signatures
+local kept = capturing_log(
+  function() body.set_signatures({ { id = "badpcre", pattern = "BAD(" }, { id = "boom", pattern = "BOOM(" } }) end
+)
+eq(#kept, 2, "all-invalid list logged")
+eq(inspect('{"a":"EVIL"}', "application/json"), "marker", "previous signatures kept when no pattern is valid")
+
 -- ---------------------------------------------------------------- header gate
 -- Signatures without a known gate (all of the above): headers always matched in full.
 eq(body._has_header_gate(), false, "no gate for unknown signatures")
@@ -738,10 +783,23 @@ for _, s in ipairs({
   "Cookie: rO0ABXNyABFqYXZh\r\n",
   "X: \172\237\0\5\r\n",
   "Cookie: x=%25%37%32O0ABxxxxxxxxx\r\n",
+  "Cookie: a=o:12345678901234567890123456789012345:%22x%22\r\n",
+  "User-Agent: Mozilla/5.0\r\nCookie: x=1; y=o%3A12345678901234567890123456789012345%3A%22a%22\r\n",
+  "User-Agent: Mozilla/5.0\r\nCookie: k=re%73olved_model\r\n",
   "Next-Action: RESOLVED_MODEL\r\n",
 }) do
   eq(open(s), true, "gate open: " .. s)
 end
+-- no-body fast path: has_body == false skips ngx.ctx entirely
+local old_ctx = ngx.ctx
+ngx.ctx = setmetatable({}, {
+  __index = function() error("ngx.ctx read on no-body fast path") end,
+  __newindex = function() error("ngx.ctx written on no-body fast path") end,
+})
+local s0, tl0 = fresh.inspect(1024, nil, false)
+eq(s0, nil, "no-body fast path: nil sig")
+eq(tl0, false, "no-body fast path: not too_large")
+ngx.ctx = old_ctx
 -- HTTP/2 (no raw header): the header values joined; HTTP/1 with the raw header block.
 -- Whether the signatures ran is read from sig_calls: on HTTP/2 the headers are read
 -- for the gate either way.

@@ -6,6 +6,8 @@
 package traffic
 
 import (
+	"bytes"
+	"encoding/json"
 	"log/slog"
 	"math"
 	"net"
@@ -155,9 +157,21 @@ func (b *bucket) add(r *Record, blocked bool) {
 		b.queued++
 	}
 	b.bytes += r.B
-	ms := r.RT * 1000
-	i := sort.SearchFloat64s(latBounds[:], ms)
-	b.hist[i]++
+	b.hist[histIndex(r.RT*1000)]++
+}
+
+// histIndex returns the latency histogram bucket for ms, matching sort.SearchFloat64s(latBounds[:], ms).
+func histIndex(ms float64) int {
+	lo, hi := 0, len(latBounds)
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		if latBounds[mid] < ms {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
 }
 
 func (b *bucket) merge(o *bucket) {
@@ -201,6 +215,7 @@ func (b *bucket) quantile(q float64) float64 {
 }
 
 type series struct {
+	name   string
 	fine   [fineSlots]bucket
 	coarse [coarseSlots]bucket
 	last   int64 // unix time of the latest request
@@ -227,9 +242,13 @@ type pathStat struct {
 	lat              bucket
 }
 
+type pathKey struct {
+	host, path string
+}
+
 type minute struct {
 	start int64
-	paths map[string]*pathStat // key: host + "\x00" + path
+	paths map[pathKey]*pathStat
 	ips   map[string]struct{}
 	hips  map[string]map[string]struct{}
 	ipst  map[string]*ipStat // per client IP (scanner detection)
@@ -417,13 +436,41 @@ func (c *Collector) Listen(path string, stop <-chan struct{}) error {
 	return nil
 }
 
-// Ingest parses one datagram (see parseDatagram) and records its entries.
+// Ingest parses one datagram (see parseDatagram) and records its entries under a single lock.
 func (c *Collector) Ingest(msg []byte) {
-	if bad := parseDatagram(msg, c.Add); bad > 0 {
-		c.mu.Lock()
-		c.dropped += int64(bad)
-		c.mu.Unlock()
+	if len(msg) > 0 && msg[0] == '<' {
+		if i := bytes.Index(msg, syslogSep); i >= 0 {
+			msg = msg[i+2:]
+		}
 	}
+	bad := 0
+	var r Record
+	c.mu.Lock()
+	for len(msg) > 0 {
+		line := msg
+		if i := bytes.IndexByte(msg, '\n'); i >= 0 {
+			line, msg = msg[:i], msg[i+1:]
+		} else {
+			msg = nil
+		}
+		if len(line) == 0 {
+			continue
+		}
+		r = Record{}
+		var ok bool
+		if bytes.HasPrefix(line, []byte(logTag)) {
+			ok = parseTSVWith(line[len(logTag):], &r, c.hosts)
+		} else if i := bytes.IndexByte(line, '{'); i >= 0 {
+			ok = json.Unmarshal(line[i:], &r) == nil
+		}
+		if !ok {
+			bad++
+			continue
+		}
+		c.addLocked(&r)
+	}
+	c.dropped += int64(bad)
+	c.mu.Unlock()
 }
 
 // ExploitExemptPrefix starts the exploit field of a request that matched an attack-pattern
@@ -559,15 +606,18 @@ func loginKind(v string) (string, bool) {
 }
 
 // waitroomHeld reports whether the access queue answered the request itself (cookie
-// check, joined the line, still waiting, queue full; 429 + Retry-After): visitors told
-// to wait, not rate limited.
+// check, joined the line, still waiting, queue full, per-IP limit; 429 + Retry-After):
+// visitors told to wait, not rate limited.
 func waitroomHeld(wr string) bool {
-	return wr == "cookie-check" || wr == "queue" || wr == "wait" || wr == "full"
+	return wr == "cookie-check" || wr == "queue" || wr == "wait" || wr == "full" || wr == "ip-limit"
 }
 
 // isChallenge reports whether the gateway answered with a challenge page (issued, or
 // re-issued after a failed answer) instead of the site's response.
 func isChallenge(r *Record) bool {
+	if r.R == BotRule+":challenge" {
+		return true
+	}
 	action, ok := ruleAction(r.R)
 	return ok && (action == "challenge" || action == "challenge_fail")
 }
@@ -577,6 +627,12 @@ func isChallenge(r *Record) bool {
 const MaxPath = 200
 
 func (c *Collector) Add(r *Record) {
+	c.mu.Lock()
+	c.addLocked(r)
+	c.mu.Unlock()
+}
+
+func (c *Collector) addLocked(r *Record) {
 	if r.T == 0 {
 		r.T = float64(time.Now().UnixMilli()) / 1000
 	}
@@ -601,8 +657,6 @@ func (c *Collector) Add(r *Record) {
 	ts := int64(r.T)
 	blocked, kinds := classify(r)
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.Sink != nil {
 		c.Sink(r, blocked || len(kinds) > 0 || r.S >= 400)
 	}
@@ -623,7 +677,7 @@ func (c *Collector) Add(r *Record) {
 			hs = c.hosts[r.H]
 		}
 		if hs == nil {
-			hs = &series{}
+			hs = &series{name: r.H}
 			c.hosts[r.H] = hs
 		}
 	}
@@ -634,13 +688,13 @@ func (c *Collector) Add(r *Record) {
 	// per-minute paths & unique IPs
 	m := &c.minutes[(ts/60)%pathMinutes]
 	if start := ts - ts%60; m.start != start {
-		*m = minute{start: start, paths: map[string]*pathStat{}, ips: map[string]struct{}{}, hips: map[string]map[string]struct{}{}, ipst: map[string]*ipStat{}}
+		*m = minute{start: start, paths: map[pathKey]*pathStat{}, ips: map[string]struct{}{}, hips: map[string]map[string]struct{}{}, ipst: map[string]*ipStat{}}
 	}
-	key := r.H + "\x00" + r.U
+	key := pathKey{host: r.H, path: r.U}
 	ps := m.paths[key]
 	if ps == nil {
 		if len(m.paths) >= pathCap {
-			key = r.H + "\x00(other)"
+			key = pathKey{host: r.H, path: "(other)"}
 			ps = m.paths[key]
 		}
 		if ps == nil {
@@ -972,14 +1026,14 @@ func (c *Collector) TopPaths(rangeName, host string, limit int, now time.Time) [
 	defer c.mu.Unlock()
 	ts := now.Unix()
 	first := ts - int64(d.Seconds())
-	agg := map[string]*pathStat{}
+	agg := map[pathKey]*pathStat{}
 	for i := range c.minutes {
 		m := &c.minutes[i]
 		if m.start == 0 || m.start <= first-60 || m.start > ts {
 			continue
 		}
 		for k, ps := range m.paths {
-			if host != "" && !strings.HasPrefix(k, host+"\x00") {
+			if host != "" && k.host != host {
 				continue
 			}
 			a := agg[k]
@@ -994,8 +1048,7 @@ func (c *Collector) TopPaths(rangeName, host string, limit int, now time.Time) [
 	}
 	out := make([]PathStat, 0, len(agg))
 	for k, a := range agg {
-		h, p, _ := strings.Cut(k, "\x00")
-		out = append(out, PathStat{Host: h, Path: p, Requests: a.requests, Errors: a.errors, P95: a.lat.quantile(.95)})
+		out = append(out, PathStat{Host: k.host, Path: k.path, Requests: a.requests, Errors: a.errors, P95: a.lat.quantile(.95)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Requests > out[j].Requests })
 	if len(out) > limit {

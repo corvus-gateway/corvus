@@ -19,6 +19,7 @@ import (
 	"corvus/control/internal/netcfg"
 	"corvus/control/internal/store"
 	"corvus/control/internal/traffic"
+	"corvus/control/internal/validate"
 )
 
 // Settings are stored in meta "autoban".
@@ -65,6 +66,9 @@ func DefaultSettings() Settings {
 // (traffic.Collector EventsByIP and IPCounts) keep one hour.
 const maxWindowS = 3600
 
+// maxScanThreshold is the highest scanner threshold, as for the other two thresholds.
+const maxScanThreshold = 100000
+
 // maxDuration is the upper limit for any automatic ban; offense history is kept as long
 // so repeat offenders are recognised.
 const maxDuration = 30 * 24 * time.Hour
@@ -91,43 +95,92 @@ func Load(ctx context.Context, s *store.Store) Settings {
 	if set.WindowS > maxWindowS {
 		set.WindowS = maxWindowS // stored when longer windows were accepted
 	}
+	if set.ScanThreshold > maxScanThreshold {
+		set.ScanThreshold = maxScanThreshold // stored when higher thresholds were accepted
+	}
 	return set
 }
 
-// Validate normalises s.
+// Validate normalises s. The error is a validate.Errors with one entry per refused field.
 func Validate(s *Settings) error {
+	var errs validate.Errors
+	bad := func(field, message string) {
+		errs = append(errs, validate.FieldError{Field: field, Code: "invalid", Message: message})
+	}
 	if s.Threshold < 3 || s.Threshold > 100000 {
-		return fmt.Errorf("threshold must be 3-100000")
+		bad("threshold", "threshold must be 3-100000")
 	}
 	if s.WindowS < 60 || s.WindowS > maxWindowS {
-		return fmt.Errorf("window must be 60-3600 seconds")
+		bad("window_s", "window must be 60-3600 seconds")
 	}
-	if s.DurationS < 60 || s.DurationS > int(maxDuration.Seconds()) {
-		return fmt.Errorf("ban duration must be 60 seconds to 30 days")
+	longest := int(maxDuration.Seconds())
+	first := s.DurationS
+	if first < 60 || first > longest {
+		bad("duration_s", "ban duration must be 60 seconds to 30 days")
+		first = 60 // the longest ban is not to blame for a refused first one
 	}
 	if s.MaxDurationS == 0 {
 		s.MaxDurationS = 7 * 86400
 	}
-	if s.MaxDurationS < s.DurationS || s.MaxDurationS > int(maxDuration.Seconds()) {
-		return fmt.Errorf("maximum ban duration must be between the first ban duration and 30 days")
+	if s.MaxDurationS < first || s.MaxDurationS > longest {
+		bad("max_duration_s", "maximum ban duration must be between the first ban duration and 30 days")
 	}
 	if s.PermanentAfter != 0 && (s.PermanentAfter < 2 || s.PermanentAfter > 100) {
-		return fmt.Errorf("permanent ban must start at offense 2-100 (0 = never)")
+		bad("permanent_after", "permanent ban must start at offense 2-100 (0 = never)")
 	}
 	if s.ScanThreshold == 0 {
 		s.ScanThreshold = 200
 	}
 	if s.ScanThreshold < 20 {
-		return fmt.Errorf("scanner threshold must be at least 20")
+		bad("scan_threshold", "scanner threshold must be at least 20")
+	} else if s.ScanThreshold > maxScanThreshold {
+		bad("scan_threshold", fmt.Sprintf("scanner threshold must be at most %d", maxScanThreshold))
 	}
 	if len(s.BadBehaviourCodes) == 0 {
 		s.BadBehaviourCodes = append([]int(nil), DefaultBadBehaviourCodes...)
 	}
+	if codes, err := normalizeCodes(s.BadBehaviourCodes); err != nil {
+		bad("bad_behaviour_codes", err.Error())
+	} else {
+		s.BadBehaviourCodes = codes
+	}
+	if s.BadBehaviourThreshold == 0 {
+		s.BadBehaviourThreshold = 10
+	}
+	if s.BadBehaviourThreshold < 3 || s.BadBehaviourThreshold > 100000 {
+		bad("bad_behaviour_threshold", "bad behaviour threshold must be 3-100000")
+	}
+	if s.BadBehaviourWindowS == 0 {
+		s.BadBehaviourWindowS = 60
+	}
+	if s.BadBehaviourWindowS < 10 || s.BadBehaviourWindowS > 3600 {
+		bad("bad_behaviour_window_s", "bad behaviour window must be 10-3600 seconds")
+	}
+	if se, err := normalizeScanExclude(s.ScanExclude); err != nil {
+		bad("scan_exclude", err.Error())
+	} else {
+		s.ScanExclude = se
+	}
+	if be, err := normalizeExclude(s.BadBehaviourExclude, "bad behaviour exclusion"); err != nil {
+		bad("bad_behaviour_exclude", err.Error())
+	} else {
+		s.BadBehaviourExclude = be
+	}
+	if ex, err := netcfg.NormalizeCIDRs(s.Exempt); err != nil {
+		bad("exempt", err.Error())
+	} else {
+		s.Exempt = ex
+	}
+	return errs.OrNil()
+}
+
+// normalizeCodes sorts the bad behaviour status codes and drops repeated ones.
+func normalizeCodes(in []int) ([]int, error) {
 	seen := map[int]bool{}
-	codes := make([]int, 0, len(s.BadBehaviourCodes))
-	for _, c := range s.BadBehaviourCodes {
+	codes := make([]int, 0, len(in))
+	for _, c := range in {
 		if c < 400 || c > 599 {
-			return fmt.Errorf("bad behaviour status codes must be 400-599")
+			return nil, fmt.Errorf("bad behaviour status codes must be 400-599")
 		}
 		if !seen[c] {
 			seen[c] = true
@@ -135,38 +188,10 @@ func Validate(s *Settings) error {
 		}
 	}
 	if len(codes) > 30 {
-		return fmt.Errorf("at most 30 bad behaviour status codes")
+		return nil, fmt.Errorf("at most 30 bad behaviour status codes")
 	}
 	sort.Ints(codes)
-	s.BadBehaviourCodes = codes
-	if s.BadBehaviourThreshold == 0 {
-		s.BadBehaviourThreshold = 10
-	}
-	if s.BadBehaviourThreshold < 3 || s.BadBehaviourThreshold > 100000 {
-		return fmt.Errorf("bad behaviour threshold must be 3-100000")
-	}
-	if s.BadBehaviourWindowS == 0 {
-		s.BadBehaviourWindowS = 60
-	}
-	if s.BadBehaviourWindowS < 10 || s.BadBehaviourWindowS > 3600 {
-		return fmt.Errorf("bad behaviour window must be 10-3600 seconds")
-	}
-	se, err := normalizeScanExclude(s.ScanExclude)
-	if err != nil {
-		return err
-	}
-	s.ScanExclude = se
-	be, err := normalizeExclude(s.BadBehaviourExclude, "bad behaviour exclusion")
-	if err != nil {
-		return err
-	}
-	s.BadBehaviourExclude = be
-	ex, err := netcfg.NormalizeCIDRs(s.Exempt)
-	if err != nil {
-		return err
-	}
-	s.Exempt = ex
-	return nil
+	return codes, nil
 }
 
 type Service struct {
@@ -315,6 +340,8 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 		for _, b := range list {
 			active[b.IP] = true
 		}
+	} else {
+		return nil // store unavailable: retry next round
 	}
 	type cand struct {
 		ip, reason string

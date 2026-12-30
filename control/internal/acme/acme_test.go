@@ -1,13 +1,17 @@
 package acme
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseCredentials(t *testing.T) {
 	c, err := ParseCredentials("cloudflare", "# Cloudflare API token\ndns_cloudflare_api_token = abc123\n")
 	if err != nil || c.APIToken != "abc123" {
 		t.Fatalf("token: %+v %v", c, err)
 	}
-	if _, err := ParseCredentials("cloudflare", Providers[0].Template); err == nil {
+	cfProvider, _ := ProviderByID("cloudflare")
+	if _, err := ParseCredentials("cloudflare", cfProvider.Template); err == nil {
 		t.Fatal("unchanged template placeholder must be rejected")
 	}
 	if c, err := ParseCredentials("cloudflare", "dns_cloudflare_email=a@b.c\ndns_cloudflare_api_key=k"); err != nil || c.APIKey != "k" {
@@ -36,6 +40,9 @@ func TestDirectoryScope(t *testing.T) {
 
 func TestProviders(t *testing.T) {
 	creds := map[string]string{
+		"tencentcloud": "dns_tencentcloud_secret_id=id\ndns_tencentcloud_secret_key=secret",
+		"dnspod":       "dns_dnspod_api_token=123,secret",
+		"aliyun":       "dns_aliyun_access_key=id\ndns_aliyun_access_key_secret=secret",
 		"digitalocean": "dns_digitalocean_token = do-token",
 		"duckdns":      "dns_duckdns_token = duck-token",
 		"gandi":        "dns_gandi_token = pat",
@@ -82,5 +89,20 @@ func TestProviders(t *testing.T) {
 	}
 	if _, err := dnsProvider("azure", Credentials{}, ""); err == nil {
 		t.Fatal("unknown provider accepted")
+	}
+}
+
+func TestDNSPodToken(t *testing.T) {
+	for _, bad := range []string{"secret", "abc,secret", "123,", ",secret", "123,secret,extra"} {
+		if _, err := ParseCredentials("dnspod", "dns_dnspod_api_token="+bad); err == nil || err.Error() != "dns_dnspod_api_token must be ID,token" {
+			t.Errorf("unexpected validation error: %v", err)
+		}
+	}
+	c, err := ParseCredentials("dnspod", `dns_dnspod_api_token = "123,private-token"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(redactError("123,private-token private-token", c), "private-token") {
+		t.Fatal("DNSPod token not redacted")
 	}
 }

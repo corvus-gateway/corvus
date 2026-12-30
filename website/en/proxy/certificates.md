@@ -36,6 +36,9 @@ The credentials box takes `key = value` lines (lines starting with `#` or `;`, a
 | Provider | Keys | Note |
 |---|---|---|
 | **Amazon Route 53** | `aws_access_key_id` + `aws_secret_access_key`; optional `aws_region`, `aws_hosted_zone_id`, `aws_role_arn`, `aws_external_id` | See [Amazon Route 53](#amazon-route-53) below |
+| **Aliyun** | `dns_aliyun_access_key` + `dns_aliyun_access_key_secret` | RAM AccessKey ID and secret |
+| **DNSPod** | `dns_dnspod_api_token` | DNSPod API token in `ID,token` format |
+| **Tencent Cloud DNSPod** | `dns_tencentcloud_secret_id` + `dns_tencentcloud_secret_key` | Tencent Cloud API key pair, not the DNSPod token |
 | **Cloudflare** | `dns_cloudflare_api_token`, or `dns_cloudflare_email` + `dns_cloudflare_api_key` (global API key) | Token needs **Zone → DNS → Edit** and **Zone → Read** for the zone |
 | **deSEC** | `dns_desec_token` | Token from desec.io (Token management); NPM's `dns_desec_endpoint` line can stay |
 | **DigitalOcean** | `dns_digitalocean_token` | Read & write token |

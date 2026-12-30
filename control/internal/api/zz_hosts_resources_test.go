@@ -119,6 +119,22 @@ func TestZZHCertificates(t *testing.T) {
 	if m["name"] != "Named" {
 		t.Fatalf("named upload: %v", m)
 	}
+	for _, badName := range []string{strings.Repeat("x", 101), "a\nb"} {
+		m = e.must(422, "POST", "/api/certificates", map[string]any{"name": badName, "certificate": certPEM, "private_key": keyPEM})
+		zzhHasField(t, m, "name", "invalid")
+	}
+	maxName := strings.Repeat("가", 100)
+	m = e.must(201, "POST", "/api/certificates", map[string]any{"name": maxName, "certificate": certPEM, "private_key": keyPEM})
+	if m["name"] != maxName {
+		t.Fatalf("100-character Korean name: %v", m)
+	}
+	longDomain := strings.Repeat("d", 60) + "." + strings.Repeat("e", 60) + ".com"
+	longPEM, longKey := selfSigned(t, 12, time.Now().Add(60*24*time.Hour), longDomain)
+	m = e.must(201, "POST", "/api/certificates", map[string]any{"certificate": longPEM, "private_key": longKey})
+	longID := id(m)
+	if m["name"] != longDomain {
+		t.Fatalf("long default upload name: %v", m)
+	}
 	otherPEM, otherKey := selfSigned(t, 11, time.Now().Add(time.Hour), "other.example.com")
 	m = e.must(422, "POST", "/api/certificates", map[string]any{"certificate": certPEM, "private_key": otherKey})
 	zzhHasField(t, m, "private_key", "invalid")
@@ -130,7 +146,7 @@ func TestZZHCertificates(t *testing.T) {
 	zzhHasField(t, m, "certificate", "invalid")
 	e.must(400, "POST", "/api/certificates", map[string]any{"cert": certPEM})
 
-	if code, l := e.callList("GET", "/api/certificates"); code != 200 || len(l) != 2 {
+	if code, l := e.callList("GET", "/api/certificates"); code != 200 || len(l) != 4 {
 		t.Fatalf("list: %d %v", code, l)
 	}
 	if code, _ := e.zzhAs(viewer, "GET", "/api/certificates", nil); code != 200 {
@@ -158,6 +174,21 @@ func TestZZHCertificates(t *testing.T) {
 	if objOf(t, m, "certificate")["name"] != "Renamed" {
 		t.Fatalf("replace with name: %v", m)
 	}
+	for _, badName := range []string{strings.Repeat("x", 101), "a\nb"} {
+		m = e.must(422, "PUT", zzhPath("/api/certificates", cid), map[string]any{"name": badName, "certificate": certPEM, "private_key": keyPEM})
+		zzhHasField(t, m, "name", "invalid")
+		if c, _ := e.s.Store.CertificateByID(ctx, cid); c.Name != "Renamed" {
+			t.Fatalf("invalid replace stored name %q", c.Name)
+		}
+	}
+	m = e.must(200, "PUT", zzhPath("/api/certificates", cid), map[string]any{"name": maxName, "certificate": certPEM, "private_key": keyPEM})
+	if objOf(t, m, "certificate")["name"] != maxName {
+		t.Fatalf("100-character Korean replace: %v", m)
+	}
+	m = e.must(200, "PUT", zzhPath("/api/certificates", longID), map[string]any{"certificate": certPEM, "private_key": keyPEM})
+	if objOf(t, m, "certificate")["name"] != longDomain {
+		t.Fatalf("long default replace name: %v", m)
+	}
 	m = e.must(422, "PUT", zzhPath("/api/certificates", cid), map[string]any{"certificate": "junk", "private_key": "junk"})
 	zzhHasField(t, m, "certificate", "invalid")
 	e.must(404, "PUT", "/api/certificates/999", map[string]any{"certificate": certPEM, "private_key": keyPEM})
@@ -179,7 +210,7 @@ func TestZZHCertificates(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(e.s.Paths.CertDir(cid), "fullchain.pem")); string(b) != certPEM {
 		t.Fatal("previous certificate file not restored")
 	}
-	if c, _ := e.s.Store.CertificateByID(ctx, cid); c.Name != "Renamed" || c.Domains[0] != "c.example.com" {
+	if c, _ := e.s.Store.CertificateByID(ctx, cid); c.Name != maxName || c.Domains[0] != "c.example.com" {
 		t.Fatalf("rejected replace stored: %+v", c)
 	}
 

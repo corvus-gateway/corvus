@@ -145,7 +145,7 @@ export const ko = {
   emergencyOffDesc: "해제하면 모든 방문자가 대기 없이 곧바로 통과합니다. 트래픽이 급증하면 업스트림에 부하가 몰릴 수 있습니다.", deleteRoomTitle: "접속 대기열 삭제",
   // rate limits
   rateLimitsDesc: "IP별 초당 요청 수와 동시 연결 수를 제한해 과도한 요청으로부터 업스트림을 보호합니다.",
-  addRateLimit: "정책 추가", editRateLimit: "정책 편집", viewRateLimit: "정책 보기", viewStream: "스트림 보기", viewRedirect: "리디렉션 보기", rateLimitSheetDesc: "임계값을 넘는 요청에 반환할 상태 코드와 예외 대역을 설정합니다.",
+  addRateLimit: "정책 추가", editRateLimit: "정책 편집", viewRateLimit: "정책 보기", viewStream: "스트림 보기", viewRedirect: "리디렉션 보기", viewHost: "프록시 호스트 보기", rateLimitSheetDesc: "임계값을 넘는 요청에 반환할 상태 코드와 예외 대역을 설정합니다.",
   noRateLimits: "Rate Limit 정책이 없습니다", searchRateLimits: "정책 이름 검색", noRateLimitsDesc: "정책을 만든 뒤 프록시 호스트에 연결하세요. 처음에는 관찰 모드로 영향을 확인할 수 있습니다.",
   rpsLimit: "초당 요청 수", burst: "버스트", maxConn: "동시 연결", mode: "모드", dryRunBadge: "관찰 모드", enforcing: "차단 · {code}", exemptN: "예외 대역 {n}건",
   deleteRateLimitTitle: "정책 삭제",

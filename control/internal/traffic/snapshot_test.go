@@ -56,6 +56,21 @@ func TestSnapshotRoundTrip(t *testing.T) {
 		t.Errorf("logs: want %d lines, got %d", len(want), len(got))
 	}
 
+	// unverified (under-attack challenge) counters survive a snapshot restart
+	c.Add(&Record{T: float64(now.Unix() - 20), H: "c.example.com", M: "GET", U: "/", S: 403, R: "1:block", BN: BanUnverified, IP: "10.0.2.1"})
+	c.Add(&Record{T: float64(now.Unix() - 20), H: "c.example.com", M: "GET", U: "/ok", S: 200, BN: BanUnverified, IP: "10.0.2.2"})
+	var ubuf bytes.Buffer
+	if err := c.WriteSnapshot(&ubuf, now); err != nil {
+		t.Fatal(err)
+	}
+	ur := New()
+	if err := ur.ReadSnapshot(&ubuf, later); err != nil {
+		t.Fatal(err)
+	}
+	if want, got := c.Sample("c.example.com", time.Minute, later), ur.Sample("c.example.com", time.Minute, later); want.Requests != got.Requests || want.Counted != got.Counted || want.Blocked != got.Blocked {
+		t.Errorf("sample after snapshot: want %+v, got %+v", want, got)
+	}
+
 	// new traffic continues on top of the restored state
 	r.Add(&Record{T: float64(later.Unix()), H: "a.example.com", U: "/new", S: 200, IP: "10.0.0.9"})
 	if got := r.Logs(LogQuery{Limit: 1}); len(got) != 1 || got[0].Path != "/new" {

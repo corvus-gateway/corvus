@@ -41,7 +41,7 @@ EN = {
 
     "p1_h": "Proxy and HTTPS",
     "p1_sub": "Add a site with free HTTPS in a minute",
-    "p1_b1": "<strong>Let's Encrypt</strong> certificates, renewed on time, wildcards via 12 DNS providers",
+    "p1_b1": "<strong>Let's Encrypt</strong> certificates, renewed on time, wildcards via 15 DNS providers",
     "p1_b2": "<strong>WebSocket and other upgrades</strong> (e.g. Headscale), HTTP/2, HTTP/3 per host, gRPC, custom locations and TCP/UDP streams",
     "p1_b3": "A <strong>connection check</strong> that says why a backend can't be reached",
     "p1_alt": "The proxy host form in the Corvus console: domains, forward target and WebSocket support",

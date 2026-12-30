@@ -661,8 +661,9 @@ type mainView struct {
 	Redirects  int
 	Streams    int // enabled streams; the stream {} block is rendered only when > 0
 	RateLimits []store.RateLimit
-	// The attack-pattern map ($corvus_exploit), from internal/detections.
+	// The attack-pattern map ($corvus_exploit) and its single-regex pre-gate, from internal/detections.
 	ExploitPatterns []detections.Pattern
+	ExploitGatePCRE string
 	Unknown         store.UnknownHosts // what the HTTP default server answers (validated)
 	// PPTrusted may send a PROXY protocol header with the client address (used only
 	// with the PROXY protocol listeners, P.PPHTTPPort). Not the general trusted proxies:
@@ -949,7 +950,7 @@ func (c *Compiler) Render(ctx context.Context, s *store.Store, dir string) error
 	if err := os.WriteFile(filepath.Join(dir, "policy.json"), pj, 0o644); err != nil {
 		return err
 	}
-	return writeTemplate(filepath.Join(dir, "nginx.conf"), "nginx.conf.tmpl", mainView{Dir: slash, Name: filepath.Base(dir), P: c.P, Hosts: n, Redirects: nr, Streams: ns, RateLimits: enabledLimits, ExploitPatterns: detections.ExploitPatterns(), Unknown: unknown, PPTrusted: ppTrusted, HTTP3Hosts: nh3})
+	return writeTemplate(filepath.Join(dir, "nginx.conf"), "nginx.conf.tmpl", mainView{Dir: slash, Name: filepath.Base(dir), P: c.P, Hosts: n, Redirects: nr, Streams: ns, RateLimits: enabledLimits, ExploitPatterns: detections.ExploitPatterns(), ExploitGatePCRE: detections.ExploitGatePCRE(), Unknown: unknown, PPTrusted: ppTrusted, HTTP3Hosts: nh3})
 }
 
 // backendCA returns the file with the CAs the host's verified HTTPS backends must chain

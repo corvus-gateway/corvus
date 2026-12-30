@@ -111,6 +111,10 @@ func parseRecord(line []byte, r *Record) bool {
 }
 
 func parseTSV(b []byte, r *Record) bool {
+	return parseTSVWith(b, r, nil)
+}
+
+func parseTSVWith(b []byte, r *Record, hosts map[string]*series) bool {
 	// the last field may end in "\r" (syslog adds nothing after it)
 	b = bytes.TrimRight(b, "\r")
 	// Every field is split: fields appended by a newer configuration are dropped, never
@@ -134,30 +138,48 @@ func parseTSV(b []byte, r *Record) bool {
 	if r.T, err = parseFloat(f[0]); err != nil {
 		return false
 	}
-	r.H = unescape(f[1])
-	r.M = unescape(f[2])
-	s, err := strconv.Atoi(string(f[3]))
-	if err != nil {
+	if hosts != nil && len(f[1]) > 0 && bytes.IndexByte(f[1], '\\') < 0 && isASCII(f[1]) {
+		if hs := hosts[string(f[1])]; hs != nil && hs.name != "" {
+			r.H = hs.name
+		} else {
+			r.H = string(f[1])
+		}
+	} else {
+		r.H = unescape(f[1])
+	}
+	r.M = unescapeMethod(f[2])
+	s, ok := parseInt(f[3])
+	if !ok {
 		return false
 	}
 	r.S = s
 	if len(f[4]) > 0 {
-		if r.B, err = strconv.ParseInt(string(f[4]), 10, 64); err != nil {
+		v, ok := parseInt64(f[4])
+		if !ok {
 			return false
 		}
+		r.B = v
 	}
 	if r.RT, err = parseFloat(f[5]); err != nil {
 		return false
 	}
 	r.IP = unescape(f[6])
-	r.WR = unescape(f[7])
+	if len(f[7]) == 1 && f[7][0] == '-' {
+		r.WR = "-"
+	} else {
+		r.WR = unescape(f[7])
+	}
 	r.X = unescape(f[8])
 	r.RL = unescape(f[9])
 	r.R = unescape(f[10])
 	r.CC = unescape(f[11])
 	r.BD = unescape(f[12])
 	r.BN = unescape(f[13])
-	r.U = unescape(f[14])
+	if len(f[14]) == 1 && f[14][0] == '/' {
+		r.U = "/"
+	} else {
+		r.U = unescape(f[14])
+	}
 	r.UA = unescape(f[15])
 	r.RF = unescape(f[16])
 	r.US = unescape(f[17])
@@ -175,6 +197,79 @@ func parseTSV(b []byte, r *Record) bool {
 		r.WHY = WhyNone
 	}
 	return true
+}
+
+func isASCII(b []byte) bool {
+	for _, c := range b {
+		if c >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+func unescapeMethod(b []byte) string {
+	switch len(b) {
+	case 3:
+		if b[0] == 'G' && b[1] == 'E' && b[2] == 'T' {
+			return "GET"
+		}
+		if b[0] == 'P' && b[1] == 'U' && b[2] == 'T' {
+			return "PUT"
+		}
+	case 4:
+		if b[0] == 'P' && b[1] == 'O' && b[2] == 'S' && b[3] == 'T' {
+			return "POST"
+		}
+		if b[0] == 'H' && b[1] == 'E' && b[2] == 'A' && b[3] == 'D' {
+			return "HEAD"
+		}
+	case 5:
+		if b[0] == 'P' && b[1] == 'A' && b[2] == 'T' && b[3] == 'C' && b[4] == 'H' {
+			return "PATCH"
+		}
+	case 6:
+		if string(b) == "DELETE" {
+			return "DELETE"
+		}
+	case 7:
+		if string(b) == "OPTIONS" {
+			return "OPTIONS"
+		}
+	}
+	return unescape(b)
+}
+
+func parseInt(b []byte) (int, bool) {
+	if len(b) == 0 || len(b) > 9 {
+		v, err := strconv.Atoi(string(b))
+		return v, err == nil
+	}
+	v := 0
+	for _, c := range b {
+		if c < '0' || c > '9' {
+			n, err := strconv.Atoi(string(b))
+			return n, err == nil
+		}
+		v = v*10 + int(c-'0')
+	}
+	return v, true
+}
+
+func parseInt64(b []byte) (int64, bool) {
+	if len(b) == 0 || len(b) > 18 {
+		v, err := strconv.ParseInt(string(b), 10, 64)
+		return v, err == nil
+	}
+	var v int64
+	for _, c := range b {
+		if c < '0' || c > '9' {
+			n, err := strconv.ParseInt(string(b), 10, 64)
+			return n, err == nil
+		}
+		v = v*10 + int64(c-'0')
+	}
+	return v, true
 }
 
 // WhyNone is the deciding-check field of a record whose gateway logs $corvus_why but
@@ -230,9 +325,46 @@ func requestID(b []byte) string {
 	return string(b)
 }
 
+var pow10 = [10]float64{1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9}
+
 func parseFloat(b []byte) (float64, error) {
-	if len(b) == 0 {
+	n := len(b)
+	if n == 0 {
 		return 0, nil
+	}
+	if n <= 18 {
+		var ip, fp int64
+		digits := 0
+		frac := 0
+		dot := false
+		ok := true
+		for i := 0; i < n; i++ {
+			c := b[i]
+			if c >= '0' && c <= '9' {
+				digits++
+				if dot {
+					if frac >= 9 {
+						ok = false
+						break
+					}
+					fp = fp*10 + int64(c-'0')
+					frac++
+				} else {
+					ip = ip*10 + int64(c-'0')
+				}
+			} else if c == '.' && !dot {
+				dot = true
+			} else {
+				ok = false
+				break
+			}
+		}
+		if ok && digits > 0 {
+			if frac == 0 {
+				return float64(ip), nil
+			}
+			return float64(ip) + float64(fp)/pow10[frac], nil
+		}
 	}
 	return strconv.ParseFloat(string(b), 64)
 }
@@ -243,8 +375,19 @@ func unescape(b []byte) string {
 	if len(b) == 0 {
 		return ""
 	}
-	if bytes.IndexByte(b, '\\') < 0 {
-		if utf8.Valid(b) {
+	hasEscape := false
+	nonASCII := false
+	for _, c := range b {
+		if c == '\\' {
+			hasEscape = true
+			break
+		}
+		if c >= 0x80 {
+			nonASCII = true
+		}
+	}
+	if !hasEscape {
+		if !nonASCII || utf8.Valid(b) {
 			return string(b)
 		}
 		return string(bytes.ToValidUTF8(b, []byte("�")))

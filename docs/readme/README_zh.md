@@ -39,13 +39,13 @@
 
 </div>
 
-Corvus 是一款免费、开源（Apache-2.0）、自托管的**内置 Web 应用防火墙（WAF）的反向代理**。它与 Nginx Proxy Manager 一样易于运行（在 Web 控制台中点几下即可配置域名、转发和免费的 Let's Encrypt SSL），同时还能对流经的流量进行**监视、防护和管控**：默认开启的攻击拦截、自动封禁 IP、速率限制、机器人验证、实时监控，以及应对流量高峰的访问排队。只需一个 Docker 容器，所有功能免费，不会有任何流量发送到第三方云。另请参阅与 Nginx Proxy Manager、Caddy、Traefik、BunkerWeb、SafeLine 等的[对比](https://corvusgateway.org/docs/compare/)。
+Corvus 是一款免费、开源（Apache-2.0）、自托管的**内置 Web 应用防火墙（WAF）的反向代理**。它与 Nginx Proxy Manager 一样易于运行（在 Web 控制台中点几下即可配置域名、转发和免费的 Let's Encrypt SSL），同时还能对流经的流量进行**监视、防护和管控**：默认开启的攻击拦截、自动封禁 IP、速率限制、机器人验证、实时监控，以及应对流量高峰的访问排队。只需一个 Docker 容器，所有功能免费，不会有任何流量发送到第三方云。另请参阅与 Nginx Proxy Manager、Caddy、Traefik、BunkerWeb、SafeLine 等的[对比](https://corvusgateway.org/zh/docs/compare/)。
 
 <p align="center"><img src="../../assets/demo/corvus-demo.gif" alt="Corvus demo" width="900"></p>
 <p align="center"><a href="https://youtu.be/wtd2yBssBUk"><img src="https://img.shields.io/badge/YouTube-FF0000?style=flat-square&logo=youtube&logoColor=white" alt="YouTube"></a> <a href="https://youtu.be/wtd2yBssBUk"><b>观看 2 分钟介绍视频（英文）</b></a></p>
 
 - [快速安装](#快速安装)
-- [文档](https://corvusgateway.org/docs/)
+- [文档](https://corvusgateway.org/zh/docs/)
 - [截图](#截图)
 
 ## 项目目标
@@ -58,7 +58,7 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 
 **代理与 TLS**
 - 代理主机支持通配符、WebSocket 及其他协议升级（如 Headscale）、HTTP/2、强制 HTTPS 以及自定义 Nginx 片段（也适用于 [gRPC 服务](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)）
-- 按代理主机启用的 HTTP/3（QUIC），默认关闭：需要证书，并且除 TCP 443 外还要发布 UDP 443（[文档](https://corvusgateway.org/docs/proxy/http3/)）
+- 按代理主机启用的 HTTP/3（QUIC），默认关闭：需要证书，并且除 TCP 443 外还要发布 UDP 443（[文档](https://corvusgateway.org/zh/docs/proxy/http3/)）
 - 每个代理主机可配置多个后端：请求以轮询方式分配，失败的后端跳过 30 秒（被动故障转移）
 - 无需后端的页面：代理主机可以按所选状态码返回即将推出、维护或停放域名页面（或自定义 HTML），各项防护照常生效；自定义位置继续转发（例如维护期间的 `/api`）
 - 为主机和流添加备注，记下每一项的用途（可搜索）
@@ -66,7 +66,7 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 - HTTPS 后端：验证后端证书（新建主机默认开启），可选指定证书名称和自有受信任 CA
 - 自定义位置：按路径（如 `/api`）转发到不同的上游，并保留主机的全部防护
 - 重定向主机：将域名跳转到另一个域名（301/302/303/307/308，可选保留路径），同样享有 TLS 与防护
-- 免费的 Let's Encrypt 证书（HTTP-01，或DNS-01：Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP，服务商凭据保存后可重复使用），自动续期，也可上传自有证书（续期后可原地替换）
+- 免费的 Let's Encrypt 证书（HTTP-01，或DNS-01：Aliyun, Amazon Route 53, Cloudflare, DNSPod, Tencent Cloud DNSPod, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP，服务商凭据保存后可重复使用），自动续期，也可上传自有证书（续期后可原地替换）
 - 流转发：将 TCP/UDP 端口（数据库、SSH、MQTT、游戏服务器）转发到其他主机，TCP 可选 TLS 终止和 PROXY protocol（接收与发送）
 - 未知主机名可选择返回 404 页面、关闭连接或重定向
 - 在 Cloudflare、受信任代理或 PROXY protocol（FRP、HAProxy、负载均衡器）之后获取真实客户端 IP；可按主机启用密码保护
@@ -85,12 +85,12 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 - 针对近期 CVE（React2Shell、wp2shell、PHP-CGI、Vite、n8n 等）的一键**虚拟补丁**
 - 托管特征库更新，仅接受已签名且版本更新的内容（防篡改、防降级）
 - 对屡次攻击的 IP 自动封禁，支持逐级升级与豁免，也作用于 TCP/UDP 流转发；可选对不良行为立即封禁（同一 IP 在同一站点产生过多 4xx 响应）
-- 行为场景：封禁连续请求大量不存在路径或搜寻敏感文件（`/.env`、`/.git/config` …）的客户端；场景先以模拟模式运行，可以先看到哪些客户端会被封禁（[文档](https://corvusgateway.org/docs/security/behaviour/)）
-- 经过验证的搜索引擎和监控服务（Googlebot、Bingbot、UptimeRobot …）在遭受攻击模式下可直接通过；对仅冒用其 User-Agent 的客户端，可选择记录、质询或拦截（[文档](https://corvusgateway.org/docs/security/bots/)）
-- 用于误报的安全例外：针对选定的主机、路径或地址跳过单项检测、某个类别、质询或访问排队等，并附带原因、到期时间和审计记录（[文档](https://corvusgateway.org/docs/security/exceptions/)）
+- 行为场景：封禁连续请求大量不存在路径或搜寻敏感文件（`/.env`、`/.git/config` …）的客户端；场景先以模拟模式运行，可以先看到哪些客户端会被封禁（[文档](https://corvusgateway.org/zh/docs/security/behaviour/)）
+- 经过验证的搜索引擎和监控服务（Googlebot、Bingbot、UptimeRobot …）在遭受攻击模式下可直接通过；对仅冒用其 User-Agent 的客户端，可选择记录、质询或拦截（[文档](https://corvusgateway.org/zh/docs/security/bots/)）
+- 用于误报的安全例外：针对选定的主机、路径或地址跳过单项检测、某个类别、质询或访问排队等，并附带原因、到期时间和审计记录（[文档](https://corvusgateway.org/zh/docs/security/exceptions/)）
 - 请求日志会说明请求为何被拒绝，建议能放行它的范围最小的例外，并预先显示该例外在过去 7 天内会带来哪些变化
 - 带演练（dry-run）模式的速率限制；开箱即用的漏洞利用路径拦截
-- 代理主机前的登录页：一个共享 PIN，或按组管理的登录用户及可选的两步验证（[文档](https://corvusgateway.org/docs/security/login-page/)）
+- 代理主机前的登录页：一个共享 PIN，或按组管理的登录用户及可选的两步验证（[文档](https://corvusgateway.org/zh/docs/security/login-page/)）
 
 **访问排队**
 - 在容量范围内放行访客，并在流量高峰期间公平地让其余访客排队
@@ -148,7 +148,7 @@ services:
 ```
 
 这就是全部安装内容：网关、管理控制台和访问队列存储都运行在这一个容器中。更多选项请参见
-[文档](https://corvusgateway.org/docs/)。
+[文档](https://corvusgateway.org/zh/docs/)。
 
 3. 运行以下命令启动服务：
 
@@ -180,7 +180,7 @@ docker compose up -d
 ## 文档
 
 配置、加固安装、目标主机、流、备份、从 Nginx Proxy Manager 迁移、安全规则、访问队列和故障排查，
-请参见 **[文档](https://corvusgateway.org/docs/)**(英文、韩文)。
+请参见 **[文档](https://corvusgateway.org/zh/docs/)**(英文、韩文)。
 
 韩文的分步教程书见 [WikiDocs](https://wikidocs.net/book/22096)。
 
@@ -235,7 +235,7 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 | `deploy/` | Dockerfile、经验证的 OpenResty 构建、Compose 文件、集成测试 |
 | `tools/` | 压力测试与规则包签名工具 |
 
-提问、报告缺陷、提出想法或参与贡献，请参阅[社区指南](https://corvusgateway.org/docs/community/)和[贡献者指南](https://corvusgateway.org/docs/contributing/)（英文）。
+提问、报告缺陷、提出想法或参与贡献，请参阅[社区指南](https://corvusgateway.org/zh/docs/community/)和[贡献者指南](https://corvusgateway.org/zh/docs/contributing/)（英文）。
 
 ## 安全
 
@@ -244,6 +244,16 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 ## AI 使用
 
 Corvus 在 AI 编程助手的帮助下开发。AI 用在哪里、用了多少，以及每项变更如何验证，请参阅 [AI-DECLARATION.md](../../AI-DECLARATION.md)（英文）。
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+ </picture>
+</a>
 
 ## 许可证
 

@@ -66,7 +66,7 @@ Corvus — не форк Nginx Proxy Manager. Это новая реализац
 - HTTPS-бэкенды: сертификат бэкенда проверяется (по умолчанию включено для новых хостов), с возможностью указать имя сертификата и собственный доверенный CA
 - Пользовательские пути: отдельный upstream для путей (например, `/api`) с защитой хоста
 - Хосты перенаправления: отправка доменов на другой домен (301/302/303/307/308, по желанию с сохранением пути), с тем же TLS и той же защитой
-- Бесплатные сертификаты Let's Encrypt (HTTP-01 или DNS-01 через Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP с сохраняемыми и повторно используемыми учётными данными провайдера) с автоматическим продлением, либо загрузка собственных (с заменой на месте при продлении)
+- Бесплатные сертификаты Let's Encrypt (HTTP-01 или DNS-01 через Aliyun, Amazon Route 53, Cloudflare, DNSPod, Tencent Cloud DNSPod, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP с сохраняемыми и повторно используемыми учётными данными провайдера) с автоматическим продлением, либо загрузка собственных (с заменой на месте при продлении)
 - Потоки (streams): перенаправление TCP/UDP-портов (базы данных, SSH, MQTT, игровые серверы) на другой хост, для TCP — с необязательным завершением TLS и PROXY protocol (приём и отправка)
 - Неизвестным именам хостов — на выбор страница 404, закрытие соединения или перенаправление
 - Реальный IP клиента за Cloudflare, доверенными прокси или по PROXY protocol (FRP, HAProxy, балансировщики нагрузки); опциональная защита паролем для каждого хоста
@@ -270,6 +270,16 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 ## Использование ИИ
 
 Corvus разрабатывается с помощью ИИ-ассистента для программирования. Где и в какой мере он используется и как проверяется каждое изменение, описано в [AI-DECLARATION.md](../../AI-DECLARATION.md) (на английском).
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=corvus-gateway%2Fcorvus&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=corvus-gateway/corvus&type=date&legend=bottom-right" />
+ </picture>
+</a>
 
 ## Лицензия
 

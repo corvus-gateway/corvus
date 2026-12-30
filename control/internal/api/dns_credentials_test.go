@@ -50,7 +50,8 @@ func TestDNSCredentialsAPI(t *testing.T) {
 	if code, body, _ := do("POST", "/api/dns-credentials", map[string]any{"name": "main zone", "credentials": "dns_cloudflare_api_token=x"}); code != 422 || !strings.Contains(body, "name") {
 		t.Fatalf("duplicate name: %d %s", code, body)
 	}
-	if code, _, _ := do("POST", "/api/dns-credentials", map[string]any{"credentials": acme.Providers[0].Template}); code != 422 {
+	cfProvider, _ := acme.ProviderByID("cloudflare")
+	if code, _, _ := do("POST", "/api/dns-credentials", map[string]any{"credentials": cfProvider.Template}); code != 422 {
 		t.Fatalf("template placeholder accepted: %d", code)
 	}
 
@@ -137,6 +138,50 @@ func TestDNSCredentialsAPI(t *testing.T) {
 	}
 	if n != 6 { // create, create (with certificate), create (named copy), update, update, delete
 		t.Fatalf("audit entries: %d", n)
+	}
+}
+
+// TestDNSCredentialNameLimits: the limit counts characters, not bytes, and control characters
+// are refused wherever a credential is named (add, rename, certificate request).
+func TestDNSCredentialNameLimits(t *testing.T) {
+	e, rec := newCredEnv(t)
+	do := func(method, path string, body any) (int, string, map[string]any) {
+		w, m := e.do(method, path, body, withCookie(e.cookie), withCSRF())
+		return w.Code, w.Body.String(), m
+	}
+	code, body, m := do("POST", "/api/dns-credentials", map[string]any{"name": "First", "credentials": "dns_cloudflare_api_token=a"})
+	if code != 201 {
+		t.Fatalf("create: %d %s", code, body)
+	}
+	rename := fmt.Sprintf("/api/dns-credentials/%d", int64(m["id"].(float64)))
+
+	for i, name := range []string{strings.Repeat("가", 100), strings.Repeat("n", 100)} {
+		if code, body, m := do("PUT", rename, map[string]any{"name": name}); code != 200 || m["name"] != name {
+			t.Errorf("rename to 100 characters: %d %s", code, body)
+		}
+		if code, body, _ := do("PUT", rename, map[string]any{"name": "First"}); code != 200 {
+			t.Fatalf("rename back: %d %s", code, body)
+		}
+		if code, body, m := do("POST", "/api/dns-credentials", map[string]any{"name": name, "credentials": fmt.Sprintf("dns_cloudflare_api_token=add%d", i)}); code != 201 || m["name"] != name {
+			t.Errorf("add with 100 characters: %d %s", code, body)
+		}
+	}
+
+	const msg = "name must be 1-100 characters"
+	for _, name := range []string{strings.Repeat("가", 101), strings.Repeat("n", 101), "cloudflare\nprod", "cloudflare\tprod", "cloudflare\x00prod"} {
+		if code, body, _ := do("POST", "/api/dns-credentials", map[string]any{"name": name, "credentials": "dns_cloudflare_api_token=b"}); code != 422 || !strings.Contains(body, msg) {
+			t.Errorf("add %q: %d %s", name, code, body)
+		}
+		if code, body, _ := do("PUT", rename, map[string]any{"name": name}); code != 422 || !strings.Contains(body, msg) {
+			t.Errorf("rename %q: %d %s", name, code, body)
+		}
+		if code, body, _ := do("POST", "/api/certificates/acme", map[string]any{"domains": []string{"*.example.com"}, "email": "ops@example.com", "challenge": "dns-01",
+			"dns_provider": "cloudflare", "dns_credentials_ini": "dns_cloudflare_api_token=c", "dns_credential_name": name}); code != 422 || !strings.Contains(body, "dns_credential_name") || !strings.Contains(body, msg) {
+			t.Errorf("certificate request %q: %d %s", name, code, body)
+		}
+	}
+	if len(rec.started) != 0 {
+		t.Fatalf("issuance started %d times", len(rec.started))
 	}
 }
 

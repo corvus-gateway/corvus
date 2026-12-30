@@ -99,9 +99,43 @@ Forgejo so the clone URLs show the published host port.
    the built-in SSH server, also set `SSH_LISTEN_PORT` to the container port
    (for example `2222`), or the listener will move too.
 
+These steps were tested with Corvus 1.13.0 and the standard Forgejo image
+(`codeberg.org/forgejo/forgejo:17.0.5`, OpenSSH on `22`): clones and pushes
+over HTTPS and over SSH through the stream both worked. With that image,
+`SSH_PORT = 2222` does not move OpenSSH, so **Forward to** stays on port `22`.
+
 Streams have no request log and security rules do not apply to them, but
 [IP bans do](../proxy/streams.md#ip-bans): a banned address cannot open new SSH
-connections.
+connections. Forgejo sees SSH connections as coming from the Corvus container,
+not from the visitor, unless you set up the next section.
+
+### Optional: the visitor's address over SSH { #ssh-proxy-protocol }
+
+Forgejo's built-in SSH server can read the visitor's address from a PROXY
+protocol header sent by Corvus. OpenSSH in the standard image cannot, so this
+works only with the built-in server.
+
+1. In Forgejo, turn on the built-in server and the PROXY protocol:
+
+    ```ini
+    [server]
+    START_SSH_SERVER = true
+    SSH_LISTEN_PORT = 2222
+    SSH_SERVER_USE_PROXY_PROTOCOL = true
+    ```
+
+    As environment variables: `FORGEJO__server__START_SSH_SERVER=true`,
+    `FORGEJO__server__SSH_LISTEN_PORT=2222` and
+    `FORGEJO__server__SSH_SERVER_USE_PROXY_PROTOCOL=true` (`GITEA__` for Gitea).
+
+2. In the stream, set **Forward to** to port `2222` and turn on **Send PROXY
+   protocol to the backend**. See [PROXY protocol](../proxy/streams.md#proxy-protocol).
+
+Change both sides together. Once Forgejo expects the header, SSH connections
+without it fail, and `git` only says "Please make sure you have the correct
+access rights and the repository exists". This was tested with the same image
+and the built-in server on `2222`: with both settings on, Forgejo received the
+visitor's address in the header and clones worked.
 
 ## 4. Raise the upload size limit for big pushes { #upload-size }
 

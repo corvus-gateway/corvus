@@ -298,11 +298,11 @@ T.set_time(1700001061)
 tick()
 n, msg = warns()
 eq(n, 2, "next line after a minute")
-eq(msg, "corvus: stream 7: refused 1 connections from banned addresses (last: 203.0.113.5)", "second WARN line")
+eq(msg, "corvus: stream 7: refused 1 connection from banned addresses (last: 203.0.113.5)", "second WARN line")
 T.set_time(1700001200)
 tick()
 eq(warns(), 2, "nothing refused: no line")
--- several streams in one line, IPv6 address in full
+-- several streams in one line, RFC 5952 IPv6 address
 local v6list = put(golden)
 link(v6list)
 tick()
@@ -314,8 +314,8 @@ n, msg = warns()
 eq(n, 3, "third line")
 eq(
   msg,
-  "corvus: stream 3: refused 1 connections from banned addresses (last: 2001:db8:1:2:0:0:0:1); "
-    .. "stream 7: refused 1 connections from banned addresses (last: 192.0.2.7)",
+  "corvus: stream 3: refused 1 connection from banned addresses (last: 2001:db8:1:2::1); "
+    .. "stream 7: refused 1 connection from banned addresses (last: 192.0.2.7)",
   "streams in one line"
 )
 
@@ -325,7 +325,20 @@ T.set_time(1700001400)
 tick()
 n, msg = warns()
 eq(n, 4, "fourth line")
-eq(msg, "corvus: stream 7: refused 1 connections from banned addresses (last: 192.0.2.7)", "IPv4-mapped logged as IPv4")
+eq(msg, "corvus: stream 7: refused 1 connection from banned addresses (last: 192.0.2.7)", "IPv4-mapped logged as IPv4")
+
+-- RFC 5952 edge cases for IPv6 formatting
+local v6_cases = {
+  { "00000000000000000000000000000001", "::1", "loopback" },
+  { "00000000000000000000000000000000", "::", "unspecified" },
+  { "20010db8000000000001000000000001", "2001:db8::1:0:0:1", "first of two equal zero runs compressed" },
+  { "20010db8000000010000000000000001", "2001:db8:0:1::1", "longer zero run compressed over single zero" },
+  { "20010db8000000010001000100010001", "2001:db8:0:1:1:1:1:1", "single zero group stays 0" },
+  { "20010db8000100020003000400050006", "2001:db8:1:2:3:4:5:6", "no zeros" },
+}
+for _, c in ipairs(v6_cases) do
+  eq(stream._addr_text(v6(c[1])), c[2], c[3])
+end
 
 -- a timer stopped by the worker exit does nothing; init never throws
 tick(true)

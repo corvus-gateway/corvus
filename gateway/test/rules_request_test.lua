@@ -182,6 +182,7 @@ local function request(o)
     corvus_rule = "",
     corvus_body = "",
     corvus_exploit = o.exploit or "",
+    corvus_exploit_v = o.exploit or "",
     corvus_host = "app.example",
     status = o.status,
     -- a page load unless the test says otherwise (fetch = "cors" | false: no header)
@@ -734,6 +735,7 @@ local pow_token = out.body:match("^js|12|([^|]+)|")
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = { t = pow_token, c = "x", r = "//evil.example" } })
 rules.challenge_verify(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:7:challenge_fail", "wrong proof of work: a fresh challenge")
+eq(ngx.var.corvus_why, "challenge@rule:7", "why: the rule whose challenge failed")
 eq(out.body:match("|([^|]*)$"), "/", "an off-site return target becomes the site root")
 local nonce = pow_token:match("%.(%x+)%.[%w_-]+$")
 local counter = 0
@@ -743,6 +745,7 @@ end
 request({ uri = challenge.VERIFY_PATH, method = "POST", scheme = "http", post = { t = pow_token, c = tostring(counter) } })
 rules.challenge_verify(1)
 eq(out.exit .. ":" .. out.redirect .. ":" .. ngx.var.corvus_rule, "303:/:7:challenge_pass", "solved proof of work")
+eq(ngx.var.corvus_why, nil, "why: empty after a solved challenge")
 eq(out.headers["Set-Cookie"]:find("Secure", 1, true), nil, "http: pass cookie without Secure")
 
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = "not a table" })
@@ -778,6 +781,7 @@ eq(out.exit, nil, "visitor with a pass goes through")
 request({ uri = challenge.VERIFY_PATH, method = "POST", post = { t = (ua_token:gsub("%.[%w_-]+$", ".AAAA")) } })
 rules.challenge_verify(3)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge_fail", "forged under-attack token: a fresh challenge")
+eq(ngx.var.corvus_why, "challenge@under_attack", "why: the failed under-attack challenge")
 
 -- clients without a pass are marked for the log ("c"), also when an earlier check refuses
 -- them: their blocked requests must not keep an automatic activation on
@@ -1344,7 +1348,7 @@ respond(404, { room = true, ctx = { corvus_wr = "queue" } })
 eq(ngx.var.corvus_wr, "queue", "the access queue decision is copied for the log")
 eq(bb:get("192.0.2.200|1"), nil, "gateway endpoints, challenges, allowed, banned and queued requests are not counted")
 -- #168: the queue's per-IP limit on new entries hits everyone behind a shared address
-for _, held in ipairs({ "cookie-check", "full", "ip-limit" }) do
+for _, held in ipairs({ "cookie-check", "wait", "full", "ip-limit" }) do
   respond(404, { room = true, ctx = { corvus_wr = held } })
   eq(bb:get("192.0.2.200|1"), nil, "access queue answer '" .. held .. "' is not bad behaviour")
 end
@@ -2313,6 +2317,7 @@ eq(res(), "nil::f:googlebot", "fake-bot challenge: the pass from the verify endp
 request({ ip = FAKE_IP, uri = challenge.VERIFY_PATH, method = "POST", post = { t = (bot_token:gsub("%.[%w_-]+$", ".AAAA")) } })
 rules.challenge_verify(73)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge_fail", "fake-bot challenge: a forged token gets a fresh challenge")
+eq(ngx.var.corvus_why, "challenge@bot", "why: the failed fake-bot challenge")
 -- fake bots: log only
 bot_req(74, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::f:googlebot", "fake_bots=log: logged only")

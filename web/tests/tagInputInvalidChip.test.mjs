@@ -48,12 +48,12 @@ describe("notValid a11y text", () => {
     "locales/en/a11y.ts": "en",
     "locales/de/a11y.ts": "de",
     "locales/es/a11y.ts": "es",
+    "locales/fr/a11y.ts": "fr",
     "locales/nl/a11y.ts": "nl",
     "locales/zh/a11y.ts": "zh",
+    "locales/ru/a11y.ts": "ru",
+    "locales/ja/a11y.ts": "ja",
     // No a11y.ts yet (#583), so the key sits in the main dictionary.
-    "locales/fr.ts": "fr",
-    "locales/ja.ts": "ja",
-    "locales/ru.ts": "ru",
   };
   for (const [path, lang] of Object.entries(copies)) {
     it(`is translated for ${lang}`, () => {

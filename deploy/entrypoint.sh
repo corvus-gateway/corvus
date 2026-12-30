@@ -33,9 +33,20 @@ if [ "$(id -u)" = "0" ]; then
   while [ "${gid#0}" != "$gid" ]; do gid=${gid#0}; done
   data="${CORVUS_DATA_DIR:-/data}"
   mkdir -p "$data"
-  if [ "$(stat -c %u:%g "$data")" != "$uid:$gid" ]; then
+  owner=$(stat -c %u:%g "$data")
+  if [ "$owner" != "$uid:$gid" ]; then
     echo "corvus: setting owner of $data to $uid:$gid"
-    chown -R "$uid:$gid" "$data"
+    if ! chown -R "$uid:$gid" "$data"; then
+      echo "corvus: cannot change owner of $data from $owner to $uid:$gid" >&2
+      cur_uid=${owner%:*}
+      cur_gid=${owner#*:}
+      if [ "$cur_uid" != "0" ] && [ "$cur_gid" != "0" ]; then
+        echo "corvus: set PUID=$cur_uid PGID=$cur_gid to match the current owner, or run on the host: sudo chown -R $uid:$gid <the folder mounted at $data>" >&2
+      else
+        echo "corvus: run on the host: sudo chown -R $uid:$gid <the folder mounted at $data>" >&2
+      fi
+      exit 1
+    fi
   elif [ -n "$(find "$data" \( ! -user "$uid" -o ! -group "$gid" \) -print -quit 2>/dev/null)" ]; then
     # The directory itself is right but something inside is not (files copied back in as
     # root, for example): Corvus could not read its own keys. Not fatal when a file cannot
@@ -55,4 +66,13 @@ if [ "$(id -u)" = "0" ]; then
   fi
   exec su-exec "$uid:$gid" /usr/local/bin/corvus-control "$@"
 fi
-exec /usr/local/bin/corvus-control "$@"
+# Started as a non-root user (`user:` in the compose file): a data directory that exists but
+# cannot be written stops here with one line, instead of corvus-control failing at its first
+# write on a subfolder or on corvus.db in the directory itself. A missing directory is left to
+# corvus-control.
+data="${CORVUS_DATA_DIR:-/data}"
+if [ -e "$data" ] && [ ! -w "$data" ]; then
+  echo "corvus: $data is not writable for uid $(id -u) gid $(id -g) (it belongs to $(stat -c %u:%g "$data")). On the host run: sudo chown -R $(id -u):$(id -g) <the folder mounted at $data> (see https://corvusgateway.org/docs/reference/hardened/)" >&2
+  exit 1
+fi
+exec "${CORVUS_BIN:-/usr/local/bin/corvus-control}" "$@"

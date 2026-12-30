@@ -128,16 +128,43 @@ end
 
 local function ranges() return st.list and (st.list.n4 + st.list.n6) or 0 end
 
--- text form of a binary address (for the log)
+-- text form of a binary address (for the log, RFC 5952 for IPv6)
 local function addr_text(bin)
   bin = ipkey.unmap_bin(bin)
   if #bin == 4 then return format("%d.%d.%d.%d", byte(bin, 1, 4)) end
-  local g = {}
+  local groups = {}
   for i = 1, 15, 2 do
     local a, b = byte(bin, i, i + 1)
-    g[#g + 1] = format("%x", a * 256 + b)
+    groups[#groups + 1] = a * 256 + b
   end
-  return concat(g, ":")
+  local best_start, best_len = 0, 0
+  local run_start, run_len = 0, 0
+  for i = 1, 8 do
+    if groups[i] == 0 then
+      if run_len == 0 then run_start = i end
+      run_len = run_len + 1
+      if run_len > best_len then
+        best_start, best_len = run_start, run_len
+      end
+    else
+      run_len = 0
+    end
+  end
+  if best_len < 2 then
+    local g = {}
+    for i = 1, 8 do
+      g[i] = format("%x", groups[i])
+    end
+    return concat(g, ":")
+  end
+  local left, right = {}, {}
+  for i = 1, best_start - 1 do
+    left[#left + 1] = format("%x", groups[i])
+  end
+  for i = best_start + best_len, 8 do
+    right[#right + 1] = format("%x", groups[i])
+  end
+  return concat(left, ":") .. "::" .. concat(right, ":")
 end
 
 -- the status file for corvus-control (written by one worker every STATUS_EVERY seconds)
@@ -189,7 +216,8 @@ function _M.flush_warn(now)
   local parts = {}
   for _, id in ipairs(ids) do
     local r = refused[id]
-    parts[#parts + 1] = format("stream %d: refused %d connections from banned addresses (last: %s)", id, r.n, addr_text(r.last))
+    local unit = r.n == 1 and "connection" or "connections"
+    parts[#parts + 1] = format("stream %d: refused %d %s from banned addresses (last: %s)", id, r.n, unit, addr_text(r.last))
   end
   ngx.log(ngx.WARN, "corvus: ", concat(parts, "; "))
   refused, last_warn = {}, now
@@ -208,6 +236,7 @@ local function tick(premature)
   _M.flush_warn(ngx.now())
 end
 _M._tick = tick
+_M._addr_text = addr_text
 
 -- start: per worker (init_worker_by_lua)
 function _M.start()
