@@ -26,7 +26,6 @@ const modulesIn = (lang) =>
  * shrink to nothing; a file missing from this list fails the test below.
  */
 const KNOWN_GAPS = {
-  fr: ["a11y.ts", "backendtls.ts"],
   ja: ["a11y.ts", "backendtls.ts"],
   ru: ["a11y.ts", "backendtls.ts"],
 };
