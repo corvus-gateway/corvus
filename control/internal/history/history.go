@@ -361,6 +361,7 @@ func (s *Service) flush(ctx context.Context, now time.Time) {
 	for _, e := range evs {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO events(ts, kind, host, path, ip, rule, count) VALUES (?,?,?,?,?,?,?)`, e.TS, e.Kind, e.Host, e.Path, e.IP, e.Rule, e.Count); err != nil {
 			tx.Rollback()
+			slog.Warn("history flush events", "err", err)
 			return
 		}
 	}
@@ -370,6 +371,7 @@ func (s *Service) flush(ctx context.Context, now time.Time) {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO rule_events(ts, rule_id, rule, action, host, ip, country, method, path, ua, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
 			e.TS, e.RuleID, e.Rule, e.Action, e.Host, e.IP, e.Country, e.Method, e.Path, e.UA, e.Status); err != nil {
 			tx.Rollback()
+			slog.Warn("history flush rule events", "err", err)
 			return
 		}
 	}
