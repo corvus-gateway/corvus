@@ -36,7 +36,7 @@ docker compose up -d
 사용하세요.
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.13.0'
+    image: 'ghcr.io/corvus-gateway/gateway:1.13.1'
 ```
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -53,6 +53,12 @@ docker compose up -d
 
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
+
+## 1.13.1 참고 사항 { #notes-1-13-1 }
+
+- 데이터베이스 마이그레이션 없이 그대로 올리면 됩니다. API 토큰 이름(최대 64)과 DNS 자격 증명
+  이름(최대 100)을 이제 글자 수로 세고, 줄바꿈 같은 제어 문자는 거부합니다. 이미 있는 토큰과 자격
+  증명은 그대로 동작합니다.
 
 ## 1.13.0 참고 사항 { #notes-1-13-0 }
 

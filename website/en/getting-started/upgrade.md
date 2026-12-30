@@ -37,7 +37,7 @@ After an upgrade, both places should show the version you pulled. With `latest`,
 instead:
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.13.0'
+    image: 'ghcr.io/corvus-gateway/gateway:1.13.1'
 ```
 
 Release notes: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -54,6 +54,12 @@ Database migrations only go forward: when a new version starts, it applies datab
 
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
+
+## Notes for 1.13.1 { #notes-1-13-1 }
+
+- A drop-in upgrade with no database migrations. API token names (up to 64) and DNS credential
+  names (up to 100) are now counted in characters, and line breaks and other control characters in
+  them are refused. Existing tokens and credentials keep working.
 
 ## Notes for 1.13.0 { #notes-1-13-0 }
 
