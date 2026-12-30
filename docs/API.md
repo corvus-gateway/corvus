@@ -1041,7 +1041,7 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/traffic/summary`, `/timeseries`, `/hosts`, `/top-paths`, `/events` | viewer | Traffic statistics (parameters and response fields below) |
-| GET | `/api/traffic/logs` | viewer | Request log search (`q`, `host`, `status`, `limit`); `format=csv`, `json` or `combined` (nginx combined, for GoAccess) downloads the result. A `q` of 32 hexadecimal digits matches that request id only |
+| GET | `/api/traffic/logs` | viewer | Request log search (`q`, `host`, `status`, `limit`; `limit` defaults to `200`, and any value outside `1`–`1000` also gives `200`); `format=csv`, `json` or `combined` (nginx combined, for GoAccess) downloads the result. A `q` of 32 hexadecimal digits matches that request id only |
 | GET | `/api/traffic/logs/ref/{rid}` | viewer | Find a request by the reference a block or challenge page shows (below) |
 | GET | `/api/traffic/archives` | operator | Rotated request log files |
 | GET | `/api/traffic/archives/{name}` | operator | Download a daily log file (JSON lines); `?format=combined` converts it to nginx combined format |
@@ -1059,8 +1059,8 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 | `/api/traffic/summary` | `range`, `host` | `{ "range", "requests", "rps", "avg_rps", "s2xx", "s3xx", "s4xx", "s5xx", "error_rate", "p50", "p95", "p99", "bytes_out", "blocked", "queued", "unique_ips" }` (`rps` = last complete 10 s window, `error_rate` = 5xx share `0..1`, `unique_ips` over `min(range, 1h)`) |
 | `/api/traffic/timeseries` | `range`, `host` | `{ "step_s", "points" }`; `step_s` is `10` up to `1h` and `300` for `6h`/`24h`; gap-filled points `{ "t", "requests", "s2xx", "s3xx", "s4xx", "s5xx", "blocked", "queued", "p50", "p95", "p99", "bytes_out" }` |
 | `/api/traffic/hosts` | `range` | Array of `{ "host", "requests", "rps", "s4xx", "s5xx", "error_rate", "p95", "bytes_out", "blocked" }` for all hosts, sorted by `requests` descending |
-| `/api/traffic/top-paths` | `range` (capped at `1h`), `host`, `limit` (default `20`, max `100`) | Array of `{ "host", "path", "requests", "errors", "p95" }` |
-| `/api/traffic/events` | `kind` (e.g. `rate_limited`, `banned`), `limit` (default `100`, max `500`) | Array of `{ "ts", "kind", "host", "path", "ip", "rule"?, "count" }`, newest first (merged per minute); `ip` is masked when `Mask IPs in logs` is on |
+| `/api/traffic/top-paths` | `range` (capped at `1h`), `host`, `limit` (default `20`, and any value outside `1`–`100` also gives `20`) | Array of `{ "host", "path", "requests", "errors", "p95" }` |
+| `/api/traffic/events` | `kind` (e.g. `rate_limited`, `banned`), `limit` (default `100`, and any value outside `1`–`500` also gives `100`) | Array of `{ "ts", "kind", "host", "path", "ip", "rule"?, "count" }`, newest first (merged per minute); `ip` is masked when `Mask IPs in logs` is on |
 
 **Request log rows** (`/api/traffic/logs`): `ts`, `host`, `method`, `path`, `status`, `rt_ms`, `bytes`,
 `ip`, and when set `wr` (access queue), `ua`, `ref`, `utm_source`, `utm_medium`, `utm_campaign`,
