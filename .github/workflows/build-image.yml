@@ -103,6 +103,13 @@ jobs:
           mkdir -p data-host
           # Something on the GitHub runner sometimes holds 80 or 443 for a while; wait for
           # them (and show the holder) instead of failing the release on a busy port.
+          # Some GitHub-hosted runners hold 127.0.0.2:443 with outbound-proxy for
+          # the whole job. It is not a transient holder; waiting cannot free it.
+          busy=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )' || true)
+          if printf '%s\n' "$busy" | grep -q '127\.0\.0\.[2-9]:443 .*users:(("outbound-proxy",' ; then
+            echo "::notice::Skipping host-network smoke: outbound-proxy holds a loopback port on this runner: $busy"
+            exit 0
+          fi
           for _ in $(seq 1 30); do
             busy=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )' || true)
             [ -z "$busy" ] && break
