@@ -110,9 +110,7 @@ local function refused(d, want, what, expected_why)
   local x, why = iplist.open(tmp, want)
   eq(x, nil, what)
   eq(type(why), "string", what .. ": reason")
-  if expected_why and type(why) == "string" then
-    eq(why:find(expected_why, 1, true) ~= nil, true, what .. ": reason text")
-  end
+  if expected_why and type(why) == "string" then eq(why:find(expected_why, 1, true) ~= nil, true, what .. ": reason text") end
 end
 refused(data, string.rep("0", 64), "checksum mismatch", "checksum mismatch")
 refused("X" .. data:sub(2), nil, "bad magic", "not an IP list file")
@@ -126,10 +124,30 @@ refused(file(u32(10) .. u32(20) .. u32(20) .. u32(30), 2, 0), nil, "overlapping 
 refused(file(u32(30) .. u32(20), 1, 0), nil, "first > last", "ranges are not sorted and disjoint")
 -- unsorted, overlapping and inverted IPv6 ranges in both 64-bit halves
 local order_err = "ranges are not sorted and disjoint"
-refused(file(u64(0) .. u64(10) .. u64(0) .. u64(20) .. u64(0) .. u64(5) .. u64(0) .. u64(6), 0, 2), nil, "v6 unsorted low half", order_err)
-refused(file(u64(2) .. u64(0) .. u64(2) .. u64(10) .. u64(1) .. u64(0) .. u64(1) .. u64(10), 0, 2), nil, "v6 unsorted high half", order_err)
-refused(file(u64(0) .. u64(10) .. u64(0) .. u64(20) .. u64(0) .. u64(15) .. u64(0) .. u64(30), 0, 2), nil, "v6 overlapping low half", order_err)
-refused(file(u64(0) .. u64(10) .. u64(0) .. u64(20) .. u64(0) .. u64(20) .. u64(0) .. u64(30), 0, 2), nil, "v6 touching at last address", order_err)
+refused(
+  file(u64(0) .. u64(10) .. u64(0) .. u64(20) .. u64(0) .. u64(5) .. u64(0) .. u64(6), 0, 2),
+  nil,
+  "v6 unsorted low half",
+  order_err
+)
+refused(
+  file(u64(2) .. u64(0) .. u64(2) .. u64(10) .. u64(1) .. u64(0) .. u64(1) .. u64(10), 0, 2),
+  nil,
+  "v6 unsorted high half",
+  order_err
+)
+refused(
+  file(u64(0) .. u64(10) .. u64(0) .. u64(20) .. u64(0) .. u64(15) .. u64(0) .. u64(30), 0, 2),
+  nil,
+  "v6 overlapping low half",
+  order_err
+)
+refused(
+  file(u64(0) .. u64(10) .. u64(0) .. u64(20) .. u64(0) .. u64(20) .. u64(0) .. u64(30), 0, 2),
+  nil,
+  "v6 touching at last address",
+  order_err
+)
 refused(file(u64(0) .. u64(30) .. u64(0) .. u64(20), 0, 1), nil, "v6 first > last low half", order_err)
 refused(file(u64(2) .. u64(0) .. u64(1) .. u64(0), 0, 1), nil, "v6 first > last high half", order_err)
 -- adjacent IPv6 ranges and ranges crossing the 64-bit half boundary still open
