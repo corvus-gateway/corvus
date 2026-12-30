@@ -295,6 +295,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   resetMfa: "MFA をリセット", resetMfaTitle: "2 段階認証をリセットしますか？", resetMfaDesc: "このユーザーの 2 段階認証が無効になり、再設定が必要になります。", mfaResetDone: "MFA をリセットしました",
   disableUser: "無効化", enableUser: "有効化", userDisabledToast: "ユーザーを無効にしました", userEnabledToast: "ユーザーを有効にしました", disableUserTitle: "{name} を無効にしますか?",
   disableUserDesc: "無効化されたユーザーはサインインできず、現在のセッションも直ちに終了します。", deleteUser: "削除", deleteUserTitle: "ユーザーを削除", deleteUserDesc: "アカウントは完全に削除されます。監査ログは保持されます。",
+  disableSelfDesc: "自分のアカウントは無効化できません。別の管理者に依頼してください。", deleteSelfDesc: "自分のアカウントは削除できません。別の管理者に依頼してください。",
   conflictTitle: "リクエストを適用できませんでした", forbidden: "権限がありません", noPermissionTitle: "アクセスが拒否されました", noPermissionDesc: "このページは管理者のみ閲覧できます。アクセスが必要な場合は管理者にお問い合わせください。",
   advancedAdminOnly: "詳細設定は管理者のみ変更できます。", readOnlyNotice: "閲覧専用の権限でサインインしています。変更操作は表示されません。", adminOnlyNotice: "これらの設定は管理者のみ変更できます。",
   you: "自分",
