@@ -83,13 +83,20 @@ services:
       - OVERWRITECLIURL=https://cloud.example.com
 ```
 
-`TRUSTED_PROXIES`, `OVERWRITEPROTOCOL`, `OVERWRITECLIURL`을 바꾼 뒤 Nextcloud를
-다시 시작하세요. `NEXTCLOUD_TRUSTED_DOMAINS`는 Nextcloud를 처음 설치할 때(자동
-초기 설치)에만 적용되므로, 이미 설치된 인스턴스에서는 다시 시작해도 반영되지
-않습니다. 대신 `config/config.php`를 수정하거나
-`occ config:system:set trusted_domains`(예:
-`php occ config:system:set trusted_domains 1 --value=cloud.example.com`)를
-실행하세요. 모든 프록시 옵션은 Nextcloud의
+`TRUSTED_PROXIES`, `OVERWRITEPROTOCOL`, `OVERWRITECLIURL`을 바꾼 뒤에는 단순
+재시작이 아니라 컨테이너를 다시 만드세요(예: `docker compose up -d`).
+`NEXTCLOUD_TRUSTED_DOMAINS`는 Nextcloud를 처음 설치할 때(자동 초기 설치)에만
+적용되므로, 이미 설치된 인스턴스에서는 환경 변수를 바꿔도 반영되지 않습니다.
+대신 `config/config.php`를 수정하거나 컨테이너 안에서 `www-data` 사용자로 `occ`를
+실행하세요. 기존 항목을 덮어쓰지 않도록 먼저 현재 목록을 확인한 뒤 다음 빈
+인덱스에 도메인을 추가하세요.
+
+```sh
+docker compose exec --user www-data nextcloud php occ config:system:get trusted_domains
+docker compose exec --user www-data nextcloud php occ config:system:set trusted_domains <다음-빈-인덱스> --value=cloud.example.com
+```
+
+모든 프록시 옵션은 Nextcloud의
 [리버스 프록시 설정 문서](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/reverse_proxy_configuration.html)와
 [공식 Nextcloud Docker 이미지 문서](https://github.com/nextcloud/docker#using-the-image-behind-a-reverse-proxy-and-specifying-the-server-host-and-protocol)를
 참고하세요.
@@ -159,4 +166,7 @@ Nextcloud 관리 개요에 `/.well-known/carddav`, `/.well-known/caldav` 등 다
   확인하세요.
 - 데스크톱이나 모바일 클라이언트를 연결해 챌린지나 차단 없이 동기화되는지 확인하세요.
 - Nextcloud 로그와 Corvus **트래픽 관제**에서 Corvus 컨테이너 주소가 아닌 실제 공인
-  IP가 보이는지 확인하세요.
+  IP가 보이는지 확인하세요. 다만 `nextcloud:apache` 이미지는 이미 모든 사설 주소에서
+  온 `X-Real-IP`를 받아들이므로, 이 확인만으로는 잘못된 `TRUSTED_PROXIES` 값을 잡아낼
+  수 없습니다. `config/config.php`나 환경 변수에서 `TRUSTED_PROXIES` 값을 직접
+  확인하세요.

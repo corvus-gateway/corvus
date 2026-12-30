@@ -91,13 +91,20 @@ services:
       - OVERWRITECLIURL=https://cloud.example.com
 ```
 
-Restart Nextcloud after changing `TRUSTED_PROXIES`, `OVERWRITEPROTOCOL`, or
-`OVERWRITECLIURL`. `NEXTCLOUD_TRUSTED_DOMAINS` is only applied when Nextcloud
-is first installed (during automated initial installation); on an existing
-install, add your domain in `config/config.php` or run
-`occ config:system:set trusted_domains` (for example,
-`php occ config:system:set trusted_domains 1 --value=cloud.example.com`) instead
-of restarting. For all proxy options, see Nextcloud's
+Recreate the container (for example, `docker compose up -d`) after changing
+`TRUSTED_PROXIES`, `OVERWRITEPROTOCOL`, or `OVERWRITECLIURL` — a plain restart
+does not pick up updated environment variables. `NEXTCLOUD_TRUSTED_DOMAINS` is
+only applied when Nextcloud is first installed (during automated initial
+installation); on an existing install, add your domain in `config/config.php`
+or run `occ` inside the container as `www-data`. Check the existing entries
+first so you do not overwrite one, then add yours at the next free index:
+
+```sh
+docker compose exec --user www-data nextcloud php occ config:system:get trusted_domains
+docker compose exec --user www-data nextcloud php occ config:system:set trusted_domains <next-free-index> --value=cloud.example.com
+```
+
+For all proxy options, see Nextcloud's
 [reverse proxy configuration documentation](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/reverse_proxy_configuration.html)
 and the
 [official Nextcloud Docker image documentation](https://github.com/nextcloud/docker#using-the-image-behind-a-reverse-proxy-and-specifying-the-server-host-and-protocol).
@@ -172,4 +179,8 @@ files).
 - Connect a desktop or mobile client and verify it can sync without hitting a
   challenge or getting banned.
 - Check Nextcloud's log and the Corvus **Traffic monitor**: visits should show
-  your real public IP, not the Corvus container's address.
+  your real public IP, not the Corvus container's address. Note that the
+  `nextcloud:apache` image already accepts `X-Real-IP` from any private
+  address, so this check alone will not catch a wrong `TRUSTED_PROXIES` value
+  on that image; verify `TRUSTED_PROXIES` directly in `config/config.php` or
+  the environment.
