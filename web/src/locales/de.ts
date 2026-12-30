@@ -294,6 +294,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   resetMfa: "MFA zurücksetzen", resetMfaTitle: "Zweistufige Verifizierung zurücksetzen?", resetMfaDesc: "Die zweistufige Verifizierung wird für diesen Benutzer deaktiviert und muss erneut eingerichtet werden.", mfaResetDone: "MFA zurückgesetzt",
   disableUser: "Deaktivieren", enableUser: "Aktivieren", userDisabledToast: "Benutzer deaktiviert", userEnabledToast: "Benutzer aktiviert", disableUserTitle: "{name} deaktivieren?",
   disableUserDesc: "Ein deaktivierter Benutzer kann sich nicht anmelden, und aktuelle Sitzungen werden sofort beendet.", deleteUser: "Löschen", deleteUserTitle: "Benutzer löschen", deleteUserDesc: "Das Konto wird dauerhaft gelöscht. Audit-Einträge bleiben erhalten.",
+  disableSelfDesc: "Sie können Ihr eigenes Konto nicht deaktivieren. Bitten Sie einen anderen Administrator darum.", deleteSelfDesc: "Sie können Ihr eigenes Konto nicht löschen. Bitten Sie einen anderen Administrator darum.",
   conflictTitle: "Die Anfrage konnte nicht angewendet werden", forbidden: "Sie haben keine Berechtigung", noPermissionTitle: "Zugriff verweigert", noPermissionDesc: "Nur Administratoren können diese Seite anzeigen. Wenden Sie sich an einen Administrator, wenn Sie Zugriff benötigen.",
   advancedAdminOnly: "Nur Administratoren können erweiterte Einstellungen ändern.", readOnlyNotice: "Sie sind mit Lesezugriff angemeldet. Änderungsaktionen sind ausgeblendet.", adminOnlyNotice: "Nur Administratoren können diese Einstellungen ändern.",
   you: "Sie",
