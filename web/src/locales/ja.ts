@@ -31,6 +31,8 @@ import { exceptionsStrings } from "./ja/exceptions";
 import { signinStrings } from "./ja/signin";
 import { inspectionStrings } from "./ja/inspection";
 import { signinSecStrings } from "./ja/signinsec";
+import { a11yStrings } from "./ja/a11y";
+import { backendTlsStrings } from "./ja/backendtls";
 import type { ko } from "./ko";
 import type { RuleLabels } from "../lib/rules";
 import type { AuditLabels } from "../lib/audit";
@@ -40,7 +42,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   // common
   save: "保存", cancel: "キャンセル", delete: "削除", edit: "編集", close: "閉じる", back: "戻る", next: "次へ", remove: "削除",
   enabled: "有効", disabled: "無効", on: "オン", off: "オフ", actions: "操作", status: "ステータス", name: "名前", message: "メッセージ",
-  search: "検索", clear: "クリア", copy: "コピー", copied: "クリップボードにコピーしました", copyAll: "すべてコピー", download: "ダウンロード",
+  search: "検索", clear: "クリア", copy: "コピー", copied: "クリップボードにコピーしました", copyFailed: "クリップボードにコピーできませんでした", copyAll: "すべてコピー", download: "ダウンロード",
   upload: "アップロード", select: "選択", selectAll: "すべて選択", selectNone: "選択を解除", details: "詳細", when: "日時", who: "実行者",
   action: "アクション", target: "対象", host: "ホスト", request: "リクエスト", size: "サイズ", rows: "表示件数", category: "カテゴリ",
   allCategories: "すべてのカテゴリ", nItems: "{n} 件", lastN: "直近 {n} 件", unavailable: "取得できません", range: "期間", ranges: "レンジ",
@@ -53,8 +55,9 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   themeSystem: "システム", themeLight: "ライト", themeDark: "ダーク", expandSidebar: "サイドバーを展開", collapseSidebar: "サイドバーを折りたたむ",
   saveAndDeploy: "保存してデプロイ", savedDeployed: "保存してデプロイしました", deletedDeployed: "削除してデプロイしました", versionN: "バージョン #{n}",
   confirmDelete: "この項目を削除しますか？変更は直ちにゲートウェイにデプロイされます。",
-  // from a11y.i18n.ts; the rest of that module is still missing here (#583)
-  notValid: "無効な値",
+  deleteHostsChecking: "この項目を使用しているプロキシホストを確認しています…",
+  deleteHostsUnavailable: "この項目を使用しているプロキシホストを確認できませんでした。ダイアログを閉じて再試行してください。",
+  deleteHostsInUse: "削除する前に、次のプロキシホストからこの項目を外してください：{hosts}。",
   // nav
   navGroupOverview: "概要", navGroupTraffic: "トラフィック", navGroupSecurity: "セキュリティ", navGroupSystem: "システム",
   navDashboard: "ダッシュボード", navHosts: "プロキシホスト", navRooms: "アクセスキュー", navTraffic: "トラフィック監視", navRateLimits: "レート制限",
@@ -120,7 +123,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   hostEnabledDesc: "オフにすると、設定は保持されたままゲートウェイから除外されます。",
   // rooms
   roomsDesc: "アクセスが急増した際、定員の範囲内でのみ入場させ、残りは順番に待機させます。",
-  addRoom: "アクセスキューを追加", editRoom: "アクセスキューを編集", roomSheetDesc: "定員、入場レート、有効期限を設定します。", noRoomsDescLong: "アクセスキューを作成してプロキシホストに紐付けると、イベントやタイムセールを安全に乗り切れます。",
+  addRoom: "アクセスキューを追加", editRoom: "アクセスキューを編集", viewRoom: "アクセスキューを表示", roomSheetDesc: "定員、入場レート、有効期限を設定します。", noRoomsDescLong: "アクセスキューを作成してプロキシホストに紐付けると、イベントやタイムセールを安全に乗り切れます。",
   roomActive: "稼働中", roomReleasedBadge: "解除中", roomEnabled: "アクセスキューを再開しました", roomReleased: "アクセスキューを解除しました。すべてのリクエストが待機なしで通過します",
   noAttachedHosts: "紐付けられたホストはありません", secBasic: "基本設定", roomName: "名前", roomNameHint: "英小文字、数字、ハイフンが使用できます。作成後は変更できません。",
   roomNameImmutable: "名前は作成後に変更できません。", roomDisabledNote: "オフにすると、全員が待機なしで通過します（緊急解除）。",
@@ -131,7 +134,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   refresh: "チケット更新間隔", refreshHint: "最大 {n} 秒（無操作タイムアウトの半分）", refreshTooHigh: "無操作タイムアウトの半分以下にしてください。",
   grantTTL: "入場の有効時間", grantTTLHint: "順番が来た訪問者は、この時間内に入場する必要があります。",
   queueTTL: "待機離脱の判定", queueTTLHint: "この時間応答がない訪問者をキューから削除します。",
-  secFailure: "障害時の動作", failMode: "キャッシュDB障害時", failOpenShort: "全員を通過させる", failClosedShort: "アクセスを遮断",
+  secFailure: "障害時の動作", failMode: "キャッシュDB障害時", failOpenShort: "全員を通過させる", failClosedShort: "アクセスを遮断", failOpenBadge: "フェイルオープン", failClosedBadge: "フェイルクローズ",
   failOpenDesc: "fail-open: キャッシュDBに接続できない場合、アクセスキューをスキップしてすべてのリクエストを通過させます。可用性を優先します。",
   failClosedDesc: "fail-closed: キャッシュDBに接続できない場合、新規訪問者を遮断します。定員の保護を優先しますが、障害中はユーザーがアクセスできなくなる可能性があります。",
   secAbuse: "不正利用対策", secAbuseDesc: "ボットによるキューの占有や入場トークンの共有を防ぎます。",
@@ -142,10 +145,10 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   emergencyOffDesc: "すべての訪問者が待機なしで通過します。急激なアクセス集中がアップストリームに大きな負荷をかける可能性があります。", deleteRoomTitle: "アクセスキューを削除",
   // rate limits
   rateLimitsDesc: "IP ごとの秒間リクエスト数と同時接続数を制限し、アップストリームを不正利用から保護します。",
-  addRateLimit: "ポリシーを追加", editRateLimit: "ポリシーを編集", rateLimitSheetDesc: "しきい値、応答ステータス、除外レンジを設定します。",
+  addRateLimit: "ポリシーを追加", editRateLimit: "ポリシーを編集", viewRateLimit: "ポリシーを表示", viewStream: "ストリームを表示", viewRedirect: "リダイレクトを表示", viewHost: "プロキシホストを表示", rateLimitSheetDesc: "しきい値、応答ステータス、除外レンジを設定します。",
   noRateLimits: "レート制限ポリシーがありません", noRateLimitsDesc: "ポリシーを作成してプロキシホストに紐付けます。まずは監視モードで影響を確認してください。",
   rpsLimit: "リクエスト / 秒", burst: "バースト", maxConn: "接続数", mode: "モード", dryRunBadge: "監視", enforcing: "適用 · {code}", exemptN: "除外レンジ {n} 件",
-  deleteRateLimitTitle: "ポリシーを削除",
+  deleteRateLimitTitle: "ポリシーを削除", searchRateLimits: "ポリシー名を検索",
   secThreshold: "しきい値", secThresholdDesc: "1 つの IP が超えられない上限です。", rpsHint: "IP ごとに許可される平均レート", burstHint: "短時間のスパイク時に追加で許可するリクエスト数",
   maxConnPerIp: "IP ごとの同時接続数", maxConnHint: "0 で制限を無効にします。", statusCode: "制限時のステータス", statusCodeHint: "通常は 429",
   secMode: "動作", dryRun: "監視モード（記録のみ、ブロックしない）", dryRunDesc: "何もブロックせず、ブロック対象となるリクエストをトラフィック監視に記録します。",
@@ -161,12 +164,21 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   allowHint: "例: 192.168.0.0/16, 203.0.113.7", denyHint: "通常は最後に 'all' を追加して、それ以外をすべてブロックします。",
   basicAuthUsers: "Basic 認証ユーザー", basicAuthDesc: "ユーザーを追加すると、訪問者にブラウザのログインダイアログが表示されます。", username: "ユーザー名", keepPassword: "空欄のままにすると現在のパスワードを維持します",
   addUser: "ユーザーを追加", basicAuthWarn: "「すべてのルール」で許可 IP がない場合、誰もアクセスできません。",
+  rlRate: "許可リクエスト数", rlRateHint: "IP ごとの平均許可レート。ログインなど低速の制限には「毎分」を使用してください。", rlUnit: "単位", rlPerSecond: "秒", rlPerMinute: "分",
+  rlBurstMode: "バースト処理", rlBurstNoDelay: "即座に処理", rlBurstDelay: "レートまで減速",
+  rlBurstNoDelayHint: "バースト内のリクエストは即座に処理され、バーストを超えると拒否されます。",
+  rlBurstDelayHint: "バースト内のリクエストは許可レートまで減速され、バーストを超えると拒否されます。",
+  rlDelay: "待ち時間なしで処理", rlDelayHint: "バースト内のこの件数を即座に処理します（0 = すべて減速）。",
+  rlPaths: "パス別レート制限", rlPathsDesc: "このプレフィックスで始まるパス（大文字小文字を区別しない）のリクエストに、もう 1 つのポリシーを適用します。上のホストのポリシーも適用されます。同一ホストで使用するポリシーは、同じステータスコードと監視モードである必要があります。",
+  rlPath: "パス", rlChoosePolicy: "ポリシーを選択", rlAddPath: "パスを追加", rlRemovePath: "{path} のレート制限を削除",
+  uaCookieDomain: "兄弟ホストと通行証を共有（任意）", uaCookieDomainHint: "このホストのすべてのドメインの親ドメイン（例：example.com）。ここを通過した訪問者は、同じ設定の他のホストでは再びチャレンジされません。空欄にするとこのホストのみで有効です。",
+
   // certificates
   certsDesc: "TLS 証明書をアップロードするか、Let's Encrypt（ACME）で発行して自動更新します。", uploadCert: "証明書をアップロード", issueAcme: "ACME で発行",
-  noCerts: "証明書がありません", noCertsDesc: "証明書をアップロードするか、Let's Encrypt から無料の証明書を取得してください。", expires: "有効期限", autoRenew: "自動更新",
+  noCerts: "証明書がありません", searchCerts: "名前またはドメインを検索", noCertsDesc: "証明書をアップロードするか、Let's Encrypt から無料の証明書を取得してください。", expires: "有効期限", autoRenew: "自動更新",
   selfSigned: "自己署名", custom: "アップロード", certValid: "有効", certPending: "発行中", certError: "エラー", expiringSoon: "期限間近",
   renewNow: "今すぐ更新", renewStarted: "更新を開始しました", certDeleted: "証明書を削除しました", certUploaded: "証明書をアップロードしました",
-  deleteCertTitle: "証明書を削除", uploadCertDesc: "PEM 形式の証明書（チェーンを含む）と秘密鍵を貼り付けてください。",
+  deleteCertTitle: "証明書を削除", deleteCertUnused: "この証明書を使用するプロキシホスト、リダイレクトホスト、ストリームはありません。", deleteCertChecking: "この証明書を使用しているホストとストリームを確認しています…", deleteCertUnavailable: "この証明書を使用しているホストとストリームを確認できませんでした。ダイアログを閉じて再試行してください。", deleteCertInUse: "削除する前に、次のホストとストリームからこの証明書を外してください：{items}。", uploadCertDesc: "PEM 形式の証明書（チェーンを含む）と秘密鍵を貼り付けてください。",
   secPem: "PEM", certPem: "証明書（PEM、チェーンを含む）", keyPem: "秘密鍵（PEM）", keyPemHint: "保存後は再表示されません。",
   acmeWizardTitle: "ACME 証明書を発行", acmeWizardDesc: "Let's Encrypt から無料の証明書を取得し、期限切れ前に自動更新します。",
   acmeStepDomains: "ドメイン", acmeStepChallenge: "検証", acmeStepReview: "確認", acmeDomainsHint: "含めるドメインをすべて入力してください。ワイルドカードには DNS-01 が必要です。",
@@ -174,7 +186,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   http01Desc: "ポート 80 で検証リクエストに応答します。ドメインがすでにこのサーバーを指している必要があります。",
   dns01Title: "DNS-01", dns01Desc: "DNS プロバイダー（Cloudflare、DigitalOcean、Hetzner など）に TXT レコードを作成します。ワイルドカード証明書や外部から到達できないサーバーに最適です。",
   wildcardNeedsDns: "ワイルドカードドメインは DNS-01 でのみ発行できます。", cfApiToken: "Cloudflare API トークン", cfApiTokenHint: "Zone:DNS:Edit 権限が必要です。更新時に使用され、再表示されることはありません。",
-  acmeStaging: "ステージング環境を使用", acmeStagingDesc: "レート制限にかからずにテストできます。発行された証明書はブラウザで信頼されません。",
+  acmeStaging: "ステージング環境を使用", acmeStagingDesc: "レート制限にかからずにテストできます。発行された証明書はブラウザで信頼されません。", acmeEnvStaging: "ステージング", acmeEnvProduction: "本番",
   acmeReviewDesc: "以下の内容で発行を開始します。", acmeAsyncNote: "発行はバックグラウンドで実行されます。一覧で「発行中」が「有効」になるまで数分かかる場合があります。",
   http01Precheck: "発行前の確認: ドメインの DNS がこのサーバーを指し、インターネットからポート 80 にアクセスできる必要があります。", issueNow: "発行を開始", acmeStarted: "証明書の発行を開始しました",
   // network
@@ -199,7 +211,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   // deployments
   deployDesc: "すべてのデプロイはバージョン管理されます。生成された設定を確認し、必要に応じてロールバックできます。", deployNow: "今すぐデプロイ", deployNowDesc: "保存済みの設定を新しいバージョンとしてゲートウェイにデプロイします。",
   messagePlaceholder: "変更内容の簡単な説明（任意）", noDeployments: "デプロイはまだありません", noDeploymentsDesc: "プロキシホストを保存すると最初のバージョンが作成されます。",
-  statusActive: "適用中", statusSuperseded: "置き換え済み", statusFailed: "失敗", noMessage: "メッセージなし", rollbackOf: "#{n} へのロールバック", viewFiles: "設定ファイル", viewFailure: "失敗時の出力",
+  deploySystemAuthor: "システム", statusActive: "適用中", statusSuperseded: "置き換え済み", statusFailed: "失敗", noMessage: "メッセージなし", rollbackOf: "#{n} へのロールバック", viewFiles: "設定ファイル", viewFailure: "失敗時の出力",
   rollback: "ロールバック", rollbackTitle: "バージョン #{n} にロールバック", confirmRollback: "ゲートウェイはこのバージョンの設定で動作します。保存済みの設定は保持され、「再デプロイ」で元に戻せます。",
   rolledBack: "ロールバックしました", generatedFiles: "生成された設定ファイル", generatedFilesDesc: "このバージョンでゲートウェイに適用された nginx 設定です。", deployFailed: "デプロイに失敗しました",
   deployFailedDesc: "ゲートウェイが生成された設定を拒否しました。以前の設定で稼働を続けています。", noOutput: "出力はありません。",
@@ -210,7 +222,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   npmDb: "NPM データベース", npmDbSqlite: "SQLite（既定）", npmDbMysql: "MySQL / MariaDB", npmDbHost: "ホスト", npmDbHostHint: "Corvus から NPM のデータベースに接続できる必要があります。例: Corvus を NPM の Docker ネットワークに参加させ、サービス名（db）を指定します。", npmDbPort: "ポート", npmDbName: "データベース", npmDbUser: "ユーザー", npmDbPassword: "パスワード", npmDbPasswordHint: "今回のインポートにのみ使用され、保存されません。証明書ファイルはマウントした NPM ボリュームから読み込みます。",
   npmPath: "NPM データパス", npmPathHint: "コンテナに読み取り専用でマウントした NPM の /data パスです。", preview: "プレビュー",
   importEmptyTitle: "インポート元のパスを入力してください", importEmptyDesc: "プレビューで競合を確認し、インポートする項目を選択してください。", importNothing: "インポートする項目はありません。",
-  conflict: "競合", importable: "インポート可能", warningsN: "警告 {n} 件", importSelected: "{n} 件を選択中", importNow: "選択項目をインポート",
+  conflict: "競合", importable: "インポート可能", warningOne: "警告 1 件", warningsN: "警告 {n} 件", importSelected: "{n} 件を選択中", importNow: "選択項目をインポート",
   importDone: "インポートが完了しました", importDoneDesc: "インポートした項目はゲートウェイにデプロイされました。", skippedN: "{n} 件をスキップ",
   // account
   accountDesc: "パスワードと 2 段階認証で管理者アカウントを保護します。", role: "ロール", lastLogin: "最終サインイン",
@@ -245,7 +257,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   sendResolved: "解決通知を送信", sendResolvedDesc: "問題が解消したときにメッセージを送信します。", alertLang: "アラートの言語", publicUrl: "コンソール URL", publicUrlHint: "メッセージ内のリンクに使用します。例: https://corvus.example.com:9443",
   unitMin: "分", unitCount: "件", unitPeopleShort: "人", unitDays: "日", unitTimes: "倍", severity: "重大度", windowMin: "集計期間", minRequests: "最小リクエスト数", minRps: "最小 RPS", threshold: "しきい値",
   noParams: "追加設定はありません", rulesUnavailable: "ルール一覧を読み込めませんでした",
-  history: "アラート履歴", noHistory: "アラート履歴はありません", noHistoryDesc: "検知ルールに一致したイベントがここに記録されます。",
+  history: "アラート履歴", historySearch: "タイトル、ホスト、IP またはルールを検索", noHistory: "アラート履歴はありません", noHistoryDesc: "検知ルールに一致したイベントがここに記録されます。",
   stFiring: "発生中", stResolved: "解決済み", stTest: "テスト", activeNow: "発生中のアラート", activeNowN: "発生中のアラート {n} 件", alViewLogs: "リクエストを表示", alBanIp: "24時間ブロック", alBanned: "{ip} を24時間ブロックしました", alBanConfirm: "{ip} を24時間ブロックしますか?", alBanConfirmDesc: "このアドレスからのリクエストはすべてのホストでブロックされます。同じ共有アドレス(オフィス、モバイル回線)の利用者もブロックされます。IP ブロックから解除できます。", alViewTraffic: "トラフィックを表示", alOpen: "開く", noActive: "発生中のアラートはありません", since: "{t} から",
   delivery: "配信", noDelivery: "受信者なし", showMessage: "メッセージを表示",
   rule_error_rate: "5xx エラー率", ruled_error_rate: "ホストの 5xx の割合がしきい値を超えたときに通知します。",
@@ -299,7 +311,13 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   viewEvents: "イベントを表示", moveUp: "上へ移動", moveDown: "下へ移動", deleteRuleTitle: "ルールを削除",
   reorderHandle: "{name} を並べ替え（{n} 番目）", reorderHelp: "上下の矢印キーで移動します。Home キーと End キーで先頭または末尾に移動します。",
   movedTo: "{name} を {n} 番目に移動しました", orderSaved: "順序を保存してデプロイしました", orderFailed: "順序を保存できなかったため、元の順序に戻しました",
-  actBlock: "ブロック", actAllow: "許可", actLog: "ログ", allActions: "すべてのアクション",
+  actBlock: "ブロック", actAllow: "許可", actLog: "ログ", actSkip: "検査をスキップ", allActions: "すべてのアクション",
+  skipNone: "なし", skipChallenge: "チャレンジ", skipChallengeDesc: "一致するリクエストに対して、攻撃対応モードのチャレンジと「チャレンジ」ルールを適用しません。チャレンジを解けない API パスや Webhook に使用します。",
+  skipExploits: "攻撃パターンによるブロック", skipExploitsDesc: "パターンに一致するリクエストをブロックせず、検知としても記録しません。", skipAllPatterns: "すべてのパターン", skipSomeCategories: "一部のカテゴリ",
+  skipBody: "リクエストボディ検査", skipBodyDesc: "リクエストボディを検査しない、または選択したシグネチャとの照合のみ行いません。", skipAllBody: "すべて", skipSomeSignatures: "一部のシグネチャ",
+  skipSignatures: "シグネチャ ID", skipSignaturesHint: "カンマ区切り（例：react2shell）。ID はボディ検知のセキュリティイベントに表示されます。",
+  skipNote: "一致するリクエストはここで選択した検査のみをスキップし、次のルールへ進みます。Ban、ブロックルール、レート制限、ログインページ、および選択していない検査は引き続き適用されます。",
+  skipRequired: "スキップする検査を 1 つ以上選択してください。", skipBadSignature: "シグネチャ ID は小文字、数字、ハイフンのみ使用できます。",
   sc403: "403 Forbidden（デフォルト）", sc401: "401 Unauthorized", sc404: "404 Not Found（存在を隠す）", sc410: "410 Gone", sc429: "429 Too Many Requests", sc444: "444 接続を切断（応答なし）",
   sc444Hint: "応答を返さずに接続を切断します。ブロックページは表示されません。", blockPageHint: "ブロックページにはリクエスト ID が表示されるため、ユーザーから報告があった際にリクエストを追跡できます。",
   ruleNamePh: "例: 管理パスは社内からのみ", description: "説明", ruleEnabledDesc: "オフにすると、ルールは位置を保ったままスキップされます。",
@@ -370,6 +388,8 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   ...inspectionStrings,
   ...signinSecStrings,
   ...consoleStrings,
+  ...backendTlsStrings,
+  ...a11yStrings,
 };
 
 export const jaRuleLabels: RuleLabels = {
