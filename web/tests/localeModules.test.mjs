@@ -27,7 +27,6 @@ const modulesIn = (lang) =>
  */
 const KNOWN_GAPS = {
   ja: ["a11y.ts", "backendtls.ts"],
-  ru: ["a11y.ts", "backendtls.ts"],
 };
 
 const enModules = modulesIn("en");
