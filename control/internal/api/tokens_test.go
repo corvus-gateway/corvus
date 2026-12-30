@@ -154,6 +154,52 @@ func TestTokenCreateAndVerify(t *testing.T) {
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
+// Names are limited to 64 characters (runes), not bytes: a name in Korean or
+// another non-ASCII script takes 2-4 bytes per character. Every control character
+// is refused, as are quotes and backslashes.
+func TestTokenNameValidation(t *testing.T) {
+	e := newTestEnv(t)
+	cases := []struct {
+		desc  string
+		name  string
+		valid bool
+	}{
+		{"64 Hangul characters", strings.Repeat("가", 64), true},
+		{"65 Hangul characters", strings.Repeat("가", 65), false},
+		{"64 ASCII characters", strings.Repeat("a", 64), true},
+		{"65 ASCII characters", strings.Repeat("a", 65), false},
+		{"NUL", "bad\x00name", false},
+		{"escape", "bad\x1bname", false},
+		{"C1 control", "bad\u0085name", false},
+		{"quote", `bad"name`, false},
+		{"backslash", `bad\name`, false},
+		{"carriage return", "bad\rname", false},
+		{"newline", "bad\nname", false},
+		{"tab", "bad\tname", false},
+	}
+	for _, c := range cases {
+		t.Run(c.desc, func(t *testing.T) {
+			w, m := e.do("POST", "/api/tokens", map[string]any{"name": c.name, "role": "viewer"}, withCookie(e.cookie), withCSRF())
+			if c.valid {
+				if w.Code != 201 {
+					t.Fatalf("valid name refused: %d %s", w.Code, w.Body)
+				}
+				return
+			}
+			if w.Code != 422 || m["error"] != "validation" {
+				t.Fatalf("invalid name accepted: %d %s", w.Code, w.Body)
+			}
+			fields := fieldErrsOf(m)
+			if len(fields) != 1 || fields[0].field != "name" || fields[0].code != "invalid" {
+				t.Fatalf("fields: %v", m["fields"])
+			}
+			if msg, _ := m["message"].(string); !strings.Contains(msg, "64 characters") {
+				t.Fatalf("message does not state the limit: %q", msg)
+			}
+		})
+	}
+}
+
 func TestTokenExpiry(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()

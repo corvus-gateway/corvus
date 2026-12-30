@@ -168,7 +168,7 @@ export default function Certificates() {
         {upload && <>
           {up.error && <div className="px-6 pt-5"><ErrorBox error={up.error} /></div>}
           <FormSection title={t("secBasic")}>
-            <IdField label={t("name")} required error={fieldErr(up.error, "name")}>{(id) => <Input id={id} value={upload.name} onChange={(e) => setUpload({ ...upload, name: e.target.value })} placeholder="wildcard-example-com" invalid={!!fieldErr(up.error, "name")} />}</IdField>
+            <IdField label={t("name")} required error={fieldErr(up.error, "name")}>{(id) => <Input id={id} value={upload.name} maxLength={100} onChange={(e) => setUpload({ ...upload, name: e.target.value })} placeholder="wildcard-example-com" invalid={!!fieldErr(up.error, "name")} />}</IdField>
           </FormSection>
           <FormSection title={t("secPem")}>
             <IdField label={t("certPem")} required error={fieldErr(up.error, "certificate")}>{(id) => <Textarea id={id} rows={8} spellCheck={false} className="font-mono text-xs leading-5" value={upload.certificate} onChange={(e) => setUpload({ ...upload, certificate: e.target.value })} placeholder={"-----BEGIN CERTIFICATE-----"} invalid={!!fieldErr(up.error, "certificate")} />}</IdField>
