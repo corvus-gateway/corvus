@@ -20,6 +20,8 @@ Jellyfin이 다른 장비에서 실행된다면 그 장비의 LAN IP를 입력�
 도메인의 [Let's Encrypt 인증서](../proxy/certificates.md)를 발급해 호스트에서
 선택하고 **HTTPS로 강제 이동**을 켭니다.
 
+아래 Known proxies 설정은 Jellyfin 10.11.11에서 확인했습니다.
+
 ## 2. Jellyfin의 Known proxies 설정 { #set-known-proxies }
 
 Jellyfin에서 **Dashboard → Networking → Known proxies**를 엽니다. Jellyfin에

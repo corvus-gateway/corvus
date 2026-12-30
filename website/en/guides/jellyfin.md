@@ -21,6 +21,8 @@ access to port 8096 to the Corvus server.
 Get a [Let's Encrypt certificate](../proxy/certificates.md) for the domain, select
 it on the host, and turn on **Force HTTPS**.
 
+The Known proxies steps below were checked with Jellyfin 10.11.11.
+
 ## 2. Set Known proxies in Jellyfin { #set-known-proxies }
 
 In Jellyfin, open **Dashboard → Networking → Known proxies**. Enter the address
