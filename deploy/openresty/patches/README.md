@@ -1,7 +1,7 @@
 # Temporary OpenResty patches
 
 `deploy/Dockerfile` copies this directory to `/patches/` in the build stage. It is empty on purpose
-(apart from this file): OpenResty 1.31.9.1 bundles nginx 1.31.9, so the nginx 1.31.9 security patch
+(apart from this file): OpenResty 1.31.11.1 bundles nginx 1.31.11, so the nginx 1.31.9 security patch
 that was applied to the bundled nginx 1.31.8 is no longer needed.
 
 When an nginx security release ships before OpenResty bundles it:
