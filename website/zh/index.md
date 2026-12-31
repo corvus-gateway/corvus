@@ -13,7 +13,7 @@ Corvus 将反向代理、Web 应用防火墙和管理控制台放在一个容器
 
 ## 常用方案
 
-- 家庭服务器：[Home Assistant](guides/home-assistant.md)、[Immich](guides/immich.md)、[Vaultwarden](guides/vaultwarden.md)
+- 家庭服务器：[Home Assistant](guides/home-assistant.md)、[Jellyfin](guides/jellyfin.md)、[Immich](guides/immich.md)、[Vaultwarden](guides/vaultwarden.md)
 - 业务服务：[n8n](guides/n8n.md)、[Grafana](guides/grafana.md)、[Uptime Kuma](guides/uptime-kuma.md)、[AdGuard Home](guides/adguard-home.md)
 - 维护：[备份](operations/backup.md)、[升级](getting-started/upgrade.md)、[排查故障](reference/troubleshooting.md)
 

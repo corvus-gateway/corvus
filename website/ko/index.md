@@ -56,7 +56,7 @@ Corvus가 80·443 포트로 요청을 받아 뒤에 있는 알맞은 앱이나 �
 - **가이드:** [인터넷에 공개한 셀프 호스팅 서비스 보안](guides/secure-self-hosted.md) ·
   [봇과 스캐너 차단](guides/block-bots.md) · [트래픽 폭주와 DDoS](guides/ddos.md) ·
   [Nginx Proxy Manager에 WAF 더하기](guides/waf-for-npm.md) ·
-  [Corvus 뒤의 Home Assistant](guides/home-assistant.md) · [Corvus 뒤의 Nextcloud](guides/nextcloud.md) · [Corvus 뒤의 Vaultwarden](guides/vaultwarden.md) ·
+  [Corvus 뒤의 Home Assistant](guides/home-assistant.md) · [Corvus 뒤의 Jellyfin](guides/jellyfin.md) · [Corvus 뒤의 Nextcloud](guides/nextcloud.md) · [Corvus 뒤의 Vaultwarden](guides/vaultwarden.md) ·
   [Corvus 뒤의 Immich](guides/immich.md) · [Corvus 뒤의 n8n](guides/n8n.md) ·
   [Corvus 뒤의 Forgejo · Gitea](guides/forgejo.md) ·
   [Corvus 뒤의 Uptime Kuma](guides/uptime-kuma.md) ·
