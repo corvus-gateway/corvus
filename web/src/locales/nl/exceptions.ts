@@ -225,7 +225,7 @@ export const exceptionsStrings: Record<ExceptionsKey, string> = {
   sgReqAny: "{path} (elke methode)",
   sgPatternNone: "Geen padsegment lijkt op een ID, dus er wordt geen patroon voorgesteld.",
   sgNoPattern: "geen patroon",
-  sgSkip: "Te overslaan controle",
+  sgSkip: "Over te slaan controle",
   sgCategory: "Hele categorie: {name}",
   sgNoCategory: "geen categorie",
   sgMethodOnly: "Alleen {method}-verzoeken",
