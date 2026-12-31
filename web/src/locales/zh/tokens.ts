@@ -17,7 +17,7 @@ export const tokensStrings: Record<TokKey, string> = {
   tokExpired: "已过期",
   tokSheetDesc: "设置令牌的名称、角色和有效期。令牌值仅在创建后显示一次。",
   tokNameHint: "按用途命名，例如 prometheus、ci-deploy",
-  tokRoleHint: "令牌角色不能高于你的角色，也不会超过创建者当前的角色。采集指标只需查看者角色。",
+  tokRoleHint: "令牌角色不能高于您的角色，也不会超过创建者当前的角色。采集指标只需查看者角色。",
   tokExpiry: "有效期",
   tokExpNever: "永不过期",
   tokExp30: "30 天",
