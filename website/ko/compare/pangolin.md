@@ -1,5 +1,5 @@
 ---
-description: "Corvus와 Pangolin 비교: Pangolin은 포트를 열지 않고 WireGuard 터널로 서비스를 공개하고 앱 앞에 SSO를 더합니다. Corvus는 공인 IP가 있는 서버를 위한, WAF, 차단, 접속 대기열을 갖춘 리버스 프록시입니다. 언제 무엇을 고를지, 둘을 함께 쓰는 방법을 설명합니다."
+description: "Corvus와 Pangolin 비교: Pangolin은 포트를 열지 않고 WireGuard 터널로 서비스를 공개하고 앱 앞에 SSO를 더합니다. Corvus는 직접 노출되거나 터널 뒤에 있는 공개 서버를 위한, WAF, 차단, 접속 대기열을 갖춘 리버스 프록시입니다. 언제 무엇을 고를지, 둘을 함께 쓰는 방법을 설명합니다."
 title: "Corvus와 Pangolin 비교"
 keywords: [Pangolin 대안, Pangolin Corvus 비교, Cloudflare Tunnel 대안, 셀프 호스팅 터널, 제로 트러스트 리버스 프록시, WAF]
 mentions:
@@ -29,7 +29,7 @@ Corvus는 공개된 웹 트래픽을 **보호하는** 것입니다.
   [WAF](../security/index.md), [자동 차단](../security/bans.md),
   [Rate Limit](../security/bans.md#rate-limits), [브라우저 챌린지](../security/challenge.md),
   [접속 대기열](../access-queue.md)이 있습니다.
-- 서버에 공인 IP와 80·443 포트가 있습니다.
+- 서버가 공개되어 있습니다. 직접 공인 IP로 노출되거나 Cloudflare Tunnel 같은 터널([Cloudflare Tunnel](../guides/cloudflare-tunnel.md)) 뒤에 있어도 되며, 공격을 막고 싶습니다.
 
 ## 둘을 함께 쓰기
 
@@ -41,7 +41,7 @@ Pangolin이 트래픽을 Corvus까지 실어 나를 수 있습니다. Pangolin �
 
 | | Pangolin | Corvus |
 |---|---|---|
-| 공인 IP / 열린 포트 필요 | 아니요 (터널) | 예 |
+| 공인 IP / 열린 포트 필요 | 아니요 (터널) | 예, 또는 앞에 터널([Cloudflare Tunnel](../guides/cloudflare-tunnel.md), Pangolin) |
 | 앱 앞의 로그인 화면(PIN, 사용자) | ✅ | ✅ [로그인 페이지](../security/login-page.md) |
 | 앱 앞의 SSO와 역할 | ✅ | ❌ (콘솔만) |
 | WAF | ❌ | ✅ |

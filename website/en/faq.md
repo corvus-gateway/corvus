@@ -49,7 +49,8 @@ traffic monitor and alerts. It is not an NPM fork, and it can import an existing
 ### Which reverse proxy should I choose?
 
 It depends on what you need. Caddy and Traefik are excellent if you prefer configuration files or
-Docker labels; Pangolin if your server has no public IP; BunkerWeb or SafeLine if you want an
+Docker labels; Pangolin if your server has no public IP (Corvus also works behind a tunnel such as
+[Cloudflare Tunnel](guides/cloudflare-tunnel.md)); BunkerWeb or SafeLine if you want an
 OWASP-CRS or semantic WAF; CrowdSec next to any proxy for community blocklists. Corvus is for people
 who want a web console and the protection in one container. See
 [Corvus compared with other reverse proxies](compare/index.md).

@@ -71,8 +71,9 @@ Corvus 메인테이너가 썼으니 그 점을 감안하고 읽어 주세요. �
   로그인시키며, ID 공급자를 거치지 않습니다.
 - 규정 준수를 위해 paranoia level을 갖춘 **OWASP Core Rule Set이 필요합니다.** Corvus는 기본으로
   켜 둘 수 있게 조정한, 더 작은 자체 시그니처 세트를 씁니다.
-- **서버에 공인 IP가 없습니다.** Corvus는 80·443 포트로 접속할 수 있어야 합니다. Pangolin이나
-  Cloudflare Tunnel 같은 터널을 앞에 두거나, Corvus 대신 쓰세요.
+- **서버에 공인 IP가 없습니다.** Corvus도 Cloudflare Tunnel 같은 터널 뒤에서 동작할 수 있으며
+  80·443 포트를 열 필요가 없습니다([Cloudflare Tunnel](../guides/cloudflare-tunnel.md)). 앱 앞에
+  SSO가 필요하다면 [Pangolin](pangolin.md)이 더 적합합니다.
 - **오랜 사용 이력을 원합니다.** Corvus는 아직 초기(1.x)이고 메인테이너가 한 명입니다. NPM, Caddy,
   Traefik은 여러 해 동안 운영 환경에서 쓰였고 커뮤니티가 큽니다.
 
