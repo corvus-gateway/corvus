@@ -18,8 +18,8 @@
 # verified sources below.
 set -eu
 
-OPENRESTY_VERSION=1.31.9.1
-OPENRESTY_SHA256=71d49935bdc186dafc1f4b0a8ba44dba1bf4abc8ca52d4621f2039ec8fdcc95f
+OPENRESTY_VERSION=1.31.11.1
+OPENRESTY_SHA256=3409d5dff5ced55f5eb8cf14b5f714795823a0299321ddb6161714c517d08952
 OPENSSL_VERSION=3.5.10
 OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 PCRE2_VERSION=10.50
@@ -118,7 +118,7 @@ make -C "$ZSTD_DIR/lib" -j"$JOBS" libzstd.a ARFLAGS=rcsD ${USER_CC:+CC="$USER_CC
 export ZSTD_INC="$ZSTD_DIR/lib" ZSTD_LIB="$ZSTD_DIR/lib"
 
 cd "openresty-${OPENRESTY_VERSION}"
-# OpenResty 1.31.9.1 bundles nginx 1.31.9 (the 2026-11-18 security fixes). No temporary patches
+# OpenResty 1.31.11.1 bundles nginx 1.31.11. No temporary patches
 # right now; see deploy/openresty/patches/README.md for how to apply one when needed.
 # OpenSSL, PCRE2 and zlib are compiled in statically from the verified sources above.
 # Options that are only passed when the caller asked for them.

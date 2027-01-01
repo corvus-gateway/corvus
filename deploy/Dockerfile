@@ -1,8 +1,8 @@
 # Corvus (Corvus) — single image: OpenResty data plane + corvus-control (PID 1).
 # Build from the repository root:  docker build -f deploy/Dockerfile -t corvus .
 #
-# OpenResty is compiled from verified sources (deploy/openresty/build.sh): OpenResty 1.31.9.1
-# (nginx 1.31.9), OpenSSL 3.5.10, PCRE2 10.50, zlib 1.4, Brotli 1.2.1 and Zstandard 1.6.0 (with the
+# OpenResty is compiled from verified sources (deploy/openresty/build.sh): OpenResty 1.31.11.1
+# (nginx 1.31.11), OpenSSL 3.5.10, PCRE2 10.50, zlib 1.4, Brotli 1.2.1 and Zstandard 1.6.0 (with the
 # ngx_brotli and zstd-nginx-module filters) on Alpine 3.24 — the official image links an older
 # OpenSSL. Unused nginx modules (mp4, flv, dav, mail, ssi …) are not compiled in; HTTP/3 is, but
 # no UDP socket is opened unless a proxy host switches it on.
