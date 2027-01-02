@@ -12,7 +12,7 @@ checkers, AI scrapers, and scanners trying paths your site never had.
 
 | Kind | Typical requests | Harm |
 |---|---|---|
-| Vulnerability scanners | `/.env`, `/.git/config`, `/wp-login.php`, `/phpmyadmin/`, `/cgi-bin/`, exploit payloads in the query string | Find an unpatched app or a leaked file |
+| Vulnerability scanners | `/.env`, `/.git/config`, `/wp-login.php`, `/phpmyadmin/`, `/cgi-bin/php-cgi`, exploit payloads in the query string | Find an unpatched app or a leaked file |
 | Brute force | Hundreds of `POST /login` from one or a few IPs | Guess passwords |
 | Scrapers | Thousands of page requests, often with a generic or fake User-Agent | Load, copied content |
 | Floods | Many requests per second to one URL | Slow or unavailable site |

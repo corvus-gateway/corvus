@@ -66,6 +66,14 @@ docker compose up -d
   들어 있어 `unparsed-json`으로 기록되었습니다. 이제 줄이나 레코드 하나하나를 JSON 본문처럼 검사하고,
   올바른 JSON이 아닌 레코드는 여전히 기록합니다. 문서가 여러 개 든 일반 `application/json` 본문은
   그대로 `unparsed-json`입니다.
+- **`/cgi-bin/` 경로 자체는 더 이상 공격 패턴이 아닙니다.** `/cgi-bin/`이 들어간 경로는 모두
+  `scanner` 탐색으로 분류되어, **알려진 공격 경로 차단**을 켠 호스트에서 cgit, Mailman, Nagios,
+  AWStats 같은 CGI 애플리케이션이 거부되었습니다. 이제 스캐너가 그 아래에서 찾는 이름만 차단합니다:
+  CGI로 실행되는 PHP(`/cgi-bin/php`, `php5`, `php-cgi`, `php.cgi` …), Shellshock 탐색이 호출하는 예제
+  스크립트와 셸(`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …), 봇넷이 노리는 몇몇 공유기 CGI입니다.
+  `/cgi-bin/.%2e/.%2e/bin/sh` 같은 경로 탐색은 여전히 `traversal`로 차단합니다. CGI 경로에
+  `scanner` [공격 패턴 예외](../proxy/proxy-hosts.md#attack-pattern-exemptions)를 추가해 두었다면
+  지워도 됩니다.
 
 ## 1.13.2 참고 사항 { #notes-1-13-2 }
 

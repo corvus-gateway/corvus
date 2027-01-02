@@ -67,6 +67,14 @@ Database migrations only go forward: when a new version starts, it applies datab
   (`application/json-seq`) held several JSON documents and were reported as `unparsed-json`. Each
   line or record is now inspected like a JSON body, and a record that is not valid JSON is still
   reported. A plain `application/json` body with several documents is still `unparsed-json`.
+- **`/cgi-bin/` paths are no longer attack patterns as such.** Every path containing `/cgi-bin/`
+  was named a `scanner` probe, so hosts with **Block known exploit paths** refused CGI applications
+  such as cgit, Mailman, Nagios or AWStats. Only the names scanners probe there are still blocked:
+  PHP run as CGI (`/cgi-bin/php`, `php5`, `php-cgi`, `php.cgi` …), the sample scripts and shells
+  that Shellshock probes call (`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …) and a few router
+  CGIs that botnets target. Traversal such as `/cgi-bin/.%2e/.%2e/bin/sh` is still blocked as
+  `traversal`. If you added an [attack-pattern exemption](../proxy/proxy-hosts.md#attack-pattern-exemptions)
+  for `scanner` on a CGI path, you can remove it.
 
 ## Notes for 1.13.2 { #notes-1-13-2 }
 
