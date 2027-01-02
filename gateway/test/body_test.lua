@@ -642,6 +642,87 @@ inspect_chunked('{"a":"fine"} x', "application/json", 1024)
 eq(body.state(1024), "uninspectable", "state of json the decoder refuses")
 inspect_chunked(mp("XX", { field }, false), MP .. "XX", 1024)
 eq(body.state(1024), "uninspectable", "state of malformed multipart")
+
+-- ---------------------------------------------------------------- JSON streams (NDJSON, JSON Lines, RFC 7464)
+local STREAMS = {
+  "application/x-ndjson",
+  "application/ndjson",
+  "application/jsonl",
+  "application/x-jsonl",
+  "application/jsonlines",
+  "application/x-jsonlines",
+  "application/x-json-stream",
+}
+local ndjson = '{"a":"fine","n":1}\n{"b":["x","y"]}\r\n\n  \n"text"\n42\n{"c":{"d":"e"}}\n'
+for _, ct in ipairs(STREAMS) do
+  eq(inspect(ndjson, ct), nil, ct .. ": records inspected one by one")
+  eq(inspect(ndjson, ct .. "; charset=utf-8"), nil, ct .. " with parameters")
+  eq(inspect('{"a":"fine"}\n{"b":"EVIL"}\n', ct), "marker", ct .. ": signature in a later record")
+  eq(inspect('{"a":"fine"}\n{"b":"x","b":"EVIL"}', ct), "marker", ct .. ": hidden repeated key in a record")
+  eq(inspect('{"a":"fine"}\n{"b":' .. nest(2, '{"c":"EVIL"}') .. "}", ct), "marker", ct .. ": JSON in strings of a record")
+  -- a record that is not JSON is not inspected completely, wherever it is
+  eq(inspect('{"a":"fine"}\n{"b":"fine"} x\n{"c":"fine"}', ct), "unparsed-json", ct .. ": record that is not JSON")
+  eq(inspect('{"a":"fine"}\n{"b":"fine"', ct), "unparsed-json", ct .. ": last record not JSON")
+  eq(inspect('not json\n{"a":"fine"}', ct), "unparsed-json", ct .. ": first record not JSON")
+  eq(inspect('{"a":"fine"}\n{"b":"EV\\u0049L"} x', ct), "marker", ct .. ": escaped signature in a record that is not JSON")
+  -- one document (also over several lines) is read as today
+  eq(inspect('{\n  "a": "fine",\n  "b": [1, 2]\n}\n', ct), nil, ct .. ": one document over several lines")
+end
+eq(inspect('\239\187\191{"a":"fine"}\n{"b":"EVIL"}', "application/x-ndjson"), "marker", "NDJSON after a byte order mark")
+eq(inspect('\239\187\191{"a":"fine"}\n{"b":"fine"}', "application/x-ndjson"), nil, "clean NDJSON after a byte order mark")
+eq(inspect("\n\n  \r\n", "application/x-ndjson"), nil, "blank NDJSON body")
+text = norm('{"k1":"v1"}\n{"k2":"v2"}\n', "application/x-ndjson")
+eq(lines(text)["k1"] and lines(text)["v2"], true, "keys and values of every record are items")
+-- JSON text sequences: records start with RS (0x1e); a record may span lines
+local RS = "\30"
+local SEQ = "application/json-seq"
+eq(inspect(RS .. '{"a":"fine"}\n' .. RS .. '{\n"b":[1,\n2]}\n', SEQ), nil, "json-seq: records inspected")
+eq(inspect(RS .. '{"a":"fine"}\n' .. RS .. '{"b":"EVIL"}\n', SEQ), "marker", "json-seq: signature in a record")
+eq(inspect(RS .. '{"a":"fine"}\n' .. RS .. '{"b":"fine"} x\n', SEQ), "unparsed-json", "json-seq: record that is not JSON")
+eq(inspect('{"a":"fine"}', SEQ), nil, "json-seq: one document without RS")
+eq(inspect('{"a":"fine"}\n{"b":"fine"}\n', SEQ), "unparsed-json", "json-seq: lines without RS are one record")
+-- plain JSON with several documents keeps being refused
+eq(inspect('{"a":"fine"}\n{"b":"fine"}\n', "application/json"), "unparsed-json", "application/json: several documents")
+eq(inspect(RS .. '{"a":"fine"}\n', "application/json"), "unparsed-json", "application/json: RS before the document")
+eq(inspect('{"a":"fine"}\n{"b":"fine"}\n', "application/vnd.api+json"), "unparsed-json", "+json: several documents")
+-- top-level members of every record are arguments
+eq(arg('{"name":"a"}\n{"name":"b","n":2}\n', "application/x-ndjson", "name"), "a|b", "NDJSON: members of every record")
+eq(arg('{"name":"a"}\n{"name":"b","n":2}\n', "application/x-ndjson", "n"), "2", "NDJSON: number member")
+eq(arg('{"o":{"x":"y"}}\n', "application/x-ndjson", "x"), nil, "NDJSON: nested members are not arguments")
+eq(arg('{"name":"a"}', "application/x-ndjson", "name"), "a", "NDJSON with one record: as a JSON body")
+-- a body cut at the limit: the last record may be cut short
+local cut = '{"a":"fine"}\n{"b":"fine"}\n{"c":"fine","pad":"' .. string.rep("x", 100) .. '"}\n'
+eq(inspect_chunked(cut, "application/x-ndjson", 40), "nil:true", "NDJSON cut at the limit: last record cut short")
+eq(body.state(40), "too_large", "state of NDJSON cut at the limit")
+eq(
+  inspect_chunked('{"a":"fine"}\n{"b":"EVIL"}\n{"c":"' .. string.rep("x", 100) .. '"}', "application/x-ndjson", 40),
+  "marker:true",
+  "NDJSON cut at the limit: signature in a whole record"
+)
+eq(
+  inspect_chunked('{"a":"fine"} x\n{"b":"fine"}\n{"c":"' .. string.rep("x", 100) .. '"}', "application/x-ndjson", 40),
+  "unparsed-json:true",
+  "NDJSON cut at the limit: an earlier record that is not JSON"
+)
+eq(
+  inspect_chunked(RS .. '{"a":"fine"}\n' .. RS .. '{"c":"' .. string.rep("x", 100) .. '"}', SEQ, 30),
+  "nil:true",
+  "json-seq cut at the limit: last record cut short"
+)
+-- the record limit
+local recs = string.rep("{}\n", body.MAX_RECORDS)
+local _, mrec = norm(recs, "application/x-ndjson")
+eq(mrec.truncated, nil, "NDJSON at the record limit")
+_, mrec = norm(recs .. "{}\n", "application/x-ndjson")
+eq(mrec.truncated, true, "NDJSON past the record limit: truncated")
+eq(inspect(recs .. '{"a":"EVIL"}\n', "application/x-ndjson"), "items-overflow", "record past the limit: items-overflow")
+-- and the item limit
+local many = {}
+for i = 1, N + 10 do
+  many[i] = '"x"'
+end
+_, mrec = norm('{"a":"fine"}\n[' .. table.concat(many, ",") .. "]\n", "application/x-ndjson")
+eq(mrec.truncated, true, "NDJSON past the item limit: truncated")
 ngx.ctx = {}
 ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json", http_content_encoding = "gzip" }
 eq(body.state(1048576), "uninspectable", "state of a compressed body")

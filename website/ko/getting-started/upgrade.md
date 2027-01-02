@@ -61,6 +61,11 @@ docker compose up -d
   이제 끝까지 검사하며, 예전처럼 `items-overflow`로 기록하지 않습니다(**차단** 모드에서는 거부되던
   본문입니다). 그보다 깊이 들어간 JSON과, 안에 든 JSON을 읽는 데 본문 크기의 일정 배수보다 많은 작업이
   드는 본문은 여전히 끝까지 검사하지 못한 본문으로 기록합니다.
+- **JSON 스트림을 레코드마다 검사합니다.** NDJSON이나 JSON Lines(예: 대량 전송과 로그 업로드에 쓰는
+  `application/x-ndjson`), JSON 텍스트 시퀀스(`application/json-seq`)로 보낸 본문은 JSON 문서가 여러 개
+  들어 있어 `unparsed-json`으로 기록되었습니다. 이제 줄이나 레코드 하나하나를 JSON 본문처럼 검사하고,
+  올바른 JSON이 아닌 레코드는 여전히 기록합니다. 문서가 여러 개 든 일반 `application/json` 본문은
+  그대로 `unparsed-json`입니다.
 
 ## 1.13.2 참고 사항 { #notes-1-13-2 }
 

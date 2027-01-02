@@ -62,6 +62,11 @@ Database migrations only go forward: when a new version starts, it applies datab
   webhooks do) are now inspected completely instead of being reported as `items-overflow`, which
   **Block** mode refused. Deeper nesting, and bodies whose nested JSON would take more work than a
   fixed multiple of their size, are still reported as not fully inspected.
+- **JSON streams are inspected record by record.** Bodies sent as NDJSON or JSON Lines (for
+  example `application/x-ndjson`, as used for bulk and log uploads) or as JSON text sequences
+  (`application/json-seq`) held several JSON documents and were reported as `unparsed-json`. Each
+  line or record is now inspected like a JSON body, and a record that is not valid JSON is still
+  reported. A plain `application/json` body with several documents is still `unparsed-json`.
 
 ## Notes for 1.13.2 { #notes-1-13-2 }
 

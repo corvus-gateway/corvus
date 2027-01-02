@@ -398,6 +398,11 @@ but Cloudflare's addresses (a firewall on the tunnel server).
 - **JSON**: every key and string value (also JSON inside string values, up to six levels deep), and
   every string in the raw text, so a value hidden behind a repeated key is still seen. JSON nested
   deeper than that counts as a body that cannot be fully inspected.
+- **JSON streams** (`application/x-ndjson`, `application/ndjson`, `application/jsonl`,
+  `application/x-jsonl`, `application/jsonlines`, `application/x-jsonlines`,
+  `application/x-json-stream`, and `application/json-seq` with its RS separators): each line or
+  record is read as a JSON body of its own. A record that is not valid JSON counts as a body that
+  cannot be fully inspected, except a last record cut short at the inspection limit.
 - **Forms**: names and values, percent-decoded twice.
 - **Multipart**: field names, file names and field values; parts sent with
   `Content-Transfer-Encoding: base64` or `quoted-printable` are decoded. Of uploaded files only the

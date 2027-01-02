@@ -386,6 +386,11 @@ TLS는 여전히 Corvus에서 처리하므로 인증서(HTTP 포트를 통한 Le
 - **JSON**: 모든 키와 문자열 값(문자열 값 안의 JSON도 여섯 단계까지 포함), 그리고 원문 안의 모든
   문자열. 같은 키를 두 번 써서 앞의 값을 숨겨도 검사합니다. 그보다 깊이 들어간 JSON은 끝까지 검사할
   수 없는 본문으로 봅니다.
+- **JSON 스트림**(`application/x-ndjson`, `application/ndjson`, `application/jsonl`,
+  `application/x-jsonl`, `application/jsonlines`, `application/x-jsonlines`,
+  `application/x-json-stream`, 그리고 RS 구분자를 쓰는 `application/json-seq`): 줄이나 레코드 하나하나를
+  각각 JSON 본문으로 읽습니다. 올바른 JSON이 아닌 레코드가 있으면 끝까지 검사할 수 없는 본문으로 보며,
+  검사 한도에서 잘린 마지막 레코드만은 예외입니다.
 - **폼**: 이름과 값을 퍼센트 디코드(두 번)해서 검사합니다.
 - **multipart**: 필드 이름, 파일 이름, 필드 값. `Content-Transfer-Encoding: base64`나
   `quoted-printable`로 보낸 파트는 디코드합니다. 업로드 파일은 앞 8 KiB만 Log4Shell, Java 직렬화,

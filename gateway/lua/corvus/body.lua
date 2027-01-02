@@ -6,6 +6,8 @@
 --                 (MAX_JSON_IN_STRING levels).
 --                 Every string token of the raw text is read as well, so a value hidden by
 --                 a later duplicate key (the decoder keeps the last one) is still seen.
+--   JSON stream → (NDJSON, JSON Lines, JSON text sequences) a body that is not one JSON
+--                 document is read record by record, each record as a JSON body.
 --   urlencoded  → keys/values percent-decoded (twice, for double encoding)
 --   multipart   → field names, file names and non-file values; values that look like JSON
 --                 are decoded as well; base64 and quoted-printable parts are decoded. The
@@ -55,6 +57,21 @@ local MAX_JSON_IN_STRING = 6
 -- A table, so the tests can lower it.
 local LIMITS = { json_factor = 4, json_base = 65536 }
 local FILE_PREFIX = 8192 -- bytes of each multipart file part matched by FILE_SIGNATURES
+local MAX_RECORDS = 100000 -- records of a JSON stream body (NDJSON, JSON text sequences)
+
+-- Streaming JSON media types (one JSON document per record) and their record separator:
+-- NDJSON / JSON Lines / JSON streams a line feed, JSON text sequences (RFC 7464) the
+-- record separator RS (0x1e).
+local JSON_STREAMS = {
+  ["application/x-ndjson"] = "\n",
+  ["application/ndjson"] = "\n",
+  ["application/jsonl"] = "\n",
+  ["application/x-jsonl"] = "\n",
+  ["application/jsonlines"] = "\n",
+  ["application/x-jsonlines"] = "\n",
+  ["application/x-json-stream"] = "\n",
+  ["application/json-seq"] = "\30",
+}
 
 -- Signatures that are also matched against the start of uploaded files (multipart parts
 -- with a file name). The others (prototype keys, PHP serialized objects and class names)
@@ -769,6 +786,63 @@ local function foreign_charset(cs)
   return num ~= nil and EBCDIC[tonumber(num)] == true
 end
 
+-- json_document: the items of one JSON document s that decoded to obj (nil: not readable
+-- as JSON here); false when it was not readable.
+local function json_document(acc, s, obj, meta)
+  if type(obj) == "table" then
+    flatten(acc, obj, 1)
+    json_tokens(acc, s, 1)
+    -- top-level members with a plain value are arguments too (frameworks such as
+    -- Craft CMS and Laravel read JSON bodies as request parameters)
+    for k, v in pairs(obj) do
+      local t = type(v)
+      if type(k) == "string" and (t == "string" or t == "number" or t == "boolean") then
+        meta.args = args.add(meta.args, k, tostring(v))
+      end
+    end
+  elseif type(obj) == "string" then
+    add_value(acc, obj, 1)
+  else
+    add(acc, s)
+    -- Declared as JSON but not readable as JSON here (text after the document, for
+    -- example): a more lenient parser in the application may still read it, and the
+    -- raw text hides escaped characters from the signatures. Its string tokens are
+    -- read one by one.
+    if obj == nil then
+      json_tokens(acc, s, 1)
+      return false
+    end
+  end
+  return true
+end
+
+-- json_records: the records of a JSON stream body (NDJSON, JSON Lines, JSON text
+-- sequences), split at sep, each read as a JSON document of its own, exactly as a JSON
+-- body (blank records are skipped). A record that is not readable as JSON marks the body
+-- as unparsed, except the last one of a body cut at the limit (a record cut short). The
+-- top-level members of every record are arguments: an application that reads the stream
+-- gets each record, one that reads the body as one document only reads a body of one
+-- record; every value of a name is kept (see corvus/args.lua). At most MAX_RECORDS
+-- records are read (the rest: truncated).
+local function json_records(acc, raw, sep, partial, meta)
+  local pos, n, count = 1, #raw, 0
+  while pos <= n do
+    local e = find(raw, sep, pos, true)
+    local rec = sub(raw, pos, (e or n + 1) - 1)
+    pos = (e or n) + 1
+    if find(rec, "%S") then
+      count = count + 1
+      if count > MAX_RECORDS or acc.n >= MAX_ITEMS then
+        acc.truncated = true
+        return
+      end
+      if not json_document(acc, rec, decode_json(acc, rec), meta) then
+        if not acc.truncated and not (partial and not e) then meta.unparsed = true end
+      end
+    end
+  end
+end
+
 -- normalise: the normalised text (one item per line) and meta: anomaly, charset,
 -- truncated (a normalisation limit), unparsed (JSON the decoder refuses), partial (raw is
 -- only the start of the body) and files (starts of multipart file parts).
@@ -800,29 +874,13 @@ local function normalise(raw, ctype, partial)
     -- a UTF-8 byte order mark is not part of the document (parsers skip it)
     if sub(raw, 1, 3) == "\239\187\191" then raw = sub(raw, 4) end
     local obj = decode_json(acc, raw)
-    if type(obj) == "table" then
-      flatten(acc, obj, 1)
-      json_tokens(acc, raw, 1)
-      -- top-level members with a plain value are arguments too (frameworks such as
-      -- Craft CMS and Laravel read JSON bodies as request parameters)
-      for k, v in pairs(obj) do
-        local t = type(v)
-        if type(k) == "string" and (t == "string" or t == "number" or t == "boolean") then
-          meta.args = args.add(meta.args, k, tostring(v))
-        end
-      end
-    elseif type(obj) == "string" then
-      add_value(acc, obj, 1)
-    else
-      add(acc, raw)
-      -- Declared as JSON but not readable as JSON here (text after the document, for
-      -- example): a more lenient parser in the application may still read it, and the
-      -- raw text hides escaped characters from the signatures. Its string tokens are
-      -- read one by one. The start of a body cut at the limit is not a whole document.
-      if obj == nil then
-        json_tokens(acc, raw, 1)
-        if not acc.truncated and not partial and find(raw, "%S") then meta.unparsed = true end
-      end
+    local sep = JSON_STREAMS[mtype]
+    if obj == nil and sep then
+      -- a JSON stream that is not one document: each record on its own
+      json_records(acc, raw, sep, partial, meta)
+    elseif not json_document(acc, raw, obj, meta) then
+      -- The start of a body cut at the limit is not a whole document.
+      if not acc.truncated and not partial and find(raw, "%S") then meta.unparsed = true end
     end
   elseif is_form then
     decode_form(acc, raw, meta)
@@ -1164,6 +1222,7 @@ _M._normalise = normalise
 _M.FILE_PREFIX = FILE_PREFIX
 _M._parse_params = parse_params
 _M.MAX_ITEMS = MAX_ITEMS
+_M.MAX_RECORDS = MAX_RECORDS
 _M.MAX_JSON_IN_STRING = MAX_JSON_IN_STRING
 _M._limits = LIMITS
 
