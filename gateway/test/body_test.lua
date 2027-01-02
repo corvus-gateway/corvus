@@ -766,6 +766,19 @@ eq(inspect(cte("base64", ngx.encode_base64("a EVIL b")), MP .. "XX"), "marker", 
 eq(inspect(cte("BASE64", ngx.encode_base64("a EVIL") .. "\r\n"), MP .. "XX"), "marker", "base64 with a line break")
 eq(inspect(cte("base64", (ngx.encode_base64("EVIL!"):gsub("=", ""))), MP .. "XX"), "marker", "base64 without padding")
 eq(inspect(cte("quoted-printable", "=45V=\r\nIL"), MP .. "XX"), "marker", "quoted-printable field decoded")
+-- quoted-printable text without escapes decodes to itself: its nested JSON is read once,
+-- so a large field that is fully inspected without the header is with it as well
+do
+  local note = '{"note":' .. string.format("%q", "[draft] " .. string.rep("n", 40 * 1024)) .. "}"
+  local qpfield = '{"meta":' .. string.format("%q", note) .. "}"
+  for _, enc in ipairs({ "8bit", "quoted-printable" }) do
+    _, meta = norm(cte(enc, qpfield), MP .. "XX")
+    eq(meta.truncated, nil, "large nested JSON field sent as " .. enc .. ": not truncated")
+    eq(inspect(cte(enc, qpfield), MP .. "XX"), nil, "large nested JSON field sent as " .. enc .. ": inspected")
+  end
+  local evil = '{"meta":' .. string.format("%q", '{"note":"EVIL"}') .. "}"
+  eq(inspect(cte("quoted-printable", evil), MP .. "XX"), "marker", "nested JSON in a quoted-printable field")
+end
 eq(inspect(cte("8bit", "fine"), MP .. "XX"), nil, "other transfer encodings as sent")
 eq(
   inspect(mp("XX", { 'Content-Disposition: form-data; name="x"\r\nContent-Type: text/xml\r\n\r\n<a>&#69;VIL</a>' }), MP .. "XX"),

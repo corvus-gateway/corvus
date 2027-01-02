@@ -706,7 +706,9 @@ local function decode_multipart(acc, s, list, meta)
         f[#f + 1] = sub(decoded or content, 1, FILE_PREFIX)
       else
         add_value(acc, content, 1)
-        if decoded then add_value(acc, decoded, 1) end
+        -- the same text again (quoted-printable without escapes) adds nothing, and would
+        -- count against the JSON work limit twice
+        if decoded and decoded ~= content then add_value(acc, decoded, 1) end
         if pct and find(lower(pct), "xml", 1, true) and (find(content, "&", 1, true) or find(content, "<!", 1, true)) then
           local d = decode_entities(content)
           if d ~= content then add(acc, d) end
