@@ -385,7 +385,9 @@ TLS는 여전히 Corvus에서 처리하므로 인증서(HTTP 포트를 통한 Le
 
 - **JSON**: 모든 키와 문자열 값(문자열 값 안의 JSON도 여섯 단계까지 포함), 그리고 원문 안의 모든
   문자열. 같은 키를 두 번 써서 앞의 값을 숨겨도 검사합니다. 그보다 깊이 들어간 JSON은 끝까지 검사할
-  수 없는 본문으로 봅니다.
+  수 없는 본문으로 보며, 문자열 값 안의 JSON을 합친 양이 본문 크기의 네 배에 64 KiB를 더한 것보다 많은
+  본문도 마찬가지입니다(네 단계까지인 JSON이나 폼 본문은 이 작업 한도에 닿지 않고, 단계마다 큰 본문의
+  대부분을 되풀이하는 다섯~여섯 단계 본문은 닿을 수 있습니다).
 - **JSON 스트림**(`application/x-ndjson`, `application/ndjson`, `application/jsonl`,
   `application/x-jsonl`, `application/jsonlines`, `application/x-jsonlines`,
   `application/x-json-stream`, 그리고 RS 구분자를 쓰는 `application/json-seq`): 줄이나 레코드 하나하나를

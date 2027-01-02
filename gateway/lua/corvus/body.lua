@@ -52,8 +52,10 @@ local MAX_JSON_IN_STRING = 6
 -- (nested JSON, form and multipart values, a text body) per body are at most json_factor
 -- times the body plus json_base; a body that reaches it is reported as only partly
 -- inspected. Each level decodes at most the text of the level above it (less, as escapes
--- are resolved), so only bodies with four or more levels that are each nearly as large as
--- the body reach it, and the work stays linear in the body size however deep the JSON is.
+-- are resolved), so four levels cost at most four times the body: only bodies with five or
+-- more levels that together hold more than json_factor times the body plus json_base (five
+-- levels each nearly as large as a body above 64 KiB, say) reach it, and the work stays
+-- linear in the body size however deep the JSON is.
 -- A table, so the tests can lower it.
 local LIMITS = { json_factor = 4, json_base = 65536 }
 local FILE_PREFIX = 8192 -- bytes of each multipart file part matched by FILE_SIGNATURES

@@ -397,7 +397,10 @@ but Cloudflare's addresses (a firewall on the tunnel server).
 
 - **JSON**: every key and string value (also JSON inside string values, up to six levels deep), and
   every string in the raw text, so a value hidden behind a repeated key is still seen. JSON nested
-  deeper than that counts as a body that cannot be fully inspected.
+  deeper than that counts as a body that cannot be fully inspected, and so does a body whose JSON
+  inside string values adds up to more than four times the body size plus 64 KiB (a work limit that
+  a JSON or form body with up to four levels stays within; five or six levels that each repeat most
+  of a large body can reach it).
 - **JSON streams** (`application/x-ndjson`, `application/ndjson`, `application/jsonl`,
   `application/x-jsonl`, `application/jsonlines`, `application/x-jsonlines`,
   `application/x-json-stream`, and `application/json-seq` with its RS separators): each line or

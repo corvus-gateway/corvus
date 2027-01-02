@@ -58,10 +58,13 @@ Database migrations only go forward: when a new version starts, it applies datab
 ## Notes for versions after 1.13.2 { #notes-after-1-13-2 }
 
 - **Request body inspection reads JSON inside string values six levels deep instead of two.**
-  Bodies that carry JSON inside JSON strings three to six levels down (some API clients and
+  Bodies that carry JSON inside JSON strings three or four levels down (some API clients and
   webhooks do) are now inspected completely instead of being reported as `items-overflow`, which
-  **Block** mode refused. Deeper nesting, and bodies whose nested JSON would take more work than a
-  fixed multiple of their size, are still reported as not fully inspected.
+  **Block** mode refused; so are bodies with five or six levels, as long as the nested text stays
+  within the work limit. That limit lets the JSON decoded inside string values add up to four times
+  the body size plus 64 KiB: five or six levels that each repeat most of a large body (a big
+  embedded file, say) still reach it. Deeper nesting, and bodies that reach the work limit, are
+  still reported as `items-overflow`.
 - **JSON streams are inspected record by record.** Bodies sent as NDJSON or JSON Lines (for
   example `application/x-ndjson`, as used for bulk and log uploads) or as JSON text sequences
   (`application/json-seq`) held several JSON documents and were reported as `unparsed-json`. Each

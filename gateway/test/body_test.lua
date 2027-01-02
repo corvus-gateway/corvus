@@ -266,6 +266,20 @@ end
 local widedoc = "{" .. table.concat(wide, ",") .. "}"
 _, meta = norm(widedoc, "application/json")
 eq(meta.truncated, nil, "wide document with deep JSON in strings: within the default work limit")
+-- each level costs at most the text of the level above: up to four levels that are each
+-- nearly as large as the body stay within the default work limit, five such levels of a
+-- large body do not (the upgrade notes and proxy-hosts.md say so)
+do
+  local large = '{"img":"' .. string.rep("A", 100 * 1024) .. '"}'
+  for n = 1, 4 do
+    _, meta = norm(nest(n, large), "application/json")
+    eq(meta.truncated, nil, n .. " levels of a large value: within the default work limit")
+  end
+  _, meta = norm(nest(5, large), "application/json")
+  eq(meta.truncated, true, "five levels of a large value: the default work limit is reached")
+  _, meta = norm(nest(LIMIT, '{"img":"' .. string.rep("A", 8 * 1024) .. '"}'), "application/json")
+  eq(meta.truncated, nil, LIMIT .. " levels of a small value: within the default work limit")
+end
 for k, v in pairs(body.UNINSPECTED) do
   eq(v, true, "uninspected id " .. k)
 end
