@@ -70,7 +70,11 @@ docker compose up -d
   `scanner` 탐색으로 분류되어, **알려진 공격 경로 차단**을 켠 호스트에서 cgit, Mailman, Nagios,
   AWStats 같은 CGI 애플리케이션이 거부되었습니다. 이제 스캐너가 그 아래에서 찾는 이름만 차단합니다:
   CGI로 실행되는 PHP(`/cgi-bin/php`, `php5`, `php-cgi`, `php.cgi` …), Shellshock 탐색이 호출하는 예제
-  스크립트와 셸(`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …), 봇넷이 노리는 몇몇 공유기 CGI입니다.
+  스크립트와 셸(`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …), 봇넷이 노리는 몇몇 공유기 CGI이며,
+  Windows가 같은 파일로 읽는 표기(`php-cgi.exe.`, `php-cgi.exe::$DATA`, `PHP-CG~1.EXE`)도 포함합니다.
+  `/cgi-bin/` 아래의 다른 이름을 요청하는 경우(예: `/cgi-bin/status`로 보내는 Shellshock 탐색)는 이제
+  공격 분류로 기록하지 않습니다. Corvus에는 헤더에 담긴 Shellshock 페이로드를 찾는 시그니처가 없으므로,
+  이런 탐색은 위의 이름으로만 알아봅니다.
   `/cgi-bin/.%2e/.%2e/bin/sh` 같은 경로 탐색은 여전히 `traversal`로 차단합니다. CGI 경로에
   `scanner` [공격 패턴 예외](../proxy/proxy-hosts.md#attack-pattern-exemptions)를 추가해 두었다면
   지워도 됩니다.

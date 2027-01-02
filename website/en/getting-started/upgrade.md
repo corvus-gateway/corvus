@@ -72,7 +72,11 @@ Database migrations only go forward: when a new version starts, it applies datab
   such as cgit, Mailman, Nagios or AWStats. Only the names scanners probe there are still blocked:
   PHP run as CGI (`/cgi-bin/php`, `php5`, `php-cgi`, `php.cgi` …), the sample scripts and shells
   that Shellshock probes call (`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …) and a few router
-  CGIs that botnets target. Traversal such as `/cgi-bin/.%2e/.%2e/bin/sh` is still blocked as
+  CGIs that botnets target, also in the spellings Windows reads as the same file (`php-cgi.exe.`,
+  `php-cgi.exe::$DATA`, `PHP-CG~1.EXE`). Requests for other names under `/cgi-bin/` (for example a
+  Shellshock probe to `/cgi-bin/status`) are no longer logged with an attack category; Corvus has
+  no signature for Shellshock payloads in headers, so such a probe is only recognised by the
+  names above. Traversal such as `/cgi-bin/.%2e/.%2e/bin/sh` is still blocked as
   `traversal`. If you added an [attack-pattern exemption](../proxy/proxy-hosts.md#attack-pattern-exemptions)
   for `scanner` on a CGI path, you can remove it.
 
