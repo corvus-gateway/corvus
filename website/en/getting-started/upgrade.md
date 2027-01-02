@@ -37,7 +37,7 @@ After an upgrade, both places should show the version you pulled. With `latest`,
 instead:
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.13.2'
+    image: 'ghcr.io/corvus-gateway/gateway:1.13.3'
 ```
 
 Release notes: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -55,8 +55,10 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
-## Notes for versions after 1.13.2 { #notes-after-1-13-2 }
+## Notes for 1.13.3 { #notes-1-13-3 }
 
+- A drop-in upgrade with no database migrations. It changes what request body inspection and
+  **Block known exploit paths** report for the cases below.
 - **Request body inspection reads JSON inside string values six levels deep instead of two.**
   Bodies that carry JSON inside JSON strings three or four levels down (some API clients and
   webhooks do) are now inspected completely instead of being reported as `items-overflow`, which
