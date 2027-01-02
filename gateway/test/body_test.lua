@@ -171,28 +171,101 @@ local _, meta = norm(big, "application/json")
 eq(meta.truncated, true, "padded array marked truncated")
 local formpad = string.rep("a=b&", N + 10) .. "z=EVIL"
 eq(inspect(formpad, "application/x-www-form-urlencoded"), "items-overflow", "form padded past the item limit")
-local nested = "v=" .. ngx.unescape_uri('{"a":"{\\"b\\":\\"{\\\\\\"c\\\\\\":1}\\"}"}')
-_, meta = norm(nested, "application/x-www-form-urlencoded")
-eq(meta.truncated, true, "JSON in strings nested past the limit")
 local deep = string.rep("[", 70) .. string.rep("]", 70)
 _, meta = norm(deep, "application/json")
 eq(meta.truncated, true, "JSON nested deeper than the decoder accepts")
 _, meta = norm('{"a":"[draft] title"}', "application/json")
 eq(meta.truncated, nil, "bracketed text is not nested JSON")
--- an empty array/object at the JSON-in-string limit holds nothing left uninspected
-local function in_strings(inner) -- inner JSON as a string value, three levels down
-  local l3 = '{"c":' .. string.format("%q", inner) .. "}"
-  local l2 = '{"b":' .. string.format("%q", l3) .. "}"
-  return '{"a":' .. string.format("%q", l2) .. "}"
+
+-- ---------------------------------------------------------------- JSON inside string values
+-- nest(n, inner): a JSON document with inner as a string value n levels of JSON-in-string
+-- down (nest(1, inner) is {"k1":"<inner>"})
+local function nest(n, inner)
+  local s = inner
+  for i = n, 1, -1 do
+    s = '{"k' .. i .. '":' .. string.format("%q", s) .. "}"
+  end
+  return s
 end
-for _, empty in ipairs({ "[]", "{}", " [ ] " }) do
-  _, meta = norm(in_strings(empty), "application/json")
-  eq(meta.truncated, nil, "empty " .. empty .. " at the limit")
+local LIMIT = body.MAX_JSON_IN_STRING
+local function form_value(v)
+  return "v=" .. (v:gsub("[%%&+=]", function(c) return string.format("%%%02X", c:byte()) end))
 end
-_, meta = norm(in_strings('{"d":1}'), "application/json")
-eq(meta.truncated, true, "non-empty object at the limit")
-_, meta = norm(in_strings("[1]"), "application/json")
-eq(meta.truncated, true, "non-empty array at the limit")
+local URLENC = "application/x-www-form-urlencoded"
+eq(LIMIT >= 5, true, "at least five levels of JSON in strings are walked")
+-- benign documents with JSON in strings three or more levels down are walked completely
+for n = 3, LIMIT do
+  local doc = nest(n, '{"d":"plain","e":[1,2,"x"],"f":{"g":"h"}}')
+  eq(inspect(doc, "application/json"), nil, n .. " levels of JSON in strings: inspected")
+  _, meta = norm(doc, "application/json")
+  eq(meta.truncated, nil, n .. " levels of JSON in strings: not truncated")
+  local items = lines((norm(doc, "application/json")))
+  eq(items["plain"], true, n .. " levels: deepest value is an item")
+  eq(items["g"], true, n .. " levels: deepest nested key is an item")
+  -- a form value is itself level 1
+  if n < LIMIT then eq(inspect(form_value(doc), URLENC), nil, n .. " levels in a form value") end
+end
+-- a signature at the deepest level walked is still found (in a value and in a key)
+eq(inspect(nest(LIMIT, '{"d":"EVIL"}'), "application/json"), "marker", "signature at the deepest level walked")
+eq(inspect(nest(LIMIT, '{"EVIL":1}'), "application/json"), "marker", "signature key at the deepest level walked")
+eq(inspect(nest(LIMIT, '{"d":"x","d":"EVIL"}'), "application/json"), "marker", "hidden repeated key at the deepest level")
+-- the string values of the deepest level walked are read as text, not walked: a non-empty
+-- object or array there is a level left unread
+for _, inner in ipairs({ '{"d":1}', "[1]", '["x"]' }) do
+  _, meta = norm(nest(LIMIT + 1, inner), "application/json")
+  eq(meta.truncated, true, "non-empty " .. inner .. " past the limit")
+  eq(inspect(nest(LIMIT + 1, inner), "application/json"), "items-overflow", inner .. " past the limit: items-overflow")
+  eq(inspect(nest(LIMIT + 3, inner), "application/json"), "items-overflow", inner .. " far past the limit")
+end
+-- "[]", "{}" and text that only looks like JSON hold nothing left unread
+for _, inner in ipairs({ "[]", "{}", " [ ] ", "[draft] title", "{x}" }) do
+  _, meta = norm(nest(LIMIT + 1, inner), "application/json")
+  eq(meta.truncated, nil, "'" .. inner .. "' past the limit")
+end
+-- the same limit for a form value (level 1) and a text body
+_, meta = norm(form_value(nest(LIMIT - 1, '{"d":"x"}')), URLENC)
+eq(meta.truncated, nil, "form value: JSON at the deepest level walked")
+_, meta = norm(form_value(nest(LIMIT, '{"d":1}')), URLENC)
+eq(meta.truncated, true, "form value: JSON past the limit")
+-- the item limit still applies inside nested JSON
+local padded = {}
+for i = 1, N + 10 do
+  padded[i] = '"x"'
+end
+_, meta = norm(nest(2, "[" .. table.concat(padded, ",") .. "]"), "application/json")
+eq(meta.truncated, true, "item limit inside JSON in a string")
+-- the work limit: bytes decoded as JSON in string values, per body
+local saved_limits = { body._limits.json_factor, body._limits.json_base }
+body._limits.json_factor, body._limits.json_base = 0, 64
+local doc3 = nest(3, '{"d":"x"}')
+_, meta = norm(doc3, "application/json")
+eq(meta.truncated, true, "work limit reached: truncated")
+eq(inspect(doc3, "application/json"), "items-overflow", "work limit reached: items-overflow")
+eq(inspect(nest(3, '{"d":"EVIL"}'), "application/json"), "marker", "work limit reached: a signature in the text still matches")
+_, meta = norm('{"a":"{}","b":"plain"}', "application/json")
+eq(meta.truncated, nil, "within the work limit")
+-- every level counts: level 1 is '{"k2":"<inner>"}', level 2 the inner document
+local inner2 = '{"d":"x"}'
+local used2 = #('{"k2":' .. string.format("%q", inner2) .. "}") + #inner2
+body._limits.json_factor, body._limits.json_base = 0, used2
+_, meta = norm(nest(2, inner2), "application/json")
+eq(meta.truncated, nil, "work limit: exactly the bytes of both levels")
+body._limits.json_base = used2 - 1
+_, meta = norm(nest(2, inner2), "application/json")
+eq(meta.truncated, true, "work limit: one byte short at the second level")
+-- and it scales with the body
+body._limits.json_factor, body._limits.json_base = 1, 0
+_, meta = norm(nest(2, inner2), "application/json")
+eq(meta.truncated, nil, "work limit: the body's own size")
+body._limits.json_factor, body._limits.json_base = saved_limits[1], saved_limits[2]
+-- the default work limit is not reached by a wide benign document with deep JSON in strings
+local wide = {}
+for i = 1, 2000 do
+  wide[i] = '"v' .. i .. '":' .. string.format("%q", nest(LIMIT - 1, '{"d":"x' .. i .. '"}'))
+end
+local widedoc = "{" .. table.concat(wide, ",") .. "}"
+_, meta = norm(widedoc, "application/json")
+eq(meta.truncated, nil, "wide document with deep JSON in strings: within the default work limit")
 for k, v in pairs(body.UNINSPECTED) do
   eq(v, true, "uninspected id " .. k)
 end

@@ -55,6 +55,14 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
+## Notes for versions after 1.13.2 { #notes-after-1-13-2 }
+
+- **Request body inspection reads JSON inside string values six levels deep instead of two.**
+  Bodies that carry JSON inside JSON strings three to six levels down (some API clients and
+  webhooks do) are now inspected completely instead of being reported as `items-overflow`, which
+  **Block** mode refused. Deeper nesting, and bodies whose nested JSON would take more work than a
+  fixed multiple of their size, are still reported as not fully inspected.
+
 ## Notes for 1.13.2 { #notes-1-13-2 }
 
 - A drop-in upgrade with no database migrations, recommended for everyone: the bundled OpenResty

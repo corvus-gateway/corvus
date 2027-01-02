@@ -2,7 +2,8 @@
 --
 -- Reads the request body (bounded), normalises it by content type and matches a small
 -- set of high-signal signatures. Normalisation defeats the usual wrapping tricks:
---   JSON        → decoded; keys and string values (nested), JSON inside string values too.
+--   JSON        → decoded; keys and string values (nested), JSON inside string values too
+--                 (MAX_JSON_IN_STRING levels).
 --                 Every string token of the raw text is read as well, so a value hidden by
 --                 a later duplicate key (the decoder keeps the last one) is still seen.
 --   urlencoded  → keys/values percent-decoded (twice, for double encoding)
@@ -39,7 +40,20 @@ json.decode_max_depth(64)
 local MAX_ITEMS = 100000 -- normalised items per request
 local MAX_PARTS = 1000 -- multipart parts before "anomaly"
 local MAX_BRACKETS = 32 -- PHP array nesting in a field name before "anomaly"
-local MAX_JSON_IN_STRING = 3 -- levels of JSON decoded inside string values
+-- Levels of JSON inside string values that are decoded and walked: a string value of a JSON
+-- body is level 1, as are a form value, a multipart field and a text body; JSON in a string
+-- value of level n is level n + 1. The string values of the deepest level walked are still
+-- decoded, but only to find whether they hold more JSON: a non-empty object or array there
+-- is a level left unread, and the body is reported as only partly inspected.
+local MAX_JSON_IN_STRING = 6
+-- Work limit for JSON inside string values: the bytes decoded as JSON in string values
+-- (nested JSON, form and multipart values, a text body) per body are at most json_factor
+-- times the body plus json_base; a body that reaches it is reported as only partly
+-- inspected. Each level decodes at most the text of the level above it (less, as escapes
+-- are resolved), so only bodies with four or more levels that are each nearly as large as
+-- the body reach it, and the work stays linear in the body size however deep the JSON is.
+-- A table, so the tests can lower it.
+local LIMITS = { json_factor = 4, json_base = 65536 }
 local FILE_PREFIX = 8192 -- bytes of each multipart file part matched by FILE_SIGNATURES
 
 -- Signatures that are also matched against the start of uploaded files (multipart parts
@@ -203,7 +217,8 @@ end
 -- ------------------------------------------------------------------ normalise
 
 -- Items are collected in acc (acc.n = count). When a limit stops the walk (item count,
--- nesting depth), acc.truncated is set: the body was only partly inspected.
+-- nesting depth, the JSON work limit acc.budget), acc.truncated is set: the body was only
+-- partly inspected.
 local function add(acc, v)
   if acc.n >= MAX_ITEMS then
     acc.truncated = true
@@ -409,6 +424,13 @@ end
 add_value = function(acc, v, depth)
   add(acc, v)
   if #v > 1 and looks_json(v) then
+    local budget = acc.budget - #v
+    acc.budget = budget
+    if budget < 0 then
+      -- the value is an item (the signatures see it), but its JSON is not read
+      acc.truncated = true
+      return
+    end
     local obj = decode_json(acc, v)
     if obj == nil and find(v, "\\", 1, true) then
       -- not readable as JSON here, but a more lenient parser in the application may
@@ -416,9 +438,9 @@ add_value = function(acc, v, depth)
       add(acc, loose_unescape(v))
     end
     if type(obj) == "table" then
-      -- JSON nested in string values deeper than this is not walked ("[]" and "{}" hold
-      -- nothing to walk)
-      if depth >= MAX_JSON_IN_STRING then
+      -- JSON in the string values of the deepest level walked is not walked ("[]" and "{}"
+      -- hold nothing to walk)
+      if depth > MAX_JSON_IN_STRING then
         if next(obj) ~= nil then acc.truncated = true end
         return
       end
@@ -752,6 +774,7 @@ end
 -- only the start of the body) and files (starts of multipart file parts).
 local function normalise(raw, ctype, partial)
   local acc, meta = { n = 0, seen = {}, files = {} }, { partial = partial or nil }
+  acc.budget = LIMITS.json_factor * #raw + LIMITS.json_base
   ctype = ctype or ""
   local mtype, list = parse_params(ctype)
   if not mtype then mtype = lower(trim(ctype:match("^[^;]*"))) end
@@ -831,7 +854,7 @@ local function normalise(raw, ctype, partial)
     end
     meta.files = concat(acc.files, "\n")
   end
-  acc.n, acc.truncated, acc.seen, acc.files = nil, nil, nil, nil
+  acc.n, acc.truncated, acc.seen, acc.files, acc.budget = nil, nil, nil, nil, nil
   -- one item per line; newlines inside values become spaces so ^/$ anchor whole items
   for i = 1, #acc do
     if find(acc[i], "[\r\n]") then acc[i] = gsub(acc[i], "[\r\n]", " ") end
@@ -1141,5 +1164,7 @@ _M._normalise = normalise
 _M.FILE_PREFIX = FILE_PREFIX
 _M._parse_params = parse_params
 _M.MAX_ITEMS = MAX_ITEMS
+_M.MAX_JSON_IN_STRING = MAX_JSON_IN_STRING
+_M._limits = LIMITS
 
 return _M

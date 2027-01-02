@@ -395,8 +395,9 @@ but Cloudflare's addresses (a firewall on the tunnel server).
 
 #### What body inspection reads
 
-- **JSON**: every key and string value (also JSON inside string values), and every string in the raw
-  text, so a value hidden behind a repeated key is still seen.
+- **JSON**: every key and string value (also JSON inside string values, up to six levels deep), and
+  every string in the raw text, so a value hidden behind a repeated key is still seen. JSON nested
+  deeper than that counts as a body that cannot be fully inspected.
 - **Forms**: names and values, percent-decoded twice.
 - **Multipart**: field names, file names and field values; parts sent with
   `Content-Transfer-Encoding: base64` or `quoted-printable` are decoded. Of uploaded files only the
