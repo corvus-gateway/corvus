@@ -36,7 +36,7 @@ docker compose up -d
 사용하세요.
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.13.2'
+    image: 'ghcr.io/corvus-gateway/gateway:1.13.3'
 ```
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -54,8 +54,10 @@ docker compose up -d
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
 
-## 1.13.2 이후 버전 참고 사항 { #notes-after-1-13-2 }
+## 1.13.3 참고 사항 { #notes-1-13-3 }
 
+- 데이터베이스 마이그레이션이 없어 그대로 교체하면 됩니다. 아래 경우에 요청 본문 검사와
+  **알려진 공격 경로 차단**이 보고하는 결과가 달라집니다.
 - **요청 본문 검사가 문자열 값 안의 JSON을 두 단계가 아니라 여섯 단계까지 읽습니다.** JSON 문자열
   안에 JSON이 세 단계나 네 단계 들어 있는 본문(일부 API 클라이언트와 웹훅이 이렇게 보냅니다)을 이제
   끝까지 검사하며, 예전처럼 `items-overflow`로 기록하지 않습니다(**차단** 모드에서는 거부되던
