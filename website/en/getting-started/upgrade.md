@@ -55,6 +55,34 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
+## Notes for versions after 1.13.2 { #notes-after-1-13-2 }
+
+- **Request body inspection reads JSON inside string values six levels deep instead of two.**
+  Bodies that carry JSON inside JSON strings three or four levels down (some API clients and
+  webhooks do) are now inspected completely instead of being reported as `items-overflow`, which
+  **Block** mode refused; so are bodies with five or six levels, as long as the nested text stays
+  within the work limit. That limit lets the JSON decoded inside string values add up to four times
+  the body size plus 64 KiB: five or six levels that each repeat most of a large body (a big
+  embedded file, say) still reach it. Deeper nesting, and bodies that reach the work limit, are
+  still reported as `items-overflow`.
+- **JSON streams are inspected record by record.** Bodies sent as NDJSON or JSON Lines (for
+  example `application/x-ndjson`, as used for bulk and log uploads) or as JSON text sequences
+  (`application/json-seq`) held several JSON documents and were reported as `unparsed-json`. Each
+  line or record is now inspected like a JSON body, and a record that is not valid JSON is still
+  reported. A plain `application/json` body with several documents is still `unparsed-json`.
+- **`/cgi-bin/` paths are no longer attack patterns as such.** Every path containing `/cgi-bin/`
+  was named a `scanner` probe, so hosts with **Block known exploit paths** refused CGI applications
+  such as cgit, Mailman, Nagios or AWStats. Only the names scanners probe there are still blocked:
+  PHP run as CGI (`/cgi-bin/php`, `php5`, `php-cgi`, `php.cgi` …), the sample scripts and shells
+  that Shellshock probes call (`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …) and a few router
+  CGIs that botnets target, also in the spellings Windows reads as the same file (`php-cgi.exe.`,
+  `php-cgi.exe::$DATA`, `PHP-CG~1.EXE`). Requests for other names under `/cgi-bin/` (for example a
+  Shellshock probe to `/cgi-bin/status`) are no longer logged with an attack category; Corvus has
+  no signature for Shellshock payloads in headers, so such a probe is only recognised by the
+  names above. Traversal such as `/cgi-bin/.%2e/.%2e/bin/sh` is still blocked as
+  `traversal`. If you added an [attack-pattern exemption](../proxy/proxy-hosts.md#attack-pattern-exemptions)
+  for `scanner` on a CGI path, you can remove it.
+
 ## Notes for 1.13.2 { #notes-1-13-2 }
 
 - A drop-in upgrade with no database migrations, recommended for everyone: the bundled OpenResty

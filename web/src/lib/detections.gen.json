@@ -369,7 +369,11 @@
     },
     {
       "category": "scanner",
-      "pcre": "/(?:wp-config\\.php|phpmyadmin|vendor/phpunit|cgi-bin/|boaform|hnap1|actuator/(?:env|heapdump))"
+      "pcre": "/(?:wp-config\\.php|phpmyadmin|vendor/phpunit|boaform|hnap1|actuator/(?:env|heapdump))"
+    },
+    {
+      "category": "scanner",
+      "pcre": "/cgi-bin/(?:php[0-9]?(?:-cgi)?(?:\\.cgi|\\.exe)?|php-cg~[0-9](?:\\.exe)?|test-cgi|test(?:\\.cgi|\\.sh)?|printenv(?:\\.pl)?|bash|sh|kerbynet|mainfunction\\.cgi|viewlog\\.asp)[.\\x20]*(?:[/?;:\\s\\x5c]|$)"
     },
     {
       "category": "scanner",

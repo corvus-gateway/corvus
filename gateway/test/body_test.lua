@@ -171,28 +171,115 @@ local _, meta = norm(big, "application/json")
 eq(meta.truncated, true, "padded array marked truncated")
 local formpad = string.rep("a=b&", N + 10) .. "z=EVIL"
 eq(inspect(formpad, "application/x-www-form-urlencoded"), "items-overflow", "form padded past the item limit")
-local nested = "v=" .. ngx.unescape_uri('{"a":"{\\"b\\":\\"{\\\\\\"c\\\\\\":1}\\"}"}')
-_, meta = norm(nested, "application/x-www-form-urlencoded")
-eq(meta.truncated, true, "JSON in strings nested past the limit")
 local deep = string.rep("[", 70) .. string.rep("]", 70)
 _, meta = norm(deep, "application/json")
 eq(meta.truncated, true, "JSON nested deeper than the decoder accepts")
 _, meta = norm('{"a":"[draft] title"}', "application/json")
 eq(meta.truncated, nil, "bracketed text is not nested JSON")
--- an empty array/object at the JSON-in-string limit holds nothing left uninspected
-local function in_strings(inner) -- inner JSON as a string value, three levels down
-  local l3 = '{"c":' .. string.format("%q", inner) .. "}"
-  local l2 = '{"b":' .. string.format("%q", l3) .. "}"
-  return '{"a":' .. string.format("%q", l2) .. "}"
+
+-- ---------------------------------------------------------------- JSON inside string values
+-- nest(n, inner): a JSON document with inner as a string value n levels of JSON-in-string
+-- down (nest(1, inner) is {"k1":"<inner>"})
+local function nest(n, inner)
+  local s = inner
+  for i = n, 1, -1 do
+    s = '{"k' .. i .. '":' .. string.format("%q", s) .. "}"
+  end
+  return s
 end
-for _, empty in ipairs({ "[]", "{}", " [ ] " }) do
-  _, meta = norm(in_strings(empty), "application/json")
-  eq(meta.truncated, nil, "empty " .. empty .. " at the limit")
+local LIMIT = body.MAX_JSON_IN_STRING
+local function form_value(v)
+  return "v=" .. (v:gsub("[%%&+=]", function(c) return string.format("%%%02X", c:byte()) end))
 end
-_, meta = norm(in_strings('{"d":1}'), "application/json")
-eq(meta.truncated, true, "non-empty object at the limit")
-_, meta = norm(in_strings("[1]"), "application/json")
-eq(meta.truncated, true, "non-empty array at the limit")
+local URLENC = "application/x-www-form-urlencoded"
+eq(LIMIT >= 5, true, "at least five levels of JSON in strings are walked")
+-- benign documents with JSON in strings three or more levels down are walked completely
+for n = 3, LIMIT do
+  local doc = nest(n, '{"d":"plain","e":[1,2,"x"],"f":{"g":"h"}}')
+  eq(inspect(doc, "application/json"), nil, n .. " levels of JSON in strings: inspected")
+  _, meta = norm(doc, "application/json")
+  eq(meta.truncated, nil, n .. " levels of JSON in strings: not truncated")
+  local items = lines((norm(doc, "application/json")))
+  eq(items["plain"], true, n .. " levels: deepest value is an item")
+  eq(items["g"], true, n .. " levels: deepest nested key is an item")
+  -- a form value is itself level 1
+  if n < LIMIT then eq(inspect(form_value(doc), URLENC), nil, n .. " levels in a form value") end
+end
+-- a signature at the deepest level walked is still found (in a value and in a key)
+eq(inspect(nest(LIMIT, '{"d":"EVIL"}'), "application/json"), "marker", "signature at the deepest level walked")
+eq(inspect(nest(LIMIT, '{"EVIL":1}'), "application/json"), "marker", "signature key at the deepest level walked")
+eq(inspect(nest(LIMIT, '{"d":"x","d":"EVIL"}'), "application/json"), "marker", "hidden repeated key at the deepest level")
+-- the string values of the deepest level walked are read as text, not walked: a non-empty
+-- object or array there is a level left unread
+for _, inner in ipairs({ '{"d":1}', "[1]", '["x"]' }) do
+  _, meta = norm(nest(LIMIT + 1, inner), "application/json")
+  eq(meta.truncated, true, "non-empty " .. inner .. " past the limit")
+  eq(inspect(nest(LIMIT + 1, inner), "application/json"), "items-overflow", inner .. " past the limit: items-overflow")
+  eq(inspect(nest(LIMIT + 3, inner), "application/json"), "items-overflow", inner .. " far past the limit")
+end
+-- "[]", "{}" and text that only looks like JSON hold nothing left unread
+for _, inner in ipairs({ "[]", "{}", " [ ] ", "[draft] title", "{x}" }) do
+  _, meta = norm(nest(LIMIT + 1, inner), "application/json")
+  eq(meta.truncated, nil, "'" .. inner .. "' past the limit")
+end
+-- the same limit for a form value (level 1) and a text body
+_, meta = norm(form_value(nest(LIMIT - 1, '{"d":"x"}')), URLENC)
+eq(meta.truncated, nil, "form value: JSON at the deepest level walked")
+_, meta = norm(form_value(nest(LIMIT, '{"d":1}')), URLENC)
+eq(meta.truncated, true, "form value: JSON past the limit")
+-- the item limit still applies inside nested JSON
+local padded = {}
+for i = 1, N + 10 do
+  padded[i] = '"x"'
+end
+_, meta = norm(nest(2, "[" .. table.concat(padded, ",") .. "]"), "application/json")
+eq(meta.truncated, true, "item limit inside JSON in a string")
+-- the work limit: bytes decoded as JSON in string values, per body
+local saved_limits = { body._limits.json_factor, body._limits.json_base }
+body._limits.json_factor, body._limits.json_base = 0, 64
+local doc3 = nest(3, '{"d":"x"}')
+_, meta = norm(doc3, "application/json")
+eq(meta.truncated, true, "work limit reached: truncated")
+eq(inspect(doc3, "application/json"), "items-overflow", "work limit reached: items-overflow")
+eq(inspect(nest(3, '{"d":"EVIL"}'), "application/json"), "marker", "work limit reached: a signature in the text still matches")
+_, meta = norm('{"a":"{}","b":"plain"}', "application/json")
+eq(meta.truncated, nil, "within the work limit")
+-- every level counts: level 1 is '{"k2":"<inner>"}', level 2 the inner document
+local inner2 = '{"d":"x"}'
+local used2 = #('{"k2":' .. string.format("%q", inner2) .. "}") + #inner2
+body._limits.json_factor, body._limits.json_base = 0, used2
+_, meta = norm(nest(2, inner2), "application/json")
+eq(meta.truncated, nil, "work limit: exactly the bytes of both levels")
+body._limits.json_base = used2 - 1
+_, meta = norm(nest(2, inner2), "application/json")
+eq(meta.truncated, true, "work limit: one byte short at the second level")
+-- and it scales with the body
+body._limits.json_factor, body._limits.json_base = 1, 0
+_, meta = norm(nest(2, inner2), "application/json")
+eq(meta.truncated, nil, "work limit: the body's own size")
+body._limits.json_factor, body._limits.json_base = saved_limits[1], saved_limits[2]
+-- the default work limit is not reached by a wide benign document with deep JSON in strings
+local wide = {}
+for i = 1, 2000 do
+  wide[i] = '"v' .. i .. '":' .. string.format("%q", nest(LIMIT - 1, '{"d":"x' .. i .. '"}'))
+end
+local widedoc = "{" .. table.concat(wide, ",") .. "}"
+_, meta = norm(widedoc, "application/json")
+eq(meta.truncated, nil, "wide document with deep JSON in strings: within the default work limit")
+-- each level costs at most the text of the level above: up to four levels that are each
+-- nearly as large as the body stay within the default work limit, five such levels of a
+-- large body do not (the upgrade notes and proxy-hosts.md say so)
+do
+  local large = '{"img":"' .. string.rep("A", 100 * 1024) .. '"}'
+  for n = 1, 4 do
+    _, meta = norm(nest(n, large), "application/json")
+    eq(meta.truncated, nil, n .. " levels of a large value: within the default work limit")
+  end
+  _, meta = norm(nest(5, large), "application/json")
+  eq(meta.truncated, true, "five levels of a large value: the default work limit is reached")
+  _, meta = norm(nest(LIMIT, '{"img":"' .. string.rep("A", 8 * 1024) .. '"}'), "application/json")
+  eq(meta.truncated, nil, LIMIT .. " levels of a small value: within the default work limit")
+end
 for k, v in pairs(body.UNINSPECTED) do
   eq(v, true, "uninspected id " .. k)
 end
@@ -569,6 +656,87 @@ inspect_chunked('{"a":"fine"} x', "application/json", 1024)
 eq(body.state(1024), "uninspectable", "state of json the decoder refuses")
 inspect_chunked(mp("XX", { field }, false), MP .. "XX", 1024)
 eq(body.state(1024), "uninspectable", "state of malformed multipart")
+
+-- ---------------------------------------------------------------- JSON streams (NDJSON, JSON Lines, RFC 7464)
+local STREAMS = {
+  "application/x-ndjson",
+  "application/ndjson",
+  "application/jsonl",
+  "application/x-jsonl",
+  "application/jsonlines",
+  "application/x-jsonlines",
+  "application/x-json-stream",
+}
+local ndjson = '{"a":"fine","n":1}\n{"b":["x","y"]}\r\n\n  \n"text"\n42\n{"c":{"d":"e"}}\n'
+for _, ct in ipairs(STREAMS) do
+  eq(inspect(ndjson, ct), nil, ct .. ": records inspected one by one")
+  eq(inspect(ndjson, ct .. "; charset=utf-8"), nil, ct .. " with parameters")
+  eq(inspect('{"a":"fine"}\n{"b":"EVIL"}\n', ct), "marker", ct .. ": signature in a later record")
+  eq(inspect('{"a":"fine"}\n{"b":"x","b":"EVIL"}', ct), "marker", ct .. ": hidden repeated key in a record")
+  eq(inspect('{"a":"fine"}\n{"b":' .. nest(2, '{"c":"EVIL"}') .. "}", ct), "marker", ct .. ": JSON in strings of a record")
+  -- a record that is not JSON is not inspected completely, wherever it is
+  eq(inspect('{"a":"fine"}\n{"b":"fine"} x\n{"c":"fine"}', ct), "unparsed-json", ct .. ": record that is not JSON")
+  eq(inspect('{"a":"fine"}\n{"b":"fine"', ct), "unparsed-json", ct .. ": last record not JSON")
+  eq(inspect('not json\n{"a":"fine"}', ct), "unparsed-json", ct .. ": first record not JSON")
+  eq(inspect('{"a":"fine"}\n{"b":"EV\\u0049L"} x', ct), "marker", ct .. ": escaped signature in a record that is not JSON")
+  -- one document (also over several lines) is read as today
+  eq(inspect('{\n  "a": "fine",\n  "b": [1, 2]\n}\n', ct), nil, ct .. ": one document over several lines")
+end
+eq(inspect('\239\187\191{"a":"fine"}\n{"b":"EVIL"}', "application/x-ndjson"), "marker", "NDJSON after a byte order mark")
+eq(inspect('\239\187\191{"a":"fine"}\n{"b":"fine"}', "application/x-ndjson"), nil, "clean NDJSON after a byte order mark")
+eq(inspect("\n\n  \r\n", "application/x-ndjson"), nil, "blank NDJSON body")
+text = norm('{"k1":"v1"}\n{"k2":"v2"}\n', "application/x-ndjson")
+eq(lines(text)["k1"] and lines(text)["v2"], true, "keys and values of every record are items")
+-- JSON text sequences: records start with RS (0x1e); a record may span lines
+local RS = "\30"
+local SEQ = "application/json-seq"
+eq(inspect(RS .. '{"a":"fine"}\n' .. RS .. '{\n"b":[1,\n2]}\n', SEQ), nil, "json-seq: records inspected")
+eq(inspect(RS .. '{"a":"fine"}\n' .. RS .. '{"b":"EVIL"}\n', SEQ), "marker", "json-seq: signature in a record")
+eq(inspect(RS .. '{"a":"fine"}\n' .. RS .. '{"b":"fine"} x\n', SEQ), "unparsed-json", "json-seq: record that is not JSON")
+eq(inspect('{"a":"fine"}', SEQ), nil, "json-seq: one document without RS")
+eq(inspect('{"a":"fine"}\n{"b":"fine"}\n', SEQ), "unparsed-json", "json-seq: lines without RS are one record")
+-- plain JSON with several documents keeps being refused
+eq(inspect('{"a":"fine"}\n{"b":"fine"}\n', "application/json"), "unparsed-json", "application/json: several documents")
+eq(inspect(RS .. '{"a":"fine"}\n', "application/json"), "unparsed-json", "application/json: RS before the document")
+eq(inspect('{"a":"fine"}\n{"b":"fine"}\n', "application/vnd.api+json"), "unparsed-json", "+json: several documents")
+-- top-level members of every record are arguments
+eq(arg('{"name":"a"}\n{"name":"b","n":2}\n', "application/x-ndjson", "name"), "a|b", "NDJSON: members of every record")
+eq(arg('{"name":"a"}\n{"name":"b","n":2}\n', "application/x-ndjson", "n"), "2", "NDJSON: number member")
+eq(arg('{"o":{"x":"y"}}\n', "application/x-ndjson", "x"), nil, "NDJSON: nested members are not arguments")
+eq(arg('{"name":"a"}', "application/x-ndjson", "name"), "a", "NDJSON with one record: as a JSON body")
+-- a body cut at the limit: the last record may be cut short
+local cut = '{"a":"fine"}\n{"b":"fine"}\n{"c":"fine","pad":"' .. string.rep("x", 100) .. '"}\n'
+eq(inspect_chunked(cut, "application/x-ndjson", 40), "nil:true", "NDJSON cut at the limit: last record cut short")
+eq(body.state(40), "too_large", "state of NDJSON cut at the limit")
+eq(
+  inspect_chunked('{"a":"fine"}\n{"b":"EVIL"}\n{"c":"' .. string.rep("x", 100) .. '"}', "application/x-ndjson", 40),
+  "marker:true",
+  "NDJSON cut at the limit: signature in a whole record"
+)
+eq(
+  inspect_chunked('{"a":"fine"} x\n{"b":"fine"}\n{"c":"' .. string.rep("x", 100) .. '"}', "application/x-ndjson", 40),
+  "unparsed-json:true",
+  "NDJSON cut at the limit: an earlier record that is not JSON"
+)
+eq(
+  inspect_chunked(RS .. '{"a":"fine"}\n' .. RS .. '{"c":"' .. string.rep("x", 100) .. '"}', SEQ, 30),
+  "nil:true",
+  "json-seq cut at the limit: last record cut short"
+)
+-- the record limit
+local recs = string.rep("{}\n", body.MAX_RECORDS)
+local _, mrec = norm(recs, "application/x-ndjson")
+eq(mrec.truncated, nil, "NDJSON at the record limit")
+_, mrec = norm(recs .. "{}\n", "application/x-ndjson")
+eq(mrec.truncated, true, "NDJSON past the record limit: truncated")
+eq(inspect(recs .. '{"a":"EVIL"}\n', "application/x-ndjson"), "items-overflow", "record past the limit: items-overflow")
+-- and the item limit
+local many = {}
+for i = 1, N + 10 do
+  many[i] = '"x"'
+end
+_, mrec = norm('{"a":"fine"}\n[' .. table.concat(many, ",") .. "]\n", "application/x-ndjson")
+eq(mrec.truncated, true, "NDJSON past the item limit: truncated")
 ngx.ctx = {}
 ngx.var = { http_content_length = "10", content_length = "10", content_type = "application/json", http_content_encoding = "gzip" }
 eq(body.state(1048576), "uninspectable", "state of a compressed body")
@@ -612,6 +780,19 @@ eq(inspect(cte("base64", ngx.encode_base64("a EVIL b")), MP .. "XX"), "marker", 
 eq(inspect(cte("BASE64", ngx.encode_base64("a EVIL") .. "\r\n"), MP .. "XX"), "marker", "base64 with a line break")
 eq(inspect(cte("base64", (ngx.encode_base64("EVIL!"):gsub("=", ""))), MP .. "XX"), "marker", "base64 without padding")
 eq(inspect(cte("quoted-printable", "=45V=\r\nIL"), MP .. "XX"), "marker", "quoted-printable field decoded")
+-- quoted-printable text without escapes decodes to itself: its nested JSON is read once,
+-- so a large field that is fully inspected without the header is with it as well
+do
+  local note = '{"note":' .. string.format("%q", "[draft] " .. string.rep("n", 40 * 1024)) .. "}"
+  local qpfield = '{"meta":' .. string.format("%q", note) .. "}"
+  for _, enc in ipairs({ "8bit", "quoted-printable" }) do
+    _, meta = norm(cte(enc, qpfield), MP .. "XX")
+    eq(meta.truncated, nil, "large nested JSON field sent as " .. enc .. ": not truncated")
+    eq(inspect(cte(enc, qpfield), MP .. "XX"), nil, "large nested JSON field sent as " .. enc .. ": inspected")
+  end
+  local evil = '{"meta":' .. string.format("%q", '{"note":"EVIL"}') .. "}"
+  eq(inspect(cte("quoted-printable", evil), MP .. "XX"), "marker", "nested JSON in a quoted-printable field")
+end
 eq(inspect(cte("8bit", "fine"), MP .. "XX"), nil, "other transfer encodings as sent")
 eq(
   inspect(mp("XX", { 'Content-Disposition: form-data; name="x"\r\nContent-Type: text/xml\r\n\r\n<a>&#69;VIL</a>' }), MP .. "XX"),

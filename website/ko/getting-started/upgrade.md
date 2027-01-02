@@ -54,6 +54,33 @@ docker compose up -d
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
 
+## 1.13.2 이후 버전 참고 사항 { #notes-after-1-13-2 }
+
+- **요청 본문 검사가 문자열 값 안의 JSON을 두 단계가 아니라 여섯 단계까지 읽습니다.** JSON 문자열
+  안에 JSON이 세 단계나 네 단계 들어 있는 본문(일부 API 클라이언트와 웹훅이 이렇게 보냅니다)을 이제
+  끝까지 검사하며, 예전처럼 `items-overflow`로 기록하지 않습니다(**차단** 모드에서는 거부되던
+  본문입니다). 다섯 단계나 여섯 단계인 본문도 안에 든 텍스트가 작업 한도 안이면 끝까지 검사합니다. 이
+  한도는 문자열 값 안에서 JSON으로 디코드하는 양을 합쳐서 본문 크기의 네 배에 64 KiB를 더한 만큼까지
+  허용하므로, 단계마다 큰 본문의 대부분을 되풀이하는 다섯~여섯 단계 본문(큰 파일을 넣은 경우 등)은 한도에
+  닿습니다. 그보다 깊이 들어간 JSON과 작업 한도에 닿은 본문은 여전히 `items-overflow`로 기록합니다.
+- **JSON 스트림을 레코드마다 검사합니다.** NDJSON이나 JSON Lines(예: 대량 전송과 로그 업로드에 쓰는
+  `application/x-ndjson`), JSON 텍스트 시퀀스(`application/json-seq`)로 보낸 본문은 JSON 문서가 여러 개
+  들어 있어 `unparsed-json`으로 기록되었습니다. 이제 줄이나 레코드 하나하나를 JSON 본문처럼 검사하고,
+  올바른 JSON이 아닌 레코드는 여전히 기록합니다. 문서가 여러 개 든 일반 `application/json` 본문은
+  그대로 `unparsed-json`입니다.
+- **`/cgi-bin/` 경로 자체는 더 이상 공격 패턴이 아닙니다.** `/cgi-bin/`이 들어간 경로는 모두
+  `scanner` 탐색으로 분류되어, **알려진 공격 경로 차단**을 켠 호스트에서 cgit, Mailman, Nagios,
+  AWStats 같은 CGI 애플리케이션이 거부되었습니다. 이제 스캐너가 그 아래에서 찾는 이름만 차단합니다:
+  CGI로 실행되는 PHP(`/cgi-bin/php`, `php5`, `php-cgi`, `php.cgi` …), Shellshock 탐색이 호출하는 예제
+  스크립트와 셸(`test-cgi`, `test.cgi`, `printenv`, `bash`, `sh` …), 봇넷이 노리는 몇몇 공유기 CGI이며,
+  Windows가 같은 파일로 읽는 표기(`php-cgi.exe.`, `php-cgi.exe::$DATA`, `PHP-CG~1.EXE`)도 포함합니다.
+  `/cgi-bin/` 아래의 다른 이름을 요청하는 경우(예: `/cgi-bin/status`로 보내는 Shellshock 탐색)는 이제
+  공격 분류로 기록하지 않습니다. Corvus에는 헤더에 담긴 Shellshock 페이로드를 찾는 시그니처가 없으므로,
+  이런 탐색은 위의 이름으로만 알아봅니다.
+  `/cgi-bin/.%2e/.%2e/bin/sh` 같은 경로 탐색은 여전히 `traversal`로 차단합니다. CGI 경로에
+  `scanner` [공격 패턴 예외](../proxy/proxy-hosts.md#attack-pattern-exemptions)를 추가해 두었다면
+  지워도 됩니다.
+
 ## 1.13.2 참고 사항 { #notes-1-13-2 }
 
 - 데이터베이스 마이그레이션 없이 그대로 올리면 되며, 모든 분께 권장합니다. 함께 들어간 OpenResty

@@ -74,7 +74,16 @@ type Pattern struct {
 var exploitPatterns = []Pattern{
 	{"traversal", `(?:\.|%2e|%252e)(?:\.|%2e|%252e)(?:[/\x5c]|%2f|%5c|%252f|%255c)`},
 	{"dotfile", `/\.(?:env|git|svn|hg|htpasswd|htaccess|ds_store|aws|ssh)(?:[/?\s]|$)`},
-	{"scanner", `/(?:wp-config\.php|phpmyadmin|vendor/phpunit|cgi-bin/|boaform|hnap1|actuator/(?:env|heapdump))`},
+	{"scanner", `/(?:wp-config\.php|phpmyadmin|vendor/phpunit|boaform|hnap1|actuator/(?:env|heapdump))`},
+	// Under /cgi-bin/ only the names scanners probe, as a whole path segment: PHP run as
+	// CGI (CVE-2012-1823, CVE-2024-4577), the sample scripts and shells that Shellshock
+	// probes call, and router CGIs that botnets send commands to (kerbynet,
+	// mainfunction.cgi, ViewLog.asp). Real CGI applications (cgit, Mailman, Nagios,
+	// AWStats, Bugzilla, Smokeping, OpenWrt LuCI) have other names; traversal out of
+	// /cgi-bin/ is the traversal pattern's. Windows reads the same file under other
+	// spellings (CVE-2024-4577 is Windows only): trailing dots and spaces, a stream
+	// suffix (":" as in "::$DATA"), a backslash, and the 8.3 short name PHP-CG~1.EXE.
+	{"scanner", `/cgi-bin/(?:php[0-9]?(?:-cgi)?(?:\.cgi|\.exe)?|php-cg~[0-9](?:\.exe)?|test-cgi|test(?:\.cgi|\.sh)?|printenv(?:\.pl)?|bash|sh|kerbynet|mainfunction\.cgi|viewlog\.asp)[.\x20]*(?:[/?;:\s\x5c]|$)`},
 	{"scanner", `^/@fs/`},
 	{"sqli", `union(?:\s|%20|%09|%0a|%0d|\+)+(?:all(?:\s|%20|%09|%0a|%0d|\+)+)?select`},
 	{"xss", `(?:<script|%3cscript|javascript:|onerror(?:=|%3d))`},
